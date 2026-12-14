@@ -1,0 +1,84 @@
+/* Shared presence controls, using the existing prototype type and disk treatment. */
+.p76-button { font: inherit; font-size: 12px; line-height: 1.3; border: 1px solid #cbd5e1; border-radius: 7px; padding: 6px 10px; background: #fff; color: #334155; cursor: pointer; }
+.p76-button:hover { background: #f1f5f9; }
+.p76-button:focus-visible, .p76-avatar:focus-visible { outline: 2px solid #0284c7; outline-offset: 3px; }
+.p76-button:disabled { opacity: .5; cursor: default; }
+.p76-avatar { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--person); color: #fff; font: 600 10px var(--font, sans-serif); border: 2px solid white; box-shadow: 0 0 0 1px #cbd5e1; cursor: pointer; }
+.p76-avatar small { position: absolute; bottom: -5px; right: -6px; min-width: 14px; border-radius: 10px; background: white; color: #334155; border: 1px solid #cbd5e1; font-size: 9px; }
+.p76-switch { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.p76-sheet { position: absolute; z-index: 100; top: 0; left: 0; width: 360px; max-width: calc(100% - 16px); overflow-y: auto; padding: 16px; background: white; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 36px #0f172a22; font-size: 13px; }
+.p76-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.p76-person { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #e2e8f0; }
+.p76-person > span:nth-child(2) { flex: 1; }
+.p76-person small { display: block; color: #64748b; margin-top: 5px; }
+.p76-muted { color: #64748b; line-height: 1.5; }
+.p76-chain { background: #f1f5f9; padding: 10px; border-radius: 7px; }
+/* One return target for the whole workspace, at the right above the bottom controls. */
+.p76-target { position: absolute; z-index: 45; right: 10px; bottom: 52px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--leader-colour); cursor: pointer; }
+.p76-target:hover { background: rgba(15,23,42,.06); }
+.p76-target:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.p76-card { position: absolute; z-index: 42; top: 280px; right: 24px; width: 270px; padding: 16px; background: #fff; border: 1px solid #0284c7; border-radius: 10px; box-shadow: 0 8px 24px #0f172a22; font-size: 13px; }
+.p76-card.own { right: 320px; border-color: #cbd5e1; }
+.p76-card h3 { margin: 14px 0 8px; font-size: 15px; }
+.p76-card small { color: #64748b; }
+.p76-notice { position: absolute; z-index: 110; bottom: 114px; left: 50%; transform: translateX(-50%); max-width: 520px; width: max-content; padding: 12px 16px; background: #0f172a; color: #fff; border-radius: 9px; font-size: 13px; }
+.admin-object.p76-anchor { position: relative; }
+.p76-pointer { position: absolute; z-index: 10; right: 4px; bottom: 0; padding: 3px 7px; color: white; background: #0284c7; border-radius: 0 7px 7px 7px; font-size: 12px; pointer-events: none; }
+.p76-denied { padding: 56px 24px; text-align: center; color: #475569; }
+.p76-denied h2 { font-size: 20px; }
+.p76-fixtures { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.p76-fixtures b { width: 100%; }
+.device.phone .p76-button { min-height: 36px; }
+.device.phone .p76-sheet { width: calc(100% - 16px); padding: 14px; }
+.device.phone .p76-card { top: auto; bottom: 150px; left: 12px; right: 12px; width: auto; }
+.device.phone .p76-card.own { bottom: 325px; }
+.device.phone .p76-notice { width: calc(100% - 48px); max-width: none; bottom: 128px; }
+.device.phone .p76-target { width: 44px; height: 44px; bottom: 108px; }
+
+
+td.p76-anchor { position: relative; }
+
+/* Presence occupies the existing header slot; it never adds a row. */
+.p76-controls, .p76-people, .p76-follow { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 8px; }
+.p76-controls { margin: 0 6px; }
+.p76-people { gap: 6px; padding-right: 3px; }
+.p76-follow:empty { display: none; }
+.p76-status { border: 0; padding: 4px 0; background: transparent; color: #0369a1; font: 600 12px var(--font, sans-serif); white-space: nowrap; cursor: pointer; }
+.p76-status-detail { display: none; }
+.p76-active .hdr .crumb { overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.p76-active .hdr .pill { flex-shrink: 0; }
+.p76-menu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; }
+.p76-menu-actions .p76-switch { flex-basis: 100%; padding: 4px 0; }
+.device.phone .p76-controls { gap: 4px; margin: 0; }
+.device.phone .p76-people { gap: 0; }
+.device.phone .p76-second, .device.phone .p76-status-prefix, .device.phone .p76-header-lead { display: none; }
+.device.phone .p76-status { max-width: 44px; overflow: hidden; text-overflow: ellipsis; }
+.device.phone.p76-active .hdr .pill { flex: 1 1 auto; min-width: 0; }
+.device.phone.p76-active .hdr .pill .pb2 { overflow: hidden; }
+.device.phone.p76-active .mx-slot-moment { min-width: 0; max-width: none; }
+.device.phone.p76-active .admin-moment { min-width: 0; overflow: hidden; }
+.device.phone.p76-active .admin-moment > button { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.p76-bottom { position: absolute; bottom: 10px; left: 10px; z-index: 6; }
+.p76-bottom .vb { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer; }
+.p76-bottom .vb.on { color: #1d4ed8; }
+.p76-bottom .vb:hover { background: rgba(15,23,42,.06); }
+.device.phone .p76-bottom .vb { width: 44px; height: 44px; }
+
+/* Keep the hand-over notice clear of the return target on a phone. */
+.device.phone:has(.p76-target) .p76-notice { bottom: 190px; }
+
+.p76-controls [role=status] { max-width: 16em; font-size: 11px; line-height: 1.2; }
+.p76-editor, .p76-prompt { position: absolute; z-index: 50; padding: 12px; background: white; color: #334155; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; }
+.p76-editor { bottom: 65px; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100% - 24px); }
+.p76-editor input { width: 10em; font: inherit; }
+.p76-prompt { top: 26%; left: 50%; transform: translateX(-50%); z-index: 108; width: min(320px, calc(100% - 32px)); }
+.p76-prompt div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.admin-surface h3.p76-anchor { position: relative; }
+
+.demo-admin-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mx-panel-document .p76-anchor { position: relative; }
+.mx-panel-document .p76-pointer { right: 4px; bottom: 0; }
+
+.p76-active .zoombar { left: var(--mx-space-5); bottom: var(--mx-space-5); }
+.device.phone.p76-active .zoombar button { width: var(--mx-tree-row-phone); height: var(--mx-tree-row-phone); }

@@ -9,5 +9,5 @@ import "./notes.css";
 import { version } from "../package.json";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <PanelDocument build={version}>{children}</PanelDocument>;
+  return <PanelDocument draftRecovery build={version}>{children}</PanelDocument>;
 }

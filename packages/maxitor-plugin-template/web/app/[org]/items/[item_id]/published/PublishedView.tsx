@@ -4,6 +4,7 @@
 // note wears what happened to it between A and B — its halo, the rest faded while the changes paint —, the filter adds
 // Changes, the stepper walks the changes with each one's card, and the counts go to the pill.
 "use client";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 
 import { changeFilterRows, ChangeStepper, countsOf, DataTable, Dialog, DiffCard, MaxitorCanvas, PanelPage, useBackToNow, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,8 @@ export function PublishedView({
   const query = usePanelQuery();
   const { view = "cards", at, author, change, paint } = query;
   const { side } = useMoment();
-  const now = !at && other === null;
+  const locked = useTabReadOnly();
+  const now = !locked && !at && other === null;
   const router = useRouter();
   const panelRouter = usePanelRouter();
   const path = usePanelPath();
@@ -67,18 +69,21 @@ export function PublishedView({
     setRolling((was) => (was && was.to === to ? { ...was, current } : was));
   };
   const rollBack = async () => {
-    if (!rolling) return;
+    if (!rolling) return false;
     setBusy(true);
     const answer = await call(org, "POST", "/revisions/rollback", { item_id: itemId, to_revision: rolling.to, title: rolling.title, comment: rolling.comment });
     setBusy(false);
     if (!answer.ok) {
       setSaid(refusalText(answer.refusal, answer.status));
-      return;
+      return false;
     }
     setRolling(null);
     backToNow();
+    return true;
   };
+  useFollowEditor(!!rolling, async () => !!rolling && !busy && !!rolling.title.trim() && !!rolling.comment.trim() && await rollBack(), () => setRolling(null));
 
+  usePrivateDraft(`notes-rollback:${itemId}`, !!rolling, rolling, setRolling);
   const marks = marksInDraft(changes);
   const authors = [...new Map(notes.map((note) => [note.writer_id, note.writer_name])).entries()];
   const chosen = author ? new Set(author.split(",").filter(Boolean)) : null;
@@ -111,11 +116,18 @@ export function PublishedView({
 
   return (
     <PanelPage
+      readCard={(anchor, kind) => {
+        if (revision && anchor === `revision:${revision.number}`) return {title:revision.title, detail:revision.comment};
+        const note = shown.find(row => anchor === `note:${row.id}`);
+        if (!note) return null;
+        const before = kind === "card" ? other?.find(row => row.id === note.id)?.body : undefined;
+        return {title:note.writer_name, detail:before && before !== note.body ? `${before} → ${note.body}` : note.body};
+      }}
       title="Published"
       history={PUBLISHED_HISTORY}
       stepper={other !== null ? <ChangeStepper entries={compared.steps} position={position} onGo={setPosition} /> : undefined}
       onMilestoneAction={
-        revision && latest !== null && revision.number < latest
+        !locked && revision && latest !== null && revision.number < latest
           ? (action, milestone) => action.action === "rollback_publication" && void openRollback(milestone)
           : undefined
       }
@@ -205,7 +217,7 @@ export function PublishedView({
           </div>
         )}
       </MaxitorCanvas>
-      {rolling ? (
+      {!locked && rolling ? (
         <Dialog title={`Roll back to v${rolling.to}?`} onClose={() => setRolling(null)}>
           <div className="nt-foot">
             Published becomes the next revision, holding the notes of v{rolling.to}. Nothing is lost: everything published after v{rolling.to} stays in the history and

@@ -617,6 +617,17 @@
       "type": "@emits"
     },
     {
+      "id": "maxitor.core.actions.account.SignOutAction:sign_out_summary|@required_context|maxitor.core.actions.account.SignOutAction:sign_out_summary:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.account.SignOutAction:sign_out_summary",
+      "target_id": "maxitor.core.actions.account.SignOutAction:sign_out_summary:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
       "id": "maxitor.core.actions.account.SignOutAction:sign_out_summary|@required_context|maxitor.core.actions.account.SignOutAction:sign_out_summary:reqctx:user.user_id",
       "is_dag": false,
       "properties": {
@@ -635,6 +646,18 @@
       "source_id": "maxitor.core.actions.account.SignOutAction",
       "target_id": "maxitor.core.roles.AccountRole",
       "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.actions.account.SignOutAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "The login's live presence bindings",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.actions.account.SignOutAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
     },
     {
       "id": "maxitor.core.actions.account.SignOutAction|@summary_aspect|maxitor.core.actions.account.SignOutAction:sign_out_summary",
@@ -4860,6 +4883,18 @@
       "type": "@check_roles"
     },
     {
+      "id": "maxitor.core.actions.users.BlockUserAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Invalidate the old membership grants",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.actions.users.BlockUserAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
       "id": "maxitor.core.actions.users.BlockUserAction|@connection|maxitor.core.storage.core_storage.CoreStorage",
       "is_dag": true,
       "properties": {
@@ -5095,6 +5130,18 @@
       "source_id": "maxitor.core.actions.users.SetAdministratorAction",
       "target_id": "maxitor.core.roles.AccountRole",
       "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.actions.users.SetAdministratorAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Invalidate the old membership grants",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.actions.users.SetAdministratorAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
     },
     {
       "id": "maxitor.core.actions.users.SetAdministratorAction|@connection|maxitor.core.storage.core_storage.CoreStorage",
@@ -8549,6 +8596,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.disable_plugin_action.DisablePluginAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Invalidate the old membership grants",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.disable_plugin_action.DisablePluginAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
       "id": "maxitor.core.plugins.actions.disable_plugin_action.DisablePluginAction|@summary_aspect|maxitor.core.plugins.actions.disable_plugin_action.DisablePluginAction:disable_summary",
       "is_dag": false,
       "properties": {},
@@ -8815,6 +8874,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeParams|field|maxitor.core.plugins.actions.exchange_token_action.ExchangeParams:write",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeParams",
+      "target_id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeParams:write",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeResult|field|maxitor.core.plugins.actions.exchange_token_action.ExchangeResult:address",
       "is_dag": false,
       "properties": {},
@@ -8863,6 +8931,18 @@
       "relationship": "Association",
       "source_id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeTokenAction",
       "target_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeTokenAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Current tab write mode",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeTokenAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
       "type": "@connection"
     },
     {
@@ -9080,6 +9160,33 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassParams|field|maxitor.core.plugins.actions.pass_request_action.PassParams:tab",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.pass_request_action.PassParams",
+      "target_id": "maxitor.core.plugins.actions.pass_request_action.PassParams:tab",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassParams|field|maxitor.core.plugins.actions.pass_request_action.PassParams:tab_revision",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.pass_request_action.PassParams",
+      "target_id": "maxitor.core.plugins.actions.pass_request_action.PassParams:tab_revision",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassParams|field|maxitor.core.plugins.actions.pass_request_action.PassParams:write",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.pass_request_action.PassParams",
+      "target_id": "maxitor.core.plugins.actions.pass_request_action.PassParams:write",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.pass_request_action.PassRequestAction:member_access_decide|@required_context|maxitor.core.plugins.actions.pass_request_action.PassRequestAction:member_access_decide:reqctx:user.user_id",
       "is_dag": false,
       "properties": {
@@ -9152,6 +9259,18 @@
       "relationship": "Association",
       "source_id": "maxitor.core.plugins.actions.pass_request_action.PassRequestAction",
       "target_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassRequestAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Current tab write mode",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.pass_request_action.PassRequestAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
       "type": "@connection"
     },
     {
@@ -12656,6 +12775,1280 @@
       "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
       "target_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
       "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary|@required_context|maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary",
+      "target_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The admitted physical channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Process-local presence",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|@connection|maxitor.core.storage.core_storage.CoreStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Current organization membership",
+        "key": "core"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.storage.core_storage.CoreStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|@summary_aspect|maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|generic:params|maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams|field|maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:binding",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams",
+      "target_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:binding",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams|field|maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams",
+      "target_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams|field|maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:version",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams",
+      "target_id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:version",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The admitted physical channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Process-local presence",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|@summary_aspect|maxitor.core.presence.actions.close_presence_action.ClosePresenceAction:presence_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction:presence_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|generic:params|maxitor.core.actions.organizations.OpenParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "maxitor.core.actions.organizations.OpenParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary|@required_context|maxitor.core.presence.actions.follow_action.FollowAction:follow_summary:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary|@required_context|maxitor.core.presence.actions.follow_action.FollowAction:follow_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The originating channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|@connection|maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "is_dag": true,
+      "properties": {
+        "description": "Authorized plugin lists",
+        "key": "plugin_tokens"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|@connection|maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Current organization and page access",
+        "key": "plugins"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "The current follow forest",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|@summary_aspect|maxitor.core.presence.actions.follow_action.FollowAction:follow_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|generic:params|maxitor.core.presence.actions.follow_action.FollowParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams|field|maxitor.core.presence.actions.follow_action.FollowParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowParams",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams|field|maxitor.core.presence.actions.follow_action.FollowParams:request_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowParams",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowParams:request_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams|field|maxitor.core.presence.actions.follow_action.FollowParams:revision",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowParams",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowParams:revision",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams|field|maxitor.core.presence.actions.follow_action.FollowParams:target",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.follow_action.FollowParams",
+      "target_id": "maxitor.core.presence.actions.follow_action.FollowParams:target",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary|@required_context|maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary|@required_context|maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide|@required_context|maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide|@required_context|maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|@access_decide|maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide",
+      "type": "@access_decide"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Process-local tab bindings",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|@connection|maxitor.core.storage.core_storage.CoreStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Current account and organization membership",
+        "key": "core"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.storage.core_storage.CoreStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|@summary_aspect|maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|generic:params|maxitor.core.actions.organizations.OpenParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.actions.organizations.OpenParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction|generic:result|maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult|field|maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult:binding",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult",
+      "target_id": "maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult:binding",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The originating channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Current tab subscriptions",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|@summary_aspect|maxitor.core.presence.actions.move_pointer_action.MovePointerAction:pointer_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction:pointer_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|generic:params|maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:click",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:click",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:epoch",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:epoch",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:point",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:point",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:seq",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:seq",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:view",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:view",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary|@required_context|maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary",
+      "target_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary|@required_context|maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary",
+      "target_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The admitted physical channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Process-local presence",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|@connection|maxitor.core.storage.core_storage.CoreStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Current organization membership",
+        "key": "core"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.storage.core_storage.CoreStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|@summary_aspect|maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|generic:params|maxitor.core.actions.organizations.OpenParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.actions.organizations.OpenParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|@check_roles|aoa.action_machine.auth.guest_role.GuestRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|@connection|maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "is_dag": true,
+      "properties": {
+        "description": "Core-issued plugin tokens",
+        "key": "plugin_tokens"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|@connection|maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Current membership and enabled plugins",
+        "key": "plugins"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Current tab write mode",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|@summary_aspect|maxitor.core.presence.actions.plugin_write_action.PluginWriteAction:write_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction:write_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|generic:params|maxitor.core.presence.actions.plugin_write_action.PluginWriteParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams|field|maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:audience",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams",
+      "target_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:audience",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams|field|maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams",
+      "target_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams|field|maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:token",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams",
+      "target_id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:token",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The originating channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "The selected leader and page",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@summary_aspect|maxitor.core.presence.actions.preview_action.PreviewAction:preview_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewAction:preview_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|generic:params|maxitor.core.presence.actions.preview_action.PreviewParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:complete",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:complete",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:data",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:data",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:part",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:part",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:view",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:view",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary|@required_context|maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary|@required_context|maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The admitted physical channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|@connection|maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "is_dag": true,
+      "properties": {
+        "description": "Current plugin list authorization",
+        "key": "plugin_tokens"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|@connection|maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Enabled navigation tree",
+        "key": "plugins"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Process-local presence",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|@summary_aspect|maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|generic:params|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:active",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:active",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cameras",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cameras",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cards",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cards",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:collaboration",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:collaboration",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:draft_recovery",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:draft_recovery",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:page",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:page",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:pointers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:pointers",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:query",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:query",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:shell",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:shell",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:view",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:view",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary|@required_context|maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary:reqctx:user.session_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.session_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary:reqctx:user.session_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary|@required_context|maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The originating channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|@connection|maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "is_dag": true,
+      "properties": {
+        "description": "Authorized plugin lists",
+        "key": "plugin_tokens"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.plugins.plugin_tokens.PluginTokensController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|@connection|maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Current organization and page access",
+        "key": "plugins"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "The current follow forest",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|@summary_aspect|maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|generic:params|maxitor.core.presence.actions.take_lead_action.TakeLeadParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams|field|maxitor.core.presence.actions.take_lead_action.TakeLeadParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams|field|maxitor.core.presence.actions.take_lead_action.TakeLeadParams:request_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams:request_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams|field|maxitor.core.presence.actions.take_lead_action.TakeLeadParams:revision",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams",
+      "target_id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams:revision",
+      "type": "field"
     },
     {
       "id": "maxitor.core.roles.AccountRole|application|aoa.action_machine.application.application.Application",
@@ -19124,6 +20517,14 @@
       "type": "SummaryAspect"
     },
     {
+      "id": "maxitor.core.actions.account.SignOutAction:sign_out_summary:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
       "id": "maxitor.core.actions.account.SignOutAction:sign_out_summary:reqctx:user.user_id",
       "label": "user.user_id",
       "properties": {
@@ -24508,6 +25909,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeParams:write",
+      "label": "write",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.exchange_token_action.ExchangeResult",
       "label": "ExchangeResult",
       "properties": {},
@@ -24716,6 +26128,39 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassParams:tab",
+      "label": "tab",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassParams:tab_revision",
+      "label": "tab_revision",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.pass_request_action.PassParams:write",
+      "label": "write",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -27573,6 +29018,730 @@
       "label": "WheelStorage",
       "properties": {
         "description": "The plugin wheels Maxitor received, one file per SHA-256, never replaced"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction",
+      "label": "AttachPresenceAction",
+      "properties": {
+        "description": "Attach a verified tab binding to the admitted channel"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary",
+      "label": "presence_summary",
+      "properties": {
+        "description": "Attach a verified tab binding to the admitted channel"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceAction:presence_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams",
+      "label": "AttachPresenceParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:binding",
+      "label": "binding",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.attach_presence_action.AttachPresenceParams:version",
+      "label": "version",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction",
+      "label": "ClosePresenceAction",
+      "properties": {
+        "description": "Retire the closing channel generation"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.close_presence_action.ClosePresenceAction:presence_summary",
+      "label": "presence_summary",
+      "properties": {
+        "description": "Retire the closing channel generation"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction",
+      "label": "FollowAction",
+      "properties": {
+        "description": "Change the tab's outgoing follow link"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary",
+      "label": "follow_summary",
+      "properties": {
+        "description": "Recheck the initiating tab and serialize the requested change"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowAction:follow_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams",
+      "label": "FollowParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams:request_id",
+      "label": "request_id",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams:revision",
+      "label": "revision",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.follow_action.FollowParams:target",
+      "label": "target",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction",
+      "label": "IssueTabBindingAction",
+      "properties": {
+        "description": "Issue a presence binding for a signed-in organization tab"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary",
+      "label": "binding_summary",
+      "properties": {
+        "description": "Issue a private binding to the verified account in this organization"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:binding_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide",
+      "label": "membership_access_decide",
+      "properties": {
+        "description": "Require a live account and active organization membership"
+      },
+      "type": "AccessDecide"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.IssueTabBindingAction:membership_access_decide:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult",
+      "label": "TabBindingResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.issue_tab_binding_action.TabBindingResult:binding",
+      "label": "binding",
+      "properties": {
+        "description": "Opaque tab binding scoped to this login and organization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction",
+      "label": "MovePointerAction",
+      "properties": {
+        "description": "Relay an authorized pointer movement to participating tabs"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerAction:pointer_summary",
+      "label": "pointer_summary",
+      "properties": {
+        "description": "Filter the position by the sender and recipient record grants"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "label": "MovePointerParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:click",
+      "label": "click",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:epoch",
+      "label": "epoch",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:point",
+      "label": "point",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:seq",
+      "label": "seq",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:view",
+      "label": "view",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction",
+      "label": "OpenPresenceAction",
+      "properties": {
+        "description": "Admit a signed-in organization channel"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary",
+      "label": "presence_summary",
+      "properties": {
+        "description": "Admit a signed-in organization channel"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.open_presence_action.OpenPresenceAction:presence_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction",
+      "label": "PluginWriteAction",
+      "properties": {
+        "description": "Authorize a data-changing plugin action against live tab state"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteAction:write_summary",
+      "label": "write_summary",
+      "properties": {
+        "description": "Verify the audience, organization, membership and current write permission"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams",
+      "label": "PluginWriteParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:audience",
+      "label": "audience",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.plugin_write_action.PluginWriteParams:token",
+      "label": "token",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "label": "PreviewAction",
+      "properties": {
+        "description": "Publish a preview of the active panel's controls"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction:preview_summary",
+      "label": "preview_summary",
+      "properties": {
+        "description": "Accept a complete preview from the active leader"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "label": "PreviewParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:complete",
+      "label": "complete",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:data",
+      "label": "data",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:part",
+      "label": "part",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:view",
+      "label": "view",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
+      "label": "ReadPresenceAction",
+      "properties": {
+        "description": "Publish the authorized page and read its roster changes"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary",
+      "label": "presence_summary",
+      "properties": {
+        "description": "Publish the authorized page and read its roster changes"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "label": "ReadPresenceParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:active",
+      "label": "active",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cameras",
+      "label": "cameras",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cards",
+      "label": "cards",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:collaboration",
+      "label": "collaboration",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:draft_recovery",
+      "label": "draft_recovery",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:page",
+      "label": "page",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:pointers",
+      "label": "pointers",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:query",
+      "label": "query",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:shell",
+      "label": "shell",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:view",
+      "label": "view",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction",
+      "label": "TakeLeadAction",
+      "properties": {
+        "description": "Take the lead in the current following group"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary",
+      "label": "take_lead_summary",
+      "properties": {
+        "description": "Recheck the initiating tab and serialize the requested change"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary:reqctx:user.session_id",
+      "label": "user.session_id",
+      "properties": {
+        "key": "user.session_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadAction:take_lead_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams",
+      "label": "TakeLeadParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams:request_id",
+      "label": "request_id",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.take_lead_action.TakeLeadParams:revision",
+      "label": "revision",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "label": "PresenceRegistryController",
+      "properties": {
+        "description": "Issues and verifies a separate tab binding for each signed-in organization frame"
       },
       "type": "Resource"
     },

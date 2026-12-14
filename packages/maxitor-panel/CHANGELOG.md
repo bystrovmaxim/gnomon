@@ -1,5 +1,51 @@
 # Changelog of @maxitor/panel
 
+## 0.17.1 — 2026-12-14 17:41
+
+The frame can give group pointers the same palette colours as the people in its header. Selection outlines, edge markers, click rings and editor focus use the shared design tokens. Window previews omit fully transparent backgrounds. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+Centred dialogs keep their one-pixel borders sharp as the presenter types or resizes the window. Pages using `Dialog` get this behaviour from the shared stylesheet.
+
+## 0.17.0 — 2026-12-14 17:05
+
+A page can call `useNotify()` to show a short message in the workspace. The frame identifies the sender, keeps one copy of each open message and gives the reader a close button. Messages stay in the current tab.
+
+## 0.16.0 — 2026-12-14 16:09
+
+A colleague can see the selected record, an open legend and two rings where the presenter pressed. The shared frame handles ordinary anchored records in installed panels, including panels that capture the mouse to pan. Moving the view preserves the selection. The viewer's own controls stay untouched.
+
+## 0.15.1 — 2026-12-14 15:37
+
+A colleague’s pointer stays in view over tables, controls and dialog fields. When the point falls outside the panel, an arrow shows where to look. The panel preserves the exact camera position and zoom when the viewer returns to the leader. A shared editor keeps its text, focus outline and visible portion while the viewer’s own keyboard focus stays in place.
+
+## 0.15.0 — 2026-12-13 17:16
+
+A colleague following a page can see a menu open over a dialog and return to the same point in the form when it closes. The frame uses the shared panel library to reproduce the window positions, scroll and permitted input across different window sizes. Standard controls in installed builds work without a plugin update. Custom surfaces can mark a window, public caption or private area in their HTML.
+
+## 0.14.0 — 2026-12-13 16:14
+
+Shared canvases reproduce the leader’s viewport origin and can display pointers over empty space. Pages can publish a dialog and its permitted form fields to render a read-only preview for followers. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 0.13.0 — 2026-12-12 22:25
+
+Participating canvases display each peer’s pointer at the same spot within a readable record. Each comparison pane positions its cursors using its own zoom and scroll. A stationary pointer disappears after ten seconds. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 0.12.0 — 2026-12-12 21:28
+
+Pages can register a private editor snapshot for leadership hand-over. The original tab retains the fields across panel navigation and restores them when the user reopens the editor with ordinary permissions. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 0.11.0 — 2026-12-12 21:13
+
+Pages can register a reader for anchored cards. A person can hover, focus a record or tap it to see a tooltip and use the bottom-toolbar switch to control personal cards across both comparison panes. An open change card shares its anchor. The viewer’s page supplies the contents. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 0.10.0 — 2026-12-12 20:52
+
+The shared canvas reports its centre in scene coordinates and its zoom. A frame can use these values to show the same location on a different-sized screen. Moving an attached canvas by hand detaches it from the leader. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 0.9.0 — 2026-12-12 20:08
+
+A page can read its tab’s editing state, send its bound write context and register an unsaved editor. Before following, the frame waits for the page to save or discard its draft. Cancel and a failed save leave the draft open. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.8.0 — 2026-11-19 18:20
 
 `PanelPage.layers` now accepts an optional query `param` and accessible `label` for page choices such as Users or Marketplace. The core shell creates the pills at its fixed top-centre position, outside the canvas, and owns URL selection and keyboard navigation. Options without icons keep their labels and 44px touch targets on phones; drawing layers retain their existing `layer` parameter, icons and compact phone appearance. Panning and zooming move the content while the controls stay in place. Standalone prototypes share the production styles and shell placement.

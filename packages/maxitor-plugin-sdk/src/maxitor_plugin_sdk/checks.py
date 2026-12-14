@@ -37,13 +37,17 @@ PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 # Navigation format 1 declared a page's controls; format 2 leaves them to the page (spec 078, FR-016).
 NAVIGATION_FORMAT_1 = "navigation format 1 is not read; write format 4, without controls, history or room"
 # Navigation format 2 carried a page's history and a room's shared parameters; format 3 is the tree only (spec 082).
-NAVIGATION_FORMAT_2 = "navigation format 2 is not read; write format 4: the page gives its history and controls, and a room shares nothing"
+NAVIGATION_FORMAT_2 = "navigation format 2 is not read; write format 4 with tree nodes only"
 # Format 4 gives a node the way it opens (spec 085); a format this code does not know is refused by name.
 NAVIGATION_FORMAT_UNKNOWN = "navigation format {version} is not read; write format 4, the tree with the way each node opens"
 #: The navigation formats the core reads: format 3's nodes all expand, format 4's say how they open.
 NAVIGATION_FORMATS = (3, 4)
 #: What a node of format 3 may no longer declare: the page gives it, or nothing does.
-RETIRED_KEYS = ("controls", "history", "room")
+RETIRED_NODE_GUIDANCE = {
+    "controls": "declare controls on the page",
+    "history": "declare history on the page",
+    "room": "remove room from navigation.yaml; the organization header handles following",
+}
 # Passport format 2 carried a built site; format 3 carries the frontend's sources, and the core builds them (spec 080).
 PASSPORT_FORMAT_2 = "passport format 2 is not read; write format 3, the frontend as sources (frontend.source)"
 FRONTEND_BUILD = "frontend.build is not a field of format 3; name the frontend's sources in frontend.source"
@@ -94,13 +98,13 @@ def read_plugin(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
 def retired_node(navigation: Mapping[str, Any]) -> str | None:
     """
     Why a file of format 3 or 4 is refused for a node that still declares what a page gives — its history, its
-    controls — or what a room no longer shares; the node is named. ``None`` when no node does.
+    controls — or the retired room field; the node is named. ``None`` when no node does.
     """
     nodes = navigation.get("nodes")
     for node, _scope in _walk(nodes if isinstance(nodes, list) else []):
-        for key in RETIRED_KEYS:
+        for key, guidance in RETIRED_NODE_GUIDANCE.items():
             if isinstance(node, Mapping) and key in node:
-                return f"{node.get('id')!r} declares {key}; the page gives its history and controls, and a room shares nothing"
+                return f"{node.get('id')!r} declares {key}; {guidance}"
     return None
 
 

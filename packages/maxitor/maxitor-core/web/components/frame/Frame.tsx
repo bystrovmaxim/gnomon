@@ -10,7 +10,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import "./frame.css";
 import { Panel } from "@/components/frame/Panel";
+import { usePresence } from "@/components/frame/usePresence";
 import { TopRow } from "@/components/frame/TopRow";
+import { Notifications } from "@/lib/notifications";
+import { NotificationStack, PanelNotifications } from "./NotificationStack";
+import { WorkspaceCamera, workspaceLink } from "./WorkspaceCamera";
+import { colorOf as leaderColor } from "@/lib/colors";
+import { Dialog, Button } from "@maxitor/panel";
+import { useBranchView } from "./useBranchView";
 import { Tree, type Level } from "@/components/frame/Tree";
 import { TreeHead } from "@/components/frame/TreeHead";
 import { ScaleContext, useWatermark, type Mode, type ScaleBridge } from "@/components/scale/bridge";
@@ -56,7 +63,8 @@ export function Frame({
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   // Collapsed lives only in this visit: a new visit opens the tree expanded.
-  const [collapsed, setCollapsed] = useState(false);
+  const [localCollapsed, setCollapsed] = useState(false);
+  const [navigationNotice, setNavigationNotice] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
   const [titles, setTitles] = useState<Record<string, string>>({});
   const keepTitles = useCallback((found: Record<string, string>) => setTitles((was) => ({ ...was, ...found })), []);
@@ -69,6 +77,50 @@ export function Frame({
   const methods = search.get("methods");
 
   const address = useMemo(() => readAddress(pathname, search), [pathname, search]);
+  const notices = useMemo(() => new Notifications(current.code, account.account_id), [current.code, account.account_id]);
+  useLayoutEffect(() => notices.restore(), [notices]);
+  const presence = usePresence(current.code, account.account_id,
+    address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/", search.toString(), notices.follow);
+  const blockNavigation = useCallback(() => {
+    setDrawer(false);
+    setNavigationNotice(true);
+  }, []);
+  const guard = presence.leader ? blockNavigation : undefined;
+  const [returnButton, setReturnButton] = useState<HTMLButtonElement | null>(null);
+  useEffect(() => setNavigationNotice(false), [presence.leaderId]);
+  // Back and Forward bypass Link. Keep one listener for the frame lifetime.
+  // Rebinding it on each route lets a synchronous router update remove it
+  // while the browser is still dispatching popstate.
+  const navigationGuard = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => { navigationGuard.current = guard; }, [guard]);
+  useLayoutEffect(() => {
+    const home = `/w/${encodeURIComponent(current.code)}`;
+    const navigation = (window as Window & {navigation?: EventTarget}).navigation;
+    const back = () => {
+      if (location.pathname !== home && !location.pathname.startsWith(home + "/")) return;
+      navigationGuard.current?.();
+    };
+    // Cancellable same-document traversals can stay on the current entry.
+    // For other browsers the next authorized Follow view restores the page.
+    const traverse = (event: Event) => {
+      if (!navigationGuard.current || !event.cancelable) return;
+      const next = event as Event & {navigationType:string; destination:{url:string; sameDocument:boolean}};
+      if (next.navigationType !== "traverse" || !next.destination.sameDocument) return;
+      const url = new URL(next.destination.url);
+      if (url.pathname !== home && !url.pathname.startsWith(home + "/")) return;
+      if (url.pathname + url.search === location.pathname + location.search) return;
+      event.preventDefault();
+      navigationGuard.current();
+    };
+    navigation?.addEventListener("navigate", traverse);
+    window.addEventListener("popstate", back, true);
+    return () => {
+      navigation?.removeEventListener("navigate", traverse);
+      window.removeEventListener("popstate", back, true);
+    };
+  }, [current.code]);
+  const branches = useBranchView(localCollapsed, !!presence.sharingPreview, presence.observeShell, presence.shell?.tree);
+  const collapsed = presence.shell?.tree?.collapsed ?? localCollapsed;
   // The account's last place: the page in the present, kept with the account whenever it changes (spec 086, FR-022).
   const place = placeOf(pathname, search.toString());
   useEffect(() => {
@@ -104,14 +156,14 @@ export function Frame({
 
   const enter = useCallback(
     (node: TreeNode, scope: Record<string, string>, label: string) => {
+      if (guard) return guard();
       setLevels((was) => {
         const at = was.findIndex((level) => level.node.name === node.name);
         return at >= 0 ? was.slice(0, at + 1) : [...was, { node, scope, title: label || node.title || node.name }];
       });
     },
-    [],
+    [guard],
   );
-
 
   // The entered levels on the line of the open page, the deepest last: what the crumbs name. They follow the page,
   // not where the panel stands, so entering Settings while a note's page is open never names Settings over it.
@@ -135,6 +187,7 @@ export function Frame({
   // page show the same place; at the root there is no level above, and Back is not drawn.
   const back = levels.length
     ? () => {
+        if (guard) return guard();
         const target = levelAddress(levelAbove(levels));
         setLevels((was) => was.slice(0, -1));
         if (target) router.push(target);
@@ -144,12 +197,13 @@ export function Frame({
   // A crumb steps out to its section the same way: the panel to that level, the address to its page.
   const stepTo = useCallback(
     (index: number) => {
+      if (guard) return guard();
       const line = opened ? pageLevels : levels;
       setLevels(line.slice(0, index + 1));
       const target = levelAddress(line[index] ?? null);
       if (target) router.push(target);
     },
-    [levelAddress, levels, opened, pageLevels, router],
+    [guard, levelAddress, levels, opened, pageLevels, router],
   );
 
   // The crumbs of the top row (spec 079, FR-040): the sections entered, the deepest last, after the organization at the
@@ -180,10 +234,11 @@ export function Frame({
   useLayoutEffect(() => setHistory(null), [pageKey]);
   const go = useCallback(
     (query: Record<string, string>, moment: string | null) => {
+      if (guard) return guard();
       if (address?.owner) router.push(windowAddress(current.code, address.owner, address.path, query, moment), { scroll: false });
       else router.push(`${home}${queryString(query, moment)}`, { scroll: false });
     },
-    [address, current.code, home, router],
+    [address, current.code, guard, home, router],
   );
   const choose = useCallback((moment: string | null) => go(address?.query ?? {}, moment), [address?.query, go]);
   const chooseRange = useCallback(
@@ -274,6 +329,9 @@ export function Frame({
   const scaleTitle = title || opened?.node.title || opened?.node.name || current.name;
   const moment = (
     <Scale
+      sharedOpen={presence.shell?.history === true}
+      sharedScale={presence.shell?.scale}
+      observeShell={presence.observeShell}
       at={at}
       watermark={watermark}
       title={scaleTitle}
@@ -294,6 +352,8 @@ export function Frame({
     />
   );
 
+  if (presence.checkingAccess) return <div role="status">Checking access…</div>;
+
   const level = levels.length ? levels[levels.length - 1] : null;
   const tree = (
     <Tree
@@ -305,23 +365,49 @@ export function Frame({
       level={level}
       selected={opened}
       onEnter={enter}
+      branches={branches}
+      blockNavigation={guard}
       onChosen={() => setDrawer(false)}
       onTitles={keepTitles}
     />
   );
 
   return (
+    <WorkspaceCamera.Provider value={{ returnButton, blockNavigation:guard, panels:presence.shell?.panels, observeFocus:presence.observeFocus, sharingPreview:presence.sharingPreview, previews:presence.previews, observePreview:presence.observePreview, motion: presence.motion, pointerEpoch:presence.pointerEpoch, observe: presence.observe, observeCard: presence.observeCard, cards: presence.cards, frames: presence.detached || presence.blocked ? undefined : presence.cameras }}>
     <ScaleContext.Provider value={bridge}>
-    <div className="mx-frame">
-      <TopRow account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
+    <div className="mx-frame" onClickCapture={event => {
+      if (!guard || !workspaceLink(event.nativeEvent)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      guard();
+    }}>
+      {navigationNotice && presence.leader ? (
+        <Dialog title="Navigation while following" onClose={() => setNavigationNotice(false)}>
+          <p>You’re following {presence.leader}. This tab stays on their page. To open a different section, stop following or use another tab.</p>
+          <Button onClick={() => setNavigationNotice(false)}>Keep following</Button>
+          <Button onClick={() => { setNavigationNotice(false); presence.command(null); }}>Stop following</Button>
+        </Dialog>
+      ) : null}
+      <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
       <div className="mx-body">
         <aside className={`mx-tree${collapsed ? " collapsed" : ""}`}>
-          <TreeHead collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} onBack={back} />
+          <TreeHead collapsed={collapsed} onCollapse={() => guard ? guard() : setCollapsed(!collapsed)} onBack={back} />
           {collapsed ? null : tree}
         </aside>
-        <Panel code={current.code} address={address} opened={opened} dependencies={dependencies} histories={histories} onTitle={setTitle}>
-          {children}
-        </Panel>
+        <PanelNotifications.Provider value={notices.panel}>
+          <Panel code={current.code} address={address} opened={opened} dependencies={dependencies} histories={histories} onTitle={setTitle}>
+            {children}
+          </Panel>
+        </PanelNotifications.Provider>
+        <NotificationStack notices={notices} />
+        {presence.detached && presence.leader && !presence.blocked ? (
+          <button ref={setReturnButton} type="button" className="mx-return-camera" style={{color: leaderColor(presence.leaderId ?? presence.leader)}}
+            aria-label={`Return to ${presence.leader}’s view`} title={`Return to ${presence.leader}’s view`} onClick={presence.returnToCamera}>
+            <svg viewBox="0 0 24 24" className="mx-pict" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
+            </svg>
+          </button>
+        ) : null}
         {drawer ? (
           <>
             <div className="mx-scrim" onClick={() => setDrawer(false)} />
@@ -334,6 +420,7 @@ export function Frame({
       </div>
     </div>
     </ScaleContext.Provider>
+    </WorkspaceCamera.Provider>
   );
 }
 

@@ -573,21 +573,30 @@
 .admin-object dd { margin: 0; }
 .admin-object dt, .admin-meta { color: var(--muted); }
 .admin-change { text-transform: capitalize; }
-@media (max-width: 600px) {
+@container admin-layout (max-width: 600px) {
   .device .page .inner { width: 100%; padding: 0; }
   .device .ph { flex-wrap: wrap; gap: 12px; }
   .device :is(.mx-button:not([data-variant="link"]),.tabs button) { min-height: 44px; }
-  .device .dlg { width: 100%; max-width: 100%; max-height: calc(100dvh - 16px); }
   .device .utbl { width: 100%; }
   .admin-object dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+@media (max-width: 600px) { .device .dlg { width: 100%; max-width: 100%; max-height: calc(100dvh - 16px); } }
 
 .device.admin-dialog-content { height: auto; }
 .device.admin-dialog-content :is(.dlg,.panel,.drawer) { position: static; inset: auto; transform: none; width: 100%; max-width: none; height: auto; max-height: none; padding: 0; margin: 0; border: 0; box-shadow: none; overflow: visible; }
 .device.admin-dialog-content :is(.dh,.db,.df,.pb,.pf) { padding: 8px 0; }
 
 .admin-canvas-host { position: absolute; inset: 0; }
-.admin-scene { position: absolute; left: 0; top: 0; padding-bottom: 24px; }
+.admin-layout { container: admin-layout / inline-size; }
+.admin-scene {
+  --admin-visible-width: max(280px, calc(100cqw - 48px));
+  width: max(var(--admin-min-width), min(var(--admin-max-width), var(--admin-visible-width)));
+  padding-bottom: 24px;
+}
+@container admin-layout (min-width: 521px) {
+  .admin-layout[data-filters] > .admin-scene { --admin-visible-width: max(280px, calc(100cqw - 208px)); }
+}
 
 .admin-moment { position: relative; display: inline-flex; margin-right: 12px; }
 .admin-time-menu { position: absolute; z-index: 100; right: 0; top: 40px; width: min(340px,90vw); padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px #0002; }
@@ -629,7 +638,7 @@
 .admin-people .who > div { min-width: 0; }
 .admin-people :is(.em,.nm) { overflow-wrap: anywhere; }
 .admin-object { box-shadow: 0 2px 6px #0f172a06; }
-@media (max-width: 600px) {
+@container admin-layout (max-width: 600px) {
   .admin-surface { padding: 12px; }
   .admin-facts > div { grid-template-columns: 1fr; gap: 4px; }
   .admin-people .tabs { display: flex; }
@@ -638,7 +647,7 @@
 }
 .device.phone .admin-surface { padding: 12px; }
 .device.phone .admin-facts > div { grid-template-columns: 1fr; gap: 4px; }
-@media (max-width: 600px) {
+@container admin-layout (max-width: 600px) {
   .admin-people :is(.utbl,.tbl) td[data-label] { display: block; padding-top: 4px; }
   .admin-people td[data-label]::before { content: attr(data-label) ": "; }
 }
@@ -666,7 +675,7 @@
 .device.phone .organization-page .inner { grid-template-columns: 1fr; }
 
 .organization-page .admin-surface-head { min-height: 36px; }
-@media (max-width:600px) { .organization-page .admin-surface-head { min-height: 44px; } }
+@container admin-layout (max-width:600px) { .organization-page .admin-surface-head { min-height: 44px; } }
 .device.phone .organization-page .admin-surface-head { min-height: 44px; }
 
 /* Comparison keeps the directory and dialog geometry; only change decoration differs. */
@@ -708,15 +717,7 @@
 
 .admin-people .user-directory { user-select: none; }
 
-/* Canvas-aware pinning: opaque cells keep the actual name/email and their native actions. */
-.user-directory :is(th,td):first-child { position: relative; z-index: 2; transform: translateX(var(--user-pin-offset, 0px)); background: #fff; }
-.user-directory th:first-child { background: #f8fafc; z-index: 3; }
-.user-directory[data-pinned] :is(th,td):first-child { box-shadow: 3px 0 5px #0f172a18; }
-.user-directory tr[data-change=added] td:first-child { background: #f0fdf4; }
-.user-directory tr[data-change=changed] td:first-child { background: #fffbeb; }
-.user-directory tr[data-change=removed] td:first-child { background: #fef2f2; }
-@media (max-width:520px) {
-  .user-directory { --user-identity-width: 16%; --user-appeared-width: 30%; }
+@container admin-layout (max-width:520px) {
   .user-directory td:first-child .who { display: flex; }
   .user-directory td:first-child .who > div { min-width: 0; }
   .user-directory td:first-child :is(.nm,.em) { overflow-wrap: anywhere; }
@@ -724,6 +725,10 @@
 
 /* Directory search moves and zooms with the canvas content. */
 .directory-toolbar { max-width: min(100%, var(--admin-visible-width, 1150px)); }
+.directory-toolbar .search { height: 36px; max-width: 420px; }
+@container admin-layout (max-width:520px) {
+  .directory-toolbar .search { height: 44px; max-width: none; }
+}
 .directory-toolbar .tabs button { flex: 0 0 auto; }
 
 /* Core shell pills keep the established administration type sizes. */

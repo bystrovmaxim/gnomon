@@ -20,12 +20,13 @@
         title=passport["title"],
         version=passport["version"],
     )
+    writes = OrganizationAuthCoordinator(tokens, FollowGuard(keys, passport["id"]))
     prefix = f"/p/{passport['name']}/api/{{organization}}"
 ```
 
 - The token is signed with `EdDSA` by the core's key and checked by the core's JWKS (`MAXITOR_CORE_JWKS_URL`); a token for another plugin, another key or older than 60 seconds is refused.
 - The plugin never sees the person's session: the gateway removes the core's cookies.
-- The organization comes from the address, which the gateway has checked; the template's `OrganizationAuthCoordinator` puts it beside the person.
+- The coordinator checks the organization in the signed token against the route. Every data-changing Notes action uses `auth_coordinator=writes`. Before changing data, the SDK asks the core whether this person's tab can still write. A following tab receives HTTP 403.
 
 ## The core's roles
 

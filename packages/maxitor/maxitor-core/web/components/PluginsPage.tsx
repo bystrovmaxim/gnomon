@@ -4,10 +4,12 @@
 // retried or dropped, and a private plugin by a release's address or by uploading its wheel. While the installer has
 // work on the page — an install or a private version's check — the page reads its state again every few seconds.
 "use client";
-import { Button } from "@maxitor/panel";
+import { passiveInput } from "@maxitor/panel/windows";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
+import { Button, useSharedDialog, useSharedDialogInputs } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
-import { usePanelQuery, usePanelRouter } from "@maxitor/panel";
+import { useNotify, usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
 import { useAdministrationLayers } from "./administration/AdministrationLayers";
 import { AdministrationActions } from "./administration/AdministrationPanel";
@@ -23,7 +25,7 @@ import {
   type Details,
   type Installed,
   type Listing,
-} from "@/app/plugins";
+} from "@/lib/plugins-client";
 import { Icon } from "@/components/marks";
 import { pluginTab } from "./administration/compare";
 import { colorOf } from "@/lib/colors";
@@ -136,14 +138,46 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     drawn.current = states;
     router.refresh();
   }, [router, states]);
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [localDialog, setDialog] = useState<Dialog>(null);
+  const following = useTabReadOnly();
   const setActions = useContext(AdministrationActions);
   useEffect(() => {
+    if (following) return;
     setActions([{ title: "Add a private plugin", icon: "plus", onClick: () => setDialog({ kind: "private", mode: "release" }) }]);
     return () => setActions([]);
-  }, [setActions]);
-  const [panel, setPanel] = useState<Details | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  }, [setActions, following]);
+  const [localPanel, setPanel] = useState<Details | null>(null);
+  const localAnchor = localDialog?.kind === "private" ? `dialog:private-${localDialog.mode}` :
+    localDialog?.kind === "install" ? `dialog:install:${localDialog.passportId}` :
+    localDialog ? `dialog:${localDialog.kind}:${localDialog.row.passport_id}` :
+    localPanel ? `dialog:details:${localPanel.passport_id}` : null;
+  const shared = useSharedDialog(localAnchor);
+  const remote = following ? shared : null;
+  const [, kind, passport] = remote?.split(":") ?? [];
+  const installed = listing.installed.find(row => row.passport_id === passport);
+  const [remoteDetails, setRemoteDetails] = useState<Details | null>(null);
+  useEffect(() => {
+    let current = true;
+    if (kind === "details" && passport) {
+      void pluginDetails(code, passport).then(result => {
+        if (current) setRemoteDetails(result.ok ? result.data : null);
+      });
+    }
+    return () => { current = false; };
+  }, [code, kind, passport]);
+  const panel = kind === "details" ? (remoteDetails?.passport_id === passport ? remoteDetails : null) : localPanel;
+  let dialog = localDialog;
+  if (kind === "private-release" || kind === "private-upload") {
+    dialog = {kind:"private", mode:kind === "private-release" ? "release" : "upload"};
+  } else if (kind === "install" && passport) {
+    dialog = {kind:"install", passportId:passport};
+  } else if (kind === "disable" && installed) {
+    dialog = {kind:"disable", row:installed};
+  } else if (kind === "needed" && installed) {
+    dialog = {kind:"needed", row:installed, dependents:listing.installed.filter(row =>
+      row.state === "enabled" && row.depends_on.includes(passport))};
+  }
+  const notify = useNotify();
   const [failure, setFailure] = useState<string | null>(null);
   const searched = useRef(query);
 
@@ -165,14 +199,9 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     return () => clearInterval(timer);
   }, [waiting, reload]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   async function change(row: { passport_id: string; title: string }, verb: "install" | "retry" | "drop" | "disable" | "enable", done: string) {
     setFailure(null);
+    if (following) return;
     const answer = await changePlugin(code, row.passport_id, verb);
     if (!answer.ok) {
       if (answer.refusal.error === "needed_by" && "state" in row) {
@@ -186,7 +215,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     setDialog(null);
     setPanel(null);
     if (verb === "install") setTab("installed");
-    setToast(done);
+    notify(done);
     await reload();
   }
 
@@ -198,14 +227,14 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
   const rowActions = (row: Installed) => {
     switch (row.state) {
       case "enabled":
-        return <Button type="button" variant="primary" onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
+        return <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
       case "disabled":
-        return <Button type="button" variant="primary" onClick={() => void change(row, "enable", `${row.title} is enabled again.`)}>Enable</Button>;
+        return <Button type="button" variant="primary" disabled={following} onClick={() => void change(row, "enable", `${row.title} is enabled again.`)}>Enable</Button>;
       case "failed":
         return (
           <>
-            <Button type="button" variant="primary" onClick={() => void change(row, "retry", `${row.title} is being installed again.`)}>Retry</Button>
-            <Button type="button" variant="danger" onClick={() => void change(row, "drop", `The failed install of ${row.title} is dropped.`)}>Drop</Button>
+            <Button type="button" variant="primary" disabled={following} onClick={() => void change(row, "retry", `${row.title} is being installed again.`)}>Retry</Button>
+            <Button type="button" variant="danger" disabled={following} onClick={() => void change(row, "drop", `The failed install of ${row.title} is dropped.`)}>Drop</Button>
           </>
         );
       default:
@@ -267,7 +296,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           </div>
           <div className="ft">
             <Button type="button" variant="link" className="lnk2" onClick={() => void openDetails(c.passport_id)}>Details</Button>
-            <Button type="button" variant="primary" disabled={!c.fits_core} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
+            <Button type="button" variant="primary" disabled={following || !c.fits_core} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
           </div>
         </>
       ) : c.state === "draft" ? (
@@ -278,9 +307,9 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           <div className="ft">
             <span />
             {c.reason?.startsWith("closed_repository") ? (
-              <Button type="button" variant="primary" onClick={() => setDialog({ kind: "private", mode: "upload" })}>Upload the wheel</Button>
+              <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "private", mode: "upload" })}>Upload the wheel</Button>
             ) : (
-              <Button type="button" variant="primary" onClick={() => setDialog({ kind: "private", mode: "release" })}>Add again</Button>
+              <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "private", mode: "release" })}>Add again</Button>
             )}
           </div>
         </>
@@ -356,7 +385,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           <ul className="bul"><li>Its sections leave the tree.</li><li>Its data stays as it is. Enabling it brings everything back.</li></ul>
           <div className="ft">
             <Button type="button" variant="secondary" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button type="button" variant="primary" onClick={() => void change(dialog.row, "disable", `${dialog.row.title} is disabled. Its data stays.`)}>Disable</Button>
+            <Button type="button" variant="primary" disabled={following} onClick={() => void change(dialog.row, "disable", `${dialog.row.title} is disabled. Its data stays.`)}>Disable</Button>
           </div>
         </Sheet>
       ) : null}
@@ -370,14 +399,14 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
               <div key={d.passport_id} className="dep">
                 <Tile id={d.passport_id} title={d.title} />
                 <div className="dn"><b>{d.title}</b><div>enabled · needs {dialog.row.title}</div></div>
-                {dependent ? <Button type="button" variant="primary" onClick={() => setDialog({ kind: "disable", row: dependent })}>Disable {d.title}</Button> : null}
+                {dependent ? <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row: dependent })}>Disable {d.title}</Button> : null}
               </div>
             );
           })}
           <div className="ft"><Button type="button" variant="primary" onClick={() => setDialog(null)}>Close</Button></div>
         </Sheet>
       ) : null}
-      {dialog?.kind === "private" ? (
+      {(!following || remote) && dialog?.kind === "private" ? (
         <PrivateDialog
           code={code}
           orgName={orgName}
@@ -387,26 +416,27 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           onAdded={() => {
             setDialog(null);
             setTab("market");
-            setToast("The private plugin is added; Maxitor checks it now.");
+            notify("Maxitor is checking the new private plugin");
             void reload();
           }}
         />
       ) : null}
-      {toast ? <div className="toast" role="status"><Icon.check /><span>{toast}</span><Button variant="link" onClick={() => setToast(null)}>Close</Button></div> : null}
     </div>
   );
 }
 
 function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const locked = useTabReadOnly();
   return (
-    <AdminDialog title="Plugin settings" onClose={onClose}><div className="dlg sheet">{children}</div></AdminDialog>
+    <AdminDialog title="Plugin settings" onClose={onClose}><div className="dlg sheet" inert={locked || undefined}>{children}</div></AdminDialog>
   );
 }
 
 function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: Details; orgName: string; onClose: () => void; onInstall: () => void }) {
+  const locked = useTabReadOnly();
   return (
     <AdminDialog title={d.title} onClose={onClose}>
-      <div className="panel">
+      <div className="panel" inert={locked || undefined}>
         <div className="pb">
           <Button type="button" variant="link" className="pback" onClick={onClose}><Icon.left />Plugins</Button>
           <div className="phd">
@@ -522,12 +552,23 @@ function PrivateDialog({
   onClose: () => void;
   onAdded: () => void;
 }) {
-  const [purl, setPurl] = useState("");
-  const [sha, setSha] = useState("");
+  const following = useTabReadOnly();
+  const inputs = useSharedDialogInputs("dialog:private-release");
+  const [ownUrl, setPurl] = useState("");
+  const [ownHash, setSha] = useState("");
+  const address = inputs?.find(input => input.label === "Package URL");
+  const checksum = inputs?.find(input => input.label === "SHA-256 of the wheel");
+  // Validation and button appearance follow the displayed text. Only local edits own a draft.
+  const purl = following ? address?.value ?? "" : ownUrl;
+  const sha = following ? checksum?.value ?? "" : ownHash;
   const [file, setFile] = useState<{ name: string; size: number; data: ArrayBuffer; sha256: string } | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const dirty = !following && !!(ownUrl || ownHash || file);
+  usePrivateDraft("private-plugin", dirty, {mode, purl:ownUrl, sha:ownHash, file}, saved => {
+    onMode(saved.mode); setPurl(saved.purl); setSha(saved.sha); setFile(saved.file);
+  });
   const purlHint = purl.startsWith("pkg:pypi/")
     ? { bad: true, text: "A package on PyPI is the public marketplace's. A private plugin comes from GitHub or GitLab." }
     : /^pkg:(github|gitlab)\//.test(purl) && !/[?&]file=[^&]+\.whl/.test(purl)
@@ -539,7 +580,7 @@ function PrivateDialog({
 
   async function choose(chosen: File | undefined) {
     setRefused(null);
-    if (!chosen) return;
+    if (following || !chosen) return;
     if (chosen.size > MAX_WHEEL) {
       setFile({ name: chosen.name, size: chosen.size, data: new ArrayBuffer(0), sha256: "" });
       return;
@@ -549,6 +590,7 @@ function PrivateDialog({
   }
 
   async function submit() {
+    if (following) return false;
     setBusy(true);
     setRefused(null);
     const answer =
@@ -558,13 +600,15 @@ function PrivateDialog({
     setBusy(false);
     if (answer.ok) onAdded();
     else setRefused(refusalText(answer.refusal));
+    return answer.ok;
   }
+  useFollowEditor(dirty, async () => !busy && (mode === "release" ? !!(purl && sha) : !!file) && await submit(), onClose);
 
   return (
     <Sheet onClose={onClose}>
       <h3>Add a private plugin</h3>
       <div className="sub">A wheel of your own. Only <b>{orgName}</b> sees it; it goes through the same checks as the marketplace&apos;s plugins.</div>
-      <div className="seg">
+      <div className="seg" data-follow-fields="controlled">
         <button type="button" className={mode === "release" ? "on" : ""} onClick={() => onMode("release")}>From a release</button>
         <button type="button" className={mode === "upload" ? "on" : ""} onClick={() => onMode("upload")}>Upload a wheel</button>
       </div>
@@ -572,10 +616,10 @@ function PrivateDialog({
       {mode === "release" ? (
         <>
           <div className="lab">Package URL</div>
-          <div className={`inp mono${purlHint.bad ? " bad" : ""}`}><input value={purl} onChange={(e) => setPurl(e.target.value)} placeholder="pkg:github/acme/maxitor-notes@v1.2.0?file=…whl" aria-label="Package URL" /></div>
+          <div className={`inp mono${purlHint.bad ? " bad" : ""}`}><input {...passiveInput(following, address?.focusScroll)} value={purl} onChange={(e) => setPurl(e.target.value)} placeholder="pkg:github/acme/maxitor-notes@v1.2.0?file=…whl" aria-label="Package URL" /></div>
           <div className={`hintl${purlHint.bad ? " bad" : ""}`}>{purlHint.text}</div>
           <div className="lab">SHA-256 of the wheel</div>
-          <div className={`inp mono${shaBad ? " bad" : ""}`}><input value={sha} onChange={(e) => setSha(e.target.value)} placeholder="64 hexadecimal characters" aria-label="SHA-256 of the wheel" /></div>
+          <div className={`inp mono${shaBad ? " bad" : ""}`}><input {...passiveInput(following, checksum?.focusScroll)} value={sha} onChange={(e) => setSha(e.target.value)} placeholder="64 hexadecimal characters" aria-label="SHA-256 of the wheel" /></div>
           <div className={`hintl${shaBad ? " bad" : ""}`}>{shaBad ? `64 hexadecimal characters; this has ${sha.trim().length}.` : "Of the .whl file: shasum -a 256 <wheel>. Maxitor installs only a wheel with this hash."}</div>
         </>
       ) : (

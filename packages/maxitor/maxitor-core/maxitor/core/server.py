@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -78,6 +78,21 @@ from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, Plu
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.tree_builder import core_nodes
+from maxitor.core.presence.actions.attach_presence_action import AttachPresenceAction
+from maxitor.core.presence.actions.close_presence_action import ClosePresenceAction
+from maxitor.core.presence.actions.follow_action import FollowAction
+from maxitor.core.presence.actions.issue_tab_binding_action import IssueTabBindingAction
+from maxitor.core.presence.actions.move_pointer_action import MovePointerAction
+from maxitor.core.presence.actions.open_presence_action import OpenPresenceAction
+from maxitor.core.presence.actions.plugin_write_action import PluginWriteAction
+from maxitor.core.presence.actions.preview_action import PreviewAction
+from maxitor.core.presence.actions.read_presence_action import ReadPresenceAction
+from maxitor.core.presence.actions.take_lead_action import TakeLeadAction
+from maxitor.core.presence.auth_coordinator import PresenceAuthCoordinator, PresenceSocketAuthCoordinator
+from maxitor.core.presence.pointer_access import pointer_readers
+from maxitor.core.presence.pointers import Sample, Subscription
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
+from maxitor.core.presence.write_auth import WriteAuthCoordinator
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
@@ -88,6 +103,7 @@ from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_
 from aoa.action_machine.intents.access_control import Gate
 from aoa.action_machine.model import BaseAction
 from aoa.action_machine.resources import BaseResource, PerCallConnection
+from aoa.action_machine.resources.connection_scope import connection_scope
 from aoa.action_machine.resources.postgres import PostgresPool
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
 from aoa.fastapi import FastApiAdapter
@@ -145,6 +161,7 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/gateway/pass", PassRequestAction),
     ("post", "/api/v1/gateway/exchange", ExchangeTokenAction),
     ("post", "/api/v1/gateway/service-token", ServiceTokenAction),
+    ("post", "/api/v1/presence/plugin-write", PluginWriteAction),
     ("get", "/api/v1/jwks", CoreJwksAction),
 ]
 
@@ -219,7 +236,18 @@ def create_app(
         shared[name] = gateway(
             keys.client_id if keys else None, keys.client_secret if keys else None, settings.redirect_uri(name)
         )
+    shared[PRESENCE_CONNECTION_KEY] = PresenceRegistryController(settings.presence_connections)
     shared.update(given)
+    presence = shared[PRESENCE_CONNECTION_KEY]
+
+    async def authorize_pointer(sample: Sample, members: list[Subscription]) -> set[Subscription]:
+        # A pending movement outlives its inbound action. Borrow a read connection only at delivery.
+        async with connection_scope({PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY]}) as opened:
+            assert opened is not None
+            store = cast(PluginsStorage, opened[PLUGINS_CONNECTION_KEY])
+            return await pointer_readers(presence, store, shared[PLUGIN_TOKENS_CONNECTION_KEY], sample, members)
+
+    presence.pointers.authorize = authorize_pointer
 
     adapter = FastApiAdapter(
         machine=machine or ActionProductMachine(graph_coordinator=create_node_graph_coordinator()),
@@ -227,10 +255,39 @@ def create_app(
         title="Maxitor core",
         version=version("maxitor"),
     )
+    write_auth = WriteAuthCoordinator(settings.session_secret, shared[PRESENCE_CONNECTION_KEY], shared[CORE_CONNECTION_KEY])
+    organization_writes = {
+        BlockUserAction, UnblockUserAction, SetAdministratorAction, SetJobTitleAction, SetWhoMayInviteAction,
+        SendInvitationAction, ResendInvitationAction, WithdrawInvitationAction,
+        RequestInstallAction, RetryInstallAction, DropFailedInstallAction, DisablePluginAction, EnablePluginAction,
+        AddPrivatePluginAction, UploadPrivatePluginAction,
+    }
     for method, path, action in ROUTES:
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
-        register(path, action, connections=connections or None)
+        register(path, action, connections=connections or None, auth_coordinator=write_auth if action in organization_writes else None)
+    adapter.post(
+        "/api/v1/presence/bind",
+        IssueTabBindingAction,
+        auth_coordinator=PresenceAuthCoordinator(settings.session_secret, settings.public_url),
+        connections={
+            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
+            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
+        },
+    )
+    adapter.websocket(
+        "/api/v1/organizations/{code}/presence",
+        on_open=OpenPresenceAction, on_close=ClosePresenceAction,
+        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction, "take_lead": TakeLeadAction, "pointer": MovePointerAction, "preview": PreviewAction},
+        auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
+        max_messages_per_second=80, max_message_bytes=4096,
+        connections={
+            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
+            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
+            PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY],
+            PLUGIN_TOKENS_CONNECTION_KEY: shared[PLUGIN_TOKENS_CONNECTION_KEY],
+        },
+    )
     app = adapter.build(lifespan=lifespan)
 
     @app.exception_handler(CoreRefusalError)

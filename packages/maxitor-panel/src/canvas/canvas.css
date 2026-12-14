@@ -4,3 +4,8 @@
 .mx-canvas:active { cursor: grabbing; }
 .mx-canvas:focus-visible { box-shadow: inset 0 0 0 var(--mx-ring) var(--mx-line-3); }
 .mx-canvas-scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+.mx-peer-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.mx-peer-pointer { position: absolute; top: 0; left: 0; pointer-events: none; white-space: nowrap; }
+.mx-peer-pointer::before { content: ""; display: inline-block; width: var(--mx-text-count); height: var(--mx-icon); background: var(--peer-color); clip-path: polygon(0 0, 100% 64%, 52% 67%, 30% 100%); }
+.mx-peer-pointer { color: var(--peer-color); font: var(--mx-weight-bold) var(--mx-text-scale)/1.2 var(--mx-font); text-shadow: 0 0 var(--mx-ring-wide) var(--mx-on-ink), 0 0 var(--mx-ring) var(--mx-on-ink); }

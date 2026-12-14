@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maxitor-plugin-sdk"
-version = "1.9.0"
+version = "1.10.2"
 description = "The Maxitor plugin SDK: the schemas of a plugin's files, its checks, and the compatibility decision."
 readme = "README.md"
 license = "Apache-2.0"
@@ -14,6 +14,7 @@ requires-python = ">=3.12"
 authors = [{ name = "@Bystrov.Maxim" }]
 classifiers = ["Private :: Do Not Upload"]
 dependencies = [
+    "httpx>=0.28,<1",
     "aoa-action-machine>=1.6.0b2",
     "jsonschema>=4.17,<5",
     "packaging>=24",

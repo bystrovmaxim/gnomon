@@ -80,10 +80,12 @@ class PluginTokensController(BaseController):
         return None
 
     def issue(
-        self, audience: str, subject: str, session_id: str | None, organization: str, roles: list[str], now: datetime
+        self, audience: str, subject: str, session_id: str | None, organization: str, roles: list[str], now: datetime,
+        *, tab: str | None = None, tab_revision: int = 0,
     ) -> str:
         """A token for the plugin ``audience``: the person or service, the organization and the roles, for 60 s."""
         claims = {
+            **({"tab": tab, "tab_revision": tab_revision} if tab else {}),
             "iss": ISSUER,
             "aud": audience,
             "sub": subject,

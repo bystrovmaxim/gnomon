@@ -4,6 +4,8 @@ What a Maxitor plugin's page draws with in the core's right panel. The core draw
 
 The protocol and the address are described in [the plugin concept, section 7](../../docs/plugins/concept.md); the tutorial builds a page with this package in [chapter 7](../../docs/plugins/tutorial/07-a-place-in-the-tree.md).
 
+The [Core API reference](../../docs/plugins/core-api.md) lists the browser and backend contracts. [Core and plugin responsibilities](../../docs/plugins/responsibilities.md) explains who owns each decision. For feedback inside a page, call `const notify = useNotify()` in the component and `notify("Draft saved")` after the action succeeds. The frame supplies the source, placement, deduplication and close button.
+
 ## The page's document
 
 ```tsx
@@ -136,3 +138,50 @@ Choosing Installed writes `?tab=installed`; choosing Marketplace omits the defau
 One native radio button is selected and in the tab order. Left/Right wrap, Home/End select the first/last option, and focus follows selection. Zero counts remain visible; omitted counts stay empty. Options may omit icons: text-only choices retain their labels and 44px touch targets on phones. Existing drawing layers keep their icons and compact phone appearance.
 
 Panning and zooming change content only; the controls keep their screen coordinates and text size. Administration retains 14px labels and 11px counts and starts content below the shell controls. The standalone mockup synchronizer copies the same production pill appearance and shell placement rules.
+
+
+## Following and unsaved changes
+
+Start with the [two-tab walkthrough](../../docs/plugins/tutorial/12-presence-and-following.md). The host owns the visit, camera, pointer colours, click feedback and passive window layer. The plugin owns its records and must enforce edits on the server. See the [core API](../../docs/plugins/core-api.md#follow-support-and-record-access) and [responsibilities](../../docs/plugins/responsibilities.md). A mounted panel alone cannot certify the plugin’s write protection.
+
+Import `useTabReadOnly`, `useFollowEditor` and `tabWriteHeaders` from `@maxitor/panel/collaboration`. Apply read-only state alongside the page's ordinary permissions. Register a dirty editor with a save function that resolves to true only after the mutation succeeds, and a discard function that clears its local draft. Include the tab headers on page-data writes. The frame requests readiness over its private channel before joining a leader. Draft recovery stays in the author's tab. The core recognizes standard dialogs, menus and named controls in same-origin frames, including previously installed builds. Use native field types and accessible labels. Mark private controls or containers with `data-follow-private`. The core sends a passive preview of ordinary input and checks record access for controls inside `data-room-anchor`. For a custom authorized renderer, a page can publish its dialog anchor with `useSharedDialog` and its declared ordinary fields with `useSharedDialogFields`. Render the remote form inert and apply preview values directly during rendering.
+
+Pages using `MaxitorCanvas` participate in camera following automatically. The canvas sends its absolute zoom, the exact CSS position of the scene origin, the viewport size and the scene point at its centre. A previous panel can still use the centre and viewport. The receiver reproduces the same top-left scene point and scale as the standalone ERD. Layer choices stay centred on the leader's panel width until Stop restores local placement. Each side of a comparison has its own camera. Opening a dialog or scrolling its contents keeps the camera attached.
+
+### Window previews
+
+The frame uses `@maxitor/panel/windows` to observe its own panel document and draw a passive window stack. A normal `Dialog`, HTML dialog, open popover, ARIA dialog, menu, tooltip or listbox participates automatically. An installed older build needs no socket client or new callback. The renderer keeps the original pane coordinates, the scroll position and the controls' geometry when the viewer resizes. A smaller viewport clips the scene. A record dialog with a local renderer continues reading the viewer’s permitted data.
+
+For a custom surface, identify the window and any public captions explicitly.
+
+```tsx
+<section data-follow-window="dialog" aria-label="Compose">
+  <p data-follow-text="">Enter a subject before sending.</p>
+  <label>Subject<input /></label>
+  <div data-follow-private="">{privateHistory}</div>
+</section>
+```
+
+Use `data-follow-text` only on the element containing the short public label. A custom window can also use `data-follow-window="menu"`. The panel keeps ordinary typed values separate from appearance. It creates inert controls with no submit handlers. A browser file picker, arbitrary HTML, media, SVG drawings and content of another browsing context are outside the generic preview. For data-dependent details, use a viewer-authorized renderer. Place password and verification fields inside a private container if their purpose is not apparent from the native type, autocomplete or label.
+
+For older applications the host can recognize fixed help text by an exact match to public UI literals in already cached, immutable bundles of the same page. It uses a cache-only read and never executes the asset. A missing match leaves the space blank. The [window contract](../../specs/088-presence-following/contracts/panel.md#window-layout-v1) describes limits and an example.
+
+For a dialog that the viewer’s page renders locally, use `useSharedDialogInputs(anchor)` to read authorized text and `passiveInput(following, input?.focusScroll)` from `@maxitor/panel/windows` to preserve the visible segment. Set `data-follow-fields="controlled"` on the local field group. Derive validation from the displayed value. Keep the local draft separate. Standard captured dialogs need no integration.
+
+### Cards at shared anchors
+
+A page can pass `readCard(anchor, kind)` to `PanelPage`. Return a title and optional detail from the viewer’s visible records for this side and moment. Return `null` for a private, filtered or unknown anchor. Mark the corresponding element with `data-room-anchor`. Hover, keyboard focus or a tap opens its tooltip. An anchored `DiffCard` publishes the card identity while open. Each tab controls its personal cards in the bottom toolbar. Changing that switch applies to both comparison panes. The leader’s enabled cards use the viewer’s own reader.
+
+### Recovering an editor after a hand-over
+
+For each writable editor, call `usePrivateDraft(id, dirty, value, restore)` from `@maxitor/panel/collaboration`. Use a stable record-specific ID, a structured-cloneable value covering the entire form and a callback that restores local state. Hide the editor while `useTabReadOnly()` is true. Set `draftRecovery` on the page's `PanelDocument` once every editor participates. The frame captures the open editors before following the new leader's navigation. The tab retains their snapshots in memory for the original binding, page, moment and comparison pane. Reopening the editor with ordinary permissions restores its fields. Closing or reloading the tab ends that recovery session.
+
+## Pointers in a following group
+
+A canvas can mark a visible record with `data-room-anchor`. The core checks whether each participant may read that record in the current pane and at the selected moment. The panel places the peer’s pointer at the same fractions of the record’s width and height, including after a local zoom. If the record is hidden or outside the canvas, the camera stays where the viewer put it. The frame observes the whole mounted pane, including canvas backgrounds, table borders, headings, controls and dialogs. A point on the canvas uses scene coordinates. A fixed control uses panel pixels. An off-screen point shows the person’s initials at the edge. A live pane renews the position every four seconds. Stale reports expire after ten seconds. Leaving the pane or group clears the marker.
+
+## Showing a colleague's selection
+
+The host uses the installed panel's `data-room-anchor` elements. A primary click highlights a readable record for both people. A drag keeps the selection. A click on empty space clears it. If the page manages selection, use `aria-selected` on the item. The host observes that state without clicking anything or writing selection values into the viewer's page.
+
+Use a native `<details><summary>Legend</summary>…</details>` for a disclosure. A button named **Legend** with `aria-expanded` and `aria-controls` also works. For another label, put `data-follow-legend` on the disclosure control. The viewer displays their own legend content. Private regions and records stay outside shared legends. The core owns tree expansion, the time-scale legend, click rings and the message explaining why a followed tab stays on the leader's page.

@@ -1,5 +1,6 @@
 // web/app/[org]/notes/api.ts — the page calls its own backend through Maxitor's gateway, as the person: the gateway
 // adds the token for this plugin, and the page keeps nothing. A refusal comes back as its reason, never thrown.
+import { tabWriteHeaders } from "@maxitor/panel/collaboration";
 import type { Refusal } from "./notes";
 
 export type Answer<Data> = { ok: true; data: Data } | { ok: false; status: number; refusal: Refusal | null };
@@ -9,7 +10,7 @@ export async function call<Data>(org: string, method: "GET" | "POST" | "PATCH" |
   try {
     const answer = await fetch(`/p/notes/api/${encodeURIComponent(org)}${path}`, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: { ...tabWriteHeaders(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
     });

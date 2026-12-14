@@ -45,3 +45,15 @@ uv build
 ```
 
 The first command builds the frontend the way Maxitor's installer will — in the core's builder image, with the core's `@maxitor/panel`, through its npm list, without a network — and prints the image or the first error; the second builds the wheel, which carries `web/` as sources. Maxitor builds them again when it installs the version, and again for every core it is upgraded to.
+
+### Following a colleague
+
+Try [Notes to Users and back](../../docs/plugins/tutorial/12-presence-and-following.md). The example uses two people and three tabs. One of Boris’s tabs receives `403 following_read_only` for an edit that his independent tab can save. It runs with a local responder and leaves the stand untouched.
+
+The [backend](src/maxitor_notes/app.py) protects every mutation through the write coordinator. It reports that capability with `follow-contract`. The [anchor action](src/maxitor_notes/actions/read_follow_anchor_action.py) checks an individual note or revision against the caller’s view. See the [API reference](../../docs/plugins/core-api.md#follow-support-and-record-access) and [ownership rules](../../docs/plugins/responsibilities.md).
+
+### Following a Notes card
+
+Draft and Published resolve shared cards from the records loaded for the viewer. The plugin checks current organization and item access at `follow-anchor`. A draft note must occur in that viewer’s own draft at the selected moment. A published note or revision must occur in the corresponding published snapshot.
+
+Notes 0.18.0 supports leadership hand-over on Maxitor 4.17. When another user takes the lead during an edit, the former leader can stop following, return to that item's Draft or Published view and recover the open note, publication or rollback form. The form is submitted only by an explicit action.

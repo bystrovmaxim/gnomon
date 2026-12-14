@@ -5,7 +5,8 @@
 // camera brings it into view. A click outside or Escape closes it; a click on the stepper moves it on.
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { CardsContext } from "../content/AnchoredCards";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { CHANGE_SIGN, type Change } from "./changes";
 import { besideBox } from "./place";
@@ -64,6 +65,11 @@ export function DiffCard({
   beside?: string;
   onClose: () => void;
 }) {
+  const settings = useContext(CardsContext);
+  const pin = settings?.pin;
+  useEffect(() => {
+    if (beside && pin) { pin(beside); return () => pin(null); }
+  }, [pin, beside]);
   const card = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(at);
   // Beside its element, read every frame while the card is open, since the camera may still be gliding to it.
@@ -101,6 +107,7 @@ export function DiffCard({
     };
   }, [onClose]);
 
+  if (settings && !settings.enabled) return null;
   const parts = grouped(target.parts ?? []);
   const inside = parts.length > 0;
   return (

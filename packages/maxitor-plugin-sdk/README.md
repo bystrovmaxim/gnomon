@@ -7,7 +7,14 @@ What a Maxitor plugin and Maxitor itself share.
 | `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3: the frontend as sources in `frontend.source`; format 2 and `frontend.build` are refused by name), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
 | `maxitor_plugin_sdk.checks` | One plugin's files against their schemas, and the rules across fields a schema cannot express. |
 | `maxitor_plugin_sdk.compat` | Whether plugins fit a core and each other. It is the only code that decides it. |
+| `maxitor_plugin_sdk.follow_guard.FollowGuard` | After checking the signed token and its route organization, call `await guard.refusal(bearer, organization)` before a user mutation. Construct the guard with the trusted core JWKS URL and the plugin audience. A return value of `None` admits the tab to the action’s ordinary access checks. |
 | `maxitor_plugin_sdk.roles` | The core's roles a plugin's actions check: `MemberRole`, `AdministratorRole`, `ServiceRole`, and `CORE_ROLES` for a token coordinator's registry. A plugin declares no roles of its own; the check refuses a passport with `roles` and a node asking for anything but `member` or `administrator`. |
+
+## Authorizing an edit during Follow
+
+A page uses `tabWriteHeaders()` at send time. After authenticating the gateway token and matching the organization, call `await FollowGuard(jwks_url, passport_id).refusal(bearer, organization)` before writing. Only `None` allows the action to continue to its ordinary authorization checks. Translate `following_read_only` and `tab_write_refused` into a refusal before touching storage. A malformed response or an unavailable core must leave the data unchanged.
+
+A plugin advertises its write protection through `follow-contract`. Use `follow-anchor` to authorize an individual record at the requested moment. See [the two reads and their results](../../docs/plugins/core-api.md#follow-support-and-record-access), [who owns each decision](../../docs/plugins/responsibilities.md) and [the two-tab test](../../docs/plugins/tutorial/12-presence-and-following.md#run-the-same-write-in-both-tabs).
 
 ## Checking one plugin's files
 

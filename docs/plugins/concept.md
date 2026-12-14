@@ -2,17 +2,17 @@
 
 What a Maxitor plugin is, what it is made of, how it is installed, where its data lies, how it becomes part of one site with the core, and the rules it is written by. This is about **Maxitor** plugins — independent applications on top of the Maxitor core — not about extensions of the AOA framework.
 
-The document is a concept. The commands `maxitor plugin ...` and the packages `maxitor-plugin-sdk` and `@maxitor/panel` are described as they will work; they do not exist yet. Versioned storage, on which a plugin's data stands, is described in [versioned-storage](versioned-storage.md) and not repeated here.
+This concept includes planned commands. See the [Core API reference](core-api.md) for the available SDK, gateway and panel contracts, [Core and plugin responsibilities](responsibilities.md) for the boundary, and [versioned storage](versioned-storage.md) for the data model.
 
-In short: a plugin is a Python package (pip or a ready wheel) that carries a passport, its own AOA backend and the sources of its own Next.js frontend, which the core builds with its own `@maxitor/panel`. The core's installer installs it: reads the passport, checks the dependencies and that there is no cycle, and deploys each version once — a schema and a database user of its own, the tables the plugin declares in `schema.yaml` built by the core, the keys to the core from a declaration in a file — then the plugin joins the site. A plugin carries no SQL and no migrations. A person sees one site with one sign-in: the core's gateway accepts the session and passes each plugin a short signed token meant for it alone. The frame of the screen — the tree on the left, the row at the top and the right panel — belongs to the core: a plugin adds its nodes to the tree by a YAML declaration and gets the right panel when its node is open. Everything a person sees is written in the address, so Back, a link and a room work the same for every plugin.
+In short: a plugin is a Python package (pip or a ready wheel) that carries a passport, its own AOA backend and the sources of its own Next.js frontend, which the core builds with its own `@maxitor/panel`. The core's installer installs it: reads the passport, checks the dependencies and that there is no cycle, and deploys each version once — a schema and a database user of its own, the tables the plugin declares in `schema.yaml` built by the core, the keys to the core from a declaration in a file — then the plugin joins the site. A plugin carries no SQL and no migrations. A person sees one site with one sign-in: the core's gateway accepts the session and passes each plugin a short signed token meant for it alone. The frame of the screen — the tree on the left, the row at the top and the right panel — belongs to the core: a plugin adds its nodes to the tree by a YAML declaration and gets the right panel when its node is open. The address identifies the page, public controls and historical moment. The frame uses it for Back, links and following. Editor contents stay with their author.
 
 ## Vocabulary
 
 | Word | Meaning |
 |---|---|
-| **core** | Maxitor without plugins: sign-in, users, organizations, the frame, rooms, the gateway, the installer, the plugin registry; its `id` is `maxitor`, its version is the version of the `maxitor` package; its data is the schemas `platform` and `organization` |
+| **core** | Maxitor without plugins: sign-in, users, organizations, the frame, organization presence, the gateway, the installer, the plugin registry; its `id` is `maxitor`, its version is the version of the `maxitor` package; its data is the schemas `platform` and `organization` |
 | **core passport** | the file `maxitor-core.yaml` in the `maxitor` package: the core's version and the formats of a plugin's files it reads |
-| **core contract** | everything a plugin relies on in the core: tree nodes, the panel and room protocols, the shell and its controls, style tokens, the sign-in token, the core's functions for time, watermark and membership |
+| **core contract** | everything a plugin relies on in the core: tree nodes, the panel and presence protocols, the shell and its controls, style tokens, the sign-in token, the core's functions for time, watermark and membership |
 | **plugin** | a package that installs into the core and adds data, actions and pages |
 | **passport** | the file `maxitor-plugin.yaml` in a plugin's package: who it is and what it needs |
 | **installer** | the core's process `maxitor-plugin-installer`: it checks versions and deploys them; removing is bystrovmaxim/gnomon#94 |
@@ -31,7 +31,8 @@ In short: a plugin is a Python package (pip or a ready wheel) that carries a pas
 | **reserved names** | the address parameters that belong to the core — `at`, `mode`, `from` and every name starting with `_`; a page may not change them |
 | **organization** | the area inside which data lives and changes are ordered; a person may belong to several; it is the first segment of every panel address and is checked by membership on every request. A person becomes its user by registering it or by accepting its invitation; a user is active or blocked, and only an active user is a member; the declared terminal removed state has no application action |
 | **panel address** | the page's address in the browser's address bar: `/w/<organization>/<owner>/<path>?<parameters>`; the only source of the panel's state |
-| **room** | looking together: several people see each other, one moment, and can follow each other |
+| **presence** | the header shows the people whose active tab is on this page in this organization |
+| **following group** | a leader and everyone connected to that person by direct or indirect Follow links |
 
 ## 1. What a plugin is
 
@@ -176,7 +177,7 @@ The major version grows when anything others rely on changes incompatibly. For t
 | Part of the contract | Breaking (major) | Compatible (minor) |
 |---|---|---|
 | the core's tree nodes | a node removed or renamed, a list node's `key` changed | a new node |
-| the panel and room protocols | a message removed, a field removed or its meaning changed | a new message, a new optional field |
+| the panel and presence protocols | a message removed, a field removed or its meaning changed | a new message, a new optional field |
 | the shell | a part or a field of its input removed, a place moved | a new part, a new optional field, a new icon |
 | style tokens and palette | a token or colour removed | a new token or colour |
 | the sign-in token | a claim removed or its meaning changed | a new claim |
@@ -401,7 +402,7 @@ An address comes from the client, so it is checked, never trusted:
 3. **The plugin checks again.** An action that reads or writes an organization's data takes the organization as a parameter of its path and checks membership in its `@access_decide` (6.6): it reads the core's membership table by the person's `id` from the token. The gateway is the guard, the action's decision a second lock — a call from another plugin, a bug in the gateway or a test without it never yields another organization's data.
 4. **Every query is bound to it.** `organization_id` stands in every condition of every query, as versioned storage requires; its value is the checked organization, never a field of the request body.
 
-The core's row has an organization switch: it goes to the same page of another organization, or to its root when that page does not exist there. The tree, the moment and the room belong to one organization: a room is a room of one organization, and its page key starts with it.
+The core's row has an organization switch: it goes to the same page of another organization, or to its root when that page does not exist there. The presence roster uses the organization and panel path. Each independent tab chooses its own moment.
 
 ### 6.6. Who may call an action
 
@@ -440,7 +441,7 @@ A line with no event, with loose variables, or with an event the method does not
 
 ## 7. The frame: the tree and the right panel
 
-The Maxitor screen is always one: on the left the navigation tree, at the top the core's row (organization, moment, the path to the open node, room, user), on the right the right panel, a grey field with dots. The frame belongs wholly to the core. A plugin is given one thing — the content of the right panel while its node is open. A plugin does not draw and cannot change the tree, the row or the panel's look. Into the tree it only **adds its nodes** by a YAML declaration, and the core builds the tree.
+The Maxitor screen is always one: on the left the navigation tree, at the top the core's row (organization, moment, the path to the open node, people on this page, user), on the right the right panel, a grey field with dots. The frame belongs wholly to the core. A plugin is given one thing — the content of the right panel while its node is open. A plugin does not draw and cannot change the tree, the row or the panel's look. Into the tree it only **adds its nodes** by a YAML declaration, and the core builds the tree.
 
 ```text
 ┌────────────────┬──────────────────────────────────────────────┐
@@ -543,7 +544,7 @@ The rules of attachment:
 
 ### 7.3. The tree builder
 
-The tree is built neither in the browser nor from YAML on every request. Every node of a version's `navigation.yaml` is read once, when the version is checked for the marketplace, into the table `plugins.plugin_node`: its full name, the node it stands under, its order, title, icon, page template, list source and key, roles, controls and behaviour in a room. An organization's tree is the core's nodes and the nodes of the versions enabled in it, joined in dependency order; each node gets the scope of parameters the list nodes above it define. At run time nobody reads YAML.
+The tree is built neither in the browser nor from YAML on every request. Every node of a version's `navigation.yaml` is read once, when the version is checked for the marketplace, into the table `plugins.plugin_node`: its full name, the node it stands under, its order, title, icon, page template, list source and key, and roles. An organization's tree is the core's nodes and the nodes of the versions enabled in it, joined in dependency order; each node gets the scope of parameters the list nodes above it define. At run time nobody reads YAML.
 
 The builder runs three times, and a refusal cancels the operation that asked for it:
 
@@ -555,7 +556,7 @@ Disabling and removing only take nodes away, and an enabled plugin that needs an
 
 The builder refuses when:
 
-1. a file is navigation format 1 or 2 ("navigation format 2 is not read; write format 4: the page gives its history and controls, and a room shares nothing"), a node with children says no `opens` or a node without children says it (named: "'item' has children and no opens; write opens: expand or enter"), a node declares `history`, `room` or `controls` (named: "'item-draft' declares history; …"), or the file fails the JSON schema (`navigation-4.schema.json`): an unknown field, a wrong `id`, an unknown icon, an `opens` that is neither `expand` nor `enter`;
+1. a file is navigation format 1 or 2 ("navigation format 2 is not read; write format 4 with tree nodes only"), a node with children says no `opens` or a node without children says it (named: "'item' has children and no opens; write opens: expand or enter"), a node declares `history`, `room` or `controls` (named: "'item-draft' declares history; …"), or the file fails the JSON schema (`navigation-4.schema.json`): an unknown field, a wrong `id`, an unknown icon, an `opens` that is neither `expand` nor `enter`;
 2. `attach` points at a node that does not exist, or at a plugin that is not a direct dependency;
 3. an `id` repeats within one owner;
 4. a `{name}` in `page` or in a list's parameters is not defined in the scope at the node's place;
@@ -612,7 +613,7 @@ Why an `iframe`, and not shared components in one application, nor separate site
 
 - the frame does not depend on a plugin's code: the styles and scripts of a plugin's page do not reach the tree and the row by layout (this is not a security boundary, see section 9);
 - a plugin stays a full Next.js application with its own version and build;
-- moving between nodes of different plugins does not reload the frame: the tree keeps its open nodes, its scroll and the room's connection.
+- moving between nodes of different plugins does not reload the frame: the tree keeps its open nodes, its scroll and the tab’s presence connection.
 
 The core and the plugin's page exchange `postMessage` messages. Each side accepts a message only if `event.origin` is its own origin and `event.source` the expected window; a message of an unknown shape is dropped.
 
@@ -630,7 +631,7 @@ The core and the plugin's page exchange `postMessage` messages. Each side accept
 | `panel.shown {chain, anchor, held, hidden, brought}` | plugin → core | what the page did with `panel.mark` or `panel.bring`: the anchor it showed, whether it was the deepest, whether its filters hide it, whether it moved the camera |
 | `panel.counts {added, removed, changed}` | plugin → core | what a comparison counts, for the pill |
 | `panel.now {}` | plugin → core | back to now, one moment: after the page's own writing in the past, a rollback |
-| `panel.location {path, query, at, against, side, milestone}` | core → plugin | the address or the page's context changed not by this page's action: Back, a tree node of the same plugin, a change of moment or of mode, following in a room (7.9) |
+| `panel.location {path, query, at, against, side, milestone}` | core → plugin | the address or the page's context changed not by this page's action: Back, a tree node of the same plugin, a change of moment or of mode, following a person (section 8) |
 | `panel.watermark {at}` | core → plugin | the watermark moved; a page without `at` rereads its data |
 | `panel.mark {chain}` | core → plugin | light the deepest anchor of the chain the page holds, if it is in view; none clears |
 | `panel.bring {chain}` | core → plugin | bring the deepest anchor the page holds into view, keeping the zoom, and light it |
@@ -671,7 +672,7 @@ The core's canvas gives everything that belongs to the canvas itself:
 - **fit** and the zoom, which stands first in the shell's bottom bar (7.8); the keys `+` and `-` zoom, `0` fits, the arrows move; the zoom stays between 10% and 400%;
 - **the field of dots**, standing still as the ERD's while the picture moves over it;
 - **the camera**: converting screen coordinates into canvas coordinates and back;
-- **the room**: others' pointers, clicks, selections and the viewport for a follower (section 8) — with no code in the plugin.
+- the leader’s camera and the private group’s pointers on readable records (section 8).
 
 A plugin puts only its **content** into the canvas, in canvas coordinates — nodes, lines, labels — and may ask the canvas to show a place:
 
@@ -684,9 +685,9 @@ const canvas = useCanvas();
 canvas.fit(scene.boundsOf(selected));   // show the selection; the gestures stay shared
 ```
 
-The viewport — position and zoom — **is not written into the address**: everyone has their own screen. In a room, following carries it.
+The viewport — position and zoom — **is not written into the address**: everyone has their own screen. An attached follower sees the same scene point at the top-left corner and the same absolute zoom. A narrower window crops the right edge. The layer tabs keep their distance from the same records in either window.
 
-**The way out.** A plugin with its own rendering engine (WebGL, its own graph library) draws inside `<MaxitorCanvas engine={adapter}>`: the adapter gets the camera from the canvas and draws by it. The gestures, the field, the zoom and the room stay shared.
+**The way out.** A plugin with its own rendering engine (WebGL, its own graph library) draws inside `<MaxitorCanvas engine={adapter}>`: the adapter gets the camera from the canvas and draws by it. The gestures, the field, zoom controls and camera reporting come from the canvas.
 
 Lists, cards and forms also use `MaxitorCanvas`, including core administration. A page may supply `initialCamera={{x, y, zoom: 1}}` to start at readable 100% without automatic refitting when data changes. Explicit user zoom and Fit remain available. Editing forms use the shared `Dialog` portal outside the transformed scene.
 
@@ -791,64 +792,47 @@ A page that gives no history is offered one moment only, with no bars and no mil
 
 The shapes are `maxitor-plugin-sdk`'s `history-2.schema.json` and `PageHistory` of `@maxitor/panel`; [the history of a page](history.md) is their reference, and [compatibility](compatibility.md) says which version of the core brings each part.
 
-## 8. The room
+## 8. Presence and following
 
-A room is looking at Maxitor together: participants see each other as circles, one moment for all, can follow each other, see each other's pointers and selections. **A room works on every page of every plugin** — a plugin can neither turn it off nor "not support" it. This comes not from room code in the plugin but from rules the plugin keeps anyway: the state in the address and the view from the address only.
+### 8.1. Starting from the header
 
-### 8.1. Who does what
+A signed-in tab opens one connection to `/api/v1/organizations/{code}/presence`. The header shows each person once, on the page of their most recently active tab in this organization. The people appear to the left of the time scale and profile. Your own circle appears while someone follows you. When a colleague starts following you, their name appears in a notice. It stays in that tab until you dismiss it. Selecting a circle opens that person’s card. **Follow** creates a private group or connects the follower to an existing group. The overflow button opens the roster.
 
-**The core** keeps everything that belongs to the room:
+For example, Anna follows Boris and Boris follows Dana. All three can see the other two people’s pointers when their participating tabs display the same readable record and comparison side. Eva can see their names in the header on that page. Her independent tab sends and receives zero group pointer positions. Anna’s second, independent tab has the same isolation and retains her ordinary editing permissions.
 
-- one room connection per tab — in the frame's window; a plugin has no connection and no room server of its own;
-- participants, circles, invitations, names, colours, the participant card;
-- the room's common moment and its change;
-- following: who follows whom, the ban on circles, the frame in the leader's colour around the right panel and the "Following …" pill;
-- relaying pointers, clicks, the viewport and selections between participants on one page, with limits of rate and size;
-- the version check: a participant with an old build of a plugin is offered a reload.
+### 8.2. Navigation, history and editing
 
-**The plugin** answers only for what one of its pages knows: how it is built from its address and how a point on the screen becomes a point of the content.
+The follower tracks a person across their Maxitor tabs. The core sends the authorized page, public filters and historical context, including `at`, `from` and comparison mode. The frame applies the location to the panel. The page renders it without sending a navigation command back. If Dana enters a restricted section, Anna stays on her last accessible page with editing locked. Following resumes automatically when Dana returns to an accessible section.
 
-### 8.2. Level 1: always and with no code
+A writable plugin registers its editor with the panel and checks the caller’s write permission in its backend. Before following, someone with unsaved changes can save, discard or cancel. After Follow succeeds, a write from that tab receives HTTP 403 with `following_read_only`. The same person may save from an independent tab with normal write access. **Take lead** transfers leadership of the group and allows the previous leader to recover a private draft later.
 
-Works on every page that keeps the rules of section 7:
+#### Selection and navigation
 
-| Room feature | Why it works by itself |
-|---|---|
-| **controls** | the layer, the choices and the filters are address parameters (7.8); a follower gets them with the leader's address |
-| **who is where** | the core knows each participant's panel address; the page key is the organization, the owner and the path |
-| **the common moment** | the moment is the address parameter `at`; changing the room's moment sends `panel.location` to all |
-| **following** | the follower gets the leader's panel address; the core replaces the window's address (piling up no history entries) and sends `panel.location` or opens a new `iframe` |
-| **the version check** | `panel.ready {build}` gives the core each participant's plugin version |
+When Dana selects an anchored record, the core checks that both people can read it at the displayed moment. Anna sees its outline on her own page. A press draws two rings without activating anything in Anna's session. The frame also follows expanded branches, the sidebar and the time-scale legend. Anna's tree opens only branches that exist for her. Her own choices return when she stops following.
 
-What a page must do:
+Existing panels can use `data-room-anchor` and ordinary `aria-selected` state. A legend can use a native `details` element named **Legend** or **Легенда**, or a button with that accessible label, `aria-expanded` and `aria-controls`. Mark a differently named disclosure with `data-follow-legend`. Its content stays in each person's own document. Custom drawings need a readable anchor or an equivalent local representation.
 
-1. keep everything visible in the address (7.5);
-2. rebuild on `panel.location` without a reload and **without** `panel.navigate` in answer — otherwise the follower would "take over" and following would break;
-3. send `panel.navigate` only on a person's action; a follower's own action ends following — the core decides that, the plugin need not think about it.
+If Anna tries to open another section in the followed tab, the frame explains that she is following Dana. She can keep following, stop following and open the section, or use a separate tab. She can still move or zoom the view and return to Dana's latest frame without losing the link.
 
-### 8.3. Level 2: pointers, viewport, selection
+#### Live forms
 
-Seeing another person's pointer makes sense only if both sides understand alike where it is: screens differ, zoom and scroll differ. Every page's content lies on the canvas (7.7), so a pointer travels in **canvas units**, `{x, y}`, the same for every participant, and a follower's viewport is `{cx, cy, w, h}` in the same units. A room shares no parameter of a page's address: what a participant filters or chooses stays theirs, and a follower gets the leader's whole address. A plugin declares nothing for it: `<MaxitorCanvas>` knows its camera, converts the coordinates and draws the room's layer itself; an own engine gives a camera adapter. Elements carry stable keys in `data-room-anchor` — a record's `id`, not a row number — so a pointer can be brought to an element: a list's every row is known to the canvas by its anchor, drawn or not (`useCanvas().locate`).
+The organization frame handles standard dialogs, menus and editable controls in a same-origin panel. For example, a follower can see a **New note** window, watch the leader type and erase a sentence, and see the window close. Opening a menu over that window adds a second layer. Closing the menu leaves the first window and its scroll position in place. The panel uses the leader’s original positions and dimensions in CSS pixels. A narrower viewer clips the right and bottom. The viewer receives a passive description of the visible controls and their layout. The frame never runs the plugin’s submit handler on behalf of a follower.
 
-**A selection** is a shared pointer at an element: `room.focus {x, y, w, h}` in canvas units. Participants see a frame in the colour of whoever selected.
+Use the panel’s `Dialog` or standard HTML and accessible names for ordinary forms. Installed builds participate through the same [window contract](../../specs/088-presence-following/contracts/panel.md#window-layout-v1). Custom surfaces can opt in with `data-follow-window` and mark short public captions with `data-follow-text`. Mark private content with `data-follow-private`. Use native password types and `autocomplete="one-time-code"` for authentication. The frame omits files, credentials and unverified prefilled text. Keep a record editor inside its `data-room-anchor` so the owner can enforce both readers’ access. The data owner supplies permissions for private records and semantic descriptions for custom drawings. Existing authorized card renderers take precedence over the generic preview.
 
-Level 2 messages between a page and the core:
+### 8.3. Camera, pointers and cards
 
-| Message | Direction | Rate |
-|---|---|---|
-| `room.state {you, participants, following}` | core → plugin | on every change of the participants or of following |
-| `room.pointer {kind, at}` | plugin → core → plugin | at most 20 a second, only when moved |
-| `room.click {at}` | plugin → core → plugin | on a click |
-| `room.viewport {view}` | plugin → core → plugin | on a change, at most 10 a second |
-| `room.focus {target}` | plugin → core → plugin | on a selection; the last value wins |
+The shared canvas reports its centre, zoom and viewport dimensions in CSS pixels. Panning or zooming on the follower’s canvas detaches that camera while page and history changes keep following. **Return to the leader’s view** reattaches it. Each side of a comparison has its own camera.
 
-Here `at` is a point in canvas units, `view` the viewport in the same units. The core adds the participant to a relayed message itself: a page cannot pose as another person. The core relays level 2 messages only to participants on the same page (the same page key and the same shared parameters), drops a message over 4 KB and thins out ones that come too often — just as Maxitor's rooms work today.
+A plugin marks a record with a stable `data-room-anchor`, such as `note:<id>`. The pointer position is a fraction of the record’s width and height. A point at `x = 0.25` and `y = 0.5` appears one quarter across and halfway down that record at the recipient’s own zoom. The core checks access to the record for the selected moment. The frame follows motion over the whole panel, including table edges and dialog fields. An off-screen point appears at the edge of the view. The panel renews a stationary position every four seconds. A point expires after ten seconds without a fresh report. The viewer’s own authorized data supplies shared card and tooltip contents.
 
-### 8.4. What the core checks
+| Panel sends | Frame sends | Purpose |
+| --- | --- | --- |
+| `panel.camera` | `panel.applyCamera` | Observe a local camera and apply the leader’s frame in the matching pane. |
+| `panel.motion` | `panel.peers` | Report movement at a record and draw current positions for the private group. |
+| `panel.card` | `panel.leaderCard` | Identify an eligible anchored card or tooltip to open locally. |
 
-- A page that answered `panel.location` with `panel.navigate` breaks following — a test of `@maxitor/panel` and the plugin check in `maxitor dev` catch it (a warning in the developer's console).
-- A page that declared `document` and marked no anchor, or declared `canvas` and put up no `<MaxitorCanvas>`, works at level 1 five seconds after `panel.ready`, and the core writes a warning.
-- A participant with another version of a plugin sees pointers only from participants with the same version: coordinates of different builds may not match.
+The organization frame owns the WebSocket. Plugins use the panel messages. The standalone graph viewer still supports its own room links. The installed graph viewer’s integration belongs to #77. [Presence contract](../../specs/088-presence-following/contracts/presence.md) · [Panel contract](../../specs/088-presence-following/contracts/panel.md)
 
 ## 9. The trust model
 
@@ -1082,7 +1066,7 @@ The shell draws the State filter on Draft and the Authors filter on Published, a
 maxitor dev --plugin .
 ```
 
-Starts the core with an empty database, installs the plugin from its sources by the same steps as the installer (user, schema, tables from `schema.yaml`, keys, rights), runs the backend and `next dev` behind the gateway inside the core's frame. Sign in as the core's test user; a second tab with another user checks the room.
+Starts the core with an empty database, installs the plugin from its sources by the same steps as the installer (user, schema, tables from `schema.yaml`, keys, rights), runs the backend and `next dev` behind the gateway inside the core's frame. Sign in as the core's test user; a second signed-in user can select the first user in the header and choose Follow.
 
 **8. Checking and building.**
 
@@ -1128,7 +1112,7 @@ maxitor plugin check dist/acme_maxitor_notes-1.0.0-py3-none-any.whl
 26. The moment is the address parameter `at`; it never passes through `Date`.
 27. The organization is the first segment of every address; the gateway checks the person's membership in it, an organization-scoped action checks it again in its `@access_decide`, and every query is bound to it.
 28. Access is split three ways: the role in `@check_roles`, the organization and the object in one `@access_decide`, the work in aspects.
-29. A room works on every page; pointers travel in canvas units; a room shares no parameter of a page's address; a plugin has no room connection of its own.
+29. The core frame owns presence. Participating tabs exchange authorized public navigation, and pointers use fractions within readable anchors.
 30. A plugin has no canvas of its own: moving, zooming, the field and the camera come from the core's `<MaxitorCanvas>`, one for every plugin.
 31. A page's controls — filters, layer pills, the bottom bar's sections, its actions — are given by the page to the shell of `@maxitor/panel`, which draws them in the same places for every plugin; each is an address parameter; the core's names are refused; `maxitor-plugin-check` keeps the shell's boundary.
 32. Colours and sizes come from `@maxitor/tokens` and the core's palette; no code has numbers of its own.
@@ -1155,9 +1139,9 @@ Code breaks — a test catches it, each of these:
 16. a `/w/...` address opened again gives the same organization, view, node in the tree and moment;
 17. ten switches of the mode give exactly ten history entries, and Back returns them one by one;
 18. `/p/<name>/<organization>/...` opened outside the panel is redirected to `/w/<organization>/<name>/...`;
-19. a follower in a room gets the leader's address and does not end following by itself; a page that answers `panel.location` with `panel.navigate` is caught by a test of `@maxitor/panel`;
-20. a change of a page's parameter by one participant reaches no other, except a follower, who gets the leader's whole address;
-21. the core relays a pointer from a plugin's page with the participant it assigned itself, and only to participants on the same page;
+19. a following tab receives the leader’s authorized location and applies it without echoing a navigation command;
+20. public filters and the historical moment follow the leader while private editor state stays in the original tab;
+21. the core relays a pointer from a plugin's page with the participant it assigned itself, and only to participating tabs in the same group with access to the record on that page;
 22. a `postMessage` from another origin or of an unknown shape is dropped;
 23. a write of the panel router that changes `at`, `mode`, `from` or a `_…` name is refused, and so is a page that steps out of the shell (`maxitor-plugin-check`);
 24. a change of a control writes its parameter into the address and one history entry, and the default value does not get into the address;

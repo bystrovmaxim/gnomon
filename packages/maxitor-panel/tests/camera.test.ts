@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_ZOOM, MIN_ZOOM, fit, key, pinch, toCanvas, toScreen, wheel, zoomAround, type Camera } from "../src/canvas/camera.ts";
+import { MAX_ZOOM, MIN_ZOOM, cameraFromFrame, frameFromCamera, fit, key, pinch, toCanvas, toScreen, wheel, zoomAround, type Camera } from "../src/canvas/camera.ts";
 
 const start: Camera = { x: 100, y: 50, zoom: 1 };
 const still = { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, shiftKey: false };
@@ -62,4 +62,33 @@ test("a pinch keeps the fingers on their points", () => {
   assert.equal(camera.zoom, 2);
   const left = toScreen(camera, toCanvas(start, from[0]));
   assert.ok(Math.abs(left.x - to[0].x) < 1e-9);
+});
+
+test("a shared frame preserves the leader's origin and absolute zoom in either viewport", () => {
+  const desktop = { width: 1085, height: 796 };
+  const phone = { width: 390, height: 680 };
+  for (const source of [desktop, phone]) {
+    const camera = { x: -51.125, y: 37.75, zoom: 1.2 };
+    const frame = frameFromCamera(camera, source);
+    assert.deepEqual(frame.origin, {x:camera.x, y:camera.y});
+    assert.deepEqual(frame.viewport, source);
+    for (const receiver of [desktop, phone]) {
+      const restored = cameraFromFrame(frame, receiver);
+      assert.deepEqual(restored, camera);
+      for (const point of [{ x: 0, y: 0 }, { x: 123, y: 456 }]) {
+        assert.deepEqual(toScreen(restored, point), toScreen(camera, point));
+      }
+    }
+  }
+});
+
+test("an older sender's scene centre is still shown in the receiver's centre", () => {
+  const frame = { x: -20, y: 48, zoom: 2 };
+  const camera = cameraFromFrame(frame, { width: 390, height: 680 });
+  assert.deepEqual(toScreen(camera, frame), { x: 195, y: 340 });
+});
+
+test("an installed panel that sends viewport dimensions still aligns by the leader's top left", () => {
+  const frame = {x:200, y:80, zoom:1.5, viewport:{width:800, height:480}};
+  assert.deepEqual(cameraFromFrame(frame, {width:390, height:680}), {x:100, y:120, zoom:1.5});
 });

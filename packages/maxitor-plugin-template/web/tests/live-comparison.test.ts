@@ -29,6 +29,7 @@ test("Published refreshes live One, Diff and B content, while fixed dates and A 
         : id === "@maxitor/panel" ? panel : id === "next/navigation" ? { useRouter: () => router } : {} });
       runInNewContext(published, { exports: view, require: (id: string) => id === "react" ? react
         : id === "@maxitor/panel" ? panel : id === "next/navigation" ? { useRouter: () => router }
+        : id === "@maxitor/panel/collaboration" ? { useTabReadOnly: () => false }
         : id === "../../../notes/parts" ? { useFresh: (ids: string[], live: boolean) => { hooks.useFresh(ids, live); throw stop; } } : {} });
       assert.throws(() => view.PublishedView({ notes: [{ id: "note" }], other: comparing ? [{ id: "note" }] : null }), error => error === stop);
       assert.equal(listeners.length, 1);

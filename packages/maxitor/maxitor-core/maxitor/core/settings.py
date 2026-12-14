@@ -53,6 +53,8 @@ class CoreSettings:
     gateway_key_file: Path | None = None
     providers: dict[str, ProviderKeys] = field(default_factory=dict, repr=False)
 
+    presence_connections: int = 2048
+
     @classmethod
     def from_environment(cls) -> CoreSettings:
         """The settings the environment gives."""
@@ -70,6 +72,7 @@ class CoreSettings:
                 providers[name] = ProviderKeys(client_id, client_secret)
         return cls(
             session_secret=env["MAXITOR_SESSION_SECRET"],
+            presence_connections=int(env.get("MAXITOR_PRESENCE_CONNECTIONS", "2048")),
             public_url=env.get("MAXITOR_PUBLIC_URL", "http://localhost:3000").rstrip("/"),
             policy_version=int(env.get("MAXITOR_POLICY_VERSION", "1")),
             invitation_days=int(env.get("MAXITOR_INVITATION_DAYS", "14")),

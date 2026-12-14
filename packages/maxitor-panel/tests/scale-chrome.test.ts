@@ -7,7 +7,8 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 test("all standalone mockups omit the retired intermediate-version block", () => {
   const files = [...globSync("specs/**/mockup/**/*.html", { cwd: root })];
-  assert.equal(files.length, 9);
+  assert.equal(files.length, 10);
+  assert.ok(files.includes("specs/072-maxitor-core/mockup/administration/index.html"));
   for (const file of files) {
     const source = readFileSync(root + file, "utf8");
     assert.doesNotMatch(source, /Between A and B|class="(?:betw|vbetween|mx-between)"/, file);

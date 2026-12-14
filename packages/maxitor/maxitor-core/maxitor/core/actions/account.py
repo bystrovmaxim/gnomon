@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import UTC, datetime
+from typing import cast
 from urllib.parse import parse_qsl, urlencode
 
 from maxitor.core.actions.common import client_ip, country_word, now, region_of, storage, tokens
@@ -16,6 +17,7 @@ from maxitor.core.domains import PlatformDomain
 from maxitor.core.errors import ConflictError, CoreRefusalError, SignInRefusedError
 from maxitor.core.events import AccountCreatedEvent, PolicyAcceptedAgainEvent, SignedOutEvent
 from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
@@ -272,6 +274,7 @@ class EmptyResult(BaseResult):
 
 @meta(description="Sign the account out", domain=PlatformDomain)
 @check_roles(AccountRole)
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="The login's live presence bindings")
 class SignOutAction(BaseAction[EmptyParams, EmptyResult]):
     """
     AI-CORE-BEGIN
@@ -280,13 +283,13 @@ class SignOutAction(BaseAction[EmptyParams, EmptyResult]):
     """
 
     @summary_aspect("Record the sign-out")
-    @context_requires(Ctx.User.user_id)
+    @context_requires(Ctx.User.user_id, Ctx.User.session_id)
     @emits(SignedOutEvent)
     async def sign_out_summary(
         self, params: EmptyParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
     ) -> EmptyResult:
         """The session ends at the cookie; the event says when."""
-        _ = (params, state, connections)
+        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).revoke_session(str(ctx.get(Ctx.User.session_id)))
         await box.info(
             Channel.security,
             "Account {%var.account_id} signed out",

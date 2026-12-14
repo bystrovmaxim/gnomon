@@ -3,13 +3,14 @@
 // opening its card on the right. Every change goes to the backend and the row shows
 // the answer; the page reads the lists again after an invitation is sent.
 "use client";
-import { Button } from "@maxitor/panel";
+import { useTabReadOnly } from "@maxitor/panel/collaboration";
+import { Button, useSharedDialog } from "@maxitor/panel";
 
 import { usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useContext } from "react";
 
-import { blockUser, listUsers, resendInvitation, setAdministrator, setJobTitle, unblockUser, withdrawInvitation, type User } from "@/app/users";
+import { blockUser, listUsers, resendInvitation, setAdministrator, setJobTitle, unblockUser, withdrawInvitation, type User } from "@/lib/users-client";
 import { AdministrationActions, AdministrationComparison } from "./administration/AdministrationPanel";
 import { invitationLists, snapshotUser, snapshotInvitation } from "./administration/compare";
 import { useAdministrationLayers } from "./administration/AdministrationLayers";
@@ -39,6 +40,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
   open: string | null;
 }) {
   const comparison = useContext(AdministrationComparison);
+  const following = useTabReadOnly();
   const readOnly = comparison?.historical ?? false;
   const router = useRouter();
   const panelQuery = Object.fromEntries(Object.entries(usePanelQuery()).filter(([key]) => key !== "at" && !key.startsWith("_")));
@@ -55,10 +57,10 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
   useEffect(() => { if (tab === "users") setInvitationId(null); else setUserId(null); }, [tab]);
   const setActions = useContext(AdministrationActions);
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || following) return;
     setActions([{ title: "Invite", icon: "plus", onClick: () => setInviting(true) }]);
     return () => setActions([]);
-  }, [setActions, readOnly]);
+  }, [setActions, readOnly, following]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sentAgain, setSentAgain] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,9 +102,10 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
     setBusy(true);
     const answer = await call();
     setBusy(false);
-    if ("refused" in answer) return setRefusal(answer.refused);
+    if ("refused" in answer) { setRefusal(answer.refused); return false; }
     setRefusal(null);
     showUser(answer.user);
+    return true;
   }
 
   async function changeInvitation(call: () => Promise<{ invitation: Invitation } | { refused: Refusal }>, again = false) {
@@ -128,13 +131,18 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
     setInvitationId(id);
   }
 
-  const user = userId ? users.find((u) => u.id === userId) ?? null : null;
-  const invitation = invitationId ? invitations.find((i) => i.id === invitationId) ?? null : null;
+  const remoteDialog = useSharedDialog(inviting ? "dialog:invite" : userId ? `users:${userId}` :
+    invitationId ? `invitations:${invitationId}` : null);
+  const remoteUser = following && remoteDialog?.startsWith("users:") ? remoteDialog.slice(6) : null;
+  const remoteInvitation = following && remoteDialog?.startsWith("invitations:") ? remoteDialog.slice(12) : null;
+  const user = (remoteUser ? visibleUsers : users).find(u => u.id === (remoteUser ?? userId)) ?? null;
+  const invitation = (remoteInvitation ? visibleInvitations : invitations).find(i => i.id === (remoteInvitation ?? invitationId)) ?? null;
+  const sharedInvite = following && remoteDialog === "dialog:invite";
 
   const userRow = (u: User) => (
-    <tr key={u.id} className={`click${u.id === userId ? " on" : ""}`} onClick={() => openUser(u.id)} data-user={u.email} data-change={comparison?.compared ? changes.get(u.id)?.kind : undefined}>
+    <tr key={u.id} className={`click${u.id === userId ? " on" : ""}`} onClick={() => openUser(u.id)} data-room-anchor={`users:${u.id}`} data-user={u.email} data-change={comparison?.compared ? changes.get(u.id)?.kind : undefined}>
       <td>
-        <div className="who" data-room-anchor={`users:${u.id}`}><span className="av">{initials(u.name)}</span><div><div className="nm"><Button type="button" variant="link" className="admin-person-link" aria-label={`Open user ${u.name}`} onClick={(event) => { event.stopPropagation(); openUser(u.id); }}>{u.name}</Button>{u.id === me ? <span className="mut" style={{ fontWeight: 400 }}> · you</span> : null}</div><div className="em">{u.email}</div></div></div>
+        <div className="who"><span className="av">{initials(u.name)}</span><div><div className="nm"><Button type="button" variant="link" className="admin-person-link" aria-label={`Open user ${u.name}`} onClick={(event) => { event.stopPropagation(); openUser(u.id); }}>{u.name}</Button>{u.id === me ? <span className="mut" style={{ fontWeight: 400 }}> · you</span> : null}</div><div className="em">{u.email}</div></div></div>
       </td>
       <td className="wr" data-label="Job title">{u.job_title || "—"}</td>
       <td><span className={`stt st-${u.state}`}>{USER_STATES[u.state]}</span></td>
@@ -145,8 +153,8 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
   );
 
   const invitationRow = (i: Invitation) => (
-    <tr key={i.id} className={`click${i.id === invitationId ? " on" : ""}${i.state === "expired" || i.state === "withdrawn" ? " gone" : ""}`} onClick={() => openInvitation(i.id)} data-change={comparison?.compared ? changes.get(i.id)?.kind : undefined} data-invitation={i.email}>
-      <td className="nm wr" data-room-anchor={`invitations:${i.id}`}>{i.accepted_user ? <div className="nm">{i.accepted_user.name}</div> : null}<Button type="button" variant="link" className="admin-person-link" aria-label={`Open invitation ${i.email}`} onClick={(event) => { event.stopPropagation(); openInvitation(i.id); }}>{i.email}</Button></td>
+    <tr key={i.id} className={`click${i.id === invitationId ? " on" : ""}${i.state === "expired" || i.state === "withdrawn" ? " gone" : ""}`} onClick={() => openInvitation(i.id)} data-change={comparison?.compared ? changes.get(i.id)?.kind : undefined} data-room-anchor={`invitations:${i.id}`} data-invitation={i.email}>
+      <td className="nm wr">{i.accepted_user ? <div className="nm">{i.accepted_user.name}</div> : null}<Button type="button" variant="link" className="admin-person-link" aria-label={`Open invitation ${i.email}`} onClick={(event) => { event.stopPropagation(); openInvitation(i.id); }}>{i.email}</Button></td>
       <td><span className={`stt st-${i.state}`}>{STATE_WORDS[i.state]}</span></td>
       <td>{i.is_admin ? <span className="badge adm">administrator</span> : <span className="badge usr">user</span>}</td>
       <td className="mut wr" data-label="Invited by">{i.invited_by.name}</td>
@@ -159,7 +167,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
         {i.state === "expired" ? `expired ${day(i.expires_at)}` : null}
       </td>
       <td>
-        {i.state === "sent" && !readOnly ? (
+        {i.state === "sent" && !readOnly && !following ? (
           <div className="acts2">
             <Button type="button" variant="primary" disabled={busy || sentAgain === i.id} onClick={(e) => { e.stopPropagation(); openInvitation(i.id); void changeInvitation(() => resendInvitation(code, i.id), true); }}>Send again</Button>
             <Button type="button" variant="danger" disabled={busy} onClick={(e) => { e.stopPropagation(); openInvitation(i.id); void changeInvitation(() => withdrawInvitation(code, i.id)); }}>Withdraw</Button>
@@ -169,7 +177,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
     </tr>
   );
 
-  const columns = <colgroup><col style={{ width: "var(--user-identity-width, 26%)" }} /><col style={{ width: "20%" }} /><col style={{ width: "10%" }} /><col style={{ width: "12%" }} /><col style={{ width: "var(--user-appeared-width, 20%)" }} /><col style={{ width: "12%" }} /></colgroup>;
+  const columns = <colgroup><col style={{ width: "26%" }} /><col style={{ width: "20%" }} /><col style={{ width: "10%" }} /><col style={{ width: "12%" }} /><col style={{ width: "20%" }} /><col style={{ width: "12%" }} /></colgroup>;
 
   return (
     <div className="page people-page">
@@ -196,7 +204,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
         <UserCard
           key={user.id}
           user={user}
-          readOnly={readOnly}
+          readOnly={readOnly || following}
           changeKind={comparison?.compared ? changes.get(user.id)?.kind : undefined}
           me={me}
           organization={organization}
@@ -213,7 +221,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
       {invitation ? (
         <InvitationCard
           invitation={invitation}
-          readOnly={readOnly}
+          readOnly={readOnly || following}
           organization={organization}
           sentAgain={sentAgain === invitation.id}
           refusal={refusal}
@@ -224,8 +232,9 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
           onOpenUser={openUser}
         />
       ) : null}
-      {inviting ? (
+      {((inviting && !following) || sharedInvite) ? (
         <InviteDialog
+          preview={sharedInvite}
           code={code}
           organization={organization}
           admin

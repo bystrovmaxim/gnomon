@@ -51,3 +51,16 @@ test("the bare Plugins URL and reloaded explicit tabs select the intended list",
     assert.equal(pluginTab(new URLSearchParams(stored).get("tab") ?? undefined), query === "?tab=installed" ? "installed" : "market");
   }
 });
+
+test("a camera belongs to its administration page, filters, moment and comparison pane", async () => {
+  const { cameraScope } = await import("../../../../maxitor-panel/src/protocol.ts");
+  const path = "/core/settings/users";
+  const query = { tab: "history", changes: "added" };
+  const at = "2026-12-02T10:00:00Z";
+  const left = cameraScope(path, query, at, "a");
+  assert.equal(cameraScope(path, { changes: "added", tab: "history" }, at, "a"), left);
+  assert.notEqual(cameraScope(path, query, at, "b"), left);
+  assert.notEqual(cameraScope(path, query, null, "a"), left);
+  assert.notEqual(cameraScope(path, { ...query, changes: "removed" }, at, "a"), left);
+  assert.notEqual(cameraScope("/core/settings/plugins", query, at, "a"), left);
+});

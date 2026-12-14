@@ -39,22 +39,32 @@ function siteOrigin(request: NextRequest): string {
   return configured ? new URL(configured).origin : request.nextUrl.origin;
 }
 
-async function askPass(request: NextRequest, session: string, plugin: string, organization: string, kind: string): Promise<Response> {
-  return fetch(`${API}/api/v1/gateway/pass`, {
-    method: "POST",
-    headers: { "content-type": "application/json", cookie: `${SESSION_COOKIE}=${session}`, ...forwardedFor(request) },
-    body: JSON.stringify({ plugin, organization, kind }),
-    cache: "no-store",
+/** During a rolling upgrade an older core explicitly rejects every new field at schema validation. */
+async function decision(path: string, headers: Record<string, string>, request: Record<string, unknown>, context: Record<string, unknown>) {
+  const post = (body: object) => fetch(API + path, {
+    method: "POST", headers: {"content-type": "application/json", ...headers}, body: JSON.stringify(body), cache: "no-store",
   });
+  const reply = await post({...request, ...context});
+  if (reply.status !== 422) return reply;
+  const errors = (await reply.clone().json()).detail;
+  const fields = Object.keys(context);
+  if (Array.isArray(errors) && errors.length === fields.length && fields.every(field =>
+    errors.some(error => error.type === "extra_forbidden" && error.loc?.length === 2 &&
+      error.loc[0] === "body" && error.loc[1] === field))) return post(request);
+  return reply;
+}
+
+async function askPass(request: NextRequest, session: string, plugin: string, organization: string, kind: string): Promise<Response> {
+  const tab = request.headers.get("x-maxitor-tab");
+  const revision = request.headers.get("x-maxitor-tab-revision") ?? "";
+  const write = !SAFE_METHODS.has(request.method);
+  return decision("/api/v1/gateway/pass", {cookie: `${SESSION_COOKIE}=${session}`, ...forwardedFor(request)},
+    {plugin, organization, kind}, write || tab ? {write, tab, tab_revision: /^\d{1,15}$/.test(revision) ? Number(revision) : null} : {});
 }
 
 async function askExchange(request: NextRequest, token: string, plugin: string, organization: string, kind: string): Promise<Response> {
-  return fetch(`${API}/api/v1/gateway/exchange`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...forwardedFor(request) },
-    body: JSON.stringify({ token, plugin, organization, kind }),
-    cache: "no-store",
-  });
+  return decision("/api/v1/gateway/exchange", forwardedFor(request), {token, plugin, organization, kind},
+    SAFE_METHODS.has(request.method) ? {} : {write: true});
 }
 
 /** Only the site itself may lay a plugin's page in a frame. */
@@ -87,6 +97,7 @@ async function gateway(request: NextRequest, match: RegExpExecArray): Promise<Ne
     return refused(502, "core_unreachable");
   }
   if (!answer.ok) {
+    if (answer.status === 403) return refused(403, (await answer.json()).error ?? "tab_write_refused");
     if (answer.status === 401) return refused(401, "unauthorized");
     if (answer.status === 502) return refused(502, "not_running");
     return refused(404, "not_found");
@@ -94,6 +105,8 @@ async function gateway(request: NextRequest, match: RegExpExecArray): Promise<Ne
   const pass = (await answer.json()) as Pass;
   const headers = new Headers(request.headers);
   headers.delete("cookie");
+  headers.delete("x-maxitor-tab");
+  headers.delete("x-maxitor-tab-revision");
   headers.delete("authorization");
   if (pass.token) headers.set("authorization", `Bearer ${pass.token}`);
   const target = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, pass.address);

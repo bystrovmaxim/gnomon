@@ -2,6 +2,7 @@
 // notes, each with its state, its base and the words that changed; at now New note, Edit, Revert and Publish; a
 // change that meets someone else's publication is marked and resolved in the publishing dialog.
 "use client";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 
 import { ChangeStepper, countsOf, Dialog, DiffCard, MaxitorCanvas, PanelPage, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
@@ -78,7 +79,8 @@ export function DraftView({
 }) {
   const query = usePanelQuery();
   const { at, paint } = query;
-  const now = !at && other === null;
+  const locked = useTabReadOnly();
+  const now = !locked && !at && other === null;
   // A comparison: what happened to each change of the draft between A and B, stepped with its card — in Diff B's draft
   // against A's, in Side by side each panel its own moment's draft against the other's.
   const { side } = useMoment();
@@ -130,7 +132,7 @@ export function DraftView({
   // A card opened from Published arrives in the address as ?edit=<note_id>: the change waits in the draft, or the
   // editor starts from the published note and nothing is written until it is saved.
   useEffect(() => {
-    if (!editId) return;
+    if (!editId || locked) return;
     const found = changes.find((change) => change.note_id === editId);
     if (found) {
       setEditing({ noteId: found.note_id, body: found.body, baseBody: found.base_body, baseRevision: found.base_revision, stored: true });
@@ -138,7 +140,7 @@ export function DraftView({
     }
     const note = published.find((one) => one.id === editId);
     if (note) setEditing({ noteId: note.id, body: note.body, baseBody: note.body, baseRevision: publishedRevision?.number ?? null, stored: false });
-  }, [editId]);
+  }, [editId, locked]);
 
   // The conflicts the draft already knows stand in the dialog from its first look; the server finds them again when
   // the draft is published, so one that came meanwhile is asked too.
@@ -162,15 +164,16 @@ export function DraftView({
     setBusy(true);
     const answer = await call(org, "POST", "/notes", { item_id: itemId, body: text });
     setBusy(false);
-    if (!answer.ok) return setSaid(refusalText(answer.refusal, answer.status));
+    if (!answer.ok) { setSaid(refusalText(answer.refusal, answer.status)); return false; }
     setWriting(false);
     setText("");
     setSaid("");
     router.refresh();
+    return true;
   };
 
   const save = async () => {
-    if (!editing) return;
+    if (!editing) return false;
     setBusy(true);
     const answer = await call(org, "PATCH", "/notes", {
       item_id: itemId,
@@ -180,9 +183,10 @@ export function DraftView({
       base_revision: editing.baseRevision,
     });
     setBusy(false);
-    if (!answer.ok) return setSaid(refusalText(answer.refusal, answer.status));
+    if (!answer.ok) { setSaid(refusalText(answer.refusal, answer.status)); return false; }
     closeEditing();
     router.refresh();
+    return true;
   };
 
   const revert = async () => {
@@ -209,26 +213,45 @@ export function DraftView({
       // A publication that succeeds opens the item's Published, which shows it; the draft starts empty.
       close();
       panelRouter.push({ path: `${panelPath}/published`, query: {} });
-      return;
+      return true;
     }
     if (answer.refusal?.error === "conflicts") {
       setConflicts((answer.refusal.conflicts as Change[]) ?? []);
       setChoices({});
-      return;
+      return false;
     }
     setSaid(refusalText(answer.refusal, answer.status));
+    return false;
   };
 
   const decided = conflicts?.every((conflict) => choices[conflict.note_id]) ?? false;
+  useFollowEditor(!!editing || !!(writing && text.trim()) || publishing, async () => {
+    if (busy) return false;
+    if (editing) return !!editing.body.trim() && await save();
+    if (publishing) return !!form.title.trim() && !!form.comment.trim() && (!conflicts || decided) && await publish(!!conflicts);
+    return !!text.trim() && await write();
+  }, () => { closeEditing(); close(); setWriting(false); setText(""); });
+  usePrivateDraft(`notes-draft:${itemId}`, !!editing || writing || publishing,
+    {editing, writing, text, publishing, form, conflicts, choices}, saved => {
+      setEditing(saved.editing); setWriting(saved.writing); setText(saved.text);
+      setPublishing(saved.publishing); setForm(saved.form); setConflicts(saved.conflicts); setChoices(saved.choices);
+    });
   const plain = draftOrder(changes).filter((change) => !conflicts?.some((conflict) => conflict.note_id === change.note_id));
 
   return (
     <PanelPage
+      readCard={(anchor, kind) => {
+        if (revision && anchor === `revision:${revision.number}`) return {title:revision.title, detail:revision.comment};
+        const note = visible.find(row => anchor === `note:${row.note_id}`);
+        if (!note) return null;
+        const before = kind === "card" ? other?.find(row => row.note_id === note.note_id)?.body : undefined;
+        return {title:note.writer_name, detail:before && before !== note.body ? `${before} → ${note.body}` : note.body};
+      }}
       title="Draft"
       history={DRAFT_HISTORY}
       stepper={other !== null ? <ChangeStepper entries={compared.steps} position={position} onGo={setPosition} /> : undefined}
       filters={[{ title: "State", param: "state", rows: stateRows(changes) }]}
-      actions={[
+      actions={locked ? [] : [
         { title: "New note", icon: "plus", onClick: () => { setWriting(true); setSaid(""); } },
         { title: "Publish", onClick: () => openPublishing() },
       ]}
@@ -291,7 +314,7 @@ export function DraftView({
                   ) : null}
                 </div>
                 <span className={`nt-kind ${change.state}`}>{STATE_LABEL[change.state]}</span>
-                {editing?.noteId === change.note_id ? (
+                {!locked && editing?.noteId === change.note_id ? (
                   <div className="nt-edit">
                     <textarea value={editing.body} onChange={(event) => setEditing({ ...editing, body: event.currentTarget.value })} aria-label="The note's text" rows={4} autoFocus />
                     <div className="nt-row">
@@ -320,7 +343,7 @@ export function DraftView({
               </article>
             ))
           )}
-          {editingShown && editing ? (
+          {!locked && editingShown && editing ? (
             <article className="mx-card nt-card nt-state-changed" data-room-anchor={`note:${editing.noteId}`}>
               <div className="mx-card-head">
                 <b>{published.find((note) => note.id === editing.noteId)?.writer_name ?? "A note"}</b>
@@ -340,7 +363,7 @@ export function DraftView({
         </div>
       </MaxitorCanvas>
 
-      {writing ? (
+      {!locked && writing ? (
         <Dialog title="New note" onClose={() => setWriting(false)}>
           <textarea value={text} onChange={(event) => setText(event.currentTarget.value)} aria-label="The note's text" rows={5} autoFocus />
           <div className="nt-foot">It goes into your draft, seen by you alone, until you publish.</div>
@@ -352,7 +375,7 @@ export function DraftView({
         </Dialog>
       ) : null}
 
-      {menu ? (
+      {!locked && menu ? (
         <Dialog title="Note" onClose={() => setMenu(null)}>
           {menu.state !== "deleted" ? (
             <button type="button" className="nt-sheet-button" onClick={() => { setMenu(null); setEditing({ noteId: menu.note_id, body: menu.body, baseBody: menu.base_body, baseRevision: menu.base_revision, stored: true }); }}>
@@ -363,7 +386,7 @@ export function DraftView({
         </Dialog>
       ) : null}
 
-      {reverting ? (
+      {!locked && reverting ? (
         <Dialog
           title={reverting.state === "new" ? "Remove this new note?" : reverting.state === "changed" ? "Give up your change?" : "Give up the deletion?"}
           onClose={() => setReverting(null)}
@@ -389,7 +412,7 @@ export function DraftView({
         </Dialog>
       ) : null}
 
-      {publishing ? (
+      {!locked && publishing ? (
         <Dialog title={`Publish your draft as v${(revision?.number ?? 0) + 1}`} onClose={close}>
           <div className="nt-foot">
             Every change of your draft goes in as one revision: from now on everyone in the organization reads it on

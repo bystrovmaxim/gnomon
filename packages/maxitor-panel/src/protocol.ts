@@ -4,18 +4,110 @@
 
 export type Query = Record<string, string>;
 
+/** A scene centre for older panels and the exact screen translation for current ones. */
+export type CameraFrame = { x: number; y: number; zoom: number; origin?: { x: number; y: number }; viewport?: { width: number; height: number } };
+export type CameraPane = "one" | Side;
+export type DialogFields = { email?: string; jobTitle?: string; administrator?: boolean; policy?: "any_user" | "administrators" };
+// The core may supply text for a locally rendered dialog. This travels only towards the viewer.
+export type DialogInput = { label: string; value: string; focusScroll?: [number, number] };
+
+function dialogInputs(value: unknown): DialogInput[] | null {
+  if (!Array.isArray(value) || value.length > 32) return null;
+  const inputs: DialogInput[] = [];
+  let focused = false;
+  for (const item of value) {
+    if (!item || typeof item.label !== "string" || item.label.length > 160 ||
+        typeof item.value !== "string" || Array.from(item.value).length > 10000) return null;
+    const {label, value: text, focusScroll} = item;
+    if (focusScroll !== undefined) {
+      if (focused || !Array.isArray(focusScroll) || focusScroll.length !== 2 ||
+          !focusScroll.every(n => Number.isFinite(n) && Math.abs(n) <= 1_000_000)) return null;
+      focused = true;
+      inputs.push({label, value:text, focusScroll:[focusScroll[0], focusScroll[1]]});
+    } else inputs.push({label, value:text});
+  }
+  return inputs;
+}
+
+export type SharedCard = { anchor: string; kind: "card" | "tooltip" | "dialog"; fields?: DialogFields };
+export type PaneCards = Partial<Record<CameraPane, SharedCard>>;
+export type CameraFrames = Partial<Record<CameraPane, CameraFrame>>;
+
+export function cameraFrame(value: unknown): value is CameraFrame {
+  if (!value || typeof value !== "object") return false;
+  const { x, y, zoom, origin, viewport } = value as CameraFrame;
+  if (origin !== undefined && (!origin || ![origin.x, origin.y].every(n => Number.isFinite(n) && Math.abs(n) <= 1e8))) return false;
+  if (viewport !== undefined && (!viewport || ![viewport.width, viewport.height].every(n => Number.isFinite(n) && n > 0 && n <= 100_000))) return false;
+  return Number.isFinite(x) && Math.abs(x) <= 1e8 && Number.isFinite(y) && Math.abs(y) <= 1e8
+    && Number.isFinite(zoom) && zoom >= 0.1 && zoom <= 4;
+}
+
+export function cameraScope(path: string, query: Query, at: string | null, side: Side | null) {
+  return JSON.stringify([path, Object.entries(query).sort(([a], [b]) => a.localeCompare(b)), at, side]);
+}
+
+export const CANVAS_BACKGROUND = "canvas:background";
+export const PANEL_VIEWPORT = "panel:viewport";
+export type AnchorPoint = { anchor: string; x: number; y: number };
+export type PanelFocus = {selection?:string; legend?:boolean};
+export type PeerPoint = { click?: boolean; id: string; name?: string; seq: number; ttl?: number; point: AnchorPoint | null };
+
+function anchorPoint(value: unknown): value is AnchorPoint {
+  if (!value || typeof value !== "object") return false;
+  const {anchor, x, y} = value as AnchorPoint;
+  if (typeof anchor !== "string" || !/^[a-zA-Z0-9_.:-]{1,200}$/.test(anchor)) return false;
+  const min = anchor === CANVAS_BACKGROUND ? -100_000_000 : 0;
+  const max = anchor === CANVAS_BACKGROUND ? 100_000_000 : anchor === PANEL_VIEWPORT ? 100_000 : 1;
+  return [x, y].every(n => Number.isFinite(n) && n >= min && n <= max);
+}
+
+function peerPoint(value: unknown): value is PeerPoint {
+  if (!value || typeof value !== "object") return false;
+  const {id, name, seq, ttl, point, click} = value as PeerPoint;
+  if (click !== undefined && (click !== true || !point || !ttl || ttl > 700)) return false;
+  return typeof id === "string" && id.length <= 128 && Number.isSafeInteger(seq) && seq >= 0
+    && (point === null || (anchorPoint(point) && typeof name === "string" && Number.isFinite(ttl) && ttl! > 0 && ttl! <= 10000));
+}
+
+function cardOf(value: unknown): SharedCard | null | undefined {
+  if (value === null) return null;
+  if (!value || typeof value !== "object") return undefined;
+  const {anchor, kind} = value as SharedCard;
+  if (typeof anchor !== "string" || !/^[a-zA-Z0-9_.:-]{1,200}$/.test(anchor) || (kind !== "card" && kind !== "tooltip" && kind !== "dialog")) return undefined;
+  if (kind === "dialog") {
+    const fields = (value as SharedCard).fields;
+    const safe: DialogFields = {};
+    if (fields && typeof fields === "object") {
+      if (anchor === "dialog:invite") {
+        if (typeof fields.email === "string" && fields.email.length <= 254) safe.email = fields.email;
+        if (typeof fields.administrator === "boolean") safe.administrator = fields.administrator;
+      }
+      if (anchor === "dialog:invite" || anchor.startsWith("users:")) {
+        if (typeof fields.jobTitle === "string" && fields.jobTitle.length <= 160) safe.jobTitle = fields.jobTitle;
+      }
+      if (anchor === "dialog:invitation-policy" && (fields.policy === "any_user" || fields.policy === "administrators")) safe.policy = fields.policy;
+    }
+    if (Object.keys(safe).length) return {anchor, kind, fields:safe};
+  }
+  return {anchor, kind};
+}
+
 /** The arrows a page passes to the core with panel.keys, Shift held. */
 export const STEP_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const;
 export type StepKeyName = (typeof STEP_KEYS)[number];
 
 /** From the page to the core. */
 export type PageMessage =
+  | { type: "panel.motion"; scope: string; point: AnchorPoint | null }
+  | { type: "panel.card"; scope: string; card: SharedCard | null }
+  | { type: "panel.camera"; scope: string; frame: CameraFrame; personal: boolean }
   /** `shell`: the page renders the shell of @maxitor/panel, `shellVersion` its version (spec 078, FR-020). */
-  | { type: "panel.ready"; build: string; shell: boolean; shellVersion: string }
+  | { type: "panel.ready"; build: string; shell: boolean; shellVersion: string; draftRecovery?: boolean }
   /** How the page answers the core's time scale, given when it opens and whenever it gives a new one (spec 082). */
   | { type: "panel.history"; history: PageHistory }
   | { type: "panel.navigate"; path: string; query: Query; mode: "push" | "replace" }
   | { type: "panel.title"; text: string }
+  | { type: "panel.notify"; text: string }
   | { type: "panel.open"; owner: string; path: string; query: Query }
   /** The anchors of what the page holds but its filters leave out now (spec 081, FR-013). */
   | { type: "panel.hidden"; anchors: string[] }
@@ -42,6 +134,9 @@ export type MomentContext = { at: string | null; against: string | null; side: S
 
 /** From the core to the page. */
 export type CoreMessage =
+  | { type: "panel.peers"; scope: string; enabled: boolean; reset: boolean; rows: PeerPoint[] }
+  | { type: "panel.leaderCard"; scope: string; card: SharedCard | null; inputs?: DialogInput[] }
+  | { type: "panel.applyCamera"; scope: string; frame: CameraFrame }
   | { type: "panel.location"; path: string; query: Query; at: string | null; against: string | null; side: Side | null; milestone: string | null }
   | { type: "panel.watermark"; at: string }
   /** Light the deepest anchor of the chain the page holds, if it is in view; null clears. */
@@ -72,17 +167,31 @@ export function pageMessage(data: unknown): PageMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.motion":
+      return text(m.scope) && (m.point === null || anchorPoint(m.point)) ? {type:m.type, scope:m.scope, point:m.point} : null;
+    case "panel.card": {
+      const card = cardOf(m.card);
+      return text(m.scope) && card !== undefined ? { type: m.type, scope: m.scope, card } : null;
+    }
+    case "panel.camera":
+      return text(m.scope) && cameraFrame(m.frame) && typeof m.personal === "boolean" ? {type: m.type, scope: m.scope, frame: m.frame, personal: m.personal} : null;
     case "panel.ready":
       // A page built before the shell sends neither field: it is a page without the shell.
       if (!text(m.build)) return null;
       if ((m.shell !== undefined && typeof m.shell !== "boolean") || (m.shellVersion !== undefined && !text(m.shellVersion))) return null;
-      return { type: m.type, build: m.build, shell: m.shell === true, shellVersion: text(m.shellVersion) ? m.shellVersion : "" };
+      return { type: m.type, build: m.build, shell: m.shell === true, shellVersion: text(m.shellVersion) ? m.shellVersion : "", ...(m.draftRecovery === true ? {draftRecovery:true} : {}) };
     case "panel.history": {
       const history = historyOf(m.history);
       return history ? { type: m.type, history } : null;
     }
     case "panel.navigate":
       return path(m.path) && query(m.query) && (m.mode === "push" || m.mode === "replace") ? { type: m.type, path: m.path, query: m.query, mode: m.mode } : null;
+    case "panel.notify": {
+      if (Object.keys(m).length !== 2 || !text(m.text) || m.text.length > 480 ||
+          /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(m.text)) return null;
+      const body = m.text.trim().replace(/\s+/gu, " ").replace(/(?<!\.)\.$/u, "").trimEnd();
+      return body && Array.from(body).length <= 240 ? { type: m.type, text: body } : null;
+    }
     case "panel.title":
       return text(m.text) ? { type: m.type, text: m.text.slice(0, 200) } : null;
     case "panel.open":
@@ -113,6 +222,18 @@ export function coreMessage(data: unknown): CoreMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.peers":
+      return text(m.scope) && typeof m.enabled === "boolean" && typeof m.reset === "boolean" && Array.isArray(m.rows)
+        && m.rows.length <= 128 && m.rows.every(peerPoint) ? {type:m.type, scope:m.scope, enabled:m.enabled, reset:m.reset, rows:m.rows} : null;
+    case "panel.leaderCard": {
+      const card = cardOf(m.card);
+      if (!text(m.scope) || card === undefined) return null;
+      if (m.inputs === undefined) return {type:m.type, scope:m.scope, card};
+      const inputs = dialogInputs(m.inputs);
+      return inputs && card?.kind === "dialog" ? {type:m.type, scope:m.scope, card, inputs} : null;
+    }
+    case "panel.applyCamera":
+      return text(m.scope) && cameraFrame(m.frame) ? {type: m.type, scope: m.scope, frame: m.frame} : null;
     case "panel.location": {
       // A core before the scale's context sends none of its fields: they are null, one moment.
       const against = m.against ?? null;

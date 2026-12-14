@@ -7,9 +7,12 @@ import { invitationLists, snapshotUser, snapshotInvitation } from "../components
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 function compile(path: URL, imports: Record<string, unknown>) {
+  const collaboration = { useTabReadOnly: () => false, usePrivateDraft: () => {}, useFollowEditor: () => {} };
+  const modules = { "@maxitor/panel/collaboration": collaboration, ...imports } as Record<string, unknown>;
+  if (modules["@maxitor/panel"]) modules["@maxitor/panel"] = { useSharedDialog: () => null, useSharedDialogFields: () => undefined, ...modules["@maxitor/panel"] as object };
   const exports: Record<string, any> = {};
   const code = ts.transpileModule(readFileSync(path, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(code, { exports, require: (id: string) => id.endsWith(".css") ? {} : imports[id] ?? require(id) });
+  vm.runInNewContext(code, { exports, require: (id: string) => id.endsWith(".css") ? {} : modules[id] ?? require(id) });
   return exports;
 }
 const { Button } = compile(new URL("../../../../maxitor-panel/src/content/Button.tsx", import.meta.url), {});
@@ -26,7 +29,7 @@ for (const historical of [false, true]) for (const tab of ["invitations", "histo
     react: { useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial; return [state[index], (value: any) => { state[index] = value; }]; }, useEffect: () => {}, useContext: (context: any) => context ? () => {} : { historical, compared: historical, entries: [{kind:"changed",row:{id:"target",title:"person@example.com",fields:[{name:"status",value:tab === "history" ? "accepted" : "sent"}]}}] } },
     "@maxitor/panel": { Button, usePanelQuery: () => ({ tab }), usePanelRouter: () => ({}) },
     "next/navigation": { useRouter: () => ({}) },
-    "@/app/users": mutations,
+    "@/lib/users-client": mutations,
     "./administration/AdministrationPanel": { AdministrationActions: {} },
     "./administration/AdministrationLayers": { useAdministrationLayers: (layers: any) => { assert.equal(layers.param,"tab"); assert.equal(layers.options.length,3); } },
     "./administration/DirectoryToolbar": { DirectoryToolbar: "directory-toolbar" },
@@ -44,7 +47,7 @@ for (const historical of [false, true]) for (const tab of ["invitations", "histo
   assert.ok(toolbar, "Directory navigation must remain grouped above the table");
   assert.equal(nodes(toolbar).filter(n => n.props?.role === "tab" || n.props?.role === "radio").length,0, "view choices belong to PanelPage.layers");
   assert.ok(nodes(toolbar).some(n => n.type === "input" && n.props.type === "search"));
-  assert.ok(before.some(n => n.type === "user-table"), "Invitations and history must use the pinned table");
+  assert.ok(before.some(n => n.type === "user-table"), "Invitations and history must use the same directory table");
   assert.ok(before.some(n => n.type === "th" && n.props.children === "Invited role"));
   assert.equal(before.some(n => n.type === "th" && n.props.children === "Will be"), false);
   assert.equal(before.some(n => n.type === "invitation-card"), false);
@@ -104,7 +107,7 @@ test("A/B keeps the directory and opens its own read-only user card", () => {
   const Page=compile(new URL("../components/UsersPage.tsx",import.meta.url),{
     react:{useState:(initial:any)=>{const i=cursor++;if(!(i in state))state[i]=initial;return[state[i],(v:any)=>{state[i]=v;}];},useEffect:()=>{},useContext:(c:any)=>c===actions?()=>{}:comparison},
     "@maxitor/panel":{Button,usePanelQuery:()=>({tab:"users",at:"past",mode:"side_by_side",from:"past",_side:"a"}),usePanelRouter:()=>({push:({query}:any)=>{assert.equal(query.mode,"side_by_side"); assert.equal(query.from,"past"); assert.ok(Object.keys(query).every(k=>k!=="at"&&!k.startsWith("_")));}})},
-    "next/navigation":{useRouter:()=>({})},"@/app/users":{},
+    "next/navigation":{useRouter:()=>({})},"@/lib/users-client":{},
     "./administration/AdministrationPanel":{AdministrationActions:actions,AdministrationComparison:{}},
     "./administration/AdministrationLayers": { useAdministrationLayers: (layers: any) => { assert.equal(layers.param,"tab"); assert.equal(layers.options.length,3); } },
     "./administration/DirectoryToolbar": { DirectoryToolbar: "directory-toolbar" },
@@ -174,7 +177,7 @@ test("accepted invitation opens its user after the core switches to Users", () =
       useContext: (context:any) => context===actions ? () => {} : comparison,
     },
     "@maxitor/panel": {Button,usePanelQuery:()=>query,usePanelRouter:()=>({push:({query:next}:any)=>{query=next;}})},
-    "next/navigation": {useRouter:()=>({})}, "@/app/users": {},
+    "next/navigation": {useRouter:()=>({})}, "@/lib/users-client": {},
     "./administration/AdministrationPanel": {AdministrationActions:actions,AdministrationComparison:{}},
     "./administration/AdministrationLayers": {useAdministrationLayers:()=>{}},
     "./administration/DirectoryToolbar": {DirectoryToolbar:"directory-toolbar"},

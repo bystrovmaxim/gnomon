@@ -10,7 +10,9 @@
 .mx-filters, .mx-layer-pill, .mx-bar, .mx-actions { position: fixed; z-index: var(--mx-layer-shell); }
 .mx-bar { display: inline-flex; align-items: center; gap: var(--mx-space-1); }
 
-/* the layer pills: top centre */
+/* The layer choices share their canvas's viewing width, including while following. */
+.mx-layer-rail { position: fixed; top: 0; left: 0; width: var(--mx-leader-viewport-width, 100%); height: 0; z-index: var(--mx-layer-shell); container: mx-layers / inline-size; }
+.mx-layer-rail > .mx-layer-pill { position: absolute; }
 .mx-layer-pill { top: var(--mx-space-5); left: 50%; transform: translateX(-50%); border-radius: var(--mx-radius-round); }
 .mx-count { font-size: var(--mx-text-xs); font-weight: var(--mx-weight-bold); opacity: 0.8; }
 .mx-count:empty { display: none; }
@@ -64,9 +66,12 @@ button.mx-filter-row.field { cursor: pointer; }
 .mx-actions { top: var(--mx-space-5); right: var(--mx-space-5); display: flex; gap: var(--mx-space-3); }
 .mx-action { height: var(--mx-control); padding: 0 var(--mx-space-5); border: 0; border-radius: var(--mx-radius-md); background: var(--mx-ink); color: var(--mx-on-ink); font-size: var(--mx-text-md); cursor: pointer; display: inline-flex; align-items: center; gap: var(--mx-space-3); box-shadow: var(--mx-shadow-float); }
 
-@media (max-width: 520px) {
+@container mx-layers (max-width: 520px) {
   .mx-layer-pill.with-icons .mx-pills-label { display: none; }
   .mx-layer-pill.with-labels > button { min-height: var(--mx-action-height-phone); }
+}
+
+@media (max-width: 520px) {
   .mx-filters { width: auto; max-height: none; overflow: visible; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
   .mx-filters:not(.folded) .mx-filters-body { box-sizing: border-box; }
   .mx-filters-button { display: inline-flex; align-items: center; gap: var(--mx-space-3); height: var(--mx-control); padding: 0 var(--mx-space-5); border: var(--mx-line-width) solid var(--mx-line); border-radius: var(--mx-radius-round); background: var(--mx-surface); font-size: var(--mx-text-md); cursor: pointer; }

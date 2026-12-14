@@ -5,7 +5,7 @@
 // what the page offers. Under it the zoom's presets and the stretch in view, the scale; movement instructions are inside the information panel.
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { Legend } from "@/components/scale/Legend";
 import type { LegendSection } from "@/components/scale/legendRows";
@@ -75,6 +75,7 @@ function ModeSwitch({ value, offered, onMode }: { value: Mode; offered: readonly
 }
 
 export function ScaleCard({
+  passive, legendOpen, setLegendOpen,
   title,
   subtitle,
   tools,
@@ -89,6 +90,9 @@ export function ScaleCard({
   children,
   under,
 }: {
+  passive: boolean;
+  legendOpen: boolean;
+  setLegendOpen: (open:boolean) => void;
   title: string;
   subtitle: string;
   /** The page's own tools in the head, before the "i": the switch of small points. */
@@ -107,7 +111,6 @@ export function ScaleCard({
   /** Under the scale: the comments of the milestones in force. */
   under?: ReactNode;
 }) {
-  const [legendOpen, setLegendOpen] = useState(false);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -116,10 +119,10 @@ export function ScaleCard({
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [legendOpen, onClose]);
+  }, [legendOpen, onClose, setLegendOpen]);
 
   return (
-    <div className="mx-card" role="dialog" aria-label="Pick a moment">
+    <div className="mx-card" inert={passive || undefined} role="dialog" aria-label="Pick a moment">
       <div className="mx-card-grab" aria-hidden />
       <div className="mx-card-head">
         <div className="mx-card-title">

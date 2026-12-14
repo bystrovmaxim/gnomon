@@ -4,7 +4,9 @@
 import json
 import re
 import time
+from unittest.mock import AsyncMock
 
+import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -29,6 +31,8 @@ def test_every_route_lies_under_the_plugins_path_and_the_organization() -> None:
     app = create_app(dsn=DSN, jwks_url=JWKS_URL)
     routes = {(next(iter(route.methods)), route.path) for route in app.routes if getattr(route, "methods", None) and route.path.startswith("/p/")}
     assert routes == {
+        ("GET", "/p/notes/api/{organization}/follow-anchor"),
+        ("GET", "/p/notes/api/{organization}/follow-contract"),
         ("POST", "/p/notes/api/{organization}/items"),
         ("PATCH", "/p/notes/api/{organization}/items"),
         ("GET", "/p/notes/api/{organization}/lists/list_items"),
@@ -96,6 +100,54 @@ class Pool:
 
     async def release(self, _connection: Connection) -> None:
         return None
+
+
+@pytest.mark.parametrize("reason", ["following_read_only", "tab_write_refused"])
+def test_notes_checks_every_mutation_before_storage(monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
+    now = int(time.time())
+    passport = "io.github.bystrovmaxim.notes"
+    claims = {
+        "iss": "maxitor", "aud": passport, "sub": "u1", "sid": "s1", "org": "acme", "roles": ["member"],
+        "iat": now, "exp": now + 60, "tab": "watching", "tab_revision": 1,
+    }
+    token = jwt.encode(claims, CORE, algorithm="EdDSA", headers={"kid": "core"})
+    checks = []
+
+    async def decision(_client, url, json):
+        assert url == "http://127.0.0.1:3000/api/v1/presence/plugin-write"
+        assert json == {"token": token, "audience": passport, "organization": "acme"}
+        checks.append(url)
+        if reason == "tab_write_refused":
+            raise httpx.ConnectError("offline")
+        return httpx.Response(403, json={"error": reason})
+
+    acquire = AsyncMock(return_value=Connection())
+    monkeypatch.setattr(httpx.AsyncClient, "post", decision)
+    monkeypatch.setattr(Pool, "acquire", acquire)
+    monkeypatch.setattr("maxitor_notes.app.PostgresPool", Pool)
+    revision = {"item_id": "ledger", "title": "Publish", "comment": "Review"}
+    writes = [
+        ("POST", "items", {"title": "Payments"}),
+        ("PATCH", "items", {"item_id": "ledger", "title": "Payments", "base_moment": "2026-01-01T00:00:00.000000Z"}),
+        ("POST", "notes", {"item_id": "ledger", "body": "New"}),
+        ("PATCH", "notes", {"item_id": "ledger", "note_id": "n", "body": "Edit"}),
+        ("DELETE", "notes/n?item_id=ledger", None),
+        ("DELETE", "draft/n", None),
+        ("POST", "revisions", revision),
+        ("POST", "revisions/rollback", {**revision, "to_revision": 1}),
+    ]
+    with TestClient(create_app(dsn=DSN, jwks_url=JWKS_URL)) as client:
+        client.headers["authorization"] = f"Bearer {token}"
+        prefix = "/p/notes/api/acme/"
+        contract = client.get(prefix + "follow-contract")
+        assert contract.status_code == 200 and contract.json() == {"version": 1}
+        assert not checks
+        for number, (method, path, body) in enumerate(writes, 1):
+            response = client.request(method, prefix + path, json=body)
+            acquire.assert_not_awaited()
+            assert response.status_code == 403, (method, path, response.text)
+            assert response.json() == {"error": reason}
+            assert len(checks) == number
 
 
 def test_the_app_accepts_only_a_token_the_core_issued_for_this_plugin_with_member(monkeypatch: pytest.MonkeyPatch) -> None:

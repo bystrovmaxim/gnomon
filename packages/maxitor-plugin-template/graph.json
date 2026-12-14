@@ -612,6 +612,69 @@
       "type": "field"
     },
     {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|@check_roles|maxitor_plugin_sdk.roles.MemberRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_plugin_sdk.roles.MemberRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|@summary_aspect|maxitor_notes.actions.follow_contract_action.FollowContractAction:contract_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction:contract_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|domain|maxitor_notes.notes_domain.NotesDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.notes_domain.NotesDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|generic:params|maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|generic:result|maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractParams|field|maxitor_notes.actions.follow_contract_action.FollowContractParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractResult|field|maxitor_notes.actions.follow_contract_action.FollowContractResult:version",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractResult:version",
+      "type": "field"
+    },
+    {
       "id": "maxitor_notes.actions.list_item_notes_action.ListItemNotesAction:list_summary|@required_context|maxitor_notes.actions.list_item_notes_action.ListItemNotesAction:list_summary:reqctx:user.organization",
       "is_dag": false,
       "properties": {
@@ -1765,6 +1828,152 @@
       "source_id": "maxitor_notes.actions.publish_notes_action.PublishResolutionParams",
       "target_id": "maxitor_notes.actions.publish_notes_action.PublishResolutionParams:note_id",
       "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams|field|maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:anchor",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:anchor",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams|field|maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams|field|maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:page",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:page",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult|field|maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult:readable",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult:readable",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary|@required_context|maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary:reqctx:user.organization",
+      "is_dag": false,
+      "properties": {
+        "key": "user.organization"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary:reqctx:user.organization",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary|@required_context|maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide|@required_context|maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide:reqctx:user.organization",
+      "is_dag": false,
+      "properties": {
+        "key": "user.organization"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide:reqctx:user.organization",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide|@required_context|maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide:reqctx:user.user_id",
+      "is_dag": false,
+      "properties": {
+        "key": "user.user_id"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide:reqctx:user.user_id",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|@access_decide|maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide",
+      "type": "@access_decide"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|@check_roles|maxitor_plugin_sdk.roles.MemberRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_plugin_sdk.roles.MemberRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|@connection|maxitor_notes.storage.notes_storage.NotesStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "The plugin's own schema notes",
+        "key": "notes"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_notes.storage.notes_storage.NotesStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|@summary_aspect|maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|domain|maxitor_notes.notes_domain.NotesDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_notes.notes_domain.NotesDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|generic:params|maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction|generic:result|maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "target_id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult",
+      "type": "generic:result"
     },
     {
       "id": "maxitor_notes.actions.rename_item_action.RenameItemAction:item_access_decide|@required_context|maxitor_notes.actions.rename_item_action.RenameItemAction:item_access_decide:reqctx:user.organization",
@@ -4113,6 +4322,56 @@
       "type": "Field"
     },
     {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "label": "FollowContractAction",
+      "properties": {
+        "description": "Report support for tab-bound writes and the editor handshake"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction:contract_summary",
+      "label": "contract_summary",
+      "properties": {
+        "description": "Report the installed protocol version"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "label": "FollowContractParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "label": "FollowContractResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractResult:version",
+      "label": "version",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor_notes.actions.list_item_notes_action.ListItemNotesAction",
       "label": "ListItemNotesAction",
       "properties": {
@@ -5031,6 +5290,118 @@
         "required": true
       },
       "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams",
+      "label": "FollowAnchorParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:anchor",
+      "label": "anchor",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:at",
+      "label": "at",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorParams:page",
+      "label": "page",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult",
+      "label": "FollowAnchorResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.FollowAnchorResult:readable",
+      "label": "readable",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction",
+      "label": "ReadFollowAnchorAction",
+      "properties": {
+        "description": "Check a shared anchor against the viewer's Notes page"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary",
+      "label": "anchor_summary",
+      "properties": {
+        "description": "Resolve the anchor in the viewer's snapshot"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary:reqctx:user.organization",
+      "label": "user.organization",
+      "properties": {
+        "key": "user.organization"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:anchor_summary:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide",
+      "label": "item_access_decide",
+      "properties": {
+        "description": "Require current access to the item"
+      },
+      "type": "AccessDecide"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide:reqctx:user.organization",
+      "label": "user.organization",
+      "properties": {
+        "key": "user.organization"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_notes.actions.read_follow_anchor_action.ReadFollowAnchorAction:item_access_decide:reqctx:user.user_id",
+      "label": "user.user_id",
+      "properties": {
+        "key": "user.user_id"
+      },
+      "type": "RequiredContext"
     },
     {
       "id": "maxitor_notes.actions.rename_item_action.RenameItemAction",

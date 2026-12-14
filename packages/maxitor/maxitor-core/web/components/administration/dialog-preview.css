@@ -1,0 +1,19 @@
+/* Reserve the space left by private sections such as the sender's invitation history. */
+.mx-dialog[data-follow-size] .admin-dialog-content > .dlg.sheet {
+  display: flex; flex-direction: column; min-height: var(--mx-dialog-content-height, 0);
+}
+.mx-dialog[data-follow-size] .admin-dialog-content > .dlg.sheet > .ft { margin-top: auto; }
+
+/* A passive, locally authorized dialog keeps the sender's responsive layout. */
+.mx-dialog[data-follow-size]:not([data-follow-size=phone]) .mx-administration .dlg .grab { display: none; }
+.mx-dialog[data-follow-size]:not([data-follow-size=phone]) .mx-administration .inp:not(.mono) { height: 38px; font-size: 13.5px; }
+.mx-dialog[data-follow-size]:not([data-follow-size=phone]) .mx-administration :is(.ft,.pf) { flex-direction: row; }
+.mx-dialog[data-follow-size]:not([data-follow-size=phone]) .mx-administration :is(.ft,.pf) .mx-button { width: auto; }
+.mx-dialog[data-follow-size=phone] .mx-administration .dlg .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 0 auto 12px; }
+.mx-dialog[data-follow-size=phone] .mx-administration .inp:not(.mono) { height: 44px; font-size: 15px; }
+.mx-dialog[data-follow-size=phone] .mx-administration :is(.ft,.pf) { flex-direction: column-reverse; }
+.mx-dialog[data-follow-size=phone] .mx-administration :is(.ft,.pf) .mx-button { width: 100%; justify-content: center; }
+.mx-dialog[data-follow-size=desktop] .admin-user-card .kv { grid-template-columns: 120px minmax(0,1fr); gap: 16px; }
+.mx-dialog[data-follow-size=desktop] .admin-user-card .kv dd { margin-bottom: 0; }
+.mx-dialog:is([data-follow-size=phone],[data-follow-size=narrow]) .admin-user-card .kv { grid-template-columns: 1fr; gap: 6px; }
+.mx-dialog:is([data-follow-size=phone],[data-follow-size=narrow]) .admin-user-card .kv dd { margin-bottom: 8px; }

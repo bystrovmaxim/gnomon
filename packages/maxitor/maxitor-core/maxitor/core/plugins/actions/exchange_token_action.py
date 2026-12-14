@@ -26,6 +26,7 @@ from maxitor.core.plugins.actions.pass_request_action import ORGANIZATION_CODE, 
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from pydantic import Field
 
 from aoa.action_machine.auth import GuestRole
@@ -44,6 +45,7 @@ class ExchangeParams(BaseParams):
     token: str = Field(min_length=1, max_length=4096, description="The token the core issued for the caller")
     plugin: str = Field(pattern=PLUGIN_NAME, description="The callee's name, the segment after /p/")
     organization: str = Field(pattern=ORGANIZATION_CODE, description="The organization's address code from the path")
+    write: bool = False
     kind: Literal["backend", "frontend"] = Field(description="backend for /p/<name>/api/**, frontend otherwise")
 
 
@@ -57,6 +59,7 @@ class ExchangeResult(BaseResult):
 @meta(description="Exchange a plugin's token for a plugin it depends on", domain=PluginsDomain)
 @check_roles(GuestRole)
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab write mode")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="The core's signing key")
 class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
     """
@@ -84,12 +87,18 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
             raise OrganizationNotFoundError("not_found")
         if not target["address"]:
             raise PluginNotRunningError("not_running")
+        if params.write and "service" not in claims["roles"]:
+            member = await store.organization_for(params.organization, str(claims["sub"]))
+            if not member:
+                raise OrganizationNotFoundError("not_found")
+            cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).require_write(
+                member["id"], str(claims["sub"]), str(claims["sid"]), claims.get("tab", ""), claims.get("tab_revision", -1))
         token = tokens.issue(
             str(target["passport_id"]),
             str(claims["sub"]),
             str(claims["sid"]),
             params.organization,
             list(claims["roles"]),
-            datetime.now(UTC),
+            datetime.now(UTC), tab=claims.get("tab"), tab_revision=claims.get("tab_revision", 0),
         )
         return ExchangeResult(token=token, address=str(target["address"]))

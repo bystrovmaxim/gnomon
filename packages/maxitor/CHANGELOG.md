@@ -5,6 +5,64 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.21.1 — 2026-12-14 17:41
+
+Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+When someone presents the private plugin form in Yandex Browser or Chrome, a colleague following in Chrome sees the same borders on the release selector and the focused field. The rounded highlight stays sharp as focus moves between the URL and checksum. The [browser checks](../../specs/088-presence-following/quickstart.md#shared-form-checks) compare every pixel at both 1× and 2×.
+
+## 4.21.0 — 2026-12-14 17:05
+
+When a colleague starts following you or takes the lead, a card shows their initials, name and what happened. Reconnecting and refreshing keep the same card until you close it. Maxitor also folds repeated notices saved by earlier versions. The leader’s name sits beside separate Stop and Take lead buttons. On narrow screens both actions share the Following menu. Stopping clears the controls quietly. After a refresh, each panel waits for its canvas to open before applying the leader’s position and zoom. Plugins can use the same cards for their own local messages. The [Core API reference](../../docs/plugins/core-api.md) and [division of responsibilities](../../docs/plugins/responsibilities.md) explain how to use the shared controls and which decisions stay with a plugin.
+
+## 4.20.2 — 2026-12-14 16:42
+
+When you move away from a colleague’s view, the target that brings you back now lines up with the zoom controls and matches their size. It keeps the leader’s colour and leaves room for page actions such as Publish on a phone. The same button returns both sides of a comparison to the leader’s view.
+
+## 4.20.1 — 2026-12-14 16:21
+
+Pressing F5 in either participant's tab now keeps Follow connected when the tab returns within 15 seconds. The viewer continues to receive navigation and camera movements without pressing Follow again. Opening a copy of the page stays independent. Starting Follow while a comparison loads waits for both panels to check for unsaved edits.
+
+## 4.20.0 — 2026-12-14 16:09
+
+Followers can see which record a presenter selected, which branches they opened and where they clicked. Each person sees the records their access allows. Trying to open another section now brings up the presenter's name and a choice to keep following or stop. A follower can still pan and zoom and return to the presenter's view without leaving Follow.
+
+## 4.19.1 — 2026-12-14 15:37
+
+A follower can pan or zoom independently and use one button to catch up with the leader, even after a filter changes in a comparison. Each half returns to its own position. The group can keep pointing at a control or an open form while discussing it. In Plugins, ordinary text, validation hints and scrolling follow the author without creating a draft or sending a change from the viewer’s tab.
+
+## 4.19.0 — 2026-12-13 17:16
+
+Following a colleague now keeps their open panel windows in place as they type, scroll, resize or open another menu. The core checks the layout and each reader’s access before delivery. The observer sees a passive copy. Private invitation history stays with the sender and leaves room for the buttons below it. Older connections still show the form controls.
+
+## 4.18.1 — 2026-12-13 16:14
+
+The header places people to the left of the time scale. Your own circle appears when someone follows you, and each new follower’s name stays visible until you dismiss the notice. Following preserves the leader’s canvas position when either window changes width. Small mouse movements during a click keep the camera attached. The core recognizes standard dialogs and ordinary input in existing panels. A follower can watch a new note or invitation being typed and cleared without submitting a second copy. Password and verification fields stay private. The time scale also shares its legend and hover position. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 4.18.0 — 2026-12-12 22:25
+
+A following group can point at shared records. The core delivers each position to participating tabs with access to the record. Independent tabs see people in the header and receive zero group positions. On the recorded single-process stand, 1,000 tabs with ten moving pointers stayed connected for ten minutes. The 95th percentile movement-to-display time was 87 ms. Core web is 1.17.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 4.17.0 — 2026-12-12 21:28
+
+A follower can take the lead for the whole group from the header or phone sheet. The previous leader immediately follows with read-only access in that tab. Open administration drafts can be recovered after visiting another page. The group can change leaders again after three seconds. Core web is 1.16.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 4.16.0 — 2026-12-12 21:13
+
+Following now shows the leader’s eligible cards and tooltips beside the corresponding record. A viewer controls personal cards independently. The core asks the data owner which records each person can read at the selected moment and sends only the permitted identities to the following tab. Core web is 1.15.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 4.15.0 — 2026-12-12 20:52
+
+Followers can now pan or zoom independently and return to the leader’s latest view with one button. Page filters and historical navigation continue to follow the leader. Each side of a comparison keeps its own camera, including on a phone. Core web is 1.14.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 4.14.0 — 2026-12-12 20:08
+
+A person can follow a colleague from the organization header. Pages, filters and historical comparisons follow the colleague’s active tab under the viewer’s own permissions. A private section leaves the viewer on the last readable page until navigation can resume. The core protects writes from the following tab, and other tabs keep their ordinary permissions. Core web is 1.13.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
+## 4.13.0 — 2026-12-12 19:30
+
+The organization header now shows the people on the current page. Each person appears once, on the page of their most recently used tab. A brief disconnection keeps their place for 15 seconds. The core checks the current login, organization and page before sending roster updates. When all socket slots are in use, the page still works and the header reconnects automatically. Core web is 1.12.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 4.12.1 — 2026-11-19 18:20
 
 Users, Invitations and History, and Installed and Marketplace declare their choices through `PanelPage.layers`. The core creates and fixes their pills above the canvas; moving or zooming the content leaves the controls and their type sizes unchanged. Selection, counts, search, reload and A/B keep their existing meaning, and an accepted invitation opens its user after switching views. Desktop, touch, keyboard and real pan/zoom regressions cover the live pages, with matching shell placement in the mockups. Core web is 1.11.1, panel 0.8.0 and tokens 0.5.2. ([#130](https://github.com/bystrovmaxim/gnomon/issues/130))

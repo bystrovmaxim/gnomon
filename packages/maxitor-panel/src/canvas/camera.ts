@@ -2,6 +2,8 @@
 // functions, so every plugin moves and zooms the same way (spec 077, FR-030 – FR-032). Made from the graph viewer's
 // gestures: a wheel or a two-finger swipe moves, Ctrl/⌘ with the wheel or a pinch zooms around the pointer.
 
+import type { CameraFrame } from "../protocol";
+
 export type Point = { x: number; y: number };
 export type Bounds = { x: number; y: number; width: number; height: number };
 /** The screen position of the canvas's origin and the zoom: screen = canvas * zoom + (x, y). */
@@ -67,6 +69,20 @@ export function fitInside(bounds: Bounds, width: number, height: number, insets:
 /** The camera that brings a canvas point to the middle of the viewport, at the same zoom. */
 export function centreOn(camera: Camera, point: Point, width: number, height: number): Camera {
   return { ...camera, x: width / 2 - point.x * camera.zoom, y: height / 2 - point.y * camera.zoom };
+}
+
+/** Preserve the exact CSS origin. Reconstructing it from the centre loses precision at fractional zoom. */
+export function frameFromCamera(camera: Camera, viewport: {width:number; height:number}): CameraFrame {
+  const {x, y, zoom} = camera;
+  const centre = toCanvas(camera, {x:viewport.width / 2, y:viewport.height / 2});
+  return {...centre, zoom, origin:{x, y}, viewport};
+}
+
+/** Match the leader's screen origin and zoom. Older senders supplied only their centre. */
+export function cameraFromFrame(frame: CameraFrame, local: { width: number; height: number }): Camera {
+  if (frame.origin) return {x:frame.origin.x, y:frame.origin.y, zoom:frame.zoom};
+  const { width, height } = frame.viewport ?? local;
+  return centreOn({ x: 0, y: 0, zoom: frame.zoom }, frame, width, height);
 }
 
 /** What a wheel event does: zoom around the pointer with Ctrl/⌘ (a trackpad pinch), move otherwise. */

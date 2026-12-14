@@ -1,5 +1,7 @@
 # Maxitor core
 
+Plugin authors can look up the [Core API reference](../../../docs/plugins/core-api.md) and [Core and plugin responsibilities](../../../docs/plugins/responsibilities.md). The frame hosts the shared notification stack for system events and `useNotify()` requests from mounted panels.
+
 Maxitor's own core: people sign in, register organizations and land in an organization's frame, an organization's administrator installs plugins into it, and every plugin's pages open in that frame. It has its own PostgreSQL database, a backend of AOA actions, a plugin installer and a Next.js application.
 
 | Part | Where | What it does |
@@ -43,7 +45,7 @@ A plugin carries no SQL: it declares its tables in `schema.yaml`, and the instal
 Every page of an organization lives in one frame at `/w/<code>/...`, and only the core draws it ([the plugin concept, section 7](../../../docs/plugins/concept.md)):
 
 - **The tree** on the left is the core's `maxitor/core/navigation.yaml` and the nodes of every plugin enabled in the organization. A version's nodes are read when the version is checked and kept in `plugins.plugin_node`; installing or enabling a plugin builds the organization's tree with it and refuses it with `navigation` when it would not hold. A list node's records load when its parent opens, from the plugin's own action through the gateway, at the panel's moment, in parts of 50.
-- **The top row** holds the organization and its switch, the crumbs of the sections entered, the time scale's pill, the place of who is on the page, and the person's icon in their colour.
+- **The top row** holds the organization and its switch, the crumbs of the sections entered, the time scale's pill, the people on the current page, and the person's icon in their colour.
 - **The time scale** is the pill on the right of the top row and the card hanging from it: one moment for the whole screen, written to the address as `at`, kept to the minute — to the second when the scale is zoomed below a minute —, never later than "now". The open page sets the scale up through its history — bars of its changes, points of its milestones with their cards, its legend —, and the card's switch offers what the page offers: One, Diff, Side by side. In a comparison the core lays out the panels, tells each page its context, relays Track between them and shows the page's counts on the pill ([the plugin concept, section 7.9](../../../docs/plugins/concept.md); [using it](../../../docs/how-to/use-the-time-scale.md)).
 - **The right panel** is a grey field of dots. The core's own pages are drawn on it (`/w/<code>/core/...`); a plugin's page opens over it in a transparent frame at `/p/<name>/<code>/...` and talks to the core by the panel protocol of [`@maxitor/panel`](../../maxitor-panel/README.md). The window's address is the panel's only state: a reload, a link, Back and Forward give what was on screen.
 - **The tree's head** has collapse, which folds the tree to one button for this visit, and Back, which steps out of the deepest section entered through the address and is gone at the root.
@@ -54,9 +56,37 @@ At the root, entry icons such as Notes and Settings align with the right edge of
 
 Everything the frame draws takes its colours and sizes from [`@maxitor/tokens`](../../maxitor-tokens/README.md); `web/scripts/check-tokens.mjs` refuses a colour code or a size number in the frame and `@maxitor/panel`.
 
+### People on the page
+
+Select a person’s circle to open their card. Choose **Follow** to visit their active page, filters and history. Use **+N** to find a person who does not fit in the row. A follower’s name appears in a single notice that remains until dismissed. Only participants in the same group see one another’s pointers.
+
+The shell offers to save or discard an unsaved edit before joining. The participating tab becomes read-only. If the leader opens a restricted section, that tab stays on the last permitted page and resumes automatically on the leader’s return. **Stop** restores ordinary permissions at the current location. An independent tab can still edit with the same login.
+
+The [Notes to Users walkthrough](../../../docs/plugins/tutorial/12-presence-and-following.md) exercises both tabs against the same action. See the [write contract](../../../specs/088-presence-following/contracts/access.md) for the protected actions and the [plugin API](../../../docs/plugins/core-api.md#follow-support-and-record-access) for page and record authorization.
+
+Each person on the same organization page appears once. Your own circle appears in the people row while someone follows you. Focusing another tab moves their circle to that tab's page. Changing filters or the time scale keeps the same roster. When their last tab disconnects, the circle shows “Reconnecting” for up to 15 seconds. A remaining connected tab takes over immediately.
+
+The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default admission limit is 2,048. A single process on the recorded stand sustained 1,000 connected tabs, including ten moving pointers, for ten minutes. See the [load results and configuration](../../../specs/088-presence-following/verification.md). When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
+
+Choose **Take lead** while following to lead the entire group. On a phone, tap **Following** to open the action. Every participant then follows the new leader directly. The previous leader sees a notice and can take the lead again after three seconds. The action is available when the leader's page supports private draft recovery.
+
+Refreshing the tab with F5 keeps Follow active if it reconnects within 15 seconds. The viewer resumes at the leader's current authorized view. Refreshing both tabs works too. Opening a copy of the page leaves that copy independent. After Stop, refreshing does not start Follow again.
+
+The frame preserves the scene origin and zoom across different window sizes. The Users table and search keep their distance from the layer tabs during a resize. While following, pan or zoom to explore the page independently. The target in the leader’s colour appears at the right end of the zoom row. Click it to return to the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes. It restores each pane after a filter change, including when an older panel reports the new view through its card state.
+
+If you try to change sections while following, the frame names the leader and explains why this tab stays on their page. Choose **Keep following** to stay or **Stop following** to navigate independently. You can also open a link in another tab.
+
+The frame shows the leader's selected record, expanded branches and legends. Each person sees only records they can read. A primary press draws two short rings at that point. When you stop following, your own tree and selection are still there.
+
+The group pointer stays visible over table edges, controls and dialog fields. A pointer outside the current viewport appears at its edge. The frame renews a stationary position every four seconds. Clear a marker on leave or lost access and expire an unrefreshed sample after ten seconds.
+
+Shared cards carry an anchor and kind for a comparison pane. The core checks the record for both people before delivery. Each viewer’s bottom-toolbar switch controls their own cards. A plugin may answer the authenticated `GET /p/{owner}/api/{organization}/follow-anchor` read with `{"readable": true}` for an authorized page, anchor and moment.
+
+The frame shares panel windows through the existing presence socket. A server advertising `windows: 1` accepts the measured window stack alongside permitted control values. The panel package owns capture and passive rendering. The core checks the active tab, pane, current page and record permissions. Old peers keep the control-only view. With `focus_scroll: 1` a controlled dialog can also display an active field’s scroll offset without moving focus or changing the viewer’s draft. The [verification notes](../../../specs/088-presence-following/verification.md#window-layout-v1-13-december-2026) cover two-browser geometry, privacy and image comparisons.
+
 ## The core's passport
 
-`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 2, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
+`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
 ## Running it
 
@@ -78,3 +108,5 @@ Everything the frame draws takes its colours and sizes from [`@maxitor/tokens`](
 | `MAXITOR_WHEEL_MAX_BYTES` | The largest wheel an administrator may upload, 50 MB by default. |
 | `MAXITOR_SCHEMA_PLATFORM`, `MAXITOR_SCHEMA_ORGANIZATION`, `MAXITOR_SCHEMA_PLUGINS` | The schemas' names when they are not the logical ones. |
 | `MAXITOR_CORE_API` | For the application: the backend's inner address, `http://127.0.0.1:8020` by default. |
+
+The organization header starts following a person. Group pointers use the same authenticated socket, the selected leader tab and each follower’s participating tab. Another tab of the same person can edit independently and receives no group positions. The core checks current record access for historical views as well. [Wire contract](../../../specs/088-presence-following/contracts/presence.md) · [Benchmarks](../../../specs/088-presence-following/verification.md)

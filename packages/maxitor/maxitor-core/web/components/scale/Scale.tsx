@@ -6,6 +6,7 @@
 // the page's memory below the watermark. A click outside the card, a click into the page, or Escape closes it.
 "use client";
 
+import type { HistoryPreview, ShellView } from "@/lib/presence";
 import { insideScale } from "./selection";
 import type { Bar, CardBlock, Milestone } from "@maxitor/panel/history";
 import { acceptMilestones, inForce } from "@maxitor/panel/history";
@@ -54,6 +55,7 @@ function name(page: string, reason: string) {
 }
 
 export function Scale({
+  sharedOpen = false, sharedScale, observeShell,
   at,
   watermark,
   title,
@@ -72,6 +74,9 @@ export function Scale({
   onChanges,
   onMilestones,
 }: {
+  sharedOpen?: boolean;
+  sharedScale?: HistoryPreview;
+  observeShell?: (value: ShellView) => void;
   /** The address's moment; null is now. */
   at: string | null;
   /** The organization's watermark; null until it is first read. */
@@ -104,7 +109,17 @@ export function Scale({
   onMilestones: (milestones: Milestone[]) => void;
 }) {
   const phone = usePhone();
-  const [open, setOpen] = useState(false);
+  const [localOpen, setOpen] = useState(false);
+  const open = localOpen || sharedOpen;
+  const passive = sharedOpen;
+  const [legend, setLegend] = useState(false);
+  const [hover, setHover] = useState<HistoryPreview["hover"]>();
+  useEffect(() => {
+    if (!localOpen) {
+      setLegend(false);
+      setHover(undefined);
+    }
+  }, [localOpen]);
   const holder = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(TRACK_WIDTH);
@@ -225,7 +240,15 @@ export function Scale({
   const cache = useRef(new BarCache());
   const asking = useRef(new Set<string>());
   const [, setRead] = useState(0);
-  const shownView = view ?? domain;
+  useEffect(() => {
+    if (!localOpen) {
+      observeShell?.({history:false, scale:undefined});
+      return;
+    }
+    observeShell?.({history:true, scale:{legend, hideSmall, view:target ?? undefined, hover}});
+  }, [localOpen, observeShell, legend, hideSmall, target, hover]);
+  const remoteView = passive && sharedScale?.view;
+  const shownView = remoteView && domain && remoteView.to > remoteView.from ? clampView(remoteView, domain) : view ?? domain;
   const step = shownView ? barStep(target ? target.to - target.from : shownView.to - shownView.from, width) : 60_000;
   const chunks = useMemo(() => (shownView && watermark ? chunksOf(shownView.from, shownView.to, watermark, step) : []), [watermark, shownView, step]);
   useEffect(() => {
@@ -315,7 +338,8 @@ export function Scale({
   const hasSmall = Boolean(setup.small) && (milestones ?? []).some((milestone) => milestone.small);
   // Drawn are the points of the kinds of the setup in force: while a page gives its history anew, none of the old.
   const kinds = setup.kinds ?? {};
-  const drawn = milestones === null || !source?.milestones ? (source?.milestones ? [] : null) : milestones.filter((milestone) => milestone.kind in kinds && !(hideSmall && milestone.small));
+  const smallHidden = passive ? sharedScale?.hideSmall : hideSmall;
+  const drawn = milestones === null || !source?.milestones ? (source?.milestones ? [] : null) : milestones.filter((milestone) => milestone.kind in kinds && !(smallHidden && milestone.small));
   const say = (moment: string | null) => (moment === null || now === null ? "Now" : momentText(msOf(moment), now));
   const label = comparing ? (
     <>
@@ -375,14 +399,17 @@ export function Scale({
       />
       {open ? (
         <ScaleCard
+          passive={passive}
+          legendOpen={passive ? !!sharedScale?.legend : legend}
+          setLegendOpen={setLegend}
           title={title}
           subtitle={subtitle}
           tools={
             hasSmall ? (
               <button
                 type="button"
-                className={`mx-card-tool mx-card-small${hideSmall ? "" : " on"}`}
-                aria-pressed={!hideSmall}
+                className={`mx-card-tool mx-card-small${smallHidden ? "" : " on"}`}
+                aria-pressed={!smallHidden}
                 aria-label="The smaller points"
                 title={hideSmall ? "Show the smaller points" : "Hide the smaller points"}
                 onClick={() => {
@@ -422,6 +449,8 @@ export function Scale({
           <div className="mx-card-body" ref={body}>
             {shownView && domain && now !== null ? (
               <Track
+                sharedHover={passive ? sharedScale?.hover : undefined}
+                onHover={localOpen ? setHover : undefined}
                 view={shownView}
                 domain={domain}
                 width={width}

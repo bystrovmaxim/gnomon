@@ -14,8 +14,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 const POLICY_VERSION = process.env.MAXITOR_POLICY_VERSION ?? "1";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  // Browser extensions can add privacy attributes to the document element before React starts.
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
         {children}
         <CookieBanner version={POLICY_VERSION} />

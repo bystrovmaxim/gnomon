@@ -93,7 +93,17 @@ test("administration registers choices with PanelPage.layers and renders none in
     assert.doesNotMatch(source, /<Pills|className="(?:tabs|admin-tabs)"/);
   }
   const parent = readFileSync(new URL("../../maxitor/maxitor-core/web/components/administration/AdministrationPanel.tsx", import.meta.url), "utf8");
-  assert.match(parent, /<PanelPage[^>]* layers=\{layers\}/);
+  // An attribute before layers can contain an arrow function or nested JSX.
+  const tree = ts.createSourceFile("AdministrationPanel.tsx", parent, ts.ScriptTarget.Latest);
+  function passesLayers(node: any): boolean {
+    if (ts.isJsxOpeningElement(node) && node.tagName.getText(tree) === "PanelPage") {
+      return node.attributes.properties.some((attr: any) =>
+        ts.isJsxAttribute(attr) && attr.name.getText(tree) === "layers" &&
+        attr.initializer && ts.isJsxExpression(attr.initializer) && attr.initializer.expression?.getText(tree) === "layers");
+    }
+    return Boolean(ts.forEachChild(node, passesLayers));
+  }
+  assert.ok(passesLayers(tree), "AdministrationPanel must pass layers to PanelPage");
   const shell = readFileSync(new URL("../src/PanelPage.tsx", import.meta.url), "utf8");
   assert.match(shell, /param: layers.param \?\? LAYER/);
   assert.ok(shell.indexOf("{children}</div>") < shell.indexOf("<Layers layers={layers}"));

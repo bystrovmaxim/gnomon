@@ -1,0 +1,13 @@
+"use client";
+
+import { tabContext } from "@maxitor/panel/collaboration";
+import * as actions from "@/app/plugins";
+export * from "@/app/plugins";
+
+function bound<A extends unknown[], R>(action: (tab: {binding: string; revision: number}, ...args: A) => Promise<R>) {
+  return (...args: A) => action(tabContext(), ...args);
+}
+
+export const changePlugin = bound(actions.changePlugin);
+export const addPrivatePlugin = bound(actions.addPrivatePlugin);
+export const uploadPrivatePlugin = bound(actions.uploadPrivatePlugin);
