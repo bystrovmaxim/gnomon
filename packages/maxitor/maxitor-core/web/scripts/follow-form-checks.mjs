@@ -232,16 +232,26 @@ async function checkPluginInput(source, viewer, leader, follower, payloads) {
     assert(await active.evaluate(el => el.ownerDocument.activeElement === el && !el.readOnly));
     const passive = field(current);
     assert(await passive.evaluate(el => el !== el.ownerDocument.activeElement && !!el.closest("[inert]")));
-    await expectGeometry(dialog, mirror, ".inp, .hintl, input, button");
+    await expectGeometry(dialog, mirror, ".seg, .inp, .hintl, input, button");
     const appearance = el => {
-      const s = getComputedStyle(el.parentElement);
-      return [s.boxShadow, s.borderColor];
+      const box = el.parentElement;
+      const style = getComputedStyle(box);
+      const rect = box.getBoundingClientRect();
+      const dialog = box.closest('[role="dialog"]').getBoundingClientRect();
+      // A locator screenshot starts at the outer pixel of the dialog.
+      const x = Math.floor(rect.left + rect.width / 2) - Math.floor(dialog.left);
+      const y = Math.round(rect.top) - Math.floor(dialog.top);
+      return {
+        shadow:style.boxShadow, layer:style.willChange,
+        edge:{x:x * devicePixelRatio, y:y * devicePixelRatio, color:style.borderColor},
+      };
     };
     const expected = await active.evaluate(appearance);
-    assert.notEqual(expected[0], "none");
+    assert.notEqual(expected.shadow, "none");
+    assert.equal(expected.layer, "opacity", "Isolate the field's rounded focus ring from text repaints");
     assert.deepEqual(await passive.evaluate(appearance), expected);
     assert.equal(await mirror.innerText(), await dialog.innerText());
-    if (process.argv.includes("--pixels")) await expectPixels(dialog, mirror, state);
+    if (process.argv.includes("--pixels")) await expectPixels(dialog, mirror, state, expected.edge);
   }
   await editor.pressSequentially("p");
   await check("first character", url);
@@ -249,6 +259,11 @@ async function checkPluginInput(source, viewer, leader, follower, payloads) {
   await check("partial release", url);
   await editor.fill(release);
   await check("release", url);
+  const original = leader.viewportSize();
+  await leader.setViewportSize({width:original.width - 1, height:original.height - 1});
+  await check("odd leader viewport", url);
+  await leader.setViewportSize(original);
+  await check("restored leader viewport", url);
   // Changing browser width also causes a controlled dialog to render again.
   const viewport = follower.viewportSize();
   await follower.setViewportSize({...viewport, width:viewport.width - 24});
@@ -342,11 +357,11 @@ async function expectStack(example, reflected, viewer, payloads) {
   await expectValue(reflected.locator("input"), "Allowed field");
 }
 
-async function expectPixels(source, mirror, state) {
+async function expectPixels(source, mirror, state, edge) {
   // The two users may have different private drafts behind the transparent scrim.
-  const options = {animations:"disabled", caret:"hide", scale:"css", style:".mx-dialog-scrim{background:white!important}"};
+  const options = {animations:"disabled", caret:"hide", scale:"device", style:".mx-dialog-scrim{background:white!important}"};
   const [a, b] = await Promise.all([source.screenshot(options), mirror.screenshot(options)]);
-  const difference = await source.page().evaluate(async ([a, b]) => {
+  const {border, ...difference} = await source.page().evaluate(async ([a, b, edge]) => {
     async function image(src) {
       const photo = new Image();
       photo.src = "data:image/png;base64," + src;
@@ -366,10 +381,18 @@ async function expectPixels(source, mirror, state) {
         changed++;
       }
     }
-    return {changed, width:left.width, height:left.height};
-  }, [a.toString("base64"), b.toString("base64")]);
+    // A fractional transform can blur the same solid border in both browsers.
+    const offset = edge && (edge.y * left.width + edge.x) * 4;
+    const border = edge && Array.from(left.data.slice(offset, offset + 4));
+    return {changed, width:left.width, height:left.height, border};
+  }, [a.toString("base64"), b.toString("base64"), edge]);
   console.log("Window pixels", state, difference);
   assert.equal(difference.changed, 0, "Every pixel in the window must match");
+  if (edge) {
+    const [r, g, b, alpha] = border;
+    assert.equal(alpha, 255);
+    assert.equal(`rgb(${r}, ${g}, ${b})`, edge.color, "The focused field must retain its solid one-pixel border");
+  }
 }
 
 async function checkCustomWindow(source, viewer, payloads) {

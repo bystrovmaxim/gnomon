@@ -15,6 +15,7 @@ const origin = process.env.MAXITOR_STAND_URL ?? "http://localhost:3000";
 const route = process.env.MAXITOR_CAMERA_PATH ?? "/w/demo/core/settings/users";
 const phone = process.argv.includes("--phone");
 const toolbar = process.argv.includes("--toolbar");
+const retina = process.argv.includes("--forms") && process.argv.includes("--retina");
 const leaderName = process.env.MAXITOR_LEADER_NAME ?? "Demo";
 const browser = await chromium.launch({channel: process.env.MAXITOR_CHROME_CHANNEL});
 const leaderBrowser = process.env.MAXITOR_LEADER_BROWSER_PATH
@@ -29,8 +30,8 @@ const checkReconnect = process.argv.includes("--reconnect");
 async function open(prefix, width) {
   const context = await (prefix === "MAXITOR_LEADER" ? leaderBrowser : browser).newContext({
     baseURL: origin, viewport: {width, height: 840}, hasTouch: width < 600,
-    // Sample the viewer's painted glyphs at 2x. Keep wheel input in the leader's original CSS pixels.
-    deviceScaleFactor: toolbar && prefix === "MAXITOR_FOLLOWER" ? 2 : 1,
+    // Compare forms at the same native scale. The toolbar check only magnifies the viewer.
+    deviceScaleFactor: retina || (toolbar && prefix === "MAXITOR_FOLLOWER") ? 2 : 1,
   });
   const response = await context.request.post("/api/v1/sign-in/password", {headers: {origin}, data: {
     email: process.env[prefix + "_EMAIL"], password: process.env[prefix + "_PASSWORD"],

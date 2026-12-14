@@ -230,3 +230,19 @@ A separate repeat used Chrome 158 on the Organization page with a 30-second warm
 The focused checks covered 104 core cases, nine plugin compatibility cases and 26 panel and Notes cases. Removing the camera sharing flag broke the restricted-visit test. Omitting the layer value broke only the administration placement assertion. Both passed after restoration.
 
 The [latest checks](https://github.com/bystrovmaxim/gnomon/pull/134/checks) and the [PR verification record](https://github.com/bystrovmaxim/gnomon/pull/134) identify the exact revision for each result. GitHub Actions runs both Python suites, packaging, template compatibility and versions. Each pushed revision receives a separate browser run through `bash scripts/check_before_pr.sh`.
+
+### Local regression check for the Plugins dialog, 14 December 2026
+
+On `b514d263`, Yandex Browser and Chrome intermittently disagreed on 412 pixels in Settings → Plugins. The two edges of the release selector accounted for 20 and 104 pixels. The top border of Package URL accounted for the remaining 288. The control rectangles and the entered text matched. The dialog was 417.140625 CSS pixels high. Translating it by half its height resampled the painted edges.
+
+The panel now centres the dialog during layout. The [form check](../../packages/maxitor/maxitor-core/web/scripts/follow-form-checks.mjs) compares the full crops and checks the focused field's opaque border against its CSS colour. On the old build, both browser pairs painted `rgb(152, 156, 164)` at the centre of the first focused border instead of `rgb(15, 23, 42)`. The new assertion failed even when the two crops matched. The comparison also rejected the saved 412-pixel discrepancy and a control pair differing by one unit in a single channel of one pixel.
+
+The local QA build passed 68 comparisons at 1× and 68 at 2× with zero changed pixels. At each scale, Plugins passed 13 states each with Chrome and Yandex Browser leading a Chrome viewer. Notes passed 14 states per version, with Yandex Browser leading on 0.16.0 and 0.17.0 and Chrome on 0.18.0.
+
+Twelve fresh Yandex Browser sessions ran the 13 Plugins states at 1×. All 156 pairs matched on the first capture. The main demo also passed all 13 Plugins comparisons at both scales with Yandex Browser leading Chrome.
+
+### Focus ring at 2×, 14 December 2026
+
+The published check on `60c6a8e4` exposed a second difference in Chrome at 2×. Seven pixels on the lower left curve of the SHA-256 field's focus ring changed by one colour level. The input already painted separately, but its surrounding border and shadow still repainted with the dialog.
+
+A probe switched focus from a horizontally scrolled URL to the partial and complete checksum 24 times. On the original build, 24 of 128 pairs differed at those seven pixels. Giving the focused wrapper its own paint layer on both sides produced 128 identical pairs on the demo. The new layer assertion also failed on the original CSS. Both browser pairs then passed the 13 Plugins states at both scales on the QA build, with no differing pixels and no viewer writes.

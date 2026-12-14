@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
 
+When someone presents the private plugin form in Yandex Browser or Chrome, a colleague following in Chrome sees the same borders on the release selector and the focused field. The rounded highlight stays sharp as focus moves between the URL and checksum. The [browser checks](../../specs/088-presence-following/quickstart.md#shared-form-checks) compare every pixel at both 1× and 2×.
+
 ## 4.21.0 — 2026-12-14 17:05
 
 When a colleague starts following you or takes the lead, a card shows their initials, name and what happened. Reconnecting and refreshing keep the same card until you close it. Maxitor also folds repeated notices saved by earlier versions. The leader’s name sits beside separate Stop and Take lead buttons. On narrow screens both actions share the Following menu. Stopping clears the controls quietly. After a refresh, each panel waits for its canvas to open before applying the leader’s position and zoom. Plugins can use the same cards for their own local messages. The [Core API reference](../../docs/plugins/core-api.md) and [division of responsibilities](../../docs/plugins/responsibilities.md) explain how to use the shared controls and which decisions stay with a plugin.
