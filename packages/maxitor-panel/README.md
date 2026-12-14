@@ -151,3 +151,7 @@ A page can pass `readCard(anchor, kind)` to `PanelPage`. Return a title and opti
 ### Recovering an editor after a hand-over
 
 For each writable editor, call `usePrivateDraft(id, dirty, value, restore)` from `@maxitor/panel/collaboration`. Use a stable record-specific ID, a structured-cloneable value covering the entire form and a callback that restores local state. Hide the editor while `useTabReadOnly()` is true. Set `draftRecovery` on the page's `PanelDocument` once every editor participates. The frame captures the open editors before following the new leader's navigation. The tab retains their snapshots in memory for the original binding, page, moment and comparison pane. Reopening the editor with ordinary permissions restores its fields. Closing or reloading the tab ends that recovery session.
+
+## Pointers in a following group
+
+A canvas can mark a visible record with `data-room-anchor`. The core checks whether each participant may read that record in the current pane and at the selected moment. The panel places the peer’s pointer at the same fractions of the record’s width and height, including after a local zoom. If the record is hidden or outside the canvas, the camera stays where the viewer put it. A stationary pointer expires after ten seconds.

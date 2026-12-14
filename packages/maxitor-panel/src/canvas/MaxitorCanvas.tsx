@@ -12,6 +12,7 @@ import { useTabReadOnly } from "../collaboration";
 import { cameraScope, type CameraFrame } from "../protocol";
 import { usePanelOrNull } from "../PanelProvider";
 import { useShell } from "../shell/ShellContext";
+import { GroupPointers } from "./GroupPointers";
 import { useAnchors } from "./useAnchors";
 import { centreOn, fitInside, key, pinch, toCanvas, toScreen, wheel, zoomAround, ZOOM_STEP, type Bounds, type Camera, type Point } from "./camera";
 
@@ -300,6 +301,7 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
         <div className="mx-canvas-scene" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
           {children}
         </div>
+        <GroupPointers field={field} scope={scope} />
       </div>
     </CanvasContext.Provider>
   );

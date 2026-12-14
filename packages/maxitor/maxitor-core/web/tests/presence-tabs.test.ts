@@ -10,6 +10,7 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
     readyState = 1;
     onmessage?: (event: {data: string}) => void;
     onclose?: (event: {code: number}) => void;
+    bufferedAmount = 0;
     sent: Array<Record<string, unknown>> = [];
     constructor() { sockets.push(this); }
     send(data: string) { this.sent.push(JSON.parse(data)); }
@@ -25,10 +26,12 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   t.after(() => { for (const [key, value] of previous) { if (value === undefined) delete globals[key]; else globals[key] = value; } });
   const updates: Presence[] = [];
   const moves: string[][] = [];
+  const pointerBatches: Array<{reset:boolean; rows:Array<{point:unknown}>}> = [];
   const modes: boolean[] = [];
   const preserved: string[] = [];
   const first = new TabPresence("pines", state => updates.push(state), {
     go: (page, query) => { moves.push([page, query]); },
+    pointers: batch => pointerBatches.push(batch),
     preserveDrafts: binding => preserved.push(binding),
     context: (_binding, _revision, locked) => { modes.push(locked); },
     lost: () => {},
@@ -104,5 +107,20 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   assert.equal(c.sent.at(-1)?.type, "take_lead");
   assert.equal(c.sent.at(-1)?.revision, 5);
   assert(!("target" in c.sent.at(-1)!));
+  c.receive({...handover, pointer_epoch:8, revision:6});
+  const point = {anchor:"users:alice",x:0.25,y:0.75};
+  first.motion("a", point);
+  first.motion("b", point);
+  assert.equal(c.sent.filter(m => m.type === "pointer").length,1);
+  t.mock.timers.tick(51);
+  assert.deepEqual(c.sent.at(-1)?.point,{...point,pane:"b"});
+  c.receive({type:"pointers",epoch:8,view:3,rows:[{id:"alice",seq:1,point}]});
+  assert.equal(pointerBatches.at(-1)?.rows.length,1);
+  c.receive({type:"pointer_reset",epoch:9,view:3});
+  c.receive({type:"pointers",epoch:8,view:3,rows:[{id:"alice",seq:2,point}]});
+  assert.deepEqual(pointerBatches.at(-1),{reset:true,rows:[]});
+  c.receive({...handover,pointer_epoch:8,revision:6});
+  first.motion("one",point);
+  assert.equal(c.sent.filter(m => m.type === "pointer").length,2);
   first.stop(); second.stop();
 });

@@ -1,8 +1,11 @@
-import type { CameraFrame, CameraFrames, CameraPane, PaneCards, SharedCard } from "@maxitor/panel/protocol";
+import type { AnchorPoint, PeerPoint, CameraFrame, CameraFrames, CameraPane, PaneCards, SharedCard } from "@maxitor/panel/protocol";
 
 // One instance belongs to one mounted organization frame. A duplicated browser tab starts from an empty binding.
 export type Person = { id: string; name: string; followers: number; away: boolean };
+export type WirePeer = PeerPoint & {point: (AnchorPoint & {pane:CameraPane}) | null};
+export type PointerBatch = {reset: boolean; rows: WirePeer[]};
 export type Presence = {
+  pointerEpoch?: number;
   people: Person[];
   unavailable: boolean;
   followSupported?: boolean;
@@ -21,6 +24,7 @@ export type Presence = {
   checkingAccess?: boolean;
 };
 type Callbacks = {
+  pointers?: (batch: PointerBatch) => void;
   context: (binding: string, revision: number, readOnly: boolean) => void;
   canRecover?: (page: string) => boolean;
   preserveDrafts?: (binding: string) => void;
@@ -45,7 +49,16 @@ export class TabPresence {
   private leaderId?: string;
   private shareCamera = false;
   private detached = false;
+  private refreshTimer?: ReturnType<typeof setTimeout>;
   private cameraTimer?: ReturnType<typeof setTimeout>;
+  private supportsPointers = false;
+  private pointerEpoch = 0;
+  private epochFloor = 0;
+  private clockOffset = 0;
+  private pointerSequence = 0;
+  private lastMotion = -Infinity;
+  private pendingMotion: (AnchorPoint & {pane: CameraPane}) | null = null;
+  private motionTimer?: ReturnType<typeof setTimeout>;
   private supportsFollow = false;
   private supportsTakeLead = false;
   private cooldownUntil = 0;
@@ -85,6 +98,7 @@ export class TabPresence {
     this.render({
       people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
       unavailable: this.unavailable,
+      pointerEpoch:this.pointerEpoch,
       followSupported: this.attached ? this.supportsFollow : undefined,
       takeLeadSupported: this.attached && this.supportsTakeLead,
       canTakeLead: this.canTakeLead,
@@ -102,10 +116,35 @@ export class TabPresence {
     this.show();
   }
 
+  private resetPointers() {
+    clearTimeout(this.motionTimer);
+    this.motionTimer = undefined;
+    this.pendingMotion = null;
+    this.pointerEpoch = 0;
+    this.callbacks?.pointers?.({reset:true,rows:[]});
+  }
+
+  motion(pane: CameraPane, point: AnchorPoint | null) {
+    if (!this.pointerEpoch || this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 4096) return;
+    this.pendingMotion = point ? {...point, pane} : null;
+    if (this.motionTimer !== undefined) return;
+    const flush = () => {
+      this.motionTimer = undefined;
+      if (!this.pointerEpoch || this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 4096) return;
+      this.lastMotion = performance.now();
+      this.socket.send(JSON.stringify({type:"pointer", epoch:this.pointerEpoch, view:this.view,
+        seq:++this.pointerSequence, point:this.pendingMotion}));
+    };
+    const delay = this.lastMotion + 50 - performance.now();
+    if (delay <= 0) flush();
+    else this.motionTimer = setTimeout(flush, Math.ceil(delay));
+  }
+
   navigate(page: string, query = "") {
     if (page === this.page && query === this.query) return;
     this.page = page;
     this.query = query;
+    this.resetPointers();
     this.view++;
     this.localCards = {};
     this.leaderCards = {};
@@ -173,7 +212,7 @@ export class TabPresence {
 
   read() {
     if (!this.attached || this.socket?.readyState !== WebSocket.OPEN) return;
-    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), ...(this.supportsTakeLead ? {draft_recovery: this.callbacks?.canRecover?.(this.page) ?? false} : {}), ...(this.shareCamera ? { cameras: this.localCameras, cards: this.localCards } : {}), view: this.view, active: this.pendingActivity }));
+    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsPointers ? {pointers:true} : {}), ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), ...(this.supportsTakeLead ? {draft_recovery: this.callbacks?.canRecover?.(this.page) ?? false} : {}), ...(this.shareCamera ? { cameras: this.localCameras, cards: this.localCards } : {}), view: this.view, active: this.pendingActivity }));
     this.pendingActivity = false;
   }
 
@@ -214,6 +253,9 @@ export class TabPresence {
             this.topology = 0;
             this.pendingFollow = null;
             this.self = undefined;
+            this.epochFloor = 0;
+            this.supportsPointers = message.pointers === 1;
+            this.clockOffset = performance.now() - (message.clock_ms ?? 0);
             this.supportsTakeLead = message.take_lead === 1;
             this.supportsFollow = message.follow === 1;
             this.attached = true;
@@ -233,9 +275,32 @@ export class TabPresence {
             this.show();
             this.read();
             break;
+          case "pointer_reset":
+            if (message.view !== this.view || message.epoch < this.epochFloor) break;
+            this.epochFloor = message.epoch;
+            this.resetPointers();
+            this.show();
+            break;
+          case "pointers":
+            if (this.pointerEpoch && message.epoch === this.pointerEpoch && message.view === this.view) {
+              const age = Number.isFinite(message.clock_ms) ? Math.max(0, performance.now() - this.clockOffset - message.clock_ms) : 0;
+              const rows = (message.rows as WirePeer[]).map(row => {
+                if (!row.point) return row;
+                const ttl = (row.ttl ?? 0) - age;
+                return ttl > 0 ? {...row, ttl} : {id:row.id, seq:row.seq, point:null};
+              });
+              this.callbacks?.pointers?.({reset:false, rows});
+            }
+            break;
           case "follow_state": {
             if (message.view !== this.view || message.revision < this.topology) break;
             this.topology = message.revision;
+            const epoch = message.pointer_epoch >= this.epochFloor ? message.pointer_epoch || 0 : 0;
+            if (epoch !== this.pointerEpoch) {
+              this.resetPointers();
+              this.pointerEpoch = epoch;
+              this.epochFloor = Math.max(epoch, this.epochFloor);
+            }
             this.self = message.self;
             this.canTakeLead = message.can_take_lead === true;
             this.cooldownUntil = message.cooldown_ms > 0 ? Date.now() + message.cooldown_ms : 0;
@@ -270,7 +335,10 @@ export class TabPresence {
           }
           case "following_changed":
           case "roster_changed":
-            this.read();
+            if (this.refreshTimer === undefined) this.refreshTimer = setTimeout(() => {
+              this.refreshTimer = undefined;
+              if (this.socket === socket) this.read();
+            }, 60);
             break;
           case "snapshot":
           case "delta":
@@ -280,6 +348,7 @@ export class TabPresence {
       };
       socket.onclose = ({ code }) => {
         if (this.socket !== socket || this.stopped) return;
+        this.resetPointers();
         this.socket = null;
         this.shareCamera = false;
         this.leaderCards = {};
@@ -334,6 +403,8 @@ export class TabPresence {
 
   stop() {
     this.stopped = true;
+    this.resetPointers();
+    clearTimeout(this.refreshTimer);
     clearTimeout(this.cameraTimer);
     clearTimeout(this.retry);
     clearTimeout(this.noticeTimer);

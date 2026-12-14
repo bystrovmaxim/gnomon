@@ -11,6 +11,7 @@ import { cameraScope, checkHistory, NO_HISTORY, pageMessage, trusted, type CoreM
 import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import type { PointerBatch } from "@/lib/presence";
 import { WorkspaceCamera } from "./WorkspaceCamera";
 import { useScale } from "@/components/scale/bridge";
 import { queryString, windowAddress, type PanelAddress } from "@/lib/address";
@@ -126,6 +127,21 @@ export function PageFrame({
     if (state === "ready") tell({type: "panel.leaderCard", scope, card: leaderCard ?? null});
   }, [state, scope, leaderCard?.anchor, leaderCard?.kind, tell, canvasScope]);
 
+  const pointerEpoch = workspace?.pointerEpoch;
+  useEffect(() => {
+    if (state !== "ready") return;
+    const enabled = !!pointerEpoch && canvasScope === scope;
+    tell({type:"panel.peers", scope, enabled, reset:true, rows:[]});
+    if (!enabled) return;
+    const update = (event: Event) => {
+      const {reset, rows} = (event as CustomEvent<PointerBatch>).detail;
+      tell({type:"panel.peers", scope, enabled:!reset, reset, rows:rows.map(row =>
+        row.point?.pane === cameraSide ? row : {id:row.id, seq:row.seq, point:null})});
+    };
+    window.addEventListener("maxitor:peer-pointers", update);
+    return () => window.removeEventListener("maxitor:peer-pointers", update);
+  }, [pointerEpoch, scope, canvasScope, cameraSide, state, tell]);
+
   // The canvas reports the scope after rendering the route; delayed updates for the prior document are ignored.
   useEffect(() => {
     if (scope === canvasScope && peer) tell({type: "panel.applyCamera", scope, frame: peer});
@@ -157,6 +173,10 @@ export function PageFrame({
       }
       const message = pageMessage(event.data);
       if (!message) return;
+      if (message.type === "panel.motion") {
+        if (message.scope === scope) workspace?.motion(cameraSide, message.point);
+        return;
+      }
       if (message.type === "panel.card") {
         if (message.scope === scope) workspace?.observeCard(cameraSide, message.card);
         return;

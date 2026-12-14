@@ -79,7 +79,10 @@ async def _readable_at(
         ):
             return False
         rows = await store.administration_snapshot(member["id"], section, moment)
-        return any(str(row["id"]) == key for row in rows)
+        record, sep, field = key.partition(":")
+        return any(str(row["id"]) == record and (
+            not sep or (field in row and field not in {"id", "title", "changed_at", "author"})
+        ) for row in rows)
     else:
         target = await store.pass_target(member["code"], account, owner, "backend")
         if not target or not target["address"]:

@@ -40,6 +40,7 @@ class ReadPresenceParams(OpenParams):
     view: int = Field(ge=0)
     active: bool = False
     query: str = Field(default="", max_length=2048, pattern=r"^[^#\r\n]*$")
+    pointers: bool = False
     collaboration: bool = False
     draft_recovery: bool = False
     cards: dict[Pane, CardAnchor] | None = None
@@ -156,6 +157,12 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                     tab.retained = destination
                 source = registry.tabs.get(root or "")
                 camera_access = bool(source and source.socket and not blocked and destination == (page, tab.query) and page)
+                scope = registry.pointer_scope(binding) if params.pointers and (sharing or camera_access) else None
+                epoch = None
+                if scope:
+                    epoch = registry.pointers.subscribe(binding, socket, tab.person, tab.name, scope, params.view)
+                else:
+                    registry.pointers.leave(binding)
                 socket.send_volatile(
                     "follow_state",
                     {
@@ -164,6 +171,7 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         "view": params.view,
                         "revision": revision,
                         "readable": page is not None,
+                        "pointer_epoch": epoch,
                         "mode_revision": registry.write_versions.get(binding, 0),
                         "can_take_lead": bool(source and source.draft_recovery),
                         "handover_leader": tab.handover_leader,

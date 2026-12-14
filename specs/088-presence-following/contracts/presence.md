@@ -61,3 +61,13 @@ The participating leader publishes a `cards` map on the existing view message. E
 ## Leadership hand-over on the wire
 
 The attachment advertises `take_lead: 1`. The follower sends `{"type":"take_lead","request_id":"handover-1","revision":1}`. The socket binding identifies the candidate. A successful `follow_result` acknowledges revision 2. A subsequent authorized `follow_state` supplies the current mode, remaining `cooldown_ms` and whether the leader's current page supports draft recovery. The previous leader's owning tab also receives the hand-over revision and name. Repeated views of that revision reuse the same notice.
+
+### Pointer frames on the version 1 socket
+
+A pointer-capable tab requests `pointers: true` on its authorized `view`. A participating tab receives `pointer_epoch` in `follow_state`. The epoch identifies that tab's current group and view. On a live organization record a sample can read:
+
+```json
+{"type":"pointer","epoch":8,"view":2,"seq":17,"point":{"pane":"one","anchor":"organization:acme","x":0.25,"y":0.75}}
+```
+
+Each eligible recipient gets a `pointers` batch carrying its own epoch and view. A row identifies the person, sample number, pane, anchor, normalized coordinates and remaining lifetime in milliseconds. The attach and batch frames include a monotonic server clock so the client can subtract time spent in transit. A null point clears a former position. `pointer_reset` supersedes the entire queued batch for its epoch. The client clears all overlays immediately and waits for a fresh grant.

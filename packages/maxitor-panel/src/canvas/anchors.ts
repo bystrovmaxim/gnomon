@@ -39,3 +39,10 @@ export function sameChain(a: readonly string[] | null, b: readonly string[] | nu
   if (a === null || b === null) return a === b;
   return a.length === b.length && a.every((anchor, index) => anchor === b[index]);
 }
+
+/** Pointer coordinates are fractions of the rendered anchor, independent of the canvas zoom. */
+export function fractionAt(rect: {left:number; top:number; width:number; height:number}, x: number, y: number) {
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const u = (x - rect.left) / rect.width, v = (y - rect.top) / rect.height;
+  return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? {x:u, y:v} : null;
+}

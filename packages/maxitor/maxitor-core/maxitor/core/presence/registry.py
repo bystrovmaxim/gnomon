@@ -14,6 +14,7 @@ from collections.abc import Callable
 from maxitor.core.errors import NotAllowedError
 from maxitor.core.presence.following import Following
 from maxitor.core.presence.live import Channel, Page, Tab
+from maxitor.core.presence.pointers import PointerRelay, Scope
 from maxitor.core.tokens import SESSION_LIMIT
 
 from aoa.action_machine.intents.meta import meta
@@ -38,6 +39,7 @@ class PresenceRegistryController(BaseController):
             raise ValueError("Presence requires a positive socket limit")
         self.limit = limit
         self.clock = clock
+        self.pointers = PointerRelay(clock)
         self.channels: dict[SocketChannelController, Channel] = {}
         self.tabs: dict[str, Tab] = {}
         self.people: dict[tuple[str, str], set[str]] = {}
@@ -110,6 +112,8 @@ class PresenceRegistryController(BaseController):
         key = (tab.organization, tab.account)
         old = self.selected.get(key)
         if old and old != binding:
+            if self.shares_camera(old):
+                self.pointers.leave(old)
             previous = self.tabs[old]
             previous.cards = {}
             if previous.page != tab.page:
@@ -139,6 +143,7 @@ class PresenceRegistryController(BaseController):
             tab.timer.cancel()
             tab.timer = None
         if tab.socket:
+            self.pointers.leave(binding)
             old = tab.socket
             # Move ownership directly. Its eventual close callback cannot detach the replacement.
             self.channels[old].binding = None
@@ -171,6 +176,7 @@ class PresenceRegistryController(BaseController):
         key = tab.organization, tab.account
         changed = page_name != tab.page or query != tab.query
         if changed or channel.view != view:
+            self.pointers.leave(channel.binding)
             tab.cameras.clear()
             tab.cards = {}
         tab.query = query
@@ -208,6 +214,7 @@ class PresenceRegistryController(BaseController):
         if page := self._page(tab):
             page.watchers.discard(socket)
             self._prune(tab)
+        self.pointers.leave(binding)
         tab.socket = None
         tab.cards = {}
         self.wake_followers(tab)
@@ -279,6 +286,22 @@ class PresenceRegistryController(BaseController):
         forest = self.forests.get(tab.organization)
         return len(forest.incoming.get(tab.account, ())) if forest else 0
 
+    def pointer_scope(self, binding: str) -> Scope | None:
+        tab = self.tabs[binding]
+        forest = self.forests.get(tab.organization)
+        if not tab.socket or not tab.page or not forest:
+            return None
+        link = forest.links.get(tab.account)
+        if link and link.binding != binding:
+            return None
+        root = self.selected.get((tab.organization, forest.root(tab.account)))
+        if not root or (not link and (root != binding or not forest.incoming.get(tab.account))):
+            return None
+        leader = self.tabs[root]
+        if not leader.socket or (tab.page, tab.query) != (leader.page, leader.query):
+            return None
+        return tab.organization, root, tab.page, tab.query
+
     def shares_camera(self, binding: str) -> bool:
         tab = self.tabs[binding]
         forest = self.forests.get(tab.organization)
@@ -301,6 +324,7 @@ class PresenceRegistryController(BaseController):
             if selected:
                 self._publish(self.tabs[selected])
             for binding in self.people.get((org, account), ()):
+                self.pointers.leave(binding)
                 if not self.shares_camera(binding):
                     self.tabs[binding].cards = {}
                 socket = self.tabs[binding].socket

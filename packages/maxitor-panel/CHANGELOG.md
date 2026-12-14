@@ -1,5 +1,9 @@
 # Changelog of @maxitor/panel
 
+## 0.13.0 — 2026-12-12 22:25
+
+Participating canvases display each peer’s pointer at the same spot within a readable record. Each comparison pane positions its cursors using its own zoom and scroll. A stationary pointer disappears after ten seconds. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.12.0 — 2026-12-12 21:28
 
 Pages can register a private editor snapshot for leadership hand-over. The original tab retains the fields across panel navigation and restores them when the user reopens the editor with ordinary permissions. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

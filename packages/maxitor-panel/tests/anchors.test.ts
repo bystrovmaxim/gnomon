@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { chainOf as chainWithin, deepestHeld, inView, sameChain } from "../src/canvas/anchors.ts";
+import { chainOf as chainWithin, deepestHeld, fractionAt, inView, sameChain } from "../src/canvas/anchors.ts";
 import { MAX_ANCHOR, MAX_CHAIN } from "../src/protocol.ts";
 
 const chainOf = (element: Parameters<typeof chainWithin>[0]) => chainWithin(element, { chain: MAX_CHAIN, anchor: MAX_ANCHOR });
@@ -41,4 +41,11 @@ test("two chains are the same when they name the same anchors in order", () => {
   assert.equal(sameChain(["a", "b"], ["a", "b"]), true);
   assert.equal(sameChain(["a"], null), false);
   assert.equal(sameChain(null, null), true);
+});
+
+test("within-anchor coordinates survive a change of zoom and translation", () => {
+  assert.deepEqual(fractionAt({left:10,top:20,width:80,height:40},30,50),{x:.25,y:.75});
+  assert.deepEqual(fractionAt({left:-50,top:-20,width:240,height:120},10,70),{x:.25,y:.75});
+  assert.equal(fractionAt({left:0,top:0,width:0,height:10},0,5),null);
+  assert.equal(fractionAt({left:0,top:0,width:10,height:10},11,5),null);
 });

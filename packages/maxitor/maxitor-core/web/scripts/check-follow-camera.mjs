@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { checkHandover } from "./follow-handover-checks.mjs";
+import { checkPointers } from "./follow-pointer-checks.mjs";
 import { checkCards } from "./follow-card-checks.mjs";
 import { chromium } from "playwright";
 
@@ -73,7 +74,8 @@ async function check() {
   }
   let draft, scroll;
   const cards = process.argv.includes("--cards");
-  if (!cards && users && !compared && !phone) {
+  const pointers = process.argv.includes("--pointers");
+  if (!pointers && !cards && users && !compared && !phone) {
     await leader.setViewportSize({width:1340, height:430});
     await content(leader).getByRole("button", {name:"Invite", exact:true}).click();
     draft = content(leader).getByRole("textbox", {name:"Job title (optional)"});
@@ -93,6 +95,11 @@ async function check() {
     console.error("Follow state:", await follower.locator(".mx-people").innerText());
     throw error;
   });
+  if (pointers) {
+    await checkPointers({leader, follower, phone, compared, socket:sockets.get(follower)});
+    console.log(route, phone ? "phone" : "desktop", "— private pointer geometry verified");
+    return;
+  }
   if (cards) {
     await checkCards(leader, follower, index, phone, process.argv.includes("--private-draft"), sockets.get(follower));
     console.log(route, phone ? "phone" : "desktop", "— shared card checks passed");

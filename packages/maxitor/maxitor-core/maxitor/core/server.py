@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -82,11 +82,14 @@ from maxitor.core.presence.actions.attach_presence_action import AttachPresenceA
 from maxitor.core.presence.actions.close_presence_action import ClosePresenceAction
 from maxitor.core.presence.actions.follow_action import FollowAction
 from maxitor.core.presence.actions.issue_tab_binding_action import IssueTabBindingAction
+from maxitor.core.presence.actions.move_pointer_action import MovePointerAction
 from maxitor.core.presence.actions.open_presence_action import OpenPresenceAction
 from maxitor.core.presence.actions.plugin_write_action import PluginWriteAction
 from maxitor.core.presence.actions.read_presence_action import ReadPresenceAction
 from maxitor.core.presence.actions.take_lead_action import TakeLeadAction
 from maxitor.core.presence.auth_coordinator import PresenceAuthCoordinator, PresenceSocketAuthCoordinator
+from maxitor.core.presence.pointer_access import pointer_readers
+from maxitor.core.presence.pointers import Sample, Subscription
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.write_auth import WriteAuthCoordinator
 from maxitor.core.settings import CoreSettings
@@ -99,6 +102,7 @@ from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_
 from aoa.action_machine.intents.access_control import Gate
 from aoa.action_machine.model import BaseAction
 from aoa.action_machine.resources import BaseResource, PerCallConnection
+from aoa.action_machine.resources.connection_scope import connection_scope
 from aoa.action_machine.resources.postgres import PostgresPool
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
 from aoa.fastapi import FastApiAdapter
@@ -233,6 +237,16 @@ def create_app(
         )
     shared[PRESENCE_CONNECTION_KEY] = PresenceRegistryController(settings.presence_connections)
     shared.update(given)
+    presence = shared[PRESENCE_CONNECTION_KEY]
+
+    async def authorize_pointer(sample: Sample, members: list[Subscription]) -> set[Subscription]:
+        # A pending movement outlives its inbound action. Borrow a read connection only at delivery.
+        async with connection_scope({PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY]}) as opened:
+            assert opened is not None
+            store = cast(PluginsStorage, opened[PLUGINS_CONNECTION_KEY])
+            return await pointer_readers(presence, store, shared[PLUGIN_TOKENS_CONNECTION_KEY], sample, members)
+
+    presence.pointers.authorize = authorize_pointer
 
     adapter = FastApiAdapter(
         machine=machine or ActionProductMachine(graph_coordinator=create_node_graph_coordinator()),
@@ -263,7 +277,7 @@ def create_app(
     adapter.websocket(
         "/api/v1/organizations/{code}/presence",
         on_open=OpenPresenceAction, on_close=ClosePresenceAction,
-        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction, "take_lead": TakeLeadAction},
+        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction, "take_lead": TakeLeadAction, "pointer": MovePointerAction},
         auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
         max_messages_per_second=80, max_message_bytes=4096,
         connections={

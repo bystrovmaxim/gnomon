@@ -58,7 +58,7 @@ Everything the frame draws takes its colours and sizes from [`@maxitor/tokens`](
 
 Open the circles in the top row to see the names of people on the same organization page. A person appears once. Focusing another tab moves their circle to that tab's page. Changing filters or the time scale keeps the same roster. When their last tab disconnects, the circle shows “Reconnecting” for up to 15 seconds. A remaining connected tab takes over immediately.
 
-The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default is 2048, an initial configuration value awaiting load measurement. When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
+The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default admission limit is 2,048. A single process on the recorded stand sustained 1,000 connected tabs, including ten moving pointers, for ten minutes. See the [load results and configuration](../../../specs/088-presence-following/verification.md). When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
 
 Choose **Take lead** while following to lead the entire group. On a phone, tap **Following** to open the action. Every participant then follows the new leader directly. The previous leader sees a notice and can take the lead again after three seconds. The action is available when the leader's page supports private draft recovery.
 
@@ -92,3 +92,5 @@ Choose a colleague’s avatar in the header, then select Follow on their card to
 | `MAXITOR_WHEEL_MAX_BYTES` | The largest wheel an administrator may upload, 50 MB by default. |
 | `MAXITOR_SCHEMA_PLATFORM`, `MAXITOR_SCHEMA_ORGANIZATION`, `MAXITOR_SCHEMA_PLUGINS` | The schemas' names when they are not the logical ones. |
 | `MAXITOR_CORE_API` | For the application: the backend's inner address, `http://127.0.0.1:8020` by default. |
+
+The organization header starts following a person. Group pointers use the same authenticated socket, the selected leader tab and each follower’s participating tab. Another tab of the same person can edit independently and receives no group positions. The core checks current record access for historical views as well. [Wire contract](../../../specs/088-presence-following/contracts/presence.md) · [Benchmarks](../../../specs/088-presence-following/verification.md)

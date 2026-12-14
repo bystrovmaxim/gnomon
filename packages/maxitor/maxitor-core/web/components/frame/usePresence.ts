@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { preserveDrafts, setTabContext } from "@maxitor/panel/collaboration";
-import type { CameraFrame, CameraPane, SharedCard } from "@maxitor/panel/protocol";
+import type { AnchorPoint, CameraFrame, CameraPane, SharedCard } from "@maxitor/panel/protocol";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { TabPresence, type Presence } from "@/lib/presence";
 
@@ -16,6 +16,7 @@ export function usePresence(code: string, account: string, page: string, query: 
   useLayoutEffect(() => {
     setState(empty);
     const tab = new TabPresence(code, setState, {
+      pointers: batch => window.dispatchEvent(new CustomEvent("maxitor:peer-pointers", {detail:batch})),
       preserveDrafts,
       canRecover: page => {
         const panels = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe.mx-panel-frame"));
@@ -68,5 +69,6 @@ export function usePresence(code: string, account: string, page: string, query: 
     session.current?.observeCamera(side, frame, personal);
   }, []);
   const observeCard = useCallback((side: CameraPane, card: SharedCard | null) => session.current?.observeCard(side, card), []);
-  return {...state, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
+  const motion = useCallback((side: CameraPane, point: AnchorPoint | null) => session.current?.motion(side, point), []);
+  return {...state, motion, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
 }

@@ -22,6 +22,23 @@ export function cameraScope(path: string, query: Query, at: string | null, side:
   return JSON.stringify([path, Object.entries(query).sort(([a], [b]) => a.localeCompare(b)), at, side]);
 }
 
+export type AnchorPoint = { anchor: string; x: number; y: number };
+export type PeerPoint = { id: string; name?: string; seq: number; ttl?: number; point: AnchorPoint | null };
+
+function anchorPoint(value: unknown): value is AnchorPoint {
+  if (!value || typeof value !== "object") return false;
+  const {anchor, x, y} = value as AnchorPoint;
+  return typeof anchor === "string" && /^[a-zA-Z0-9_.:-]{1,200}$/.test(anchor)
+    && Number.isFinite(x) && x >= 0 && x <= 1 && Number.isFinite(y) && y >= 0 && y <= 1;
+}
+
+function peerPoint(value: unknown): value is PeerPoint {
+  if (!value || typeof value !== "object") return false;
+  const {id, name, seq, ttl, point} = value as PeerPoint;
+  return typeof id === "string" && id.length <= 128 && Number.isSafeInteger(seq) && seq >= 0
+    && (point === null || (anchorPoint(point) && typeof name === "string" && Number.isFinite(ttl) && ttl! > 0 && ttl! <= 10000));
+}
+
 function cardOf(value: unknown): SharedCard | null | undefined {
   if (value === null) return null;
   if (!value || typeof value !== "object") return undefined;
@@ -36,6 +53,7 @@ export type StepKeyName = (typeof STEP_KEYS)[number];
 
 /** From the page to the core. */
 export type PageMessage =
+  | { type: "panel.motion"; scope: string; point: AnchorPoint | null }
   | { type: "panel.card"; scope: string; card: SharedCard | null }
   | { type: "panel.camera"; scope: string; frame: CameraFrame; personal: boolean }
   /** `shell`: the page renders the shell of @maxitor/panel, `shellVersion` its version (spec 078, FR-020). */
@@ -70,6 +88,7 @@ export type MomentContext = { at: string | null; against: string | null; side: S
 
 /** From the core to the page. */
 export type CoreMessage =
+  | { type: "panel.peers"; scope: string; enabled: boolean; reset: boolean; rows: PeerPoint[] }
   | { type: "panel.leaderCard"; scope: string; card: SharedCard | null }
   | { type: "panel.applyCamera"; scope: string; frame: CameraFrame }
   | { type: "panel.location"; path: string; query: Query; at: string | null; against: string | null; side: Side | null; milestone: string | null }
@@ -102,6 +121,8 @@ export function pageMessage(data: unknown): PageMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.motion":
+      return text(m.scope) && (m.point === null || anchorPoint(m.point)) ? {type:m.type, scope:m.scope, point:m.point} : null;
     case "panel.card": {
       const card = cardOf(m.card);
       return text(m.scope) && card !== undefined ? { type: m.type, scope: m.scope, card } : null;
@@ -149,6 +170,9 @@ export function coreMessage(data: unknown): CoreMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.peers":
+      return text(m.scope) && typeof m.enabled === "boolean" && typeof m.reset === "boolean" && Array.isArray(m.rows)
+        && m.rows.length <= 128 && m.rows.every(peerPoint) ? {type:m.type, scope:m.scope, enabled:m.enabled, reset:m.reset, rows:m.rows} : null;
     case "panel.leaderCard": {
       const card = cardOf(m.card);
       return text(m.scope) && card !== undefined ? { type: m.type, scope: m.scope, card } : null;

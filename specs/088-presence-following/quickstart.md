@@ -99,3 +99,38 @@ Drive one real core process through the public route. Isolate the generators fro
 Measure sustainable simultaneous connections independently of group size. Increase connections in steps under a stated workload, identify the last stable step and report the limiting resource. When establishing the per-process capacity, confirm the candidate sustainable connection count with a separate 10-minute hold at constant load. Report queue depth over time and disconnects; a growing backlog or unexpected disconnect invalidates the candidate. Record the queue depth throughout each hold, not just the final sample. If a candidate fails, test a lower count. At the configured admission limit, open an extra tab, perform an ordinary authorized page action, observe the header notice and keep an existing group moving. Release one slot: the waiting tab should resume presence and clear the notice automatically. Keep measured capacity, hardware and observed latency together in the result. Neither target workload is a published capacity guarantee.
 
 For each implementation phase run its targeted tests and make the new regression fail in isolation before restoring the fix. Record browser evidence against the pushed commit and run the closing suite in CI as prescribed by the repository.
+
+### Phase 7 pointer checks
+
+Run the group and tab privacy cases with the real WebSocket adapter. The tests include all seven signed-in people, a historical record, a paused writer during a split, independent tabs in both directions, expiry and grant revocation.
+
+```sh
+uv run --all-extras --all-packages pytest -q packages/maxitor/maxitor-core/tests/test_presence_relay.py
+node --test packages/maxitor-panel/tests/anchors.test.ts packages/maxitor/maxitor-core/web/tests/presence-tabs.test.ts
+```
+
+Use the same two authorized browser accounts and environment as the camera checks above. Set `MAXITOR_CAMERA_PATH` to a populated Notes Published or administration comparison. Both instants should have at least one readable record. The probe measures the recipient’s dot in the coordinate system of each pane.
+
+```sh
+node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs --pointers
+node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs --pointers --phone
+```
+
+The load fixture has its own PostgreSQL database on port 55777, one instrumented core on 8077 and a production Next frontend on 3077. From the repository root, run the launcher in a terminal. It keeps its database, generated sign-ins and local builds in a dedicated container and under `.core-stand/phase7`.
+
+```sh
+packages/maxitor/maxitor-core/web/scripts/run-pointer-benchmark.sh
+```
+
+With the stand answering, run the two workloads sequentially from the repository root. Install the pinned Playwright Chromium build for the observer first. Each full roster is formed through authenticated Follow commands. During measurement, the simulated tabs consume real frames and a browser measures the actual cursor overlay. The ten-minute hold starts a separate measurement window after the two-minute result.
+
+```sh
+export MAXITOR_LOAD_ACCOUNTS="$PWD/.core-stand/phase7/accounts.json"
+export MAXITOR_QUEUE_LOG="$PWD/.core-stand/phase7/queues.jsonl"
+web="$PWD/.core-stand/phase7/packages/maxitor/maxitor-core/web"
+"$web/node_modules/.bin/playwright" install chromium
+node "$web/scripts/check-pointer-load.mjs" 100 100 120 30
+node "$web/scripts/check-pointer-load.mjs" 1000 10 120 30 --hold --saturation
+```
+
+The JSON output carries the measurement boundaries, browser, offered movements, accepted samples, coalesced positions, payload bytes, observer paints, process CPU and peak resident memory. The one-second queue series contains the Unix time, admitted sockets, pending senders, total queued events and maximum queue length on one socket. The server counters use the first and last telemetry samples inside the measurement window. Use `MAXITOR_CHROME_CHANNEL=chrome` to repeat with the installed Google Chrome. Record the empty-page frame interval in the same browser. [Phase 7 measurements](verification.md)
