@@ -1,6 +1,6 @@
 # Core presence transport
 
-Proposed interface for the outer Maxitor frame. The public address is a same-origin WebSocket at `/api/v1/organizations/{code}/presence`. Use the session cookie, exact public Origin, an active organization membership and the [tab binding contract](access.md). Only the outer frame owns the socket; plugin and administration panels use the existing frame bridge. No client frame chooses an account, role, group or delivery recipient. The person selected as a Follow target is an opaque identity learned from an authorized roster.
+The phase 2 roster is implemented for the outer Maxitor frame. Follow, group commands and motion below belong to later phases. The public address is a same-origin WebSocket at `/api/v1/organizations/{code}/presence`. Use the session cookie, exact public Origin, an active organization membership and the [tab binding contract](access.md). Only the outer frame owns the socket; plugin and administration panels use the existing frame bridge. No client frame chooses an account, role, group or delivery recipient. The person selected as a Follow target is an opaque identity learned from an authorized roster.
 
 ## Integration
 
@@ -11,6 +11,13 @@ The pinned adapter accepts a connection, calls its coordinator once and then dis
 The viewer already declares an AOA socket at `/api/v1/rooms/{room_id}/live`. Reuse the adapter capability, source throttles and useful graph algorithms. Its room id, anonymous participants, cap of 20, two-minute timeout, room-wide broadcast and viewport-based pointer selection do not form the new protocol. The local stand starts Next and the core on distinct ports. Verify the real Upgrade and cookie through the public origin in both development and the deployed frontend. Route this path to the core at the front proxy if the existing HTTP fallback rewrite cannot forward upgrades. Verify that installing the `core` extra alone installs a working WebSocket backend.
 
 The initial deployment has one authoritative core process for this live state and the tab write checks. The CLI already starts one Uvicorn process. Multiple independent in-memory registries would partition the roster and write decisions. A deployment with multiple processes must route **all** collaboration operations and tab-context lookups for an organization to the same owner or supply a shared authority before enabling this feature there. Measure the single-process limit separately from group workloads.
+
+## Phase 2 wire protocol (version 1)
+
+1. Issue a binding with the [HTTP action](access.md). Upgrade the public socket with the session cookie and Origin, without query parameters. The admitted socket receives `{"type":"ready","version":1}`. Send `{"type":"attach","version":1,"binding":"<binding>"}` within eight seconds and wait for `attached`.
+2. Send `{"type":"view","page":"/core/settings/users","view":1,"active":false}`. Use `/` for the organization root and prefix other paths with the owner. Increase the view number on navigation. Explicit user activity sets `active` for that report. A reconnect reuses the binding and obtains a fresh snapshot.
+3. A snapshot or delta carries the version, echoed view number, page revision, zero-based chunk index, completion flag, public people rows and removed ids. Apply a revision only after its last chunk. A `more` flag or a coalesced `roster_changed` hint asks the client to repeat its current view request. Each delivery rechecks the recipient's current grant. Large rosters are read in bounded batches. A periodic read also refreshes permissions on a quiet page.
+4. The adapter closes a full connection with `4429` before any roster data. An invalid binding yields `4409`, a replaced generation `4410`, and a changed grant `4411`. On expiry the client obtains a fresh binding if its cookie has been renewed. Counts are zero until the follow links of phase 3 exist.
 
 ## Messages
 

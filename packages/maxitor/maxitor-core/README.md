@@ -43,7 +43,7 @@ A plugin carries no SQL: it declares its tables in `schema.yaml`, and the instal
 Every page of an organization lives in one frame at `/w/<code>/...`, and only the core draws it ([the plugin concept, section 7](../../../docs/plugins/concept.md)):
 
 - **The tree** on the left is the core's `maxitor/core/navigation.yaml` and the nodes of every plugin enabled in the organization. A version's nodes are read when the version is checked and kept in `plugins.plugin_node`; installing or enabling a plugin builds the organization's tree with it and refuses it with `navigation` when it would not hold. A list node's records load when its parent opens, from the plugin's own action through the gateway, at the panel's moment, in parts of 50.
-- **The top row** holds the organization and its switch, the crumbs of the sections entered, the time scale's pill, the place of who is on the page, and the person's icon in their colour.
+- **The top row** holds the organization and its switch, the crumbs of the sections entered, the time scale's pill, the people on the current page, and the person's icon in their colour.
 - **The time scale** is the pill on the right of the top row and the card hanging from it: one moment for the whole screen, written to the address as `at`, kept to the minute — to the second when the scale is zoomed below a minute —, never later than "now". The open page sets the scale up through its history — bars of its changes, points of its milestones with their cards, its legend —, and the card's switch offers what the page offers: One, Diff, Side by side. In a comparison the core lays out the panels, tells each page its context, relays Track between them and shows the page's counts on the pill ([the plugin concept, section 7.9](../../../docs/plugins/concept.md); [using it](../../../docs/how-to/use-the-time-scale.md)).
 - **The right panel** is a grey field of dots. The core's own pages are drawn on it (`/w/<code>/core/...`); a plugin's page opens over it in a transparent frame at `/p/<name>/<code>/...` and talks to the core by the panel protocol of [`@maxitor/panel`](../../maxitor-panel/README.md). The window's address is the panel's only state: a reload, a link, Back and Forward give what was on screen.
 - **The tree's head** has collapse, which folds the tree to one button for this visit, and Back, which steps out of the deepest section entered through the address and is gone at the root.
@@ -53,6 +53,12 @@ At the root, entry icons such as Notes and Settings align with the right edge of
 - **"Now"**: the frame asks `GET /api/v1/organizations/{code}/watermark` every 2 seconds, draws it on the scale, and tells a page without a moment when it moved. A plugin's change moves it too.
 
 Everything the frame draws takes its colours and sizes from [`@maxitor/tokens`](../../maxitor-tokens/README.md); `web/scripts/check-tokens.mjs` refuses a colour code or a size number in the frame and `@maxitor/panel`.
+
+### People on the page
+
+Open the circles in the top row to see the names of people on the same organization page. A person appears once. Focusing another tab moves their circle to that tab's page. Changing filters or the time scale keeps the same roster. When their last tab disconnects, the circle shows “Reconnecting” for up to 15 seconds. A remaining connected tab takes over immediately.
+
+The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default is 2048, an initial configuration value awaiting load measurement. When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
 
 ## The core's passport
 

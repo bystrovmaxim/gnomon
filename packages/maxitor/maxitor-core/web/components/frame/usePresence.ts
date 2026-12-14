@@ -1,0 +1,48 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
+import { TabPresence, type Presence } from "@/lib/presence";
+
+const empty: Presence = { people: [], unavailable: false };
+
+export function usePresence(code: string, account: string, page: string) {
+  const session = useRef<TabPresence | null>(null);
+  const [state, setState] = useState<Presence>(empty);
+
+  useLayoutEffect(() => {
+    setState(empty);
+    const tab = new TabPresence(code, setState);
+    session.current = tab;
+    if (document.hasFocus() && !document.hidden) tab.activity();
+    void tab.connect();
+    // Explicit focus and visible user input choose the active tab. Polling and page changes only report its page.
+    const focus = () => { if (!document.hidden) tab.activity(); };
+    const blur = () => tab.blur();
+    const visibility = () => { if (document.hidden) blur(); else if (document.hasFocus()) focus(); };
+    let lastInput = 0;
+    const input = (event: Event) => {
+      if (event.isTrusted && !document.hidden && performance.now() - lastInput >= 300) {
+        lastInput = performance.now();
+        focus();
+      }
+    };
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", blur);
+    window.addEventListener("pointerdown", input, true);
+    window.addEventListener("keydown", input, true);
+    document.addEventListener("visibilitychange", visibility);
+    const timer = window.setInterval(() => tab.read(), 15000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("pointerdown", input, true);
+      window.removeEventListener("keydown", input, true);
+      document.removeEventListener("visibilitychange", visibility);
+      tab.stop();
+      session.current = null;
+    };
+  }, [code, account]);
+  useLayoutEffect(() => session.current?.navigate(page), [page, code, account]);
+  return state;
+}

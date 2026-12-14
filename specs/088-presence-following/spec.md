@@ -1,6 +1,6 @@
 # Presence and following across Maxitor pages
 
-**Branch:** `feature/issue-76-presence-following` · **Created:** 2026-12-12 · **Status:** Clarified, ready for planning.
+**Branch:** `feature/issue-76-presence-following` · **Created:** 2026-12-12 · **Status:** Demo accepted. Phase 2 implemented and verified in the working tree.
 
 [Issue #76](https://github.com/bystrovmaxim/gnomon/issues/76) is step 12 of the plugin platform. Signed-in colleagues can see who is viewing the same page and choose to explore it together. Each person can also continue independently. This replaces the room entry flow, invitation link, display-name dialog, room capacity and room lifetime.
 

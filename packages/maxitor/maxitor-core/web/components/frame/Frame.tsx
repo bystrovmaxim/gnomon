@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import "./frame.css";
 import { Panel } from "@/components/frame/Panel";
+import { usePresence } from "@/components/frame/usePresence";
 import { TopRow } from "@/components/frame/TopRow";
 import { Tree, type Level } from "@/components/frame/Tree";
 import { TreeHead } from "@/components/frame/TreeHead";
@@ -69,6 +70,7 @@ export function Frame({
   const methods = search.get("methods");
 
   const address = useMemo(() => readAddress(pathname, search), [pathname, search]);
+  const presence = usePresence(current.code, account.account_id, address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/");
   // The account's last place: the page in the present, kept with the account whenever it changes (spec 086, FR-022).
   const place = placeOf(pathname, search.toString());
   useEffect(() => {
@@ -313,7 +315,7 @@ export function Frame({
   return (
     <ScaleContext.Provider value={bridge}>
     <div className="mx-frame">
-      <TopRow account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
+      <TopRow presence={presence} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
       <div className="mx-body">
         <aside className={`mx-tree${collapsed ? " collapsed" : ""}`}>
           <TreeHead collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} onBack={back} />

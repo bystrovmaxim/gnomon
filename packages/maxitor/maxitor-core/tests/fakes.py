@@ -18,6 +18,7 @@ from maxitor.core.gateways.geoip import GeoIpGateway
 from maxitor.core.gateways.letters import Letter
 from maxitor.core.gateways.mail import MailGateway
 from maxitor.core.gateways.providers import GATEWAYS, ProviderPerson, ProviderRefusedError
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.server import create_app
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import VERSIONED, CoreStorage, UniqueRowError
@@ -311,6 +312,7 @@ class World:
 
     def __init__(self, wheel_max_bytes: int = 50 * 1024 * 1024) -> None:
         self.storage = MemoryCoreStorage()
+        self.presence = PresenceRegistryController()
         self.geo = ChosenCountryGateway()
         self.mail = KeptMailGateway()
         self.providers = {name: provider_double(name) for name in GATEWAYS}
@@ -333,7 +335,10 @@ class World:
             CoreSettings(
                 session_secret=SECRET, wheel_store=self.wheels, wheel_max_bytes=wheel_max_bytes, gateway_key_file=key_file
             ),
-            resources={"core": self.storage, "plugins": self.plugins, "geoip": self.geo, "mail": self.mail, **self.providers},
+            resources={
+                "core": self.storage, "plugins": self.plugins, "geoip": self.geo, "mail": self.mail,
+                PRESENCE_CONNECTION_KEY: self.presence, **self.providers,
+            },
             machine=machine,
         )
         self.client = TestClient(app)

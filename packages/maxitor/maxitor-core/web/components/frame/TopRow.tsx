@@ -14,9 +14,12 @@ import { Icon } from "@/components/marks";
 import { colorOf, initials } from "@/lib/colors";
 import type { Me } from "@/lib/core";
 
-type Pop = "me" | "orgs" | "methods" | "invite" | null;
+import type { Presence } from "@/lib/presence";
+
+type Pop = "people" | "me" | "orgs" | "methods" | "invite" | null;
 
 export function TopRow({
+  presence,
   account,
   current,
   path,
@@ -26,6 +29,7 @@ export function TopRow({
   onMenu,
   moment,
 }: {
+  presence: Presence;
   account: Me;
   current: { code: string; name: string; isAdmin: boolean; mayInvite: boolean };
   /** The entered levels of the panel, the deepest last, and the open page: the crumbs of the top row. */
@@ -81,8 +85,28 @@ export function TopRow({
           ))}
         </nav>
         <span className="mx-slot mx-slot-moment" data-slot="moment">{moment}</span>
-        {/* Who is on the page, #76, stands here. */}
-        <span className="mx-slot" data-slot="presence" />
+        <span className="mx-slot mx-people" data-slot="presence">
+          {presence.unavailable ? <span role="status" className="mx-presence-notice">Collaborative viewing is temporarily unavailable</span> : null}
+          {presence.people.length > 0 ? (
+            <button type="button" className="mx-people-button" aria-expanded={pop === "people"} aria-label={`People on this page (${presence.people.length})`}
+              onClick={() => setPop(pop === "people" ? null : "people")}>
+              {presence.people.slice(0, 3).map(person => (
+                <span key={person.id} className={`mx-person${person.away ? " away" : ""}`} style={{ background: colorOf(person.id) }} title={person.name}>
+                  {initials(person.name)}<small>{person.followers}</small>
+                </span>
+              ))}
+              {presence.people.length > 3 ? <span className="mx-more-desktop">+{presence.people.length - 3}</span> : null}
+              {presence.people.length > 1 ? <span className="mx-more-mobile">+{presence.people.length - 1}</span> : null}
+            </button>
+          ) : null}
+          {pop === "people" && presence.people.length > 0 ? (
+            <div className="mx-menu mx-people-list" aria-label="People on this page">
+              <div className="mx-menu-group">People on this page</div>
+              {presence.people.map(person => <div key={person.id} className="mx-menu-item"><span>{person.name}</span>
+                <span className="mx-code">{person.away ? "Reconnecting · " : ""}{person.followers} followers</span></div>)}
+            </div>
+          ) : null}
+        </span>
         <button
           type="button"
           className={`mx-avatar${pop === "me" ? " on" : ""}`}
@@ -114,7 +138,7 @@ export function TopRow({
           </div>
         ) : null}
       </div>
-      {pop === "me" || pop === "orgs" ? <div className="mx-veil" onClick={() => setPop(null)} /> : null}
+      {pop === "me" || pop === "orgs" || (pop === "people" && presence.people.length > 0) ? <div className="mx-veil" onClick={() => setPop(null)} /> : null}
       {pop === "methods" ? <SignInMethods account={account} back={`/w/${current.code}`} notice={methods} onClose={() => setPop(null)} /> : null}
       {pop === "invite" ? <InviteDialog code={current.code} organization={current.name} admin={current.isAdmin} onClose={() => setPop(null)} /> : null}
     </>

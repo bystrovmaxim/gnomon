@@ -9,6 +9,8 @@ DisablePluginAction — an administrator disables a plugin; its sections leave t
 
 from __future__ import annotations
 
+from typing import cast
+
 from maxitor.core.errors import ConflictError
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, plugins
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
@@ -16,6 +18,7 @@ from maxitor.core.plugins.actions.request_install_action import PluginParams, Pl
 from maxitor.core.plugins.events import DisableRefusedEvent, PluginDisabledEvent
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 
 from aoa.action_machine.context.context_view import ContextView
@@ -37,6 +40,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 @meta(description="Disable an enabled plugin of the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Invalidate the old membership grants")
 class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
     """
     AI-CORE-BEGIN
@@ -77,6 +81,7 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
             )
             raise ConflictError("needed_by", dependents=[{"passport_id": d["passport_id"], "title": d["title"]} for d in dependents])
         await move(connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__)
+        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
         await box.info(
             Channel.business,
             "{%var.passport_id} disabled in {%var.organization_id}",

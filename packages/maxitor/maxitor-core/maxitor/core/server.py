@@ -78,6 +78,13 @@ from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, Plu
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.tree_builder import core_nodes
+from maxitor.core.presence.actions.attach_presence_action import AttachPresenceAction
+from maxitor.core.presence.actions.close_presence_action import ClosePresenceAction
+from maxitor.core.presence.actions.issue_tab_binding_action import IssueTabBindingAction
+from maxitor.core.presence.actions.open_presence_action import OpenPresenceAction
+from maxitor.core.presence.actions.read_presence_action import ReadPresenceAction
+from maxitor.core.presence.auth_coordinator import PresenceAuthCoordinator, PresenceSocketAuthCoordinator
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
@@ -219,6 +226,7 @@ def create_app(
         shared[name] = gateway(
             keys.client_id if keys else None, keys.client_secret if keys else None, settings.redirect_uri(name)
         )
+    shared[PRESENCE_CONNECTION_KEY] = PresenceRegistryController(settings.presence_connections)
     shared.update(given)
 
     adapter = FastApiAdapter(
@@ -231,6 +239,28 @@ def create_app(
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
         register(path, action, connections=connections or None)
+    adapter.post(
+        "/api/v1/presence/bind",
+        IssueTabBindingAction,
+        auth_coordinator=PresenceAuthCoordinator(settings.session_secret, settings.public_url),
+        connections={
+            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
+            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
+        },
+    )
+    adapter.websocket(
+        "/api/v1/organizations/{code}/presence",
+        on_open=OpenPresenceAction, on_close=ClosePresenceAction,
+        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction},
+        auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
+        max_messages_per_second=80, max_message_bytes=4096,
+        connections={
+            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
+            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
+            PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY],
+            PLUGIN_TOKENS_CONNECTION_KEY: shared[PLUGIN_TOKENS_CONNECTION_KEY],
+        },
+    )
     app = adapter.build(lifespan=lifespan)
 
     @app.exception_handler(CoreRefusalError)

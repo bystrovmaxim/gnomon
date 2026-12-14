@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maxitor"
-version = "4.12.1"
+version = "4.13.0"
 description = "Maxitor: its web part and its tools, one package with extras."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,12 +50,13 @@ core = [
     "packageurl-python>=0.16,<1",
     "packaging>=24",
     "PyYAML>=6.0,<7",
+    "scramp>=1.4,<2",
     "uvicorn>=0.30",
+    "websockets>=15",
 ]
 # The plugin installer: checks and deploys plugin versions as the database role maxitor_installer.
 plugin-installer = [
     "maxitor[core]",
-    "scramp>=1.4,<2",
 ]
 # The plugin runner: starts, watches and stops the processes of every plugin version enabled somewhere.
 plugin-runner = [

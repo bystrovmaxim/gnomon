@@ -5,6 +5,10 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.13.0 — 2026-12-12 19:30
+
+The organization header now shows the people on the current page. Each person appears once, on the page of their most recently used tab. A brief disconnection keeps their place for 15 seconds. The core checks the current login, organization and page before sending roster updates. When all socket slots are in use, the page still works and the header reconnects automatically. Core web is 1.12.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 4.12.1 — 2026-11-19 18:20
 
 Users, Invitations and History, and Installed and Marketplace declare their choices through `PanelPage.layers`. The core creates and fixes their pills above the canvas; moving or zooming the content leaves the controls and their type sizes unchanged. Selection, counts, search, reload and A/B keep their existing meaning, and an accepted invitation opens its user after switching views. Desktop, touch, keyboard and real pan/zoom regressions cover the live pages, with matching shell placement in the mockups. Core web is 1.11.1, panel 0.8.0 and tokens 0.5.2. ([#130](https://github.com/bystrovmaxim/gnomon/issues/130))

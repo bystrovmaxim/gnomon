@@ -125,6 +125,9 @@ class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
 
     # ── the readings ──────────────────────────────────────────────────────────
 
+    async def account(self, account_id: str) -> dict[str, Any] | None:
+        return await self.core.account(account_id)
+
     async def organization_for(self, code: str, account_id: str) -> dict[str, Any] | None:
         return await self.core.organization_for(code, account_id)
 

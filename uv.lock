@@ -1328,7 +1328,7 @@ wheels = [
 
 [[package]]
 name = "maxitor"
-version = "4.12.1"
+version = "4.13.0"
 source = { editable = "packages/maxitor" }
 dependencies = [
     { name = "jsonschema" },
@@ -1364,7 +1364,9 @@ core = [
     { name = "packageurl-python" },
     { name = "packaging" },
     { name = "pyyaml" },
+    { name = "scramp" },
     { name = "uvicorn" },
+    { name = "websockets" },
 ]
 plugin-installer = [
     { name = "aoa-action-machine", extra = ["jwt", "postgres"] },
@@ -1379,6 +1381,7 @@ plugin-installer = [
     { name = "pyyaml" },
     { name = "scramp" },
     { name = "uvicorn" },
+    { name = "websockets" },
 ]
 plugin-runner = [
     { name = "aoa-action-machine", extra = ["jwt", "postgres"] },
@@ -1391,7 +1394,9 @@ plugin-runner = [
     { name = "packageurl-python" },
     { name = "packaging" },
     { name = "pyyaml" },
+    { name = "scramp" },
     { name = "uvicorn" },
+    { name = "websockets" },
 ]
 plugins = [
     { name = "aoa-action-machine" },
@@ -1452,10 +1457,11 @@ requires-dist = [
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'repo-graph-port'", specifier = ">=2.8,<3" },
     { name = "pyyaml", marker = "extra == 'core'", specifier = ">=6.0,<7" },
     { name = "pyyaml", marker = "extra == 'plugins'", specifier = ">=6.0,<7" },
-    { name = "scramp", marker = "extra == 'plugin-installer'", specifier = ">=1.4,<2" },
+    { name = "scramp", marker = "extra == 'core'", specifier = ">=1.4,<2" },
     { name = "uvicorn", marker = "extra == 'core'", specifier = ">=0.30" },
     { name = "uvicorn", marker = "extra == 'repo-graph-port'", specifier = ">=0.30" },
     { name = "uvicorn", marker = "extra == 'web'", specifier = ">=0.30" },
+    { name = "websockets", marker = "extra == 'core'", specifier = ">=15" },
     { name = "websockets", marker = "extra == 'web'", specifier = ">=15" },
 ]
 provides-extras = ["repo-graph-port", "web", "core", "plugin-installer", "plugin-runner", "plugins", "all"]

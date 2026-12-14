@@ -17,7 +17,7 @@ request on: the organization's addresses and the gateway read the user's state e
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from maxitor.core.actions.common import now, storage
 from maxitor.core.actions.invitations import OrganizationParams
@@ -32,6 +32,7 @@ from maxitor.core.actions.users_flow import USER_FLOW_EVENTS, UserSchema, keep_l
 from maxitor.core.domains import OrganizationDomain
 from maxitor.core.errors import ConflictError
 from maxitor.core.events import AdministratorChangedEvent, UserStateChangedEvent
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from pydantic import Field
@@ -168,6 +169,8 @@ async def change_user(
         )
 
     await store.in_transaction(work)
+    if to_state == "blocked":
+        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization_id, params.user_id)
     await box.info(
         Channel.business,
         "User {%var.user_id} of {%var.organization_id} is {%var.status}",
@@ -181,6 +184,7 @@ async def change_user(
 @meta(description="Block a user: they cannot enter the organization until unblocked", domain=OrganizationDomain)
 @check_roles(AccountRole)
 @connection(CoreStorage, key=CORE_CONNECTION_KEY, description="The core's database")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Invalidate the old membership grants")
 class BlockUserAction(_AdministratorAction, BaseAction[UserParams, UserResult]):
     """
     AI-CORE-BEGIN
@@ -230,6 +234,7 @@ class UnblockUserAction(_AdministratorAction, BaseAction[UserParams, UserResult]
 @meta(description="Appoint or dismiss an administrator", domain=OrganizationDomain)
 @check_roles(AccountRole)
 @connection(CoreStorage, key=CORE_CONNECTION_KEY, description="The core's database")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Invalidate the old membership grants")
 class SetAdministratorAction(_AdministratorAction, BaseAction[AdministratorParams, UserResult]):
     """
     AI-CORE-BEGIN
@@ -272,6 +277,7 @@ class SetAdministratorAction(_AdministratorAction, BaseAction[AdministratorParam
             )
 
         await store.in_transaction(work)
+        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization_id, params.user_id)
         await box.info(
             Channel.business,
             "User {%var.user_id} of {%var.organization_id} administrator: {%var.is_admin}",
