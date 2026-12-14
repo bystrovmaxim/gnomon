@@ -34,6 +34,7 @@ class Tab:
     name: str
     page: str | None = None
     query: str = ""
+    cameras: dict[str, dict[str, float]] = field(default_factory=dict)
     retained: tuple[str, str] | None = None
     commands: dict[str, tuple[int, str]] = field(default_factory=dict)
     order: int = 0

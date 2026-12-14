@@ -88,3 +88,14 @@ test("panel.shown names an anchor of its chain; the counts are whole numbers", (
 test("a page asks for now with panel.now and nothing else", () => {
   assert.deepEqual(pageMessage({ type: "panel.now", at: "2026-11-01T00:00:00.000000Z" }), { type: "panel.now" });
 });
+
+test("camera messages carry a bounded centre and zoom in one rendered scope", () => {
+  const observation = {type: "panel.camera", scope: "left", personal: true, frame: {x: -20, y: 50, zoom: 0.5}};
+  assert.deepEqual(pageMessage(observation), observation);
+  const apply = {type: "panel.applyCamera", scope: "right", frame: observation.frame};
+  assert.deepEqual(coreMessage(apply), apply);
+  for (const frame of [{x: Infinity, y: 2, zoom: 1}, {x: 0, y: 0, zoom: 0}, {x: 0, y: 0, zoom: 4.01}, {x: 0, y: "0", zoom: 2}]) {
+    assert.equal(pageMessage({...observation, frame}), null);
+    assert.equal(coreMessage({...apply, frame}), null);
+  }
+});

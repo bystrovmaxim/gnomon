@@ -1,6 +1,6 @@
 """Publish the authorized page and read its roster changes."""
 
-from typing import cast
+from typing import Literal, cast
 from urllib.parse import unquote_plus
 
 from maxitor.core.actions.account import EmptyResult
@@ -11,7 +11,7 @@ from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY,
 from maxitor.core.presence.page_access import follow_capable, readable_page
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
@@ -26,12 +26,21 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 from aoa.fastapi import SocketChannelController
 
 
+class CameraFrame(BaseModel):
+    """The canvas point at the viewport centre and the absolute magnification."""
+
+    x: float = Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)
+    y: float = Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)
+    zoom: float = Field(ge=0.1, le=4)
+
+
 class ReadPresenceParams(OpenParams):
     page: str = Field(min_length=1, max_length=1024, pattern=r"^/[^?#]*$")
     view: int = Field(ge=0)
     active: bool = False
     query: str = Field(default="", max_length=2048, pattern=r"^[^#\r\n]*$")
     collaboration: bool = False
+    cameras: dict[Literal["one", "a", "b"], CameraFrame] | None = None
 
 
 @meta(description="Publish the authorized page and read its roster changes", domain=OrganizationDomain)
@@ -81,10 +90,18 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
             if key not in {"edit", "methods"} and not key.startswith("_"):
                 public_fields.append(field)
         query = "&".join(public_fields)
+        if registry.channels.get(socket) is not channel or params.view < channel.view:
+            return EmptyResult()
         registry.update(socket, page, params.view, activity, query)
         if params.collaboration and channel.binding in registry.tabs:
             binding = channel.binding
             tab = registry.tabs[binding]
+            sharing = registry.shares_camera(binding)
+            if sharing and params.cameras is not None:
+                frames = {side: frame.model_dump() for side, frame in params.cameras.items()}
+                if frames != tab.cameras:
+                    tab.cameras = frames
+                    registry.wake_followers(tab)
             observed = registry.leader_view(binding)
             revision, root, desired, query, leader = observed
             destination = None
@@ -107,9 +124,15 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         destination = retained
                     else:
                         destination = ("/", "")
-            if registry.channels.get(socket) is channel and registry.leader_view(binding) == observed:
+            if (
+                registry.channels.get(socket) is channel
+                and channel.view == params.view
+                and registry.leader_view(binding) == observed
+            ):
                 if destination and destination == (tab.page, tab.query):
                     tab.retained = destination
+                source = registry.tabs.get(root or "")
+                camera_access = bool(source and source.socket and not blocked and destination == (page, tab.query) and page)
                 socket.send_volatile(
                     "follow_state",
                     {
@@ -120,6 +143,9 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         "readable": page is not None,
                         "mode_revision": registry.write_versions.get(binding, 0),
                         "leader": leader,
+                        "leader_id": source.person if source and not blocked else None,
+                        "share_camera": sharing,
+                        "cameras": source.cameras if source and camera_access else {},
                         "blocked": blocked,
                         "destination": destination,
                     },

@@ -51,9 +51,9 @@ Implemented and verified in the working tree. The [stand record](quickstart.md#p
 
 ## Phase 4 — Follow the page while moving the camera (US2, US3)
 
-- [ ] T018 [P] [US2] Add camera observation and application to `PANEL/canvas/MaxitorCanvas.tsx`; report user-initiated movement and suppress feedback on applied remote movement. Keep the latest leader frame while detached.
-- [ ] T019 [P] [US3] Add regression fixtures in `WEB/tests/administration.test.ts` for an open editor, selection, scroll and popup Escape during presence-only updates. Include comparison-pane identity and the phone layout.
-- [ ] T020 [US2] Connect the camera and one workspace return target through `WEB/components/frame/SidePanels.tsx` and `WEB/components/administration/AdminCanvas.tsx` per [panel contract](contracts/panel.md). Pan away, change leader filters, then return in A/B. Check that opening People or scrolling filters does not detach or refit.
+- [x] T018 [P] [US2] Add camera observation and application to `PANEL/canvas/MaxitorCanvas.tsx`; report user-initiated movement and suppress feedback on applied remote movement. Keep the latest leader frame while detached.
+- [x] T019 [P] [US3] Add regression fixtures in `WEB/tests/administration.test.ts` for an open editor, selection, scroll and popup Escape during presence-only updates. Include comparison-pane identity and the phone layout.
+- [x] T020 [US2] Connect the camera and one workspace return target through `WEB/components/frame/SidePanels.tsx` and `WEB/components/administration/AdminCanvas.tsx` per [panel contract](contracts/panel.md). Pan away, change leader filters, then return in A/B. Check that opening People or scrolling filters does not detach or refit.
 
 ## Phase 5 — Anchored cards and tooltips (US5, US3)
 

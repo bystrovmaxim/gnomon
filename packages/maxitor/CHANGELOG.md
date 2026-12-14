@@ -5,6 +5,10 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.15.0 — 2026-12-12 20:52
+
+Followers can now pan or zoom independently and return to the leader’s latest view with one button. Page filters and historical navigation continue to follow the leader. Each side of a comparison keeps its own camera, including on a phone. Core web is 1.14.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 4.14.0 — 2026-12-12 20:08
 
 A person can follow a colleague from the organization header. Pages, filters and historical comparisons follow the colleague’s active tab under the viewer’s own permissions. A private section leaves the viewer on the last readable page until navigation can resume. The core protects writes from the following tab, and other tabs keep their ordinary permissions. Core web is 1.13.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

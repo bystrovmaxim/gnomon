@@ -61,6 +61,17 @@ In Notes, Cancel and a failed save preserved the unsent text. A successful save 
 
 In a separate test organization, two administrators opened Users. Cancel preserved the invitation draft. Discard began following. A direct invitation from the following administrator returned 403 with unchanged invitation and outbox counts. Withdrawing that administrator's role removed the open Users page, retained the link and returned the viewer to the organization root. Following resumed when the leader returned there. Two followers with distinct grants received separate navigation decisions in the core tests. Allowing editor parameters into the shared query made the private-section regression fail in isolation. Restoring the filter brought the targeted checks back to green.
 
+### Phase 4 camera checks, 12 December 2026
+
+Set `MAXITOR_STAND_URL`, `MAXITOR_LEADER_EMAIL`, `MAXITOR_LEADER_PASSWORD`, `MAXITOR_FOLLOWER_EMAIL` and `MAXITOR_FOLLOWER_PASSWORD` for two accounts with access to the page. Set `MAXITOR_LEADER_NAME` to the displayed name (default Demo). Run the following against a populated stand from the checkout.
+
+```sh
+node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs
+MAXITOR_CAMERA_PATH='/w/demo/core/settings/users?mode=side_by_side&from=2026-12-01T10%3A00%3A00.000000Z&at=2026-12-02T10%3A00%3A00.000000Z' node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs --phone
+```
+
+Two independent Chromium sessions on Users agreed on centre and zoom at different viewport sizes. Starting Follow preserved the leader’s unsent invitation, selection, focus and dialog scroll. Escape closed the viewer’s user card and kept following active. In the phone comparison, scrolling the filters kept the camera attached. Tapping Zoom detached it, the leader’s changed filter reached the viewer, and Return restored the latest camera. Desktop Notes Published also passed with separate cameras for A and B. Stop kept the last camera in place. In an isolated copy, accepting a zoom above 4 failed the camera protocol regression alone.
+
 ## Load and saturation
 
 Drive one real core process through the public route. Isolate the generators from the measured browser and record commit, CPU/RAM, worker count, browser/device, message size, test duration and network. Start with an idle baseline. Run one group with 100 connections and 100 moving pointers, then 1,000 connections and 10 moving pointers. Each mover emits 20 updates/s on readable anchors. For each workload, warm up for 30 seconds, then measure for 2 minutes. Exclude warm-up samples. Pass when p95 movement-to-display latency is at most 200 ms, p95 observer frame interval is at most 33 ms, there are zero unexpected disconnects, and the pending delivery queue shows no sustained growth at constant offered load. The two timed runs take five minutes in total, excluding setup. Record offered, accepted and displayed updates separately: combining positions into one frame changes message counts. Capture end-to-end movement-to-paint latency (synchronized clocks or one instrumented clock), frame-time percentiles and unexpected disconnects. Also observe queue growth, dropped superseded positions, CPU, memory and outbound bytes. Check an independent tab receives zero pointer traffic throughout.

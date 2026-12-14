@@ -86,8 +86,15 @@ def test_private_section_keeps_view_and_guard_then_resumes_history() -> None:
                 follower.send_json({"type": "follow", "target": target, "revision": revision, "request_id": "001"})
                 assert result(follower)["status"] == "ok"
                 assert report(follower)["destination"] == ["/", ""]
-                report(lead, "/core/settings/users", "tab=private")
+                cameras = {"a": {"x": 18, "y": -42, "zoom": 1.5}, "b": {"x": 50, "y": 100, "zoom": 2}}
+                assert report(lead, cameras=cameras)["share_camera"]
+                assert report(follower)["cameras"] == cameras
+                with w.client.websocket_connect(SOCKET, headers=ORIGIN) as independent:
+                    attach(independent, join(w))
+                    assert report(independent)["cameras"] == {}
+                report(lead, "/core/settings/users", "tab=private", cameras=cameras)
                 paused = report(follower)
+                assert paused["cameras"] == {}
                 assert paused["blocked"] and paused["destination"] == ["/", ""]
                 assert "private" not in str(paused) and "settings" not in str(paused)
                 headers = {"x-maxitor-tab": binding, "x-maxitor-tab-revision": str(paused["mode_revision"])}
@@ -110,8 +117,8 @@ def test_private_section_keeps_view_and_guard_then_resumes_history() -> None:
                 assert w.client.post(path, json=payload, headers=headers).is_success
 
 
-def report(ws, page="/", query=""):
-    ws.send_json({"type": "view", "view": 1, "page": page, "query": query, "collaboration": True})
+def report(ws, page="/", query="", **extra):
+    ws.send_json({"type": "view", "view": 1, "page": page, "query": query, "collaboration": True, **extra})
     while (m := ws.receive_json())["type"] != "follow_state":
         pass
     return m

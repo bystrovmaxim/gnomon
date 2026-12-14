@@ -168,6 +168,8 @@ class PresenceRegistryController(BaseController):
         tab = self.tabs[channel.binding]
         key = tab.organization, tab.account
         changed = page_name != tab.page or query != tab.query
+        if changed or channel.view != view:
+            tab.cameras.clear()
         tab.query = query
         if page_name != tab.page:
             if page := self._page(tab):
@@ -271,6 +273,14 @@ class PresenceRegistryController(BaseController):
     def follower_count(self, tab: Tab) -> int:
         forest = self.forests.get(tab.organization)
         return len(forest.incoming.get(tab.account, ())) if forest else 0
+
+    def shares_camera(self, binding: str) -> bool:
+        tab = self.tabs[binding]
+        forest = self.forests.get(tab.organization)
+        return bool(
+            tab.page and forest and self.selected.get((tab.organization, tab.account)) == binding
+            and tab.account not in forest.links and forest.incoming.get(tab.account)
+        )
 
     def wake_followers(self, tab: Tab) -> None:
         forest = self.forests.get(tab.organization)

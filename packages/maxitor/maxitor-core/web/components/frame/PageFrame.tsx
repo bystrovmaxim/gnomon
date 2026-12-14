@@ -7,10 +7,11 @@
 
 import { tabContext, watchTab } from "@maxitor/panel/collaboration";
 import { changedReserved } from "@maxitor/panel/address";
-import { checkHistory, NO_HISTORY, pageMessage, trusted, type CoreMessage, type HistoryAllowed, type MomentContext, type PageHistory, type PageMessage, type Query } from "@maxitor/panel/protocol";
+import { cameraScope, checkHistory, NO_HISTORY, pageMessage, trusted, type CoreMessage, type HistoryAllowed, type MomentContext, type PageHistory, type PageMessage, type Query } from "@maxitor/panel/protocol";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { WorkspaceCamera } from "./WorkspaceCamera";
 import { useScale } from "@/components/scale/bridge";
 import { queryString, windowAddress, type PanelAddress } from "@/lib/address";
 
@@ -82,6 +83,11 @@ export function PageFrame({
   connect?: (tell: (message: CoreMessage) => void) => () => void;
 }) {
   const context = useMemo<MomentContext>(() => given ?? { at: address.at, against: null, side: null, milestone: null }, [address.at, given]);
+  const workspace = useContext(WorkspaceCamera);
+  const cameraSide = context.side ?? "one";
+  const scope = cameraScope(address.path, address.query, context.at, context.side);
+  const [canvasScope, setCanvasScope] = useState("");
+  const peer = workspace?.frames?.[cameraSide];
   const router = useRouter();
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<State>("waiting");
@@ -115,6 +121,11 @@ export function PageFrame({
     return watchTab(send);
   }, [state]);
 
+  // The canvas reports the scope after rendering the route; delayed updates for the prior document are ignored.
+  useEffect(() => {
+    if (scope === canvasScope && peer) tell({type: "panel.applyCamera", scope, frame: peer});
+  }, [scope, canvasScope, peer?.x, peer?.y, peer?.zoom, tell]);
+
   // The window's address or the page's context changed: tell the page, unless it is what the page itself asked for.
   const current = useMemo(() => keyOf(address.path, address.query, context), [address, context]);
   useEffect(() => {
@@ -141,6 +152,13 @@ export function PageFrame({
       }
       const message = pageMessage(event.data);
       if (!message) return;
+      if (message.type === "panel.camera") {
+        if (message.scope === scope) {
+          setCanvasScope(scope);
+          workspace?.observe(cameraSide, message.frame, message.personal);
+        }
+        return;
+      }
       if (message.type === "panel.ready") {
         frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
         setState("ready");
@@ -184,7 +202,7 @@ export function PageFrame({
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
+  }, [workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
 
   // A page that never says it is ready is shown as not answering.
   useEffect(() => {

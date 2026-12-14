@@ -13582,6 +13582,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cameras",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cameras",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:code",
       "is_dag": false,
       "properties": {},
@@ -28959,6 +28968,17 @@
     {
       "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:active",
       "label": "active",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:cameras",
+      "label": "cameras",
       "properties": {
         "description": "",
         "entity_schema": false,

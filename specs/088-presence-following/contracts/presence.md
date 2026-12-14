@@ -49,3 +49,7 @@ Example: on a visible roster Boris picks Anna. His tab sends `{"type":"follow","
 ## Validation boundaries
 
 Test the origin and session through the actual stand, two channels with a failover generation, duplicate commands, a stale sample crossing a split, and three authorized people sharing a page while only two follow. Include record access revoked during a pending batch and a card in a historical comparison. Verify at the receiving socket as well as on screen. For scale tests, record browser frame times and movement-to-display latency while clients are actually consuming updates; a successful enqueue count alone cannot establish delivery.
+
+## Phase 4 camera transport
+
+The selected leader tab receives `share_camera: true` in its follow state. It coalesces observations for 80 ms and sends the latest `cameras` in a view update. The map supports the keys `one`, `a` and `b`. The core delivers frames when the follower is on the authorized destination with the matching query. A blocked viewer receives an empty map. Detaching and returning are local choices, so the core can continue sending the latest permitted frames.

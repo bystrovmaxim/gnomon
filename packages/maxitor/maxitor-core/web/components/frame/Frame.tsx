@@ -12,6 +12,8 @@ import "./frame.css";
 import { Panel } from "@/components/frame/Panel";
 import { usePresence } from "@/components/frame/usePresence";
 import { TopRow } from "@/components/frame/TopRow";
+import { WorkspaceCamera } from "./WorkspaceCamera";
+import { colorOf as leaderColor } from "@/lib/colors";
 import { Tree, type Level } from "@/components/frame/Tree";
 import { TreeHead } from "@/components/frame/TreeHead";
 import { ScaleContext, useWatermark, type Mode, type ScaleBridge } from "@/components/scale/bridge";
@@ -315,6 +317,7 @@ export function Frame({
   );
 
   return (
+    <WorkspaceCamera.Provider value={{ observe: presence.observe, frames: presence.detached || presence.blocked ? undefined : presence.cameras }}>
     <ScaleContext.Provider value={bridge}>
     <div className="mx-frame">
       <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
@@ -326,6 +329,14 @@ export function Frame({
         <Panel code={current.code} address={address} opened={opened} dependencies={dependencies} histories={histories} onTitle={setTitle}>
           {children}
         </Panel>
+        {presence.detached && presence.leader && !presence.blocked ? (
+          <button type="button" className="mx-return-camera" style={{color: leaderColor(presence.leaderId ?? presence.leader)}}
+            aria-label={`Return to ${presence.leader}’s view`} title={`Return to ${presence.leader}’s view`} onClick={presence.returnToCamera}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
+            </svg>
+          </button>
+        ) : null}
         {drawer ? (
           <>
             <div className="mx-scrim" onClick={() => setDrawer(false)} />
@@ -338,6 +349,7 @@ export function Frame({
       </div>
     </div>
     </ScaleContext.Provider>
+    </WorkspaceCamera.Provider>
   );
 }
 

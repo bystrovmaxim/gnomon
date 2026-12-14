@@ -1,5 +1,9 @@
 # Changelog of @maxitor/panel
 
+## 0.10.0 — 2026-12-12 20:52
+
+The shared canvas reports its centre in scene coordinates and its zoom. A frame can use these values to show the same location on a different-sized screen. Moving an attached canvas by hand detaches it from the leader. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.9.0 — 2026-12-12 20:08
 
 A page can read its tab’s editing state, send its bound write context and register an unsaved editor. Before following, the frame waits for the page to save or discard its draft. Cancel and a failed save leave the draft open. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

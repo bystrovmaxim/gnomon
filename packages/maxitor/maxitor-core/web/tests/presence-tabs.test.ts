@@ -19,8 +19,8 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   }
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const globals = globalThis as unknown as Record<string, unknown>;
-  const previous = new Map(["window", "WebSocket", "fetch"].map(k => [k, globals[k]]));
-  Object.assign(globals, {window: {location: {href:"https://example.org/w/pines"}}, WebSocket: Socket,
+  const previous = new Map(["window", "WebSocket", "fetch", "document"].map(k => [k, globals[k]]));
+  Object.assign(globals, {window: {location: {href:"https://example.org/w/pines"}}, WebSocket: Socket, document: {hidden:false},
     fetch: async () => ({ok:true, json:async () => ({binding: String(++issued)})})});
   t.after(() => { for (const [key, value] of previous) { if (value === undefined) delete globals[key]; else globals[key] = value; } });
   const updates: Presence[] = [];
@@ -71,6 +71,17 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   assert.equal(modes.at(-1), true);
   assert.equal(updates.at(-1)?.leader, "Anna");
   assert.equal(updates.at(-1)?.followSupported, true);
+  const scene = {x:20, y:40, zoom:2};
+  first.observeCamera("a", scene, true);
+  t.mock.timers.tick(80);
+  assert.equal(updates.at(-1)?.detached, true);
+  assert.equal(c.sent.at(-1)?.active, true);
+  assert.equal(c.sent.at(-1)?.cameras, undefined);
+  c.receive({...state, cameras:{a:scene}});
+  assert.equal(updates.at(-1)?.detached, true);
+  first.returnToCamera();
+  assert.equal(updates.at(-1)?.detached, false);
+  assert.deepEqual(updates.at(-1)?.cameras, {a:scene});
   first.command("anna");
   c.receive({type: "follow_result", status: "stale", request_id: c.sent.at(-1)!.request_id, revision: 4});
   assert.equal(updates.at(-1)?.error, "The group changed. Try again.");

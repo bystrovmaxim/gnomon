@@ -60,6 +60,8 @@ Open the circles in the top row to see the names of people on the same organizat
 
 The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default is 2048, an initial configuration value awaiting load measurement. When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
 
+While following, pan or zoom to explore the page independently. The return button in the lower right restores the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes.
+
 ## The core's passport
 
 `maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 2, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.

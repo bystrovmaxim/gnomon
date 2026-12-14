@@ -4,12 +4,29 @@
 
 export type Query = Record<string, string>;
 
+/** A canvas point at the centre of the user's viewport, in scene units. */
+export type CameraFrame = { x: number; y: number; zoom: number };
+export type CameraPane = "one" | Side;
+export type CameraFrames = Partial<Record<CameraPane, CameraFrame>>;
+
+export function cameraFrame(value: unknown): value is CameraFrame {
+  if (!value || typeof value !== "object") return false;
+  const { x, y, zoom } = value as CameraFrame;
+  return Number.isFinite(x) && Math.abs(x) <= 1e8 && Number.isFinite(y) && Math.abs(y) <= 1e8
+    && Number.isFinite(zoom) && zoom >= 0.1 && zoom <= 4;
+}
+
+export function cameraScope(path: string, query: Query, at: string | null, side: Side | null) {
+  return JSON.stringify([path, Object.entries(query).sort(([a], [b]) => a.localeCompare(b)), at, side]);
+}
+
 /** The arrows a page passes to the core with panel.keys, Shift held. */
 export const STEP_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const;
 export type StepKeyName = (typeof STEP_KEYS)[number];
 
 /** From the page to the core. */
 export type PageMessage =
+  | { type: "panel.camera"; scope: string; frame: CameraFrame; personal: boolean }
   /** `shell`: the page renders the shell of @maxitor/panel, `shellVersion` its version (spec 078, FR-020). */
   | { type: "panel.ready"; build: string; shell: boolean; shellVersion: string }
   /** How the page answers the core's time scale, given when it opens and whenever it gives a new one (spec 082). */
@@ -42,6 +59,7 @@ export type MomentContext = { at: string | null; against: string | null; side: S
 
 /** From the core to the page. */
 export type CoreMessage =
+  | { type: "panel.applyCamera"; scope: string; frame: CameraFrame }
   | { type: "panel.location"; path: string; query: Query; at: string | null; against: string | null; side: Side | null; milestone: string | null }
   | { type: "panel.watermark"; at: string }
   /** Light the deepest anchor of the chain the page holds, if it is in view; null clears. */
@@ -72,6 +90,8 @@ export function pageMessage(data: unknown): PageMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.camera":
+      return text(m.scope) && cameraFrame(m.frame) && typeof m.personal === "boolean" ? {type: m.type, scope: m.scope, frame: m.frame, personal: m.personal} : null;
     case "panel.ready":
       // A page built before the shell sends neither field: it is a page without the shell.
       if (!text(m.build)) return null;
@@ -113,6 +133,8 @@ export function coreMessage(data: unknown): CoreMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.applyCamera":
+      return text(m.scope) && cameraFrame(m.frame) ? {type: m.type, scope: m.scope, frame: m.frame} : null;
     case "panel.location": {
       // A core before the scale's context sends none of its fields: they are null, one moment.
       const against = m.against ?? null;

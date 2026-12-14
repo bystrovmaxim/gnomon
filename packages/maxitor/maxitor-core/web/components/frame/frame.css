@@ -146,3 +146,6 @@
   .mx-people-button.mx-more-mobile { display: inline-flex; }
   .mx-presence-notice { max-width: 12ch; line-height: 1.1; }
 }
+
+.mx-return-camera { position: absolute; right: var(--mx-space-4); bottom: 52px; z-index: 40; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: var(--mx-radius-md); background: var(--mx-surface); cursor: pointer; }
+@media (pointer: coarse) { .mx-return-camera { width: 44px; height: 44px; } }
