@@ -64,9 +64,9 @@ Implemented and verified in the working tree. The [stand record](quickstart.md#p
 
 ## Phase 6 — Hand over leadership (US4)
 
-- [ ] T025 [P] [US4] In `packages/maxitor/maxitor-core/tests/test_take_lead.py` cover competing requests, duplicate commands, membership through a chain, outsider refusal and the three-second boundary.
-- [ ] T026 [US4] Implement the atomic hand-over in `CORE/presence/actions/take_lead_action.py`. Reparent every member directly to the new leader, update tab write restrictions, notify the former leader and publish one authoritative revision.
-- [ ] T027 [P] [US4] Implement the revision-driven notice, phone action and cooldown in `WEB/components/frame/TopRow.tsx` against the agreed transport contract. Preserve the former leader's private draft through a forced transition. Integrate with T026 and prove the draft survives navigation without submitting it.
+- [x] T025 [P] [US4] In `packages/maxitor/maxitor-core/tests/test_take_lead.py` cover competing requests, duplicate commands, membership through a chain, outsider refusal and the three-second boundary.
+- [x] T026 [US4] Implement the atomic hand-over in `CORE/presence/actions/take_lead_action.py`. Reparent every member directly to the new leader, update tab write restrictions, notify the former leader and publish one authoritative revision.
+- [x] T027 [P] [US4] Implement the revision-driven notice, phone action and cooldown in `WEB/components/frame/TopRow.tsx` against the agreed transport contract. Preserve the former leader's private draft through a forced transition. Integrate with T026 and prove the draft survives navigation without submitting it.
 
 ## Phase 7 — Private pointers and measured capacity (US2, US3)
 

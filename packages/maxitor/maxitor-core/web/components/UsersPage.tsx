@@ -227,7 +227,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
           onOpenUser={openUser}
         />
       ) : null}
-      {inviting ? (
+      {inviting && !following ? (
         <InviteDialog
           code={code}
           organization={organization}

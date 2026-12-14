@@ -57,3 +57,7 @@ The selected leader tab receives `share_camera: true` in its follow state. It co
 ## Phase 5 shared cards
 
 The participating leader publishes a `cards` map on the existing view message. Each entry addresses one pane and contains a bounded anchor and a kind. Each follower receives a fresh map of permitted identities in `follow_state`. Missing entries close old overlays. For administration, check the section and record in the corresponding snapshot under current administrator access. For a plugin, ask the installed backend’s `follow-anchor` read for each identity with the sender’s and then the viewer’s separately scoped token. Missing support, timeouts and negative reads suppress the identity. Before sending, recheck the receiving channel, view request, follow revision, root and source state.
+
+## Leadership hand-over on the wire
+
+The attachment advertises `take_lead: 1`. The follower sends `{"type":"take_lead","request_id":"handover-1","revision":1}`. The socket binding identifies the candidate. A successful `follow_result` acknowledges revision 2. A subsequent authorized `follow_state` supplies the current mode, remaining `cooldown_ms` and whether the leader's current page supports draft recovery. The previous leader's owning tab also receives the hand-over revision and name. Repeated views of that revision reuse the same notice.

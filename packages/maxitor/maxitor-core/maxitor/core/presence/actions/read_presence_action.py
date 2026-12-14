@@ -41,6 +41,7 @@ class ReadPresenceParams(OpenParams):
     active: bool = False
     query: str = Field(default="", max_length=2048, pattern=r"^[^#\r\n]*$")
     collaboration: bool = False
+    draft_recovery: bool = False
     cards: dict[Pane, CardAnchor] | None = None
     cameras: dict[Literal["one", "a", "b"], CameraFrame] | None = None
 
@@ -100,6 +101,9 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
         if params.collaboration and channel.binding in registry.tabs:
             binding = channel.binding
             tab = registry.tabs[binding]
+            if card_request == channel.card_request and tab.draft_recovery != params.draft_recovery:
+                tab.draft_recovery = params.draft_recovery
+                registry.wake_followers(tab)
             sharing = registry.shares_camera(binding)
             if sharing and params.cameras is not None:
                 frames = {side: frame.model_dump() for side, frame in params.cameras.items()}
@@ -161,6 +165,10 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         "revision": revision,
                         "readable": page is not None,
                         "mode_revision": registry.write_versions.get(binding, 0),
+                        "can_take_lead": bool(source and source.draft_recovery),
+                        "handover_leader": tab.handover_leader,
+                        "handover_revision": tab.handover_revision,
+                        "cooldown_ms": registry.cooldown_ms(binding),
                         "leader": leader,
                         "leader_id": source.person if source and not blocked else None,
                         "share_camera": sharing,

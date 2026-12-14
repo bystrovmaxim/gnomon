@@ -1,5 +1,9 @@
 # Changelog of @maxitor/panel
 
+## 0.12.0 — 2026-12-12 21:28
+
+Pages can register a private editor snapshot for leadership hand-over. The original tab retains the fields across panel navigation and restores them when the user reopens the editor with ordinary permissions. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.11.0 — 2026-12-12 21:13
 
 Pages can register a reader for anchored cards. A person can hover, focus a record or tap it to see a tooltip and use the bottom-toolbar switch to control personal cards across both comparison panes. An open change card shares its anchor. The viewer’s page supplies the contents. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

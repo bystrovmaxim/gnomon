@@ -37,12 +37,22 @@ class Tab:
     query: str = ""
     cards: dict[str, dict[str, str]] = field(default_factory=dict)
     cameras: dict[str, dict[str, float]] = field(default_factory=dict)
+    draft_recovery: bool = False
+    handover_revision: int = 0
+    handover_leader: str | None = None
+    cooldown_until: float = 0
     retained: tuple[str, str] | None = None
     commands: dict[str, tuple[int, str]] = field(default_factory=dict)
     order: int = 0
     socket: SocketChannelController | None = None
     until: float = 0
     timer: asyncio.TimerHandle | None = None
+
+
+    def remember(self, request_id: str, revision: int, status: str) -> None:
+        if len(self.commands) >= 64:
+            del self.commands[next(iter(self.commands))]
+        self.commands[request_id] = revision, status
 
 
 @dataclass

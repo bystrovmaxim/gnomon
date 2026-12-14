@@ -60,6 +60,8 @@ Open the circles in the top row to see the names of people on the same organizat
 
 The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default is 2048, an initial configuration value awaiting load measurement. When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
 
+Choose **Take lead** while following to lead the entire group. On a phone, tap **Following** to open the action. Every participant then follows the new leader directly. The previous leader sees a notice and can take the lead again after three seconds. The action is available when the leader's page supports private draft recovery.
+
 While following, pan or zoom to explore the page independently. The return button in the lower right restores the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes.
 
 Shared cards carry an anchor and kind for a comparison pane. The core checks the record for both people before delivery. Each viewer’s bottom-toolbar switch controls their own cards. A plugin may answer the authenticated `GET /p/{owner}/api/{organization}/follow-anchor` read with `{"readable": true}` for an authorized page, anchor and moment.

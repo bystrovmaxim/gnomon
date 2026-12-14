@@ -1,6 +1,7 @@
 // The two accounts must have access to the same populated page on the local stand.
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+import { checkHandover } from "./follow-handover-checks.mjs";
 import { checkCards } from "./follow-card-checks.mjs";
 import { chromium } from "playwright";
 
@@ -65,6 +66,11 @@ async function check() {
   }
   const users = new URL(route, origin).pathname.endsWith("/core/settings/users");
   const content = page => page.frameLocator("iframe.mx-panel-frame").nth(index);
+  if (process.argv.includes("--take-lead")) {
+    await checkHandover({leader, follower, phone, users, choose, card, sockets, compared});
+    console.log(route, phone ? "phone" : "desktop", "— hand-over verified");
+    return;
+  }
   let draft, scroll;
   const cards = process.argv.includes("--cards");
   if (!cards && users && !compared && !phone) {
@@ -82,7 +88,7 @@ async function check() {
   }
   await choose();
   await card.getByRole("button", {name:"Follow", exact:true}).click();
-  const stop = follower.getByRole("button", {name: "Following " + leaderName + " · Stop"});
+  const stop = follower.getByRole("button", {name: "Following " + leaderName + (phone ? " · actions" : " · Stop")});
   await stop.waitFor({timeout:10000}).catch(async error => {
     console.error("Follow state:", await follower.locator(".mx-people").innerText());
     throw error;
@@ -155,6 +161,7 @@ async function check() {
     assert(same(right, await read(b)), "A camera move changed pane B");
   }
   await stop.click();
+  if (phone) await follower.getByRole("dialog", {name:"Following " + leaderName}).getByRole("button", {name:"Stop following"}).click();
   await follower.getByRole("button", {name:"Stop following", exact:true}).click();
   await stop.waitFor({state:"hidden"});
   const last = await read(b);

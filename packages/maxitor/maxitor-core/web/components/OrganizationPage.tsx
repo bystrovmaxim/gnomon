@@ -1,7 +1,7 @@
 // packages/maxitor/maxitor-core/web/components/OrganizationPage.tsx
 // Organization cards expose the current policy; editing retains the withdrawal confirmation.
 "use client";
-import { useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
@@ -50,6 +50,9 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
     return draft === settings.who_may_invite || await choose(draft);
   }, () => { setEditing(false); setAsking(false); });
 
+  usePrivateDraft("organization-policy", editing || asking, {draft, asking}, saved => {
+    setDraft(saved.draft); setEditing(true); setAsking(saved.asking);
+  });
   const pending = settings.pending_by_users;
   return (
     <div className="page organization-page">
@@ -83,7 +86,7 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
           </dl>
         </section>
       </div>
-      {editing && !asking ? (
+      {!locked && editing && !asking ? (
         <AdminDialog title="Invitation policy" onClose={() => { if (!busy) setEditing(false); }}>
           <div className="dlg">
             <h3>Invitation policy</h3>
@@ -97,7 +100,7 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
           </div>
         </AdminDialog>
       ) : null}
-      {asking ? (
+      {!locked && asking ? (
         <AdminDialog title="Administrators only?" onClose={() => setAsking(false)}>
           <div className="dlg">
             <h3>Administrators only?</h3>

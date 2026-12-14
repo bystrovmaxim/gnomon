@@ -26,8 +26,10 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   const updates: Presence[] = [];
   const moves: string[][] = [];
   const modes: boolean[] = [];
+  const preserved: string[] = [];
   const first = new TabPresence("pines", state => updates.push(state), {
     go: (page, query) => { moves.push([page, query]); },
+    preserveDrafts: binding => preserved.push(binding),
     context: (_binding, _revision, locked) => { modes.push(locked); },
     lost: () => {},
   });
@@ -87,5 +89,20 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   assert.equal(updates.at(-1)?.error, "The group changed. Try again.");
   first.navigate("/notes");
   assert.equal(updates.at(-1)?.error, "");
+  c.receive({type:"attached", follow:1, take_lead:1});
+  const handover = {...state, view:3, revision:5, mode_revision:3, handover_revision:5,
+    handover_leader:"Anna", cooldown_ms:3000, can_take_lead:true};
+  c.receive(handover);
+  c.receive(handover);
+  assert.deepEqual(preserved, [a.sent[0].binding]);
+  assert.equal(updates.at(-1)?.handoverNotice, "Anna took the lead.");
+  assert.equal(updates.at(-1)?.canTakeLead, true);
+  c.receive({...handover, revision:4, mode_revision:2, leader:null});
+  assert.equal(updates.at(-1)?.leader, "Anna");
+  c.receive({...handover, cooldown_ms:0});
+  first.takeLead();
+  assert.equal(c.sent.at(-1)?.type, "take_lead");
+  assert.equal(c.sent.at(-1)?.revision, 5);
+  assert(!("target" in c.sent.at(-1)!));
   first.stop(); second.stop();
 });

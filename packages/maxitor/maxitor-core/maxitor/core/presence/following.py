@@ -31,6 +31,19 @@ class Following:
                 pending.append(child)
         return result
 
+    def hand_over(self, leader: str, previous: str, previous_binding: str) -> set[str]:
+        """Flatten one connected component with a single topology revision."""
+        members = self.descendants(previous) | {previous}
+        for person in members:
+            self.incoming.pop(person, None)
+            if person != leader:
+                binding = previous_binding if person == previous else self.links[person].binding
+                self.links[person] = Link(leader, binding)
+        del self.links[leader]
+        self.incoming[leader] = members - {leader}
+        self.revision += 1
+        return members
+
     def unlink(self, account: str) -> Link | None:
         link = self.links.pop(account, None)
         if link:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import math
 import re
 import secrets
 import time
@@ -307,6 +308,8 @@ class PresenceRegistryController(BaseController):
                     socket.send_volatile("follow_state", {"type": "following_changed"})
 
     def _new_mode(self, binding: str) -> None:
+        self.tabs[binding].handover_revision = 0
+        self.tabs[binding].handover_leader = None
         self.write_versions[binding] = self.write_versions.get(binding, 0) + 1
         version = self.write_versions[binding]
 
@@ -369,11 +372,64 @@ class PresenceRegistryController(BaseController):
                     affected.add(selected.account)
                     self._new_mode(binding)
             rev = forest.revision
-            if len(tab.commands) >= 64:
-                del tab.commands[next(iter(tab.commands))]
-            tab.commands[request_id] = rev, status
+            tab.remember(request_id, rev, status)
             if status == "ok":
                 self._changed(tab.organization, affected)
+        socket.send({"type": "follow_result", "request_id": request_id, "revision": rev, "status": status})
+
+    def cooldown_ms(self, binding: str) -> int:
+        tab = self.tabs[binding]
+        forest = self.forests.get(tab.organization)
+        if not forest:
+            return 0
+        link = forest.links.get(tab.account)
+        if link and link.binding != binding:
+            return 0
+        root = self.selected.get((tab.organization, forest.root(tab.account)))
+        owners = self.people.get((tab.organization, self.tabs[root].account), ()) if root else ()
+        until = max(tab.cooldown_until, max((self.tabs[b].cooldown_until for b in owners), default=0))
+        return max(0, math.ceil((until - self.clock()) * 1000))
+
+    def take_lead(self, socket: SocketChannelController, revision: int, request_id: str) -> None:
+        channel = self.channels.get(socket)
+        if not channel or not channel.binding:
+            return
+        binding = channel.binding
+        tab = self.tabs[binding]
+        forest = self.forests.get(tab.organization)
+        if request_id in tab.commands:
+            rev, status = tab.commands[request_id]
+        else:
+            rev = forest.revision if forest else 0
+            link = forest.links.get(tab.account) if forest else None
+            if not forest or not link or link.binding != binding:
+                status = "unavailable"
+            elif revision != rev:
+                status = "stale"
+            elif not self.tabs[self.selected[tab.organization, forest.root(tab.account)]].draft_recovery:
+                status = "unavailable"
+            elif self.cooldown_ms(binding):
+                status = "cooldown"
+            else:
+                previous = forest.root(tab.account)
+                previous_binding = self.selected[tab.organization, previous]
+                former = self.tabs[previous_binding]
+                former.retained = (former.page or "/", former.query)
+                members = forest.hand_over(tab.account, previous, previous_binding)
+                rev = forest.revision
+                deadline = self.clock() + 3
+                for member in members:
+                    owner = binding if member == tab.account else forest.links[member].binding
+                    self.tabs[owner].cooldown_until = deadline
+                self._new_mode(previous_binding)
+                former.handover_revision = rev
+                former.handover_leader = tab.name
+                self._new_mode(binding)
+                tab.order = self.activity_order()
+                self._select(binding)
+                self._changed(tab.organization, members)
+                status = "ok"
+            tab.remember(request_id, rev, status)
         socket.send({"type": "follow_result", "request_id": request_id, "revision": rev, "status": status})
 
     def end_following(self, binding: str, absent: bool) -> None:

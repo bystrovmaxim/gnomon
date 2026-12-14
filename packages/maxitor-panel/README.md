@@ -147,3 +147,7 @@ Pages using `MaxitorCanvas` participate in camera following automatically. The c
 ### Cards at shared anchors
 
 A page can pass `readCard(anchor, kind)` to `PanelPage`. Return a title and optional detail from the viewer’s visible records for this side and moment. Return `null` for a private, filtered or unknown anchor. Mark the corresponding element with `data-room-anchor`. Hover, keyboard focus or a tap opens its tooltip. An anchored `DiffCard` publishes the card identity while open. Each tab controls its personal cards in the bottom toolbar. Changing that switch applies to both comparison panes. The leader’s enabled cards use the viewer’s own reader.
+
+### Recovering an editor after a hand-over
+
+For each writable editor, call `usePrivateDraft(id, dirty, value, restore)` from `@maxitor/panel/collaboration`. Use a stable record-specific ID, a structured-cloneable value covering the entire form and a callback that restores local state. Hide the editor while `useTabReadOnly()` is true. Set `draftRecovery` on the page's `PanelDocument` once every editor participates. The frame captures the open editors before following the new leader's navigation. The tab retains their snapshots in memory for the original binding, page, moment and comparison pane. Reopening the editor with ordinary permissions restores its fields. Closing or reloading the tab ends that recovery session.

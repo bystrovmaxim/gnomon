@@ -2,9 +2,28 @@ import type { CameraFrame, CameraFrames, CameraPane, PaneCards, SharedCard } fro
 
 // One instance belongs to one mounted organization frame. A duplicated browser tab starts from an empty binding.
 export type Person = { id: string; name: string; followers: number; away: boolean };
-export type Presence = { cards?: PaneCards; cameras?: CameraFrames; detached?: boolean; leaderId?: string; people: Person[]; unavailable: boolean; followSupported?: boolean; self?: string; leader?: string | null; blocked?: boolean; error?: string; checkingAccess?: boolean };
+export type Presence = {
+  people: Person[];
+  unavailable: boolean;
+  followSupported?: boolean;
+  takeLeadSupported?: boolean;
+  canTakeLead?: boolean;
+  cooldownUntil?: number;
+  handoverNotice?: string;
+  cards?: PaneCards;
+  cameras?: CameraFrames;
+  detached?: boolean;
+  leaderId?: string;
+  self?: string;
+  leader?: string | null;
+  blocked?: boolean;
+  error?: string;
+  checkingAccess?: boolean;
+};
 type Callbacks = {
   context: (binding: string, revision: number, readOnly: boolean) => void;
+  canRecover?: (page: string) => boolean;
+  preserveDrafts?: (binding: string) => void;
   go: (page: string, query: string) => void;
   lost: () => void;
 };
@@ -28,6 +47,12 @@ export class TabPresence {
   private detached = false;
   private cameraTimer?: ReturnType<typeof setTimeout>;
   private supportsFollow = false;
+  private supportsTakeLead = false;
+  private cooldownUntil = 0;
+  private canTakeLead = false;
+  private lastHandover = 0;
+  private noticeTimer?: ReturnType<typeof setTimeout>;
+  private handoverNotice = "";
   private pendingActivity = false;
   private lastCameraActivity = -Infinity;
   private page = "/";
@@ -57,7 +82,17 @@ export class TabPresence {
   }
 
   private show() {
-    this.render({ cards: this.leaderCards, cameras: this.leaderCameras, detached: this.detached, leaderId: this.leaderId, people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), unavailable: this.unavailable, followSupported: this.attached ? this.supportsFollow : undefined, self:this.self, leader:this.leader, blocked:this.blocked, checkingAccess: this.checkingAccess, error:this.error });
+    this.render({
+      people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      unavailable: this.unavailable,
+      followSupported: this.attached ? this.supportsFollow : undefined,
+      takeLeadSupported: this.attached && this.supportsTakeLead,
+      canTakeLead: this.canTakeLead,
+      cooldownUntil: this.cooldownUntil,
+      handoverNotice: this.handoverNotice,
+      cards: this.leaderCards, cameras: this.leaderCameras, detached: this.detached, leaderId: this.leaderId,
+      self: this.self, leader: this.leader, blocked: this.blocked, checkingAccess: this.checkingAccess, error: this.error,
+    });
   }
 
   private clear() {
@@ -127,13 +162,18 @@ export class TabPresence {
     this.socket.send(JSON.stringify({type: "follow", target, request_id: requestId, revision: this.topology}));
   }
 
+  takeLead() {
+    if (!this.supportsTakeLead || !this.leader || !this.attached || this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({type: "take_lead", request_id: crypto.randomUUID(), revision: this.topology}));
+  }
+
   blur() {
     this.pendingActivity = false;
   }
 
   read() {
     if (!this.attached || this.socket?.readyState !== WebSocket.OPEN) return;
-    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), ...(this.shareCamera ? { cameras: this.localCameras, cards: this.localCards } : {}), view: this.view, active: this.pendingActivity }));
+    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), ...(this.supportsTakeLead ? {draft_recovery: this.callbacks?.canRecover?.(this.page) ?? false} : {}), ...(this.shareCamera ? { cameras: this.localCameras, cards: this.localCards } : {}), view: this.view, active: this.pendingActivity }));
     this.pendingActivity = false;
   }
 
@@ -174,6 +214,7 @@ export class TabPresence {
             this.topology = 0;
             this.pendingFollow = null;
             this.self = undefined;
+            this.supportsTakeLead = message.take_lead === 1;
             this.supportsFollow = message.follow === 1;
             this.attached = true;
             this.read();
@@ -183,6 +224,7 @@ export class TabPresence {
             if (Number.isInteger(message.revision)) this.topology = Math.max(this.topology, message.revision);
             switch (message.status) {
               case "ok": this.error = ""; break;
+              case "cooldown": this.error = ""; break;
               case "cycle": this.error = "Following would create a cycle."; break;
               case "stale": this.error = "The group changed. Try again."; break;
               case "unavailable": this.error = "Following is unavailable for this person on this page."; break;
@@ -195,7 +237,17 @@ export class TabPresence {
             if (message.view !== this.view || message.revision < this.topology) break;
             this.topology = message.revision;
             this.self = message.self;
-            if (this.leader && !message.leader) this.error = "Following ended.";
+            this.canTakeLead = message.can_take_lead === true;
+            this.cooldownUntil = message.cooldown_ms > 0 ? Date.now() + message.cooldown_ms : 0;
+            if (!message.leader) this.handoverNotice = "";
+            if (message.leader && this.binding && message.handover_revision > this.lastHandover) {
+              this.lastHandover = message.handover_revision;
+              this.callbacks?.preserveDrafts?.(this.binding);
+              this.handoverNotice = `${message.handover_leader ?? message.leader} took the lead.`;
+              clearTimeout(this.noticeTimer);
+              this.noticeTimer = setTimeout(() => { this.handoverNotice = ""; this.show(); }, 7000);
+            }
+            if (this.leader && !message.leader && !message.share_camera) this.error = "Following ended.";
             if (!message.leader || (message.leader_id && this.leaderId && this.leaderId !== message.leader_id)) this.detached = false;
             this.leaderId = message.leader ? message.leader_id ?? this.leaderId : undefined;
             this.leaderCards = message.cards ?? {};
@@ -235,7 +287,11 @@ export class TabPresence {
         this.attached = false;
         // A live cookie may have been renewed while this socket kept its original expiry.
         if (code === 4411 || code === 4403) this.checkingAccess = true;
-        if (code === 4409 || code === 4401) this.binding = null;
+        if (code === 4409 || code === 4401) {
+          this.binding = null;
+          this.lastHandover = 0;
+          this.handoverNotice = "";
+        }
         if ([4403, 4406, 4410].includes(code)) {
           this.clear();
           if (code === 4403) this.callbacks?.lost();
@@ -280,6 +336,7 @@ export class TabPresence {
     this.stopped = true;
     clearTimeout(this.cameraTimer);
     clearTimeout(this.retry);
+    clearTimeout(this.noticeTimer);
     this.socket?.close();
   }
 }

@@ -4,7 +4,7 @@
 // note wears what happened to it between A and B — its halo, the rest faded while the changes paint —, the filter adds
 // Changes, the stepper walks the changes with each one's card, and the counts go to the pill.
 "use client";
-import { useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 
 import { changeFilterRows, ChangeStepper, countsOf, DataTable, Dialog, DiffCard, MaxitorCanvas, PanelPage, useBackToNow, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
@@ -83,6 +83,7 @@ export function PublishedView({
   };
   useFollowEditor(!!rolling, async () => !!rolling && !busy && !!rolling.title.trim() && !!rolling.comment.trim() && await rollBack(), () => setRolling(null));
 
+  usePrivateDraft(`notes-rollback:${itemId}`, !!rolling, rolling, setRolling);
   const marks = marksInDraft(changes);
   const authors = [...new Map(notes.map((note) => [note.writer_id, note.writer_name])).entries()];
   const chosen = author ? new Set(author.split(",").filter(Boolean)) : null;
@@ -216,7 +217,7 @@ export function PublishedView({
           </div>
         )}
       </MaxitorCanvas>
-      {rolling ? (
+      {!locked && rolling ? (
         <Dialog title={`Roll back to v${rolling.to}?`} onClose={() => setRolling(null)}>
           <div className="nt-foot">
             Published becomes the next revision, holding the notes of v{rolling.to}. Nothing is lost: everything published after v{rolling.to} stays in the history and

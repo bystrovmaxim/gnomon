@@ -85,6 +85,7 @@ from maxitor.core.presence.actions.issue_tab_binding_action import IssueTabBindi
 from maxitor.core.presence.actions.open_presence_action import OpenPresenceAction
 from maxitor.core.presence.actions.plugin_write_action import PluginWriteAction
 from maxitor.core.presence.actions.read_presence_action import ReadPresenceAction
+from maxitor.core.presence.actions.take_lead_action import TakeLeadAction
 from maxitor.core.presence.auth_coordinator import PresenceAuthCoordinator, PresenceSocketAuthCoordinator
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.write_auth import WriteAuthCoordinator
@@ -262,7 +263,7 @@ def create_app(
     adapter.websocket(
         "/api/v1/organizations/{code}/presence",
         on_open=OpenPresenceAction, on_close=ClosePresenceAction,
-        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction},
+        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction, "take_lead": TakeLeadAction},
         auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
         max_messages_per_second=80, max_message_bytes=4096,
         connections={

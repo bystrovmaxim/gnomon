@@ -32,7 +32,7 @@ export function TopRow({
   onMenu,
   moment,
 }: {
-  presence: Presence & {command: (target: string | null) => void};
+  presence: Presence & {takeLead: () => void; command: (target: string | null) => void};
   owner: string | null;
   account: Me;
   current: { code: string; name: string; isAdmin: boolean; mayInvite: boolean };
@@ -99,6 +99,25 @@ export function TopRow({
     <button type="button" className={`mx-people-button ${className}`} aria-label="More people on this page"
       aria-expanded={showPeople} onClick={() => setPop(showPeople ? null : "people")}>+{hidden}</button>
   );
+  const [leadSheet, setLeadSheet] = useState(false);
+  const cooldownUntil = presence.cooldownUntil ?? 0;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    setNow(Date.now());
+    if (cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= cooldownUntil) window.clearInterval(timer);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+  const seconds = Math.min(3, Math.max(0, Math.ceil((cooldownUntil - now) / 1000)));
+  const takeLead = presence.takeLeadSupported && presence.leader ? (
+    <button type="button" className="mx-people-button" disabled={seconds > 0 || !presence.canTakeLead} title={presence.canTakeLead ? undefined : "The leader’s page does not support draft recovery."}
+      onClick={() => { setLeadSheet(false); presence.takeLead(); }}>
+      {seconds ? `Take lead (${seconds}s)` : "Take lead"}
+    </button>
+  ) : null;
   const orgs = account.organizations;
 
   const orgItems = orgs.map((o) => (
@@ -140,7 +159,13 @@ export function TopRow({
         </nav>
         <span className="mx-slot mx-slot-moment" data-slot="moment">{moment}</span>
         <span className="mx-slot mx-people" data-slot="presence">
-          {presence.leader ? <button className="mx-people-button" type="button" title="Stop following" onClick={() => setConfirmStop(true)}>Following {presence.leader} · Stop</button> : null}
+          {presence.leader ? <button className="mx-people-button mx-follow-desktop" type="button" title="Stop following" onClick={() => setConfirmStop(true)}>Following {presence.leader} · Stop</button> : null}
+          {presence.leader ? <>
+            <span className="mx-follow-desktop">{takeLead}</span>
+            <button type="button" className="mx-people-button mx-follow-mobile" onClick={() => setLeadSheet(true)}
+              aria-label={`Following ${presence.leader} · actions`}>Following{seconds ? ` (${seconds}s)` : ""}</button>
+          </> : null}
+          {presence.handoverNotice ? <span className="mx-handover-notice" role="status">{presence.handoverNotice}</span> : null}
           {presence.blocked ? <span className="mx-presence-notice" role="status">This section is unavailable</span> : null}
           {presence.error || problem ? <span className="mx-presence-notice" role="status">{problem || presence.error}</span> : null}
           {presence.unavailable ? <span role="status" className="mx-presence-notice">Collaborative viewing is temporarily unavailable</span> : null}
@@ -205,6 +230,10 @@ export function TopRow({
         ) : null}
       </div>
       {pop === "me" || pop === "orgs" || showPeople || person ? <div className="mx-veil" onClick={() => setPop(null)} /> : null}
+      {leadSheet && presence.leader ? <Dialog title={`Following ${presence.leader}`} onClose={() => setLeadSheet(false)}>
+        {takeLead}
+        <Button onClick={() => { setLeadSheet(false); setConfirmStop(true); }}>Stop following</Button>
+      </Dialog> : null}
       {confirmStop && presence.leader ? <Dialog title="Stop following?" onClose={() => setConfirmStop(false)}>
         <Button onClick={() => { setConfirmStop(false); presence.command(null); }}>Stop following</Button>
         <Button onClick={() => setConfirmStop(false)}>Keep following</Button>
@@ -214,7 +243,7 @@ export function TopRow({
         <Button disabled={busy} onClick={() => void prepare(target,"discard")}>Discard and follow</Button>
         <Button disabled={busy} onClick={() => setTarget(null)}>Cancel</Button></Dialog> : null}
       {pop === "methods" ? <SignInMethods account={account} back={`/w/${current.code}`} notice={methods} onClose={() => setPop(null)} /> : null}
-      {pop === "invite" ? <InviteDialog code={current.code} organization={current.name} admin={current.isAdmin} onClose={() => setPop(null)} /> : null}
+      {pop === "invite" && !presence.leader ? <InviteDialog code={current.code} organization={current.name} admin={current.isAdmin} onClose={() => setPop(null)} /> : null}
     </>
   );
 }

@@ -80,6 +80,18 @@ On a Notes Draft with a saved private note belonging only to the leader, run wit
 
 On the isolated stand, Chrome passed five browser runs with two sessions. Mobile Organization retained a tapped card after focus moved to the canvas. Desktop Users removed the overlay on role revocation. Desktop and touch Notes Published exercised the four switch combinations in B and opened a real change card with the stepper. The independent pane A stayed clear. The private Draft case delivered an empty card map. Notes 0.17.0 was installed in the test organization; the main demo kept 0.16.0.
 
+### Phase 6 leadership checks, 12 December 2026
+
+With the same two browser accounts, run the following command against Users or a populated Notes 0.18.0 Draft. Add `--phone` to open the following controls from the phone sheet. A side-by-side address checks that the two existing frame documents receive the same read-only revision.
+
+```sh
+node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs --take-lead
+```
+
+On the isolated stand, the first follower sent `take_lead` at revision 1 and received `ok` at revision 2. On desktop and a 390 px touch viewport the former leader recovered the exact unsent text after following to another page, stopping and returning to the original editor. The test checks both clients’ WebSocket traffic and HTTP request bodies for the private marker. Administration also passed a phone comparison with a single notice and the same mode revision in both panes. Use `--take-lead --legacy` on Notes 0.17.0 Draft to verify the capability boundary with a dirty editor.
+
+The registry tests use a controlled clock and three people in a chain. They exercise the competing command, a replay after another transition, an independent tab and the exact cooldown deadline. Shortening the deadline to 2.999 seconds failed only the boundary test. QA used its own organization for Notes 0.18.0.
+
 ## Load and saturation
 
 Drive one real core process through the public route. Isolate the generators from the measured browser and record commit, CPU/RAM, worker count, browser/device, message size, test duration and network. Start with an idle baseline. Run one group with 100 connections and 100 moving pointers, then 1,000 connections and 10 moving pointers. Each mover emits 20 updates/s on readable anchors. For each workload, warm up for 30 seconds, then measure for 2 minutes. Exclude warm-up samples. Pass when p95 movement-to-display latency is at most 200 ms, p95 observer frame interval is at most 33 ms, there are zero unexpected disconnects, and the pending delivery queue shows no sustained growth at constant offered load. The two timed runs take five minutes in total, excluding setup. Record offered, accepted and displayed updates separately: combining positions into one frame changes message counts. Capture end-to-end movement-to-paint latency (synchronized clocks or one instrumented clock), frame-time percentiles and unexpected disconnects. Also observe queue growth, dropped superseded positions, CPU, memory and outbound bytes. Check an independent tab receives zero pointer traffic throughout.

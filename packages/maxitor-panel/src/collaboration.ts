@@ -8,6 +8,9 @@ const listeners = new Set<() => void>();
 export function tabContext() { return context; }
 export function setTabContext(next: TabContext) {
   if (context.binding === next.binding && context.revision === next.revision && context.readOnly === next.readOnly) return;
+  if (context.binding && context.binding !== next.binding && window.parent === window) {
+    shelf().saved.delete(context.binding);
+  }
   context = next;
   listeners.forEach(listener => listener());
 }
@@ -42,4 +45,54 @@ export async function resolveFollowEditors(choice: EditorChoice): Promise<"clean
     else if (!await editor.save()) return "failed";
   }
   return "clean";
+}
+
+// The same-origin tab owns this shelf. A panel can unmount while following.
+// Closing the tab drops its drafts, including selected files.
+type DraftShelf = {
+  capture: Set<(binding: string) => void>;
+  saved: Map<string, Map<string, unknown>>;
+};
+type DraftHost = Window & { __maxitorPrivateDrafts?: DraftShelf };
+function shelf(): DraftShelf {
+  const host = window.parent as DraftHost;
+  return host.__maxitorPrivateDrafts ??= {capture: new Set(), saved: new Map()};
+}
+
+export function preserveDrafts(binding: string) {
+  shelf().capture.forEach(capture => capture(binding));
+}
+
+export function usePrivateDraft<T>(id: string, dirty: boolean, value: T, restore: (value: T) => void) {
+  const current = useRef({dirty, value, restore});
+  current.current = {dirty, value, restore};
+  useEffect(() => {
+    const drafts = shelf();
+    const key = () => {
+      const url = new URL(window.location.href);
+      return JSON.stringify([url.pathname, url.searchParams.get("_side"), url.searchParams.get("at"), id]);
+    };
+    const capture = (binding: string) => {
+      if (context.binding !== binding || context.readOnly || !current.current.dirty) return;
+      const saved = drafts.saved.get(binding) ?? new Map();
+      saved.set(key(), structuredClone(current.current.value));
+      drafts.saved.set(binding, saved);
+    };
+    const recover = () => {
+      if (!context.binding || context.readOnly) return;
+      const saved = drafts.saved.get(context.binding);
+      const name = key();
+      if (saved?.has(name)) {
+        current.current.restore(saved.get(name) as T);
+        saved.delete(name);
+        if (!saved.size) drafts.saved.delete(context.binding);
+      }
+    };
+    recover();
+    drafts.capture.add(capture);
+    const unwatch = watchTab(recover);
+    const remove = () => { drafts.capture.delete(capture); unwatch(); };
+    window.addEventListener("pagehide", remove);
+    return () => { remove(); window.removeEventListener("pagehide", remove); };
+  }, [id]);
 }

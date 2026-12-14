@@ -4,7 +4,7 @@
 // retried or dropped, and a private plugin by a release's address or by uploading its wheel. While the installer has
 // work on the page — an install or a private version's check — the page reads its state again every few seconds.
 "use client";
-import { useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
@@ -381,7 +381,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           <div className="ft"><Button type="button" variant="primary" onClick={() => setDialog(null)}>Close</Button></div>
         </Sheet>
       ) : null}
-      {dialog?.kind === "private" ? (
+      {!following && dialog?.kind === "private" ? (
         <PrivateDialog
           code={code}
           orgName={orgName}
@@ -532,6 +532,9 @@ function PrivateDialog({
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  usePrivateDraft("private-plugin", !!(purl || sha || file), {mode, purl, sha, file}, saved => {
+    onMode(saved.mode); setPurl(saved.purl); setSha(saved.sha); setFile(saved.file);
+  });
   const purlHint = purl.startsWith("pkg:pypi/")
     ? { bad: true, text: "A package on PyPI is the public marketplace's. A private plugin comes from GitHub or GitLab." }
     : /^pkg:(github|gitlab)\//.test(purl) && !/[?&]file=[^&]+\.whl/.test(purl)

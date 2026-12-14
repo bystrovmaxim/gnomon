@@ -49,3 +49,5 @@ The first command builds the frontend the way Maxitor's installer will — in th
 ### Following a Notes card
 
 Draft and Published resolve shared cards from the records loaded for the viewer. The plugin checks current organization and item access at `follow-anchor`. A draft note must occur in that viewer’s own draft at the selected moment. A published note or revision must occur in the corresponding published snapshot.
+
+Notes 0.18.0 supports leadership hand-over on Maxitor 4.17. When another user takes the lead during an edit, the former leader can stop following, return to that item's Draft or Published view and recover the open note, publication or rollback form. The form is submitted only by an explicit action.

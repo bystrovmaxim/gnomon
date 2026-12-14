@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { setTabContext } from "@maxitor/panel/collaboration";
+import { preserveDrafts, setTabContext } from "@maxitor/panel/collaboration";
 import type { CameraFrame, CameraPane, SharedCard } from "@maxitor/panel/protocol";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { TabPresence, type Presence } from "@/lib/presence";
@@ -16,6 +16,11 @@ export function usePresence(code: string, account: string, page: string, query: 
   useLayoutEffect(() => {
     setState(empty);
     const tab = new TabPresence(code, setState, {
+      preserveDrafts,
+      canRecover: page => {
+        const panels = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe.mx-panel-frame"));
+        return panels.length ? panels.every(frame => frame.dataset.draftRecovery === "true") : page === "/";
+      },
       context: (binding,revision,readOnly) => setTabContext({binding,revision,readOnly}),
       go: (path, search) => {
         if (!path.startsWith("/") || path.startsWith("//")) return;
@@ -42,9 +47,12 @@ export function usePresence(code: string, account: string, page: string, query: 
     window.addEventListener("pointerdown", input, true);
     window.addEventListener("keydown", input, true);
     document.addEventListener("visibilitychange", visibility);
+    const panelReady = () => tab.read();
+    window.addEventListener("maxitor:panel-ready", panelReady);
     const timer = window.setInterval(() => tab.read(), 15000);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("maxitor:panel-ready", panelReady);
       window.removeEventListener("focus", focus);
       window.removeEventListener("blur", blur);
       window.removeEventListener("pointerdown", input, true);
@@ -60,5 +68,5 @@ export function usePresence(code: string, account: string, page: string, query: 
     session.current?.observeCamera(side, frame, personal);
   }, []);
   const observeCard = useCallback((side: CameraPane, card: SharedCard | null) => session.current?.observeCard(side, card), []);
-  return {...state, observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
+  return {...state, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
 }

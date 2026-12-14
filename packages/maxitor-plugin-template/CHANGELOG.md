@@ -5,6 +5,10 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.18.0 — 2026-12-12 21:28
+
+Notes can recover unsent edits after another person takes the lead. Returning to the original item restores the private note, publication or rollback form. Notes web is 0.12.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.17.0 — 2026-12-12 21:13
 
 Published notes and revisions can show the leader’s card during a shared visit. Draft checks the viewer’s own saved changes before sharing an identity. Historical comparisons use the selected pane’s moment. Notes web is 0.11.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

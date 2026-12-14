@@ -39,7 +39,7 @@ export type PageMessage =
   | { type: "panel.card"; scope: string; card: SharedCard | null }
   | { type: "panel.camera"; scope: string; frame: CameraFrame; personal: boolean }
   /** `shell`: the page renders the shell of @maxitor/panel, `shellVersion` its version (spec 078, FR-020). */
-  | { type: "panel.ready"; build: string; shell: boolean; shellVersion: string }
+  | { type: "panel.ready"; build: string; shell: boolean; shellVersion: string; draftRecovery?: boolean }
   /** How the page answers the core's time scale, given when it opens and whenever it gives a new one (spec 082). */
   | { type: "panel.history"; history: PageHistory }
   | { type: "panel.navigate"; path: string; query: Query; mode: "push" | "replace" }
@@ -112,7 +112,7 @@ export function pageMessage(data: unknown): PageMessage | null {
       // A page built before the shell sends neither field: it is a page without the shell.
       if (!text(m.build)) return null;
       if ((m.shell !== undefined && typeof m.shell !== "boolean") || (m.shellVersion !== undefined && !text(m.shellVersion))) return null;
-      return { type: m.type, build: m.build, shell: m.shell === true, shellVersion: text(m.shellVersion) ? m.shellVersion : "" };
+      return { type: m.type, build: m.build, shell: m.shell === true, shellVersion: text(m.shellVersion) ? m.shellVersion : "", ...(m.draftRecovery === true ? {draftRecovery:true} : {}) };
     case "panel.history": {
       const history = historyOf(m.history);
       return history ? { type: m.type, history } : null;

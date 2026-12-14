@@ -60,11 +60,13 @@ function search(query: Query, at: string | null, context: Omit<MomentContext, "a
 export function PanelProvider({
   build,
   prefixSegments,
+  draftRecovery,
   children,
 }: {
   build: string;
   /** How many segments of the route stand before the page's path: the organization, for a plugin. */
   prefixSegments: number;
+  draftRecovery: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -140,12 +142,12 @@ export function PanelProvider({
     window.addEventListener("keydown", escape);
     window.addEventListener("message", receive);
     // The children's effects ran first: a page drawn in the shell has marked it by now.
-    send({ type: "panel.ready", build, shell: shelled.current, shellVersion: shelled.current ? SHELL_VERSION : "" });
+    send({ type: "panel.ready", build, shell: shelled.current, shellVersion: shelled.current ? SHELL_VERSION : "", draftRecovery: shelled.current && draftRecovery });
     return () => {
       window.removeEventListener("message", receive);
       window.removeEventListener("keydown", escape);
     };
-  }, [build, send, show]);
+  }, [build, draftRecovery, send, show]);
 
   // Shift and an arrow step the scale wherever the focus is: pressed in the page, the core is told (spec 079, FR-005).
   useEffect(() => {

@@ -3,7 +3,7 @@
 // administrator", off when the form opens; for an ordinary user no mark and the invitations they sent under the form,
 // with "Send again" on those still sent. Every refusal of the backend is said as the mockup words it.
 "use client";
-import { useFollowEditor } from "@maxitor/panel/collaboration";
+import { usePrivateDraft, useFollowEditor } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
@@ -122,6 +122,10 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
     return true;
   }
   useFollowEditor(!!(email || mark || jobTitle), async () => !busy && email.includes("@") && await send(), onClose);
+
+  usePrivateDraft("invitation", !!(email || mark || jobTitle), {email, mark, jobTitle}, saved => {
+    setEmail(saved.email); setJobTitle(saved.jobTitle); setMark(saved.mark);
+  });
 
   async function resend(invitationId: string) {
     setBusy(true);

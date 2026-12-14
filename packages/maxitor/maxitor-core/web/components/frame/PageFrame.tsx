@@ -170,6 +170,8 @@ export function PageFrame({
       }
       if (message.type === "panel.ready") {
         frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
+        if (frame.current) frame.current.dataset.draftRecovery = String(message.draftRecovery === true);
+        window.dispatchEvent(new Event("maxitor:panel-ready"));
         setState("ready");
         setUnframed(!message.shell);
         if (!message.shell) console.warn(`Maxitor: the page ${address.path} of ${owner} has no Maxitor frame: it does not render the shell of @maxitor/panel`);

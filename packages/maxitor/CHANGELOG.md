@@ -5,6 +5,10 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.17.0 — 2026-12-12 21:28
+
+A follower can take the lead for the whole group from the header or phone sheet. The previous leader immediately follows with read-only access in that tab. Open administration drafts can be recovered after visiting another page. The group can change leaders again after three seconds. Core web is 1.16.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 4.16.0 — 2026-12-12 21:13
 
 Following now shows the leader’s eligible cards and tooltips beside the corresponding record. A viewer controls personal cards independently. The core asks the data owner which records each person can read at the selected moment and sends only the permitted identities to the following tab. Core web is 1.15.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
