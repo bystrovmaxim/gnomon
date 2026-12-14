@@ -1,22 +1,41 @@
 """Resolve a card identity through the data owner's read boundary for this viewer."""
 
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from urllib.parse import parse_qs
 
 import httpx
 from maxitor.core.plugins.actions.pass_request_action import roles_of
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Pane = Literal["one", "a", "b"]
+
+
+class DialogFields(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    email: str | None = Field(default=None, max_length=254)
+    job_title: str | None = Field(alias="jobTitle", default=None, max_length=160)
+    administrator: bool | None = None
+    policy: Literal["any_user", "administrators"] | None = None
 
 
 class CardAnchor(BaseModel):
     model_config = ConfigDict(extra="forbid")
     anchor: str = Field(min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9_.:-]+$")
-    kind: Literal["card", "tooltip"]
+    kind: Literal["card", "tooltip", "dialog"]
+    fields: DialogFields | None = None
+
+    @model_validator(mode="after")
+    def check_dialog_fields(self) -> Self:
+        if self.fields is None:
+            return self
+        allowed = {"dialog:invite": {"email", "job_title", "administrator"}, "dialog:invitation-policy": {"policy"}}
+        keys = {"job_title"} if self.anchor.startswith("users:") else allowed.get(self.anchor, set())
+        if self.kind != "dialog" or not self.fields.model_fields_set <= keys:
+            raise ValueError("fields must belong to this shared dialog")
+        return self
 
 
 async def readable_cards(
@@ -41,6 +60,10 @@ async def readable_cards(
         # Diff includes removed records from its earlier snapshot. Each A/B pane has only its own records.
         if fields.get("mode") == ["diff"] and fields.get("from"):
             moments.append(fields["from"][0])
+        if card["kind"] == "dialog" and card["anchor"].startswith("dialog:"):
+            if member["is_admin"] and not at and not halves and await _page_dialog(store, member["id"], page, card["anchor"]):
+                result[pane] = card
+            continue
         for selected in moments:
             try:
                 if await _readable_at(store, tokens, member, account, session, page, fields, card["anchor"], selected):
@@ -49,6 +72,20 @@ async def readable_cards(
             except (httpx.HTTPError, ValueError, TypeError, AttributeError):
                 break
     return result
+
+
+async def _page_dialog(store: PluginsStorage, organization: str, page: str, anchor: str) -> bool:
+    if page == "/core/settings/users":
+        return anchor == "dialog:invite"
+    if page == "/core/settings/organization":
+        return anchor in ("dialog:invitation-policy", "dialog:confirm-invitation-policy")
+    if page == "/core/settings/plugins":
+        if anchor in ("dialog:private-release", "dialog:private-upload"):
+            return True
+        kind, _, passport = anchor.removeprefix("dialog:").partition(":")
+        if passport and kind in ("details", "install", "disable", "needed"):
+            return await store.plugin_for(organization, passport) is not None
+    return False
 
 
 async def _readable_at(

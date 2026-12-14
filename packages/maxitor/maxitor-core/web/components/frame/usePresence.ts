@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { preserveDrafts, setTabContext } from "@maxitor/panel/collaboration";
-import type { AnchorPoint, CameraFrame, CameraPane, SharedCard } from "@maxitor/panel/protocol";
+import type { AnchorPoint, CameraFrame, CameraPane, PanelFocus, SharedCard } from "@maxitor/panel/protocol";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { TabPresence, type Presence } from "@/lib/presence";
+import type { FormPreview, Surface } from "@maxitor/panel/windows";
+import type { FollowNotice } from "@/lib/notifications";
+import { TabPresence, type Presence, type ShellView } from "@/lib/presence";
 
 const empty: Presence = { people: [], unavailable: false };
 
-export function usePresence(code: string, account: string, page: string, query: string) {
+export function usePresence(code: string, account: string, page: string, query: string, notify: (event: FollowNotice) => void) {
   const router = useRouter();
   const session = useRef<TabPresence | null>(null);
   const [state, setState] = useState<Presence>(empty);
@@ -16,6 +18,7 @@ export function usePresence(code: string, account: string, page: string, query: 
   useLayoutEffect(() => {
     setState(empty);
     const tab = new TabPresence(code, setState, {
+      notify,
       pointers: batch => window.dispatchEvent(new CustomEvent("maxitor:peer-pointers", {detail:batch})),
       preserveDrafts,
       canRecover: page => {
@@ -28,7 +31,7 @@ export function usePresence(code: string, account: string, page: string, query: 
         router.replace(`/w/${encodeURIComponent(code)}${path === "/" ? "" : path}${search ? "?" + search : ""}`, {scroll:false});
       },
       lost: () => router.refresh(),
-    });
+    }, account);
     session.current = tab;
     if (document.hasFocus() && !document.hidden) tab.activity();
     void tab.connect();
@@ -36,23 +39,44 @@ export function usePresence(code: string, account: string, page: string, query: 
     const focus = () => { if (!document.hidden) tab.activity(); };
     const blur = () => tab.blur();
     const visibility = () => { if (document.hidden) blur(); else if (document.hasFocus()) focus(); };
-    let lastInput = 0;
+    let lastInput = -Infinity;
     const input = (event: Event) => {
       if (event.isTrusted && !document.hidden && performance.now() - lastInput >= 300) {
         lastInput = performance.now();
         focus();
       }
     };
+    // Capturing on the outer window does not see a click or a key inside a panel document.
+    const panelInputs = new AbortController();
+    const watchPanel = (frame: HTMLIFrameElement) => {
+      const panel = frame.contentDocument;
+      if (!panel) return;
+      const options = {capture: true, signal: panelInputs.signal};
+      panel.addEventListener("pointerdown", input, options);
+      panel.addEventListener("keydown", input, options);
+    };
+    const loaded = (event: Event) => {
+      if (event.target instanceof HTMLIFrameElement && event.target.matches(".mx-panel-frame")) watchPanel(event.target);
+    };
+    document.querySelectorAll<HTMLIFrameElement>("iframe.mx-panel-frame").forEach(watchPanel);
+    document.addEventListener("load", loaded, true);
     window.addEventListener("focus", focus);
     window.addEventListener("blur", blur);
     window.addEventListener("pointerdown", input, true);
     window.addEventListener("keydown", input, true);
     document.addEventListener("visibilitychange", visibility);
+    const hide = (event: PageTransitionEvent) => {
+      if (!event.persisted) tab.prepareReload();
+    };
+    window.addEventListener("pagehide", hide);
     const panelReady = () => tab.read();
     window.addEventListener("maxitor:panel-ready", panelReady);
     const timer = window.setInterval(() => tab.read(), 15000);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("load", loaded, true);
+      panelInputs.abort();
       window.removeEventListener("maxitor:panel-ready", panelReady);
       window.removeEventListener("focus", focus);
       window.removeEventListener("blur", blur);
@@ -63,12 +87,15 @@ export function usePresence(code: string, account: string, page: string, query: 
       setTabContext({binding:"",revision:0,readOnly:false});
       session.current = null;
     };
-  }, [code, account, router]);
+  }, [code, account, router, notify]);
   useLayoutEffect(() => session.current?.navigate(page,query), [page, query, code, account]);
   const observe = useCallback((side: CameraPane, frame: CameraFrame, personal: boolean) => {
     session.current?.observeCamera(side, frame, personal);
   }, []);
+  const observePreview = useCallback((surface: Surface, value: FormPreview | null) => session.current?.observePreview(surface, value), []);
+  const observeShell = useCallback((update: ShellView) => session.current?.observeShell(update), []);
   const observeCard = useCallback((side: CameraPane, card: SharedCard | null) => session.current?.observeCard(side, card), []);
-  const motion = useCallback((side: CameraPane, point: AnchorPoint | null) => session.current?.motion(side, point), []);
-  return {...state, motion, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
+  const observeFocus = useCallback((side: CameraPane, focus: PanelFocus | null) => session.current?.observeFocus(side, focus), []);
+  const motion = useCallback((side: CameraPane, point: AnchorPoint | null, click?: boolean) => session.current?.motion(side, point, click), []);
+  return {...state, observeFocus, observePreview, observeShell, motion, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
 }

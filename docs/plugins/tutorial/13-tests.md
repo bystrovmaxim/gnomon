@@ -55,6 +55,9 @@ assert.equal(inRange("2026-09-01", readRange("now-90d..now"), "2026-11-10"), tru
 node --experimental-strip-types --test packages/maxitor-plugin-template/web/tests/*.test.ts
 ```
 
+13. **A viewer cannot write.** Test the active tab, a following tab, an old revision and an unavailable write check. Refused calls must leave storage unchanged. Verify the independent tab can still save. Confirm local draft recovery without sending draft storage, passwords or codes to another person.
+14. **Shared feedback stays local.** In the two-session browser check, send the same `useNotify` message twice. Expect one source-labelled card, no copy on the other screen and a fresh card after dismissal. Try a forged owner and a message from another window. Neither can create a notice. See the [API reference](../core-api.md) and [ownership rules](../responsibilities.md).
+
 ## Run them
 
 ```bash

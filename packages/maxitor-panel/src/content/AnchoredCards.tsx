@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePanel } from "../PanelProvider";
-import { cameraScope, type SharedCard } from "../protocol";
+import { cameraScope, type DialogFields, type DialogInput, type SharedCard } from "../protocol";
 import { Card } from "./Card";
 import { besideBox } from "../compare/place";
 
@@ -12,6 +12,43 @@ export const CardsContext = createContext<{
   enabled: boolean;
   pin: (anchor: string | null) => void;
 } | null>(null);
+
+export const SharedDialogContext = createContext<{
+  publish: (anchor: string | null) => void;
+  remote: string | null;
+  fields: DialogFields | undefined;
+  inputs?: DialogInput[];
+  setFields: (snapshot: {anchor:string; fields:DialogFields} | undefined) => void;
+} | null>(null);
+
+/** Publish only the local dialog identity and resolve the leader's identity against local page data. */
+export function useSharedDialog(anchor: string | null) {
+  const context = useContext(SharedDialogContext);
+  const publish = context?.publish;
+  useEffect(() => {
+    publish?.(anchor);
+    return () => publish?.(null);
+  }, [publish, anchor]);
+  return context?.remote ?? null;
+}
+
+/** Only explicitly declared non-credential fields are eligible for a passive preview. */
+export function useSharedDialogFields(anchor: string, fields?: DialogFields) {
+  const context = useContext(SharedDialogContext);
+  const publish = context?.setFields;
+  const encoded = JSON.stringify(fields);
+  useEffect(() => {
+    publish?.(encoded ? {anchor, fields:JSON.parse(encoded)} : undefined);
+    return () => publish?.(undefined);
+  }, [publish, anchor, encoded]);
+  return context?.remote === anchor ? context.fields : undefined;
+}
+
+/** Render approved text without putting it in local drafts or the outgoing card. */
+export function useSharedDialogInputs(anchor: string) {
+  const context = useContext(SharedDialogContext);
+  return context?.remote === anchor ? context.inputs : undefined;
+}
 
 export function useAnchoredCards(read?: CardReader) {
   const {path, query, at, context, send, onCore} = usePanel();
@@ -30,8 +67,11 @@ export function useAnchoredCards(read?: CardReader) {
   };
   const [tapped, tap] = useState<string | null>(null);
   const [hovered, hover] = useState<string | null>(null);
+  const [snapshot, setFields] = useState<{anchor:string; fields:DialogFields}>();
+  const [dialog, publishDialog] = useState<string | null>(null);
   const [pinned, pin] = useState<string | null>(null);
-  const [leader, setLeader] = useState<{scope: string; card: SharedCard | null} | null>(null);
+  const fields = snapshot?.anchor === dialog ? snapshot?.fields : undefined;
+  const [leader, setLeader] = useState<{scope: string; card: SharedCard | null; inputs?: DialogInput[]} | null>(null);
   const reader = useRef(read);
   reader.current = read;
   const supported = Boolean(read);
@@ -92,15 +132,16 @@ export function useAnchoredCards(read?: CardReader) {
   const kind = pinned ? "card" : "tooltip";
   const own = enabled && anchor && read?.(anchor, kind) ? anchor : null;
   useEffect(() => {
-    if (supported) send({type:"panel.card", scope, card:own ? {anchor:own, kind} : null});
-    return () => { if (supported) send({type:"panel.card", scope, card:null}); };
-  }, [scope, supported, own, kind, send]);
+    send({type:"panel.card", scope, card:dialog ? {anchor:dialog, kind:"dialog", ...(fields ? {fields} : {})} : own ? {anchor:own, kind} : null});
+  }, [scope, dialog, fields, own, kind, send]);
   useEffect(() => onCore(message => {
     if (message.type === "panel.leaderCard" && scope === message.scope) setLeader(message);
   }), [onCore, scope]);
   const remote = scope === leader?.scope ? leader.card : null;
   const local = own && !pinned ? {anchor:own, kind} as SharedCard : null;
-  return {enabled, setEnabled, pin, local, remote};
+  return {enabled, setEnabled, pin, local, remote:remote?.kind === "dialog" ? null : remote,
+    dialogs:{publish:publishDialog, setFields, inputs:remote?.kind === "dialog" ? leader?.inputs : undefined,
+      fields:remote?.kind === "dialog" ? remote.fields : undefined, remote:remote?.kind === "dialog" ? remote.anchor : null}};
 }
 
 /** Keep passive overlays beside the viewer's rendered record as the canvas moves. */

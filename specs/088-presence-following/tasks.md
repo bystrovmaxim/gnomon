@@ -21,7 +21,7 @@ New file paths below identify proposed locations. [P] marks work that can run al
 
 ## Phase 1 — Reconcile and review the mockup
 
-- [x] T001 Update the shared fixtures in `specs/072-maxitor-core/mockup/presence.js` and `presence.css` beside it. Show a follower switching to an independent tab on the same page without sharing its pointer, independent people on the same page, indirect groups, a split, last-used tab and capacity refusal. Make the 15-second grace period distinct from the ten-second idle cursor.
+- [x] T001 Update the shared fixtures in `specs/072-maxitor-core/mockup/presence.js` and `presence.css` beside it. Show a follower switching to an independent tab on the same page without sharing its pointer, independent people on the same page, indirect groups, a split, last-used tab and capacity refusal. Make the 15-second grace period distinct from the ten-second stale pointer deadline.
 - [x] T002 Exercise Save and follow, failed save, discard and cancel in the administration and canvas mockups at `specs/072-maxitor-core/mockup/index.html` and `specs/079-time-scale/mockup/index.html`. Demonstrate a read-only follower, an independent editor and preservation of a former leader's private draft on hand-over.
 - [x] T003 Walk both prototypes on desktop and phone with the maintainer. Record coverage, corrections and the actual acceptance decision in `specs/072-maxitor-core/mockup/presence.md`. Production phases start after acceptance.
 
@@ -71,21 +71,40 @@ Implemented and verified in the working tree. The [stand record](quickstart.md#p
 ## Phase 7 — Private pointers and measured capacity (US2, US3)
 
 - [x] T028 [P] [US3] Write delivery tests in `packages/maxitor/maxitor-core/tests/test_presence_relay.py` with the seven-person split from the spec. Exercise the same-person two-tab wire test in `SPEC/spec.md` in both directions, including queued samples after a binding change. Test stale buffered samples, access revocation, two organizations, an independent observer and malformed or oversized frames.
-- [x] T029 [P] [US2] Implement within-anchor coordinates, pane identity, sampling at most 20 times/s and the ten-second idle fade in `PANEL/canvas/anchors.ts` and `PANEL/canvas/MaxitorCanvas.tsx`. Verify that a movement within one anchor is visible across different zoom levels.
+- [x] T029 [P] [US2] Implement within-anchor coordinates, pane identity, sampling at most 20 times/s and expiry of stale samples at ten seconds in `PANEL/canvas/anchors.ts` and `PANEL/canvas/GroupPointers.ts`. Verify that a movement within one anchor is visible across different zoom levels.
 - [x] T030 [US3] Implement the validated relay and bounded drain in `CORE/presence/registry.py` per [presence contract](contracts/presence.md). Require participating sender and recipient bindings even when both tabs of a follower have the same page and permissions. Preserve ordered control traffic, coalesce positions fairly and recheck current eligibility at delivery. Retain the 80 incoming frames/s and 4,096-byte bounds. Never truncate group membership to shed load.
 - [x] T031 [US2] Build a load driver and browser paint probe alongside `WEB/scripts/check-core.mjs`. Document actual invocations and results in `SPEC/quickstart.md` and `SPEC/verification.md`. Run 100 movers of 100 and 10 movers of 1,000. For each workload, warm up for 30 seconds, then measure for 2 minutes. Exclude warm-up samples. Pass when p95 movement-to-display latency is at most 200 ms, p95 observer frame interval is at most 33 ms, there are zero unexpected disconnects, and the pending delivery queue shows no sustained growth at constant offered load. Record movement-to-display latency, frame times, disconnects, queue growth, CPU, memory and bytes. When establishing the per-process capacity, confirm the candidate sustainable connection count with a separate 10-minute hold at constant load. Report queue depth over time and disconnects; a growing backlog or unexpected disconnect invalidates the candidate. Record hardware, duration and workload.
 - [ ] T032 [US3] Execute the end-to-end checks in `SPEC/quickstart.md` on the pushed implementation: private groups on one page, zero outsider traffic, split, revocation, mobile and A/B on Notes and administration. Exercise ordinary pan, zoom and entity selection on the standalone ERD. Record these #76 results independently of #77.
 
 ## Phase 8 — Retire rooms and update the plugin concept
 
-- [ ] T033 Inventory consumers of the legacy room entry and `packages/maxitor/maxitor-web/maxitor/web/api/app.py` route. Retire obsolete entry points only on surfaces already migrated in #76. Preserve supported standalone viewer callers. The installed viewer’s single collaboration connection and two-session ERD acceptance belong to #77 phase 5.
-- [ ] T034 Rewrite the room entry, vocabulary and sharing examples in `docs/plugins/concept.md` around organization presence and implicit groups. Verify examples against the implemented contracts, including what an independent participant sees.
+- [x] T033 Inventory consumers of the legacy room entry and `packages/maxitor/maxitor-web/maxitor/web/api/app.py` route. Retire obsolete entry points only on surfaces already migrated in #76. Preserve supported standalone viewer callers. The installed viewer’s single collaboration connection and two-session ERD acceptance belong to #77 phase 5.
+- [x] T034 Rewrite the room entry, vocabulary and sharing examples in `docs/plugins/concept.md` around organization presence and implicit groups. Verify examples against the implemented contracts, including what an independent participant sees.
+
+- [x] T034a [US2, US3, US7] Implement and verify the shared panel window contract against an installed earlier plugin and a separately constructed, unregistered popup. Check layout, scrolling, stacking, closure, value redaction, denied delivery, passive controls and old peers.
+
+- [x] T034b [US2, US7] Require zero differing pixels with focus in an empty and filled editor. Check the installed panel in two sessions, keep focus and scroll in place, and verify that changing a single pixel fails the test. Compare a controlled single-line editor after local re-render and horizontal scrolling as well.
+
+- [x] T034c [US2] Keep a participating pointer visible across the Users table, controls and dialogs, including a stationary pause. Test page and anchor grants, leave, reset and stale sample expiry.
+
+- [x] T034d [US2, US3] Preserve the exact CSS camera origin through a follower drag and return. After a comparison filter changes, restore both panes even when an installed panel suppressed a camera echo. Verify each side independently in Users and Notes.
+
+- [x] T034e [US2, US3] Add authorized selection, live branches, legends and primary click rings to the common frame. Check both comparison halves, ordinary installed panels, stale and private state, reduced motion and local state after Stop.
+- [x] T034f [US3] Explain blocked personal navigation in desktop and phone frames. Keep the current page, offer Keep following and Stop following, and preserve normal navigation after Stop.
+
+- [x] T034g [US2, US3] Preserve the participating tab through a full reload. Test both roles, simultaneous reload, read-only mode, independent tabs, Stop, session replacement, expiry, cameras and navigation.
+
+- [x] T034h [US2] Align the shared Return action with the panel's zoom and card controls. Check hit areas, painted zoom symbols and page actions on desktop, phone and side-by-side views, including installed Notes.
+- [x] T034i [US2] Move Follow, Take lead and panel announcements to one core stack. Test persistence, legacy duplicates, namesakes, dismissal, safe panel messages, trusted sender, mobile layout and isolation between viewers.
+- [x] T034j [US2] Separate the passive leader label from Stop and Take lead. Check the live header and compact menu at narrow widths, silent exit and the first camera report after reload in each pane.
 
 ## Phase 9 — Verify, document and release
 
 - [ ] T035 Audit the branch against the phase completion rule: inspect each applicable commit for its graph and dated package entry, then verify all affected versioned levels (including `version.toml`), manifests and lockfiles agree.
 - [ ] T036 Record the closing check-run evidence in `SPEC/verification.md` using the repository's `.github/workflows/ci.yml` and `scripts/run_checks_with_log.sh` workflow. Fix findings to zero; CI owns the full suite. Record browser checks separately on the matching pushed commit.
 - [ ] T037 Document the feature in `docs/plugins/tutorial/12-presence-and-following.md`, `docs/plugins/tutorial/13-tests.md`, the tutorial index, `packages/maxitor/maxitor-core/README.md` and the affected SDK/panel pages. Include a runnable example of following across Notes and Users, a refused edit and a successful independent-tab edit.
+- [ ] T037a Review [Core API reference](../../docs/plugins/core-api.md) against the shipping panel, SDK, gateway and core contracts. Run the coverage and example checks, document any additions or compatibility limits and link the reference from the tutorial.
+- [ ] T037b Review [Core and plugin responsibilities](../../docs/plugins/responsibilities.md) for both sides’ obligations and exclusions, including access, writes, history, shared UI, camera, notifications and private data. Repeat these two reviews in later steps whenever the boundary changes.
 - [ ] T038 Write the closing article in `docs/CHANGELOG.md`. Describe shipped behavior and measured capacity on the named stand. Check the branch contains the docs, graphs, versions, tests and changelogs before opening the complete PR on explicit instruction.
 
 ## Execution order and independent checks

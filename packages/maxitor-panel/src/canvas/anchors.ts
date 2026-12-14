@@ -5,6 +5,9 @@
 
 import type { Bounds } from "./camera";
 
+/** A captured pointer must move this many CSS pixels to start a drag. */
+export const DRAG_DISTANCE = 4;
+
 /** The attribute an element's anchor is written in. */
 export const ANCHOR_ATTRIBUTE = "data-room-anchor";
 
@@ -45,4 +48,15 @@ export function fractionAt(rect: {left:number; top:number; width:number; height:
   if (rect.width <= 0 || rect.height <= 0) return null;
   const u = (x - rect.left) / rect.width, v = (y - rect.top) / rect.height;
   return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? {x:u, y:v} : null;
+}
+
+/** The ERD edge projection. Keep in-view pixels intact, including fractional positions. */
+export function pointerPlacement(x: number, y: number, width: number, height: number) {
+  if (x >= 0 && x < width && y >= 0 && y < height) return {x, y, angle:null};
+  const cx = width / 2, cy = height / 2;
+  const dx = x - cx, dy = y - cy;
+  const sx = dx ? Math.max(0, cx - 20) / Math.abs(dx) : Infinity;
+  const sy = dy ? Math.max(0, cy - 20) / Math.abs(dy) : Infinity;
+  const scale = dx || dy ? Math.min(sx, sy) : 0;
+  return {x:cx + dx * scale, y:cy + dy * scale, angle:Math.atan2(dy, dx) * 180 / Math.PI};
 }

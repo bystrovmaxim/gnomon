@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { chainOf as chainWithin, deepestHeld, fractionAt, inView, sameChain } from "../src/canvas/anchors.ts";
+import { chainOf as chainWithin, deepestHeld, fractionAt, inView, pointerPlacement, sameChain } from "../src/canvas/anchors.ts";
 import { MAX_ANCHOR, MAX_CHAIN } from "../src/protocol.ts";
 
 const chainOf = (element: Parameters<typeof chainWithin>[0]) => chainWithin(element, { chain: MAX_CHAIN, anchor: MAX_ANCHOR });
@@ -48,4 +48,12 @@ test("within-anchor coordinates survive a change of zoom and translation", () =>
   assert.deepEqual(fractionAt({left:-50,top:-20,width:240,height:120},10,70),{x:.25,y:.75});
   assert.equal(fractionAt({left:0,top:0,width:0,height:10},0,5),null);
   assert.equal(fractionAt({left:0,top:0,width:10,height:10},11,5),null);
+});
+
+test("a visible tip stays at its exact pixel and an outside tip points towards the person", () => {
+  assert.deepEqual(pointerPlacement(2.125, 599.5, 1000, 600), {x:2.125, y:599.5, angle:null});
+  assert.deepEqual(pointerPlacement(1400, 300, 1000, 600), {x:980, y:300, angle:0});
+  assert.deepEqual(pointerPlacement(-2, 300, 1000, 600), {x:20, y:300, angle:180});
+  assert.deepEqual(pointerPlacement(500, 600, 1000, 600), {x:500, y:580, angle:90});
+  assert.deepEqual(pointerPlacement(0, 0, 0, 0), {x:0, y:0, angle:0});
 });

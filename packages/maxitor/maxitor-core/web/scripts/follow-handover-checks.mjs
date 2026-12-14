@@ -11,7 +11,25 @@ export async function checkHandover({leader, follower, phone, users, choose, car
   const leaked = [];
   for (const page of [leader, follower]) {
     for (const event of ["framesent", "framereceived"]) {
-      sockets.get(page).on(event, ({payload}) => { if (String(payload).includes(marker)) leaked.push(event); });
+      let parts = [];
+      sockets.get(page).on(event, ({payload}) => {
+        const message = JSON.parse(String(payload));
+        if (message.type === "preview") {
+          if (message.part === 0) parts = [];
+          parts.push(message.data);
+          if (!message.complete) return;
+          message.previews = JSON.parse(Buffer.from(parts.join(""), "base64").toString());
+          payload = JSON.stringify(message.previews);
+        }
+        if (!String(payload).includes(marker)) return;
+        const note = message.previews?.one;
+        if (!users && note?.title === "New note" && note.fields.some(field => field.value === marker)
+            && ((page === leader && event === "framesent" && message.type === "preview")
+              || (page === follower && event === "framereceived" && message.type === "follow_state"))) return;
+        const preview = Object.values(message.cards ?? {}).some(card =>
+          card.kind === "dialog" && card.anchor === "dialog:invite" && card.fields?.jobTitle === marker);
+        if (!users || !preview || !["view","follow_state"].includes(message.type)) leaked.push(event);
+      });
     }
     page.on("request", req => { if (req.postData()?.includes(marker)) leaked.push(req.method()); });
   }
@@ -55,8 +73,8 @@ export async function checkHandover({leader, follower, phone, users, choose, car
   assert.equal(reply.status, "ok");
   assert.equal(reply.revision, command.revision + 1);
   console.log(`take_lead at revision ${command.revision} returned ${reply.status}, revision ${reply.revision}`);
-  await leader.getByRole("status").filter({hasText:"took the lead."}).waitFor();
-  assert.equal(await leader.getByRole("status").filter({hasText:"took the lead."}).count(), 1);
+  await leader.getByRole("status").filter({hasText:"took the lead"}).waitFor();
+  assert.equal(await leader.getByRole("status").filter({hasText:"took the lead"}).count(), 1);
   const cooldown = leader.getByRole("button", {name:/Take lead \([123]s\)/});
   assert(await cooldown.isDisabled(), "The previous leader can see the hand-over cooldown");
   if (compared) {
@@ -76,9 +94,9 @@ export async function checkHandover({leader, follower, phone, users, choose, car
     await away.click();
     await leader.waitForURL(url => url.pathname.endsWith(users ? "/organization" : "/published"));
   }
-  await leader.getByRole("button", {name:/Following .* · Stop/}).click();
+  await leader.getByRole("button", {name:"Stop", exact:true}).click();
   await leader.getByRole("dialog", {name:"Stop following?"}).getByRole("button", {name:"Stop following", exact:true}).click();
-  await leader.getByRole("button", {name:/Following .* · Stop/}).waitFor({state:"hidden"});
+  await leader.getByRole("button", {name:"Stop", exact:true}).waitFor({state:"hidden"});
   if (!compared) {
     await leader.getByRole("link", {name:users ? "Users" : "Draft", exact:true}).filter({visible:true}).first().click();
     await leader.waitForURL(url => url.pathname === address.pathname);
@@ -87,5 +105,5 @@ export async function checkHandover({leader, follower, phone, users, choose, car
     assert.equal(await input.inputValue(), marker);
     assert.equal(await follower.getByText(marker, {exact:true}).count(), 0);
   }
-  assert.deepEqual(leaked, [], "Draft contents must stay in their original tab");
+  assert.deepEqual(leaked, [], "The draft must never be submitted or delivered outside the authorized form preview");
 }

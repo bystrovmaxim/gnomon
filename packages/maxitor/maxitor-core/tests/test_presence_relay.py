@@ -91,7 +91,7 @@ async def test_private_components_split_and_replace_buffered_positions():
     assert registry.pointer_scope(tabs["C2"][0]) == registry.pointer_scope(tabs["D"][0])
 
 
-def test_duplicate_motion_does_not_extend_the_idle_deadline():
+def test_live_stationary_pointer_renews_and_a_stale_report_expires():
     import asyncio
 
     async def run():
@@ -109,22 +109,60 @@ def test_duplicate_motion_does_not_extend_the_idle_deadline():
             r.publish(Sample(sender, seq, now[0], position, None))
 
         move(1, point)
-        now[0] = 9.99
+        now[0] = 0.1
         move(2, point)
         r.drain(scope)
-        assert 0 < viewer.volatile["pointers"]["rows"][0]["ttl"] <= 11
-        now[0] = 10
-        del viewer.volatile["pointers"]
-        move(3, point)
-        r.drain(scope)
-        assert "pointers" not in viewer.volatile
-        move(4, point.model_copy(update={"x": 0.8}))
-        now[0] = 20
+        assert viewer.volatile.pop("pointers")["rows"][0]["seq"] == 1
+        for seq in (3, 4, 5):
+            now[0] = 4 * (seq - 2)
+            move(seq, point)
+            r.drain(scope)
+            row = viewer.volatile.pop("pointers")["rows"][0]
+            assert (row["seq"], row["ttl"]) == (seq, 10_000)
+        now[0] = 16
+        move(6, point)
+        now[0] = 26
         r.drain(scope)
         assert "pointers" not in viewer.volatile
 
     now = [0.0]
     asyncio.run(run())
+
+
+@pytest.mark.asyncio
+async def test_click_keeps_its_own_position_permission_and_deadline():
+    now = 0.0
+    relay = PresenceRegistryController(clock=lambda: now).pointers
+    room = ("org", "lead", "/", "")
+    viewer = PausedWriter()
+    for name, socket in [("lead", PausedWriter()), ("viewer", viewer)]:
+        relay.subscribe(name, socket, name, name, room, 1)
+    sender = relay.tabs["lead"]
+    point = Position(pane="one", anchor="item", x=0.25, y=1)
+
+    def press(seq, *, readers=None):
+        assert relay.begin("lead", sender.epoch, 1, seq) is sender
+        relay.publish(Sample(sender, seq, now, point, readers, click=True))
+
+    relay.begin("lead", sender.epoch, 1, 1)
+    relay.publish(Sample(sender, 1, now, point, None))
+    relay.drain(room)
+    assert viewer.volatile.pop("pointers")["rows"][0]["seq"] == 1
+    press(2)
+    relay.begin("lead", sender.epoch, 1, 3)
+    relay.publish(Sample(sender, 3, now, point.model_copy(update={"x": 0.75}), None))
+    relay.drain(room)
+    cue, movement = viewer.volatile.pop("pointers")["rows"]
+    assert (cue["seq"], cue["ttl"], cue["click"], cue["point"]["x"]) == (2, 700, True, 0.25)
+    assert (movement["seq"], movement["point"]["x"]) == (3, 0.75)
+    assert "click" not in movement
+    press(4, readers=set())
+    relay.drain(room)
+    assert not viewer.volatile
+    press(5)
+    now = 0.7
+    relay.drain(room)
+    assert not viewer.volatile
 
 
 def test_private_wire_ignores_independent_tab_and_revoked_historical_grant():
@@ -186,8 +224,21 @@ def test_private_wire_ignores_independent_tab_and_revoked_historical_grant():
         assert result(follower)["status"] == "ok"
         outsider, _ = connect(viewer_token)
         assert read(outsider, active=True)["pointer_epoch"] is None
-        lead_epoch = read(lead)["pointer_epoch"]
-        epoch = read(follower)["pointer_epoch"]
+        tree = {"branches": ["a" * 24], "collapsed": False}
+        focus = {"selection": "users:known", "legend": True}
+        shell = {"tree": tree, "panels": {"one": focus, "a": focus, "b": focus}}
+        lead_epoch = read(lead, shell=shell)["pointer_epoch"]
+        observed = read(follower)
+        assert observed["shell"]["tree"] == tree
+        assert observed["shell"]["panels"] == {"a": focus, "b": {"legend": True}}
+        assert read(outsider)["shell"] == {}
+        tooltip = {"anchor": "users:known", "kind": "tooltip"}
+        read(lead, cards={"a": tooltip}, shell={"panels": {"a": focus, "b": {"selection": "users:known"}}})
+        shared = read(follower)
+        assert shared["cards"] == {"a": tooltip}
+        assert shared["shell"] == {"history": False, "panels": {"a": focus}}
+        read(lead, cards={}, shell=shell)
+        epoch = observed["pointer_epoch"]
         send(outsider, epoch, 1)
         assert buffered(lead) == []
         send(lead, lead_epoch, 2)
@@ -203,7 +254,9 @@ def test_private_wire_ignores_independent_tab_and_revoked_historical_grant():
             "/api/v1/organizations/users/administrator", json={"code": "acme", "user_id": person, "is_admin": False}
         ).is_success
         restored, _ = connect(viewer_token, binding)
-        assert read(restored)["pointer_epoch"] is None
+        inaccessible = read(restored)
+        assert inaccessible["pointer_epoch"] is None
+        assert inaccessible["shell"] == {}
         send(restored, epoch, 5)
         assert not any(row.get("point") for row in buffered(lead))
 
@@ -217,6 +270,49 @@ def test_invalid_pointer_position(change):
     for invalid in ("0.5", True):
         with pytest.raises(ValidationError):
             Position.model_validate({"pane": "a", "anchor": "row", "x": invalid, "y": 0})
+
+
+def test_canvas_background_position_uses_bounded_scene_coordinates():
+    point = {"pane": "one", "anchor": "canvas:background", "x": -280.25, "y": 750.5}
+    assert Position.model_validate(point).model_dump() == point
+    for invalid in (float("inf"), 100_000_001):
+        with pytest.raises(ValidationError):
+            Position.model_validate({**point, "x": invalid})
+
+
+def test_panel_point_does_not_relax_record_bounds():
+    point = {"pane": "a", "anchor": "panel:viewport", "x": 441.5, "y": 90}
+    assert Position.model_validate(point).model_dump() == point
+    for invalid in ({"x": -1}, {"y": 100_001}, {"anchor": "users:alex"}):
+        with pytest.raises(ValidationError):
+            Position.model_validate({**point, **invalid})
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"tree": {"branches": ["org/secret"], "collapsed": False}},
+        {"tree": {"branches": ["a" * 24] * 129, "collapsed": True}},
+        {"panels": {"one": {"legend": "yes"}}},
+        {"panels": {"a": {"selection": "x" * 201}}},
+        {"panels": {"b": {"label": "private"}}},
+    ],
+)
+def test_branch_and_selection_wire_rejects_labels_and_unbounded_values(invalid):
+    from maxitor.core.presence.actions.read_presence_action import ShellView
+
+    with pytest.raises(ValidationError):
+        ShellView.model_validate(invalid)
+
+
+def test_dialog_job_title_retains_the_existing_panel_wire_name():
+    from maxitor.core.presence.shared_anchors import CardAnchor
+
+    for anchor in ("users:known", "dialog:invite"):
+        card = {"kind": "dialog", "anchor": anchor, "fields": {"jobTitle": "Designer"}}
+        assert CardAnchor.model_validate(card).model_dump(by_alias=True, exclude_none=True) == card
+        with pytest.raises(ValidationError):
+            CardAnchor.model_validate({**card, "fields": {"job_title": "Designer"}})
 
 
 def test_wire_rejects_oversize_before_dispatch():

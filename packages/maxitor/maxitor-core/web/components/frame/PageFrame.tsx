@@ -7,17 +7,40 @@
 
 import { tabContext, watchTab } from "@maxitor/panel/collaboration";
 import { changedReserved } from "@maxitor/panel/address";
-import { cameraScope, checkHistory, NO_HISTORY, pageMessage, trusted, type CoreMessage, type HistoryAllowed, type MomentContext, type PageHistory, type PageMessage, type Query } from "@maxitor/panel/protocol";
+import { cameraScope, checkHistory, coreMessage, NO_HISTORY, pageMessage, trusted, type CoreMessage, type HistoryAllowed, type MomentContext, type PageHistory, type PageMessage, type Query } from "@maxitor/panel/protocol";
 import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { PointerBatch } from "@/lib/presence";
-import { WorkspaceCamera } from "./WorkspaceCamera";
+import { FormMirror, watchForm, watchGroupPointers, observePanelFocus, reflectPanelFocus } from "@maxitor/panel/windows";
+import { PanelNotifications } from "./NotificationStack";
+import { alignViewControls } from "./returnToolbar";
+import { WorkspaceCamera, workspaceLink } from "./WorkspaceCamera";
 import { useScale } from "@/components/scale/bridge";
 import { queryString, windowAddress, type PanelAddress } from "@/lib/address";
 
 /** How long a page may take to say panel.ready before the panel says it does not answer. */
 const READY_MS = 15000;
+
+/** Wait for every mounted panel to install its editor listener before a Follow probe. */
+export function waitForPanels(frames: HTMLIFrameElement[]) {
+  // The ready handler sets this flag even for panels without draft recovery.
+  const ready = () => frames.every(frame => frame.dataset.draftRecovery !== undefined);
+  if (ready()) return Promise.resolve(true);
+  return new Promise<boolean>(resolve => {
+    const finish = (result: boolean) => {
+      window.clearTimeout(timer);
+      window.removeEventListener("maxitor:panel-ready", check);
+      resolve(result);
+    };
+    const check = () => {
+      if (frames.some(frame => !frame.isConnected)) finish(false);
+      else if (ready()) finish(true);
+    };
+    const timer = window.setTimeout(() => finish(false), READY_MS);
+    window.addEventListener("maxitor:panel-ready", check);
+  });
+}
 
 type State = "waiting" | "ready" | "silent";
 
@@ -85,9 +108,10 @@ export function PageFrame({
 }) {
   const context = useMemo<MomentContext>(() => given ?? { at: address.at, against: null, side: null, milestone: null }, [address.at, given]);
   const workspace = useContext(WorkspaceCamera);
+  const notify = useContext(PanelNotifications);
   const cameraSide = context.side ?? "one";
   const scope = cameraScope(address.path, address.query, context.at, context.side);
-  const [canvasScope, setCanvasScope] = useState("");
+  const [mountedScope, setMountedScope] = useState("");
   const leaderCard = workspace?.cards?.[cameraSide];
   const peer = workspace?.frames?.[cameraSide];
   const router = useRouter();
@@ -96,7 +120,8 @@ export function PageFrame({
   const [attempt, setAttempt] = useState(0);
   const [unframed, setUnframed] = useState(false);
   // The address the frame was opened at: it changes only when the owner does, or on Try again.
-  const [src] = useState(() => `${base}${address.path === "/" ? "" : address.path}${queryString(contextQuery(address.query, context), context.at)}`);
+  const panelAddress = `${base}${address.path === "/" ? "" : address.path}${queryString(contextQuery(address.query, context), context.at)}`;
+  const [src] = useState(panelAddress);
   // What the page shows now: what it asked for, or what it was last told.
   const shown = useRef(keyOf(address.path, address.query, context));
   const scale = useScale();
@@ -123,29 +148,85 @@ export function PageFrame({
     return watchTab(send);
   }, [state]);
 
+  const preview = workspace?.previews?.[cameraSide];
+  const inputs = leaderCard?.kind === "dialog" && preview?.kind === "fields"
+    ? preview.fields.filter(field => field.kind === "text" || field.kind === "textarea")
+        .map(({label, value, focusScroll}) => ({label, value, focusScroll})) : undefined;
   useEffect(() => {
-    if (state === "ready") tell({type: "panel.leaderCard", scope, card: leaderCard ?? null});
-  }, [state, scope, leaderCard?.anchor, leaderCard?.kind, tell, canvasScope]);
+    if (state === "ready" && mountedScope === scope) {
+      tell({type:"panel.leaderCard", scope, card:leaderCard ?? null, inputs});
+    }
+  }, [state, scope, leaderCard?.anchor, leaderCard?.kind, JSON.stringify(leaderCard?.fields), JSON.stringify(inputs), tell, mountedScope]);
+
+  const nativeDialog = leaderCard?.kind === "dialog" && preview?.kind !== "fields" &&
+    !preview?.layout?.boxes.some(box => box.kind === "native");
+  const observePreview = workspace?.observePreview;
+  const sharingPreview = workspace?.sharingPreview;
+  const [panelDocument, setPanelDocument] = useState<Document | null>(null);
+  const [canvasDocument, setCanvasDocument] = useState<Document | null>(null);
+  const returnButton = workspace?.returnButton;
+  useLayoutEffect(() => {
+    if (!panelDocument || mountedScope !== scope) return;
+    return alignViewControls(panelDocument, returnButton ?? null, cameraSide === "a");
+  }, [panelDocument, returnButton, cameraSide, mountedScope, scope]);
+
+  useEffect(() => {
+    if (state !== "ready" || !panelDocument || !observePreview) return;
+    return watchForm(panelDocument, cameraSide, !!sharingPreview, value => observePreview(cameraSide, value), panelAddress);
+  }, [state, panelDocument, observePreview, cameraSide, panelAddress, sharingPreview]);
+
+  const blockNavigation = workspace?.blockNavigation;
+  useEffect(() => {
+    if (!panelDocument || !blockNavigation) return;
+    // A plain link inside a mounted panel does not bubble to the shell.
+    const guard = (event: MouseEvent) => {
+      if (!workspaceLink(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      blockNavigation();
+    };
+    panelDocument.addEventListener("click", guard, true);
+    return () => panelDocument.removeEventListener("click", guard, true);
+  }, [panelDocument, blockNavigation]);
+
+  const observeFocus = workspace?.observeFocus;
+  const focus = workspace?.panels?.[cameraSide];
+  useEffect(() => {
+    if (state !== "ready" || !panelDocument || mountedScope !== scope || !sharingPreview || !observeFocus) return;
+    return observePanelFocus(panelDocument, value => observeFocus(cameraSide, value));
+  }, [state, panelDocument, mountedScope, scope, cameraSide, sharingPreview, observeFocus]);
+
+  useEffect(() => {
+    if (state !== "ready" || !panelDocument || mountedScope !== scope || !focus) return;
+    return reflectPanelFocus(panelDocument, focus);
+  }, [state, panelDocument, mountedScope, scope, focus?.selection, focus?.legend]);
 
   const pointerEpoch = workspace?.pointerEpoch;
+  const motion = workspace?.motion;
   useEffect(() => {
-    if (state !== "ready") return;
-    const enabled = !!pointerEpoch && canvasScope === scope;
-    tell({type:"panel.peers", scope, enabled, reset:true, rows:[]});
-    if (!enabled) return;
+    if (state !== "ready" || !panelDocument || !motion || !pointerEpoch || mountedScope !== scope) return;
+    // Use one observer in the actual mounted document, including older plugin builds.
+    const pointers = watchGroupPointers(panelDocument, (point, click) => motion(cameraSide, point, click));
     const update = (event: Event) => {
       const {reset, rows} = (event as CustomEvent<PointerBatch>).detail;
-      tell({type:"panel.peers", scope, enabled:!reset, reset, rows:rows.map(row =>
+      if (reset) return pointers.dispose();
+      const message = coreMessage({type:"panel.peers", scope, enabled:true, reset:false, rows:rows.filter(row => !row.click || row.point?.pane === cameraSide).map(row =>
         row.point?.pane === cameraSide ? row : {id:row.id, seq:row.seq, point:null})});
+      if (message?.type === "panel.peers") pointers.receive(message.rows);
     };
     window.addEventListener("maxitor:peer-pointers", update);
-    return () => window.removeEventListener("maxitor:peer-pointers", update);
-  }, [pointerEpoch, scope, canvasScope, cameraSide, state, tell]);
+    return () => {
+      window.removeEventListener("maxitor:peer-pointers", update);
+      pointers.dispose();
+    };
+  }, [pointerEpoch, scope, mountedScope, cameraSide, state, panelDocument, motion]);
 
-  // The canvas reports the scope after rendering the route; delayed updates for the prior document are ignored.
+  // On reload the shell can report a card before the canvas subscribes to camera messages.
   useEffect(() => {
-    if (scope === canvasScope && peer) tell({type: "panel.applyCamera", scope, frame: peer});
-  }, [scope, canvasScope, peer?.x, peer?.y, peer?.zoom, tell]);
+    if (panelDocument && canvasDocument === panelDocument && scope === mountedScope && peer) {
+      tell({type: "panel.applyCamera", scope, frame: peer});
+    }
+  }, [panelDocument, canvasDocument, scope, mountedScope, peer?.x, peer?.y, peer?.zoom, peer?.origin?.x, peer?.origin?.y, peer?.viewport?.width, peer?.viewport?.height, tell]);
 
   // The window's address or the page's context changed: tell the page, unless it is what the page itself asked for.
   const current = useMemo(() => keyOf(address.path, address.query, context), [address, context]);
@@ -173,22 +254,33 @@ export function PageFrame({
       }
       const message = pageMessage(event.data);
       if (!message) return;
+      if (message.type === "panel.notify") {
+        notify?.(owner, message.text);
+        return;
+      }
+      if (workspace?.blockNavigation && (message.type === "panel.navigate" || message.type === "panel.open" || message.type === "panel.now")) {
+        // Older panels also applied their requested address to their own router.
+        if (message.type === "panel.navigate") tell({type:"panel.location", path:address.path, query:address.query, ...context});
+        workspace.blockNavigation();
+        return;
+      }
       if (message.type === "panel.motion") {
         if (message.scope === scope) workspace?.motion(cameraSide, message.point);
         return;
       }
-      if (message.type === "panel.card") {
-        if (message.scope === scope) workspace?.observeCard(cameraSide, message.card);
-        return;
-      }
-      if (message.type === "panel.camera") {
-        if (message.scope === scope) {
-          setCanvasScope(scope);
+      if (message.type === "panel.camera" || message.type === "panel.card") {
+        if (message.scope !== scope) return;
+        // Installed canvases can suppress their camera echo after a filter
+        // change. Their scoped card report also confirms the rendered pane.
+        setMountedScope(scope);
+        if (message.type === "panel.camera") {
+          setCanvasDocument(frame.current?.contentDocument ?? null);
           workspace?.observe(cameraSide, message.frame, message.personal);
-        }
+        } else workspace?.observeCard(cameraSide, message.card);
         return;
       }
       if (message.type === "panel.ready") {
+        setPanelDocument(frame.current?.contentDocument ?? null);
         frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
         if (frame.current) frame.current.dataset.draftRecovery = String(message.draftRecovery === true);
         window.dispatchEvent(new Event("maxitor:panel-ready"));
@@ -233,7 +325,7 @@ export function PageFrame({
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
+  }, [notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
 
   // A page that never says it is ready is shown as not answering.
   useEffect(() => {
@@ -261,6 +353,7 @@ export function PageFrame({
         data-hidden={hidden}
         data-history={JSON.stringify(history)}
       /> : null}
+      {state === "ready" && !nativeDialog && <FormMirror doc={panelDocument} preview={preview} />}
       {unframed && MARK_UNFRAMED ? (
         <div className="mx-unframed" role="alert">This page has no Maxitor frame</div>
       ) : null}

@@ -12,9 +12,9 @@ import { useTabReadOnly } from "../collaboration";
 import { cameraScope, type CameraFrame } from "../protocol";
 import { usePanelOrNull } from "../PanelProvider";
 import { useShell } from "../shell/ShellContext";
-import { GroupPointers } from "./GroupPointers";
 import { useAnchors } from "./useAnchors";
-import { centreOn, fitInside, key, pinch, toCanvas, toScreen, wheel, zoomAround, ZOOM_STEP, type Bounds, type Camera, type Point } from "./camera";
+import { cameraFromFrame, centreOn, fitInside, frameFromCamera, key, pinch, toCanvas, toScreen, wheel, zoomAround, ZOOM_STEP, type Bounds, type Camera, type Point } from "./camera";
+import { DRAG_DISTANCE } from "./anchors";
 
 /** Finds where an anchor lies on the canvas, or null when it is not one of its own. */
 export type Locator = (anchor: string) => Bounds | null;
@@ -181,38 +181,50 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   const previous = useRef("");
   const remote = useRef<{ scope: string; frame: CameraFrame } | null>(null);
   const following = useTabReadOnly();
-  useEffect(() => { if (!following) remote.current = null; }, [following]);
+  const layoutRoot = useCallback(() => field.current?.closest<HTMLElement>(".mx-shell") ?? field.current, []);
+  useEffect(() => {
+    const root = layoutRoot();
+    if (!following) {
+      remote.current = null;
+      root?.style.removeProperty("--mx-leader-viewport-width");
+      return;
+    }
+    return () => { root?.style.removeProperty("--mx-leader-viewport-width"); };
+  }, [following, scope, layoutRoot]);
   const onCore = panel?.onCore;
   useEffect(() => onCore?.(message => {
     if (message.type !== "panel.applyCamera" || message.scope !== scope) return;
     remote.current = message;
+    if (message.frame.viewport) layoutRoot()?.style.setProperty("--mx-leader-viewport-width", message.frame.viewport.width + "px");
+    else layoutRoot()?.style.removeProperty("--mx-leader-viewport-width");
     const { width, height } = size();
     if (!width || !height) return;
     cancelAnimationFrame(glideFrame.current);
     touched.current = true;
     personal.current = false;
-    applied.current = centreOn(message.frame, message.frame, width, height);
+    applied.current = cameraFromFrame(message.frame, { width, height });
     setCamera(applied.current);
-  }), [onCore, scope, size, viewport.width, viewport.height]);
+  }), [onCore, scope, size, layoutRoot, viewport.width, viewport.height]);
 
   useEffect(() => {
     const saved = remote.current;
     if (!saved || saved.scope !== scope || !viewport.width || !viewport.height) return;
-    applied.current = centreOn(saved.frame, saved.frame, viewport.width, viewport.height);
+    applied.current = cameraFromFrame(saved.frame, viewport);
     setCamera(applied.current);
   }, [scope, viewport.width, viewport.height]);
 
   const send = panel?.send;
   useEffect(() => {
     if (!send || !viewport.width || !viewport.height) return;
-    const centre = toCanvas(camera, {x: viewport.width / 2, y: viewport.height / 2});
-    const frame = { ...centre, zoom: camera.zoom };
+    const frame = frameFromCamera(camera, viewport);
     const sample = JSON.stringify([scope, frame]);
     const moved = personal.current && sample !== previous.current;
     personal.current = false;
     if (sample === previous.current) return;
     previous.current = sample;
-    if (camera === applied.current) return;
+    // Suppress an echo only in the scope that received the frame. A filter or
+    // moment change needs its own first report, including in the untouched pane.
+    if (camera === applied.current && remote.current?.scope === scope) return;
     if (moved) remote.current = null;
     send({ type: "panel.camera", scope, frame, personal: moved });
   }, [camera, send, scope, viewport.width, viewport.height]);
@@ -220,6 +232,13 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   const pointer = useAnchors({ field, panel, api, size, glideTo, touch: () => void (touched.current = true) });
   bringRef.current = pointer.bring;
   const pressedAt = useRef<Point | null>(null);
+  const dragged = useRef(false);
+  const cancelPointer = (id: number) => {
+    if (pointers.current.delete(id)) {
+      pressedAt.current = null;
+      begin();
+    }
+  };
 
   const middle = useCallback(() => {
     const { width, height } = size();
@@ -266,6 +285,7 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
           }
         }}
         onPointerDown={(event) => {
+          if (!pointers.current.size) dragged.current = false;
           pressedAt.current = local(event);
           if ((event.target as HTMLElement).closest("button, a, input, textarea, select")) return;
           touched.current = true;
@@ -279,6 +299,9 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
           pointers.current.set(event.pointerId, local(event));
           const now = [...pointers.current.values()];
           const { camera: was, from } = gesture.current;
+          if (now.length === 1 && from.length === 1 && !dragged.current &&
+              Math.hypot(now[0].x - from[0].x, now[0].y - from[0].y) < DRAG_DISTANCE) return;
+          dragged.current = true;
           personal.current = true;
           if (now.length >= 2 && from.length >= 2) setCamera(pinch(was, [from[0], from[1]], [now[0], now[1]]));
           else if (now.length === 1 && from.length === 1) setCamera({ ...was, x: was.x + now[0].x - from[0].x, y: was.y + now[0].y - from[0].y });
@@ -289,19 +312,16 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
           // A press that did not move the camera chooses what it was on.
           const was = pressedAt.current;
           const now = local(event);
-          if (was && Math.hypot(now.x - was.x, now.y - was.y) < 4) pointer.chose(event.target as Element);
+          if (!dragged.current && was && Math.hypot(now.x - was.x, now.y - was.y) < DRAG_DISTANCE) pointer.chose(event.target as Element);
           pressedAt.current = null;
         }}
         onPointerLeave={() => pointer.over(null)}
-        onPointerCancel={(event) => {
-          pointers.current.delete(event.pointerId);
-          begin();
-        }}
+        onPointerCancel={(event) => cancelPointer(event.pointerId)}
+        onLostPointerCapture={(event) => cancelPointer(event.pointerId)}
       >
         <div className="mx-canvas-scene" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
           {children}
         </div>
-        <GroupPointers field={field} scope={scope} />
       </div>
     </CanvasContext.Provider>
   );

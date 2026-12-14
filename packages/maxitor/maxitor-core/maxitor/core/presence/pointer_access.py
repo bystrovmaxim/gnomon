@@ -2,7 +2,8 @@
 
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
-from maxitor.core.presence.pointers import Sample, Subscription
+from maxitor.core.presence.page_access import readable_page
+from maxitor.core.presence.pointers import CANVAS_BACKGROUND, PANEL_VIEWPORT, Sample, Subscription
 from maxitor.core.presence.registry import PresenceRegistryController
 from maxitor.core.presence.shared_anchors import readable_cards
 
@@ -26,6 +27,9 @@ async def pointer_readers(
         if not tab or registry.pointers.tabs.get(sub.binding) is not sub:
             return False
         member = await store.organization_for(code, tab.account)
+        if point.anchor in (CANVAS_BACKGROUND, PANEL_VIEWPORT):
+            return bool(member and member["id"] == org and
+                        await readable_page(store, tokens, member, tab.account, tab.session, page) == page)
         return bool(
             member
             and member["id"] == org

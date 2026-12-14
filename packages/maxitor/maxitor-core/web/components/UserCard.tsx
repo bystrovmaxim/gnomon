@@ -2,8 +2,8 @@
 // A user's card (mockup 9.2–9.6): the lifecycle's states and the buttons that move it, the administrator mark as a
 // switch, the last active administrator's hint and how the user appeared. A user is never removed: Block stops them.
 "use client";
-import { usePrivateDraft, useFollowEditor } from "@maxitor/panel/collaboration";
-import { Button } from "@maxitor/panel";
+import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
+import { Button, useSharedDialogFields } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useEffect, useState } from "react";
@@ -38,6 +38,9 @@ export function UserCard({ user, me, last, refusal, busy, organization, onClose,
   usePrivateDraft(`job-title:${user.id}`, editingTitle, title, saved => {
     setEditingTitle(true); setTitle(saved);
   });
+  const locked = useTabReadOnly();
+  const received = useSharedDialogFields(`users:${user.id}`, !locked && editingTitle ? {jobTitle:title} : undefined);
+  const sharedTitle = locked ? received?.jobTitle : undefined;
   const dim = last ? { disabled: true, title: "The last active administrator" } : { disabled: busy };
   return (
     <AdminDialog title={`User ${user.name}`} onClose={onClose}><div className="drawer admin-user-card" data-change={changeKind}>
@@ -67,7 +70,7 @@ export function UserCard({ user, me, last, refusal, busy, organization, onClose,
       <div className="db">
         <dl className="kv">
           <dt>Job title</dt>
-          <dd>{editingTitle && !readOnly ? <form className="admin-title-form" onSubmit={(event) => { event.preventDefault(); void onJobTitle?.(title); }}>
+          <dd>{sharedTitle !== undefined ? <input aria-label="Job title" readOnly value={sharedTitle} /> : editingTitle && !readOnly ? <form className="admin-title-form" onSubmit={(event) => { event.preventDefault(); void onJobTitle?.(title); }}>
             <input aria-label="Job title" value={title} maxLength={160} onChange={event => setTitle(event.target.value)} autoFocus />
             <div className="acts"><Button variant="secondary" onClick={() => { setEditingTitle(false); setTitle(user.job_title ?? ""); }}>Cancel</Button><Button type="submit" variant="primary" disabled={busy || title === (user.job_title ?? "")}>Save</Button></div>
           </form> : <div className="admin-title-value"><span>{user.job_title || "Not specified"}</span>{!readOnly && onJobTitle ? <Button variant="primary" onClick={() => setEditingTitle(true)}>Edit</Button> : null}</div>}</dd>

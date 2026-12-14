@@ -1,11 +1,48 @@
 """The followed person, the specific follower tab and the current recipient's rights."""
 
+import json
+from base64 import b64encode
+
 import pytest
 from maxitor.core.errors import NotAllowedError
+from maxitor.core.presence.previews import PREVIEWS
 from maxitor.core.presence.registry import PresenceRegistryController
 
 from tests.fakes import World
 from tests.test_presence import ORIGIN, SOCKET, RecordingSocket, attach, join
+
+
+@pytest.mark.asyncio
+async def test_follow_notifies_the_selected_tab_once_per_new_connection() -> None:
+    registry = PresenceRegistryController()
+
+    def connect(account, name):
+        binding = registry.issue("org", account, "session")
+        socket = RecordingSocket()
+        registry.admit(socket, "org", account, "session", 120)
+        registry.attach(socket, binding, account, name)
+        registry.update(socket, "/", 1, registry.activity_order())
+        return socket
+
+    def notices(socket):
+        return [event["name"] for event in socket.events if event["type"] == "follower_joined"]
+
+    other_tab = connect("a", "Anna")
+    anna = connect("a", "Anna")
+    boris = connect("b", "Boris")
+    carol = connect("c", "Carol")
+    registry.command(boris, "a", 0, "join")
+    registry.command(boris, "a", 0, "join")
+    registry.command(carol, "a", 0, "stale")
+    assert notices(anna) == ["Boris"]
+    assert next(event for event in anna.events if event["type"] == "follower_joined") == {
+        "type": "follower_joined", "name": "Boris", "person": "b",
+    }
+    registry.command(carol, "a", 1, "join")
+    registry.command(boris, None, 2, "leave")
+    registry.command(boris, "a", 3, "rejoin")
+    assert notices(anna) == ["Boris", "Carol", "Boris"]
+    assert not any(notices(socket) for socket in [other_tab, boris, carol])
 
 
 @pytest.mark.asyncio
@@ -60,6 +97,82 @@ async def test_chain_cycle_duplicate_transfer_stop_and_root_expiry() -> None:
     assert r.leader_view(c)[1] is None and r.leader_view(b2)[1] is None
 
 
+@pytest.mark.parametrize("label", ["Password", "PIN", "One-time code", "Код входа", "API key"])
+def test_preview_rejects_private_controls(label) -> None:
+    with pytest.raises(ValueError, match="Private field"):
+        PREVIEWS.validate_python({"one": {
+            "kind": "dialog", "title": "Entry", "actions": [],
+            "fields": [{"kind": "text", "label": label, "value": "hidden-fixture"}],
+        }})
+
+
+def test_active_dialog_input_shares_only_a_bounded_text_offset():
+    field = {"label": "Package URL", "kind": "text", "value": "pkg:github/", "focusScroll": [61, 0]}
+    form = {"kind": "fields", "title": "Plugin settings", "actions": [], "fields": [field]}
+    assert PREVIEWS.validate_python({"one": form})["one"].model_dump(exclude_none=True, by_alias=True) == form
+    for invalid in [
+        {"fields": [field, field]},
+        {"kind": "dialog"},
+        {"fields": [{**field, "kind": "checkbox"}]},
+        {"fields": [{**field, "label": "Password"}]},
+        *({"fields": [{**field, "focusScroll": offset}]} for offset in (
+            [], [0], [0, 1, 2], ["61", 0], [0, float("inf")], [0, 1_000_001],
+        )),
+    ]:
+        with pytest.raises(ValueError):
+            PREVIEWS.validate_python({"one": {**form, **invalid}})
+
+
+def window_preview():
+    return {
+        "version": 1,
+        "boxes": [
+            {"kind": "dialog", "title": "Create", "rect": [17.5, 42, 460, 320], "paint": 0, "scrim": True},
+            {"kind": "field", "field": 0, "parent": 0, "rect": [20, 12, 410, 220], "scroll": [0, 73]},
+            {"kind": "menu", "title": "Options", "rect": [20, 90, 130, 76]},
+            {"kind": "button", "text": "Insert", "parent": 2, "rect": [16, 12, 60, 32]},
+        ],
+        "paints": [{"backgroundColor": "rgb(255, 255, 255)", "padding": "8px 12px"}],
+    }
+
+
+@pytest.mark.parametrize("key,value", [
+    ("version", 2),
+    ("paints", [{"backgroundImage": "url(https://example.test)"}]),
+    ("paints", [{"color": "var(--private)"}]),
+    ("paints", [{"padding": "0;position:fixed"}]),
+    ("paints", [{"fontFamily": "url(/private)"}]),
+    ("paints", [{}] * 65),
+    ("boxes", [{"kind": "dialog", "rect": [0, 0, 24, 24]}] * 13),
+    ("boxes", [{"kind": "dialog", "rect": [0, 0, 24, 24], "html": "<form>"}]),
+])
+def test_window_preview_rejects_unsafe_appearance_and_excess_size(key, value) -> None:
+    layout = {**window_preview(), key: value}
+    with pytest.raises(ValueError):
+        PREVIEWS.validate_python({"one": {"kind": "dialog", "title": "Create", "actions": [],
+                                        "fields": [{"kind": "text", "label": "Name", "value": ""}], "layout": layout}})
+
+
+@pytest.mark.parametrize("patch", [
+    {"field": 1}, {"parent": 1}, {"paint": 1}, {"kind": "iframe"}, {"text": "private field"},
+    {"title": "Password"}, {"rect": [0, 0, -1, 50]}, {"rect": [0, 0, float("inf"), 0]},
+    {"scroll": [1]}, {"onclick": "send()"},
+])
+def test_window_preview_rejects_invalid_controls_and_coordinates(patch) -> None:
+    layout = window_preview()
+    layout["boxes"][1].update(patch)
+    with pytest.raises(ValueError):
+        PREVIEWS.validate_python({"one": {"kind": "dialog", "title": "Create", "actions": [],
+                                        "fields": [{"kind": "text", "label": "Name", "value": ""}], "layout": layout}})
+
+
+def preview_frames(value):
+    data = b64encode(json.dumps(value, ensure_ascii=False).encode()).decode()
+    for offset in range(0, len(data), 3200):
+        yield {"type": "preview", "view": 1, "part": offset // 3200, "data": data[offset:offset + 3200],
+               "complete": offset + 3200 >= len(data)}
+
+
 def test_private_section_keeps_view_and_guard_then_resumes_history() -> None:
     w = World()
     anna = w.sign_up()
@@ -86,15 +199,49 @@ def test_private_section_keeps_view_and_guard_then_resumes_history() -> None:
                 follower.send_json({"type": "follow", "target": target, "revision": revision, "request_id": "001"})
                 assert result(follower)["status"] == "ok"
                 assert report(follower)["destination"] == ["/", ""]
-                cameras = {"a": {"x": 18, "y": -42, "zoom": 1.5}, "b": {"x": 50, "y": 100, "zoom": 2}}
+                cameras = {
+                    "a": {
+                        "x": 18, "y": -42, "zoom": 1.5, "viewport": {"width": 390, "height": 680},
+                        "origin": {"x": 168, "y": 403},
+                    },
+                    "b": {"x": 50, "y": 100, "zoom": 2},
+                }
                 assert report(lead, cameras=cameras)["share_camera"]
                 assert report(follower)["cameras"] == cameras
+                form = {"one": {"kind": "dialog", "title": "Create", "actions": ["Save"],
+                                "fields": [{"kind": "textarea", "label": "Description", "value": "Я😀" * 5000}]}}
+                # The old control-only shape still passes without inserting a layout.
+                assert PREVIEWS.validate_python(form)["one"].model_dump(exclude_none=True) == form["one"]
+                form["one"]["layout"] = window_preview()
+                frames = list(preview_frames(form))
+                for frame in frames[:-1]:
+                    lead.send_json(frame)
+                report(lead)
+                assert report(follower)["previews"] == {}
+                lead.send_json(frames[-1])
+                report(lead)
+                assert report(follower)["previews"] == form
+                for frame in preview_frames({}):
+                    follower.send_json(frame)
+                assert report(follower)["previews"] == form
+                for frame in preview_frames({"b": form["one"]}):
+                    lead.send_json(frame)
+                report(lead)
+                assert report(follower)["previews"] == {}
+                for frame in preview_frames({"one": {**form["one"], "anchor": "users:missing"}}):
+                    lead.send_json(frame)
+                report(lead)
+                assert report(follower)["previews"] == {}
+                for frame in frames:
+                    lead.send_json(frame)
+                report(lead)
                 with w.client.websocket_connect(SOCKET, headers=ORIGIN) as independent:
                     attach(independent, join(w))
-                    assert report(independent)["cameras"] == {}
+                    separate = report(independent)
+                    assert separate["cameras"] == separate["previews"] == {}
                 report(lead, "/core/settings/users", "tab=private", cameras=cameras)
                 paused = report(follower)
-                assert paused["cameras"] == {}
+                assert paused["cameras"] == paused["previews"] == {}
                 assert paused["blocked"] and paused["destination"] == ["/", ""]
                 assert "private" not in str(paused) and "settings" not in str(paused)
                 headers = {"x-maxitor-tab": binding, "x-maxitor-tab-revision": str(paused["mode_revision"])}

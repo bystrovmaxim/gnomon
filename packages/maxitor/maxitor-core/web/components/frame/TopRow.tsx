@@ -1,24 +1,26 @@
 // packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx
 // The frame's top row (spec 077, FR-004, and spec 085, FR-011): the organization with its switch, the crumbs of the
-// entered levels and the open page, the time scale (spec 079), the place of who is on the page (#76), and the
+// entered levels and the open page, the people on the page (#76), the time scale (spec 079), and the
 // person's icon with its menu. A crumb of an entered level steps the panel out to that level.
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { FormMirror, watchForm, type FormPreview, type Surface } from "@maxitor/panel/windows";
 import { signOut } from "@/app/actions";
 import { InviteDialog } from "@/components/InviteDialog";
 import { SignInMethods } from "@/components/SignInMethods";
 import { Icon } from "@/components/marks";
+import { waitForPanels } from "./PageFrame";
 import { colorOf, initials } from "@/lib/colors";
 import type { Me } from "@/lib/core";
 
 import { resolveFollowEditors, type EditorChoice } from "@maxitor/panel/collaboration";
 import { Dialog, Button } from "@maxitor/panel";
-import type { Presence } from "@/lib/presence";
+import type { HeaderMenu, Presence, ShellView } from "@/lib/presence";
 
-type Pop = `person:${string}` | "people" | "me" | "orgs" | "methods" | "invite" | null;
+type Pop = HeaderMenu | null;
 
 export function TopRow({
   presence,
@@ -32,7 +34,7 @@ export function TopRow({
   onMenu,
   moment,
 }: {
-  presence: Presence & {takeLead: () => void; command: (target: string | null) => void};
+  presence: Presence & {observePreview: (surface: Surface, value: FormPreview | null) => void; observeShell: (update: ShellView) => void; takeLead: () => void; command: (target: string | null) => void};
   owner: string | null;
   account: Me;
   current: { code: string; name: string; isAdmin: boolean; mayInvite: boolean };
@@ -48,7 +50,20 @@ export function TopRow({
   /** The time scale of the open page: its pill, and the card hanging from it. */
   moment: ReactNode;
 }) {
-  const [pop, setPop] = useState<Pop>(methods ? "methods" : null);
+  const [localPop, setPop] = useState<Pop>(methods ? "methods" : null);
+  const {observeShell, observePreview, shell} = presence;
+  useEffect(() => {
+    if (localPop === "invite" && !presence.leader) {
+      return watchForm(document, "header", !!presence.sharingPreview, value => observePreview("header", value));
+    }
+  }, [localPop, presence.leader, presence.sharingPreview, observePreview]);
+  useEffect(() => {
+    const menu = localPop?.startsWith("person:") ? "person" : localPop as ShellView["menu"];
+    observeShell({menu:menu || undefined, person:menu === "person" ? localPop?.slice(7) : undefined});
+  }, [localPop, observeShell]);
+  const remotePop: Pop = shell?.menu === "person" ? (shell.person ? `person:${shell.person}` : null) : shell?.menu ?? null;
+  const pop = localPop ?? remotePop;
+  const preview = !localPop && !!remotePop;
   const [target, setTarget] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,6 +89,13 @@ export function TopRow({
     try {
       const address = window.location.href;
       const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe.mx-panel-frame"));
+      const changed = () => address !== window.location.href || frames.some(frame => !frame.isConnected);
+      const ready = await waitForPanels(frames);
+      if (!ready || changed()) {
+        setTarget(null);
+        setProblem(changed() ? "The page changed. Choose the person again." : "The page is still loading. Try following again.");
+        return;
+      }
       const answers = await Promise.all([resolveFollowEditors(choice), ...frames.map(frame => new Promise<string>(resolve => {
         const pipe = new MessageChannel();
         const finish = (value: string) => { clearTimeout(timeout); pipe.port1.close(); resolve(value); };
@@ -81,7 +103,7 @@ export function TopRow({
         pipe.port1.onmessage = event => finish(event.data);
         frame.contentWindow?.postMessage({type:"panel.followEditor",choice}, window.location.origin,[pipe.port2]);
       }))]);
-      if (address !== window.location.href || frames.some(frame => !frame.isConnected)) {
+      if (changed()) {
         setTarget(null);
         setProblem("The page changed. Choose the person again.");
         return;
@@ -113,12 +135,13 @@ export function TopRow({
   }, [cooldownUntil]);
   const seconds = Math.min(3, Math.max(0, Math.ceil((cooldownUntil - now) / 1000)));
   const takeLead = presence.takeLeadSupported && presence.leader ? (
-    <button type="button" className="mx-people-button" disabled={seconds > 0 || !presence.canTakeLead} title={presence.canTakeLead ? undefined : "The leader’s page does not support draft recovery."}
+    <Button disabled={seconds > 0 || !presence.canTakeLead}
+      title={presence.canTakeLead ? undefined : "The leader’s page does not support draft recovery."}
       onClick={() => { setLeadSheet(false); presence.takeLead(); }}>
       {seconds ? `Take lead (${seconds}s)` : "Take lead"}
-    </button>
+    </Button>
   ) : null;
-  const orgs = account.organizations;
+  const orgs = preview ? account.organizations.filter(o => o.code === current.code) : account.organizations;
 
   const orgItems = orgs.map((o) => (
     <Link key={o.code} className="mx-menu-item" href={switchTo(o.code)} onClick={() => setPop(null)}>
@@ -157,15 +180,16 @@ export function TopRow({
             </span>
           ))}
         </nav>
-        <span className="mx-slot mx-slot-moment" data-slot="moment">{moment}</span>
         <span className="mx-slot mx-people" data-slot="presence">
-          {presence.leader ? <button className="mx-people-button mx-follow-desktop" type="button" title="Stop following" onClick={() => setConfirmStop(true)}>Following {presence.leader} · Stop</button> : null}
           {presence.leader ? <>
-            <span className="mx-follow-desktop">{takeLead}</span>
-            <button type="button" className="mx-people-button mx-follow-mobile" onClick={() => setLeadSheet(true)}
-              aria-label={`Following ${presence.leader} · actions`}>Following{seconds ? ` (${seconds}s)` : ""}</button>
+            <span className="mx-follow-desktop">
+              <span className="mx-follow-status" title={presence.leader}>Following <strong>{presence.leader}</strong></span>
+              <Button title="Stop following" onClick={() => setConfirmStop(true)}>Stop</Button>
+              {takeLead}
+            </span>
+            <Button className="mx-follow-mobile" onClick={() => setLeadSheet(true)} aria-haspopup="dialog"
+              aria-label={`Following ${presence.leader} · actions`}>Following{seconds ? ` (${seconds}s)` : ""}<Icon.down /></Button>
           </> : null}
-          {presence.handoverNotice ? <span className="mx-handover-notice" role="status">{presence.handoverNotice}</span> : null}
           {presence.blocked ? <span className="mx-presence-notice" role="status">This section is unavailable</span> : null}
           {presence.error || problem ? <span className="mx-presence-notice" role="status">{problem || presence.error}</span> : null}
           {presence.unavailable ? <span role="status" className="mx-presence-notice">Collaborative viewing is temporarily unavailable</span> : null}
@@ -179,7 +203,7 @@ export function TopRow({
           {overflowButton(presence.people.length - 3, "mx-more-desktop")}
           {overflowButton(presence.people.length - 1, "mx-more-mobile")}
           {showPeople ? (
-            <div className="mx-menu mx-people-list" role="group" aria-label="People on this page">
+            <div className="mx-menu mx-people-list" inert={preview || undefined} role="group" aria-label="People on this page">
               <div className="mx-menu-group">People on this page</div>
               {presence.people.map(row => <button key={row.id} type="button" className="mx-menu-item" onClick={() => togglePerson(row.id)}>
                 {row.name}<span className="mx-code">{row.away ? "Reconnecting" : row.id === presence.self ? "You" : ""}</span>
@@ -187,7 +211,7 @@ export function TopRow({
             </div>
           ) : null}
           {person ? (
-            <div className="mx-menu mx-people-list" role="group" aria-label={person.name}>
+            <div className="mx-menu mx-people-list" inert={preview || undefined} role="group" aria-label={person.name}>
               <div className="mx-menu-who"><b>{person.name}{person.id === presence.self ? " · You" : ""}</b>
                 {person.followers} {person.followers === 1 ? "follower" : "followers"}
               </div>
@@ -198,6 +222,7 @@ export function TopRow({
             </div>
           ) : null}
         </span>
+        <span className="mx-slot mx-slot-moment" data-slot="moment">{moment}</span>
         <button
           type="button"
           className={`mx-avatar${pop === "me" ? " on" : ""}`}
@@ -209,8 +234,8 @@ export function TopRow({
           {initials(account.name)}
         </button>
         {pop === "me" ? (
-          <div className="mx-menu">
-            <div className="mx-menu-who"><b>{account.name}</b>{account.email}</div>
+          <div className="mx-menu" inert={preview || undefined}>
+            <div className="mx-menu-who"><b>{preview ? presence.leader : account.name}</b>{!preview && account.email}</div>
             <div className="mx-menu-group">Organizations</div>
             {orgItems}
             <a className="mx-menu-item" href="/new"><Icon.plus />Register an organization</a>
@@ -223,7 +248,7 @@ export function TopRow({
           </div>
         ) : null}
         {pop === "orgs" ? (
-          <div className="mx-menu left">
+          <div className="mx-menu left" inert={preview || undefined}>
             <div className="mx-menu-group">Your organizations</div>
             {orgItems}
           </div>
@@ -242,8 +267,10 @@ export function TopRow({
         <Button disabled={busy} onClick={() => void prepare(target,"save")}>Save and follow</Button>
         <Button disabled={busy} onClick={() => void prepare(target,"discard")}>Discard and follow</Button>
         <Button disabled={busy} onClick={() => setTarget(null)}>Cancel</Button></Dialog> : null}
-      {pop === "methods" ? <SignInMethods account={account} back={`/w/${current.code}`} notice={methods} onClose={() => setPop(null)} /> : null}
-      {pop === "invite" && !presence.leader ? <InviteDialog code={current.code} organization={current.name} admin={current.isAdmin} onClose={() => setPop(null)} /> : null}
+      {pop === "methods" && preview ? <Dialog title="Sign-in methods" onClose={() => {}}><p>{presence.leader} is viewing their sign-in methods.</p></Dialog> : null}
+      {pop === "methods" && !preview ? <SignInMethods account={account} back={`/w/${current.code}`} notice={methods} onClose={() => setPop(null)} /> : null}
+      {pop === "invite" && current.mayInvite && preview && <FormMirror doc={document} preview={presence.previews?.header} />}
+      {pop === "invite" && current.mayInvite && (!presence.leader || preview) ? <InviteDialog preview={preview} headerPreview={preview ? presence.previews?.header : undefined} code={current.code} organization={current.name} admin={current.isAdmin} onClose={() => setPop(null)} /> : null}
     </>
   );
 }

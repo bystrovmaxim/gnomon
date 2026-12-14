@@ -1,8 +1,9 @@
 // @maxitor/panel — what a page of the panel reads and asks for. A page builds its view from its address alone.
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 
+import { tabContext } from "./collaboration";
 import { usePanel } from "./PanelProvider";
 import type { MomentContext, Query } from "./protocol";
 import { checkWrite } from "./shell/address";
@@ -20,7 +21,7 @@ export function usePanelRouter() {
     if (!checkWrite(change.query, panel.query, process.env.NODE_ENV === "production")) return;
     const path = change.path ?? panel.path;
     panel.send({ type: "panel.navigate", path, query: change.query, mode });
-    panel.show(path, change.query, panel.at);
+    if (!tabContext().readOnly) panel.show(path, change.query, panel.at);
   };
   return { push: go("push"), replace: go("replace") };
 }
@@ -29,6 +30,12 @@ export function usePanelRouter() {
 export function usePanelQuery(): Query & { at?: string } {
   const { query, at } = usePanel();
   return at ? { ...query, at } : query;
+}
+
+/** Ask the frame to show a short, plain-text notice in this tab. */
+export function useNotify(): (text: string) => void {
+  const { send } = usePanel();
+  return useCallback((text: string) => send({type: "panel.notify", text}), [send]);
 }
 
 /** The page's path inside its owner, without the organization. */

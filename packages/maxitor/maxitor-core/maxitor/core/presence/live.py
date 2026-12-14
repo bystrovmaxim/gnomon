@@ -5,6 +5,10 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from maxitor.core.presence.previews import Preview
 
 from aoa.fastapi import SocketChannelController
 
@@ -35,8 +39,11 @@ class Tab:
     name: str
     page: str | None = None
     query: str = ""
-    cards: dict[str, dict[str, str]] = field(default_factory=dict)
-    cameras: dict[str, dict[str, float]] = field(default_factory=dict)
+    cards: dict[str, dict[str, Any]] = field(default_factory=dict)
+    cameras: dict[str, dict[str, Any]] = field(default_factory=dict)
+    shell: dict[str, Any] = field(default_factory=dict)
+    previews: dict[str, Preview] = field(default_factory=dict)
+    preview_parts: list[str] = field(default_factory=list)
     draft_recovery: bool = False
     handover_revision: int = 0
     handover_leader: str | None = None
@@ -48,6 +55,12 @@ class Tab:
     until: float = 0
     timer: asyncio.TimerHandle | None = None
 
+
+    def clear_overlays(self) -> None:
+        self.cards = {}
+        self.shell = {}
+        self.previews = {}
+        self.preview_parts.clear()
 
     def remember(self, request_id: str, revision: int, status: str) -> None:
         if len(self.commands) >= 64:

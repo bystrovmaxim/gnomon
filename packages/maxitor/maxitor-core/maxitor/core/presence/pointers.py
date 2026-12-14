@@ -10,22 +10,36 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from aoa.fastapi import SocketChannelController
 
 Scope = tuple[str, str, str, str]  # organization, root binding, page, public query
 TICK = 0.05
 IDLE = 10
+RIPPLE = 0.7
 BATCH = 128
+
+
+CANVAS_BACKGROUND = "canvas:background"
+PANEL_VIEWPORT = "panel:viewport"
 
 
 class Position(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     pane: Literal["one", "a", "b"]
     anchor: str = Field(min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9_.:-]+$")
-    x: float = Field(ge=0, le=1, allow_inf_nan=False)
-    y: float = Field(ge=0, le=1, allow_inf_nan=False)
+    x: float = Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)
+    y: float = Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def validate_coordinates(self) -> Position:
+        if self.anchor == PANEL_VIEWPORT:
+            if not (0 <= self.x <= 100_000 and 0 <= self.y <= 100_000):
+                raise ValueError("panel coordinates must be bounded CSS pixels")
+        elif self.anchor != CANVAS_BACKGROUND and not (0 <= self.x <= 1 and 0 <= self.y <= 1):
+            raise ValueError("record coordinates must be fractions")
+        return self
 
 
 @dataclass(eq=False)
@@ -39,6 +53,7 @@ class Subscription:
     epoch: int
     sequence: int = -1
     last_position: Position | None = None
+    last_report: float = -math.inf
 
 
 @dataclass
@@ -49,12 +64,17 @@ class Sample:
     position: Position | None
     readers: set[Subscription] | None
     check_code: str | None = None
+    click: bool = False
+
+    @property
+    def lifetime(self) -> float:
+        return RIPPLE if self.click else IDLE
 
 
 @dataclass
 class Room:
     members: dict[str, Subscription] = field(default_factory=dict)
-    pending: OrderedDict[str, Sample] = field(default_factory=OrderedDict)
+    pending: OrderedDict[tuple[str, bool], Sample] = field(default_factory=OrderedDict)
     timer: asyncio.TimerHandle | None = None
     checking: asyncio.Task[None] | None = None
 
@@ -110,15 +130,20 @@ class PointerRelay:
         if (
             self.tabs.get(sub.binding) is not sub
             or sub.sequence != sample.sequence
-            or self.clock() - sample.moved >= IDLE
+            or self.clock() - sample.moved >= sample.lifetime
         ):
             return
-        if sample.position == sub.last_position:
-            return
-        sub.last_position = sample.position
+        # A resting pointer is renewed by its live pane. Recheck the grant on
+        # renewal, while coalescing redundant reports between renewals.
+        if not sample.click:
+            if sample.position == sub.last_position and (not sample.position or sample.moved - sub.last_report < 2):
+                return
+            sub.last_position = sample.position
+            sub.last_report = sample.moved
         room = self.rooms[sub.scope]
         # Replacing a value preserves its FIFO position. Busy senders cannot starve the rest.
-        room.pending[sub.binding] = sample
+        # A move immediately after pressing must not overwrite the press.
+        room.pending[sub.binding, sample.click] = sample
         if room.timer is None and room.checking is None:
             room.timer = asyncio.get_running_loop().call_later(TICK, self.drain, sub.scope)
 
@@ -141,7 +166,7 @@ class PointerRelay:
                 if sample.check_code:
                     sample.readers = set()
                     if self.authorize and self.tabs.get(sample.sender.binding) is sample.sender:
-                        remaining = IDLE - (self.clock() - sample.moved)
+                        remaining = sample.lifetime - (self.clock() - sample.moved)
                         if remaining <= 0:
                             continue
                         try:
@@ -162,14 +187,14 @@ class PointerRelay:
         for sample in samples:
             if self.tabs.get(sample.sender.binding) is not sample.sender:
                 continue
-            newer = room.pending.get(sample.sender.binding)
+            newer = room.pending.get((sample.sender.binding, sample.click))
             if newer and (
                 not newer.position
                 or not sample.position
                 or (newer.position.pane, newer.position.anchor) != (sample.position.pane, sample.position.anchor)
             ):
                 continue
-            ttl = math.ceil((sample.moved + IDLE - now) * 1000)
+            ttl = math.ceil((sample.lifetime - (now - sample.moved)) * 1000)
             if ttl > 0:
                 pos = sample.position
                 rows.append(
@@ -181,6 +206,7 @@ class PointerRelay:
                             "seq": sample.sequence,
                             "point": pos.model_dump() if pos else None,
                             "ttl": ttl,
+                            **({"click": True} if sample.click else {}),
                         },
                     )
                 )
@@ -191,7 +217,7 @@ class PointerRelay:
                     continue
                 if (sample.readers is None and not sample.check_code) or (sample.readers and viewer in sample.readers):
                     batch.append(row)
-                else:
+                elif not sample.click:
                     # A move onto a private record also retires the previous visible location.
                     batch.append({"id": sample.sender.person, "seq": sample.sequence, "point": None})
             if batch:

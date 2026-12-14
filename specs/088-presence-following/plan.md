@@ -30,7 +30,7 @@ The nine issue phases map to [tasks.md](tasks.md). In each phase that changes a 
 | 4. Frame | Observe actual camera moves on the common canvas. Keep the follower's loose frame local and restore it with one target. Verify existing selection, modal Escape, scroll and A/B behavior. |
 | 5. Cards | Share only authorized semantic card/tooltip anchors from the group leader; resolve contents locally. Exercise all four switch combinations and revocation in a historical view. |
 | 6. Hand-over | Atomically replace the group links, update write modes, notify the former leader and enforce the three-second cooldown at the authority. Test competing requests and the former leader's unsaved draft (retain locally; never auto-submit it). |
-| 7. Pointers | Relay only between participating tab bindings of authorized group peers (the follower-link owner or the root’s selected tab), invalidate queued updates after a split and fade an idle pointer after ten seconds. Verify no outsider receives an event. Run the two load profiles with the timing and thresholds in the specification. Confirm per-process capacity in a separate 10-minute hold when determining the stand limit. |
+| 7. Pointers | Relay only between participating tab bindings of authorized group peers (the follower-link owner or the root’s selected tab), invalidate queued updates after a split and keep a stationary pointer visible by renewing its position while the source remains in the pane. Expire stale samples after ten seconds. Verify no outsider receives an event. Run the two load profiles with the timing and thresholds in the specification. Confirm per-process capacity in a separate 10-minute hold when determining the stand limit. |
 | 8. Concept | Replace the room entry, invitation link and name-dialog description in `docs/plugins/concept.md` with organization presence and implicit groups. Retain legacy viewer support until its migration in #77. The #76 release gate uses real Notes and administration plus standalone ERD gesture and selection checks; #77 owns the two-session test inside the installed graphs plugin. |
 | 9. Delivery | Update the tutorial index, chapters 12 and 13, core README and affected package docs. Audit phase commits for aligned versions, package changelogs and generated graphs. Write the repository-wide closing article last. Follow the repository's closing-check, documentation, changelog sequence. |
 
@@ -45,3 +45,21 @@ The nine issue phases map to [tasks.md](tasks.md). In each phase that changes a 
 | Graph and release (60, 67–71) | Service graph and versions accompany implementation. | Rebuild affected entries from `graph-builder.toml`: Maxitor includes core and viewer; Notes has its own graph. Apply version-gate to all touched versioned levels including the root. Run phase-specific adversarial tests; CI owns closing checks and browser checks run locally on pushed commits. |
 
 No constitutional exception is proposed. The design artifacts are ready for task decomposition. Run consistency analysis before implementation; phase-1 acceptance was recorded on 12 December 2026.
+
+## Application window fidelity
+
+Keep capture and inert rendering in the shared panel package, using the same trusted document bridge for existing and future builds. Reuse the active tab, pane, authorization, reset and chunking path. Separate control provenance from measured appearance. Verify exact geometry on different viewports, scroll, stacked windows, unregistered controls, privacy before transmission, read-only behavior and compatibility with earlier relays. No new persistent state or plugin migration.
+
+Verify the browser paint path while typing with a strict pixel comparison. Keep the author’s input focused and editable and the follower's controls inert. Reproduce the error on an installed older panel before correcting the shared frame. A one-channel change in a single pixel must fail the comparison. Keep the preview in place when the authorized local dialog renders again. Negotiate the active field's scroll offsets before sending them. Supply approved text to controlled native fields as read-only render inputs. Validate the full Plugins dialog during partial input, validation, redraw and clear.
+
+## Camera return and comparison filters
+
+Use the ERD top-left origin and absolute zoom for each pane. Carry the CSS translation alongside the centre for readers that can use it directly. Keep the existing centre and viewport fallback. Treat a trusted panel report for the new path, query, moment and side as evidence the view is mounted. Older canvases suppress a camera echo when the last frame came from a leader. Their scoped card report also confirms the mounted view. Exercise this path after a real filter change in Users and in the installed Notes comparison.
+
+## Shared attention and navigation feedback
+
+Extend the existing authenticated shell and pointer messages. Check a selection under both participants' page, moment, side and record grants. A pane sees the matching local anchor and public legend without synthetic events. Keep tree expansion separate from local choices, with opaque references resolvable against the recipient's own tree. Use the ERD two-ring click timing with a reduced-motion display, independent of cursor coalescing. Guard local section changes before the frame leaves its route. Preserve leader-driven navigation, access pause, camera return and explicit Stop.
+
+## Reload recovery
+
+Treat F5 as a new document in the same participating tab. Hand off its existing server binding at page exit and consume it once on a confirmed reload within the 15-second reconnect window. Reuse the normal socket attachment and the first authorized view. Test continued camera motion and navigation alongside the header, including a fresh tab that inherits its opener's browser storage. Wait for both comparison panels to install their editor handlers before checking drafts.

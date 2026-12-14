@@ -82,3 +82,29 @@ async def test_diff_can_resolve_a_removed_record_from_its_earlier_snapshot() -> 
     args = (world.plugins, None, member, "viewer", "session", "/core/settings/users")
     assert await readable_cards(*args, query, cards) == cards
     assert await readable_cards(*args, query.replace("mode=diff", "mode=one"), cards) == {}
+
+async def test_dialog_identity_uses_the_viewers_page_and_role() -> None:
+    from maxitor.core.presence.shared_anchors import readable_cards
+
+    world = World()
+    member = {"is_admin": True, "id": "org"}
+    cards = {"one": {"kind": "dialog", "anchor": "dialog:invite"}}
+    async def read(page, query=""):
+        return await readable_cards(world.plugins, None, member, "viewer", "session", page, query, cards)
+    assert await read("/core/settings/users") == cards
+    assert await read("/core/settings/organization") == {}
+    assert await read("/core/settings/users", "at=2026-12-01T00:00:00Z") == {}
+    member["is_admin"] = False
+    assert await read("/core/settings/users") == {}
+
+def test_only_declared_fields_of_an_authorized_dialog_can_travel():
+    import pytest
+    from maxitor.core.presence.shared_anchors import CardAnchor
+    from pydantic import ValidationError
+
+    card = {"anchor": "dialog:invite", "kind": "dialog", "fields": {"jobTitle": "", "administrator": False}}
+    assert CardAnchor.model_validate(card).model_dump(by_alias=True, exclude_none=True) == card
+    for change in ({"fields": {"password": "example"}}, {"fields": {"otp": "123456"}},
+                   {"anchor": "dialog:methods"}, {"kind": "tooltip"}):
+        with pytest.raises(ValidationError):
+            CardAnchor.model_validate({**card, **change})

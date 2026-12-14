@@ -25,6 +25,7 @@ class MovePointerParams(OpenParams):
     view: int = Field(ge=0)
     seq: int = Field(ge=0, le=2**53 - 1)
     point: Position | None
+    click: bool = Field(default=False, strict=True)
 
 
 @meta(description="Relay an authorized pointer movement to participating tabs", domain=OrganizationDomain)
@@ -47,6 +48,8 @@ class MovePointerAction(BaseAction[MovePointerParams, EmptyResult]):
             return EmptyResult()
         _, _, page, query = sender.scope
         point = params.point
+        if params.click and point is None:
+            return EmptyResult()
         moved = registry.clock()
         # For the live organization's own surface the page grant already authorizes the single organization
         # anchor. All other identities, including historical organizations, use the data owner's snapshot.
@@ -58,5 +61,5 @@ class MovePointerAction(BaseAction[MovePointerParams, EmptyResult]):
             and point.anchor == f"organization:{params.code}"
         )
         check_code = params.code if point and not common else None
-        relay.publish(Sample(sender, params.seq, moved, point, None, check_code))
+        relay.publish(Sample(sender, params.seq, moved, point, None, check_code, params.click))
         return EmptyResult()

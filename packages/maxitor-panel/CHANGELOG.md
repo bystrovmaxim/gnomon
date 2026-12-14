@@ -1,5 +1,25 @@
 # Changelog of @maxitor/panel
 
+## 0.17.0 — 2026-12-14 17:05
+
+A page can call `useNotify()` to show a short message in the workspace. The frame identifies the sender, keeps one copy of each open message and gives the reader a close button. Messages stay in the current tab.
+
+## 0.16.0 — 2026-12-14 16:09
+
+A colleague can see the selected record, an open legend and two rings where the presenter pressed. The shared frame handles ordinary anchored records in installed panels, including panels that capture the mouse to pan. Moving the view preserves the selection. The viewer's own controls stay untouched.
+
+## 0.15.1 — 2026-12-14 15:37
+
+A colleague’s pointer stays in view over tables, controls and dialog fields. When the point falls outside the panel, an arrow shows where to look. The panel preserves the exact camera position and zoom when the viewer returns to the leader. A shared editor keeps its text, focus outline and visible portion while the viewer’s own keyboard focus stays in place.
+
+## 0.15.0 — 2026-12-13 17:16
+
+A colleague following a page can see a menu open over a dialog and return to the same point in the form when it closes. The frame uses the shared panel library to reproduce the window positions, scroll and permitted input across different window sizes. Standard controls in installed builds work without a plugin update. Custom surfaces can mark a window, public caption or private area in their HTML.
+
+## 0.14.0 — 2026-12-13 16:14
+
+Shared canvases reproduce the leader’s viewport origin and can display pointers over empty space. Pages can publish a dialog and its permitted form fields to render a read-only preview for followers. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.13.0 — 2026-12-12 22:25
 
 Participating canvases display each peer’s pointer at the same spot within a readable record. Each comparison pane positions its cursors using its own zoom and scroll. A stationary pointer disappears after ten seconds. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

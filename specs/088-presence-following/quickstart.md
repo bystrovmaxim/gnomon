@@ -31,7 +31,7 @@ Open the shell at http://localhost:3000. Create a test organization and disposab
 | Focus a follower’s second tab on the same page. Move over the same readable anchor in each tab and capture traffic at the follower and leader. | Boris follows Anna in tab F. He focuses his independent tab I on the same page and moves the pointer over a readable anchor. The header still shows Boris once. Anna receives zero pointer samples from I, and I receives zero peer pointers. Refocusing F and moving there restores ordinary group pointer delivery without a new Follow. |
 | Build the two groups and independent observer from the spec. Move pointers at readable anchors, open a leader card, then split the chain. | Inspect received events as well as pixels: outsiders receive zero foreign pointers before and after the split; departed peers disappear immediately. No duplicate card and no stale pointer from a preceding group snapshot. |
 | Pan away in A/B, inspect a tooltip, toggle each person's cards, return to the leader, then stop. Open People while editing independently and try Escape with a page popup open. Repeat on phone. | The same camera, selection, forms and toolbar still work. Exactly one return control; no change in header height. Four personal/leader card combinations. Existing dialogs keep keyboard and scroll behavior. |
-| Switch the lead concurrently, attempt a cycle, interrupt the leader connection, and revoke access to a historical record and to an administration page. | One resulting leader and one authoritative group snapshot. Three-second hand-over cooldown, ten-second idle fade. At 8 seconds following resumes read-only; at the 15-second deadline the follower stays independent. Revocation clears sensitive overlays and blocks content; no mutation or invitation is replayed. |
+| Switch the lead concurrently, attempt a cycle, interrupt the leader connection, and revoke access to a historical record and to an administration page. | One resulting leader and one authoritative group snapshot. Hand-over takes three seconds to become available again. A stationary pointer stays visible while its pane reports. A stale point expires after ten seconds. At 8 seconds following resumes read-only; at the 15-second deadline the follower stays independent. Revocation clears sensitive overlays and blocks content; no mutation or invitation is replayed. |
 
 Use a deterministic clock for exact boundary conditions in phase tests. On the stand, record the observed state and elapsed time. Disable the connection through a fixture or controlled disconnect, leaving HTTP reads available when testing collaboration loss alone.
 
@@ -70,7 +70,7 @@ node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs
 MAXITOR_CAMERA_PATH='/w/demo/core/settings/users?mode=side_by_side&from=2026-12-01T10%3A00%3A00.000000Z&at=2026-12-02T10%3A00%3A00.000000Z' node packages/maxitor/maxitor-core/web/scripts/check-follow-camera.mjs --phone
 ```
 
-Two independent Chromium sessions on Users agreed on centre and zoom at different viewport sizes. Starting Follow preserved the leader’s unsent invitation, selection, focus and dialog scroll. Escape closed the viewer’s user card and kept following active. In the phone comparison, scrolling the filters kept the camera attached. Tapping Zoom detached it, the leader’s changed filter reached the viewer, and Return restored the latest camera. Desktop Notes Published also passed with separate cameras for A and B. Stop kept the last camera in place. In an isolated copy, accepting a zoom above 4 failed the camera protocol regression alone.
+The original phase 4 check compared the centre and zoom. The current Users check compares the rendered table and its offsets from all three layer tabs at six window widths across both sessions. It also verifies all six columns move 400 CSS pixels with a horizontal pan and checks local tab centring after Stop. Set `MAXITOR_LEADER_BROWSER_PATH` to a Chromium-family executable to exercise two different browsers. Starting Follow preserved the leader’s unsent invitation, selection, focus and dialog scroll. Escape closed the viewer’s user card and kept following active. In the phone comparison, scrolling the filters kept the camera attached. Tapping Zoom detached it, the leader’s changed filter reached the viewer, and Return restored the latest camera. Desktop Notes Published also passed with separate cameras for A and B. Stop kept the last camera in place. In an isolated copy, accepting a zoom above 4 failed the camera protocol regression alone.
 
 ### Phase 5 card checks, 12 December 2026
 
@@ -134,3 +134,41 @@ node "$web/scripts/check-pointer-load.mjs" 1000 10 120 30 --hold --saturation
 ```
 
 The JSON output carries the measurement boundaries, browser, offered movements, accepted samples, coalesced positions, payload bytes, observer paints, process CPU and peak resident memory. The one-second queue series contains the Unix time, admitted sockets, pending senders, total queued events and maximum queue length on one socket. The server counters use the first and last telemetry samples inside the measurement window. Use `MAXITOR_CHROME_CHANNEL=chrome` to repeat with the installed Google Chrome. Record the empty-page frame interval in the same browser. [Phase 7 measurements](verification.md)
+
+## Shared form checks
+
+Run `check-follow-camera.mjs --forms` against an isolated Notes Draft and repeat with `--phone`. The two signed-in sessions exercise a new note, 10,000 Unicode characters, clearing, closing, a previously unknown HTML dialog and an invitation from the profile menu. The test decodes the sender's preview frames to check secret exclusion and watches the receiver for Notes writes. Use the same flag on Settings → Plugins to check the private release form and upload sheet. Use `--header` on Users for avatar placement and persistent notices.
+
+Use `--forms --pixels` on a Notes Draft and on Settings → Plugins with two desktop sessions. The test compares each control rectangle and scroll position directly. It also compares every RGBA channel in a full dialog crop once per state. One changed pixel fails the check, including during typing. The browser hides the blinking caret and disables animations during capture. A solid backing under the scrim keeps unrelated private data out of the rounded corners. The pointer over an editor is checked separately after the image comparison. Use `--forms --phone` for a narrow recipient with clipping and exact control geometry.
+
+On Users run `--pointers`. Cross the table padding, border, heading, row, name button, search, tab, Invite and its dialog. The marker must remain mounted and visible for the entire path and a 10.5 second pause. An out-of-view Invite button should produce a marker at the edge. Leave the pane and check immediate removal. Repeat on a comparison URL to check A/B isolation.
+
+Run `node scripts/check-follow-camera.mjs --toolbar` from the core web directory with the same stand and accounts as the camera checks. Repeat with `--phone`, installed Notes and a side-by-side comparison. After a personal pan or zoom, compare the centre and size of Return with the buttons in each visible pane. At 390 and 955 CSS pixels the check also measures the painted zoom symbols at 2×. Return must stay clear of page actions such as Publish as the window resizes.
+
+Run the camera check with `--reconnect` on Users. Drag the follower’s view and verify exactly one return button at the lower right. Move and zoom as the leader, then click the button. The follower should show the latest transform and receive subsequent movement. Repeat the camera check on both a Users and a Notes Published comparison URL. Change a filter while detached and verify both panes after return. Moving one side must leave the other untouched.
+
+Run `node --test packages/maxitor-panel/tests/windows.test.ts` for structural, appearance, caption and page-scope checks. Run `python -m pytest packages/maxitor/maxitor-core/tests/test_follow.py` in the repository environment for socket validation, blocked delivery and the read-only boundary.
+
+## Selection and navigation checks
+
+On the isolated stand, use the two signed-in accounts and path variables from the camera checks. Run `node scripts/check-follow-camera.mjs --attention` from the core web directory. Choose Settings → Users for two administrators, then repeat with `--phone`. The desktop test first creates an actual Plugins → Users history entry. Try a tree link, Back, browser history, a link inside the iframe and a layer tab. The dialog names the leader, Keep leaves the address unchanged and Stop allows the link to open.
+
+Repeat on a Notes item. With a published revision and a separate unsaved note, add `--private-draft`. The test checks the WebSocket in addition to the DOM. Revision zero is private. Open and close the time-scale legend, test native and ARIA disclosures, collapse and reopen the tree, and stop while the leading branch is closed. The follower's own branch returns. Repeat on side-by-side Users and Notes Published URLs. Selecting either pane must leave the other clear.
+
+## Full document reload
+
+Run `node scripts/check-follow-camera.mjs --reload` with the two authenticated test accounts and Settings → Users. The check refreshes the follower, then the leader, then both together. The viewer must keep its original binding and receive current camera movements without a second Follow command or a writable interval. Open another tab with an opener, refresh it and verify independent editing remains available. Switch to History, reload the follower, return to Users and verify continued movement. Stop, reload and check that Follow remains off.
+
+Repeat with `--phone` on Users and with a Notes item on desktop. On side-by-side Users and Notes Published use `--reload --slow-first-pane`. The harness holds the first panel until Follow is pressed. The editor probe must wait for both listeners. Check both camera transforms after each reload.
+
+## Check Follow controls and exit
+
+Use two signed-in sessions on Users. Start following and click the leader’s name in the status. No confirmation should open. Stop and Take lead must line up with the time control. Resize to 390 and 320 CSS pixels. The compact Following menu offers both actions, and the time label, arrows and profile remain visible. Confirm Stop. The controls disappear without a completion message. A new follower’s existing notification remains independently dismissible.
+
+Run `check-follow-camera.mjs --reload` on Users and an installed Notes item. Repeat `--reload --slow-first-pane` in a side-by-side view. The reloaded frame must wait for that document’s canvas before forwarding the first position. Compare the origin and zoom exactly in each pane.
+
+## Check the local notification stack
+
+Run the existing two-session `check-follow-camera.mjs` setup with `--header --reconnect` on Users. Leave the first notice open, stop, follow again and reload. Expect one card with the person’s initials, name, “started following you” and a close button. Dismiss it and follow again. One new card appears. Repeat `--header --phone` with an installed Notes panel. Its own “Draft saved” notice stays in the sending tab. Repeat the Users scenario with `--take-lead` for the separate handover caption.
+
+From the repository root run `uv run --extra dev pytest -q tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py` to check the plugin documentation against the source.

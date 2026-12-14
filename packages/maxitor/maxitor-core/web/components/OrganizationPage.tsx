@@ -2,7 +2,7 @@
 // Organization cards expose the current policy; editing retains the withdrawal confirmation.
 "use client";
 import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
-import { Button } from "@maxitor/panel";
+import { Button, useSharedDialog, useSharedDialogFields } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useState } from "react";
@@ -53,6 +53,9 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
   usePrivateDraft("organization-policy", editing || asking, {draft, asking}, saved => {
     setDraft(saved.draft); setEditing(true); setAsking(saved.asking);
   });
+  const remoteDialog = useSharedDialog(asking ? "dialog:confirm-invitation-policy" : editing ? "dialog:invitation-policy" : null);
+  const received = useSharedDialogFields("dialog:invitation-policy", !locked && editing && !asking ? {policy:draft} : undefined);
+  const shownPolicy = locked ? received?.policy ?? settings.who_may_invite : draft;
   const pending = settings.pending_by_users;
   return (
     <div className="page organization-page">
@@ -86,23 +89,23 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
           </dl>
         </section>
       </div>
-      {!locked && editing && !asking ? (
+      {((!locked && editing && !asking) || (locked && remoteDialog === "dialog:invitation-policy")) ? (
         <AdminDialog title="Invitation policy" onClose={() => { if (!busy) setEditing(false); }}>
-          <div className="dlg">
+          <div className="dlg" inert={locked || undefined}>
             <h3>Invitation policy</h3>
             <fieldset className="admin-policy-options" disabled={busy}>
               <legend className="fine2">Who may invite</legend>
-              <label className={`choice${draft === "any_user" ? " on" : ""}`}><input type="radio" name="invitation-policy" checked={draft === "any_user"} onChange={() => setDraft("any_user")} /><span><b>Any user of the organization</b><span className="admin-choice-description">May invite users. Only administrators may invite administrators.</span></span></label>
-              <label className={`choice${draft === "administrators" ? " on" : ""}`}><input type="radio" name="invitation-policy" checked={draft === "administrators"} onChange={() => setDraft("administrators")} /><span><b>Administrators only</b><span className="admin-choice-description">Only administrators may invite. Switching to this policy withdraws pending invitations sent by other users; existing members keep access.</span></span></label>
+              <label className={`choice${shownPolicy === "any_user" ? " on" : ""}`}><input type="radio" name="invitation-policy" checked={shownPolicy === "any_user"} onChange={() => setDraft("any_user")} /><span><b>Any user of the organization</b><span className="admin-choice-description">May invite users. Only administrators may invite administrators.</span></span></label>
+              <label className={`choice${shownPolicy === "administrators" ? " on" : ""}`}><input type="radio" name="invitation-policy" checked={shownPolicy === "administrators"} onChange={() => setDraft("administrators")} /><span><b>Administrators only</b><span className="admin-choice-description">Only administrators may invite. Switching to this policy withdraws pending invitations sent by other users; existing members keep access.</span></span></label>
             </fieldset>
             {refusal ? <Alert kind="bad">The setting was not changed ({refusal.error}).</Alert> : null}
             <div className="ft"><Button type="button" variant="secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button><Button type="button" variant="primary" disabled={busy || draft === settings.who_may_invite} onClick={() => { if (draft === "administrators") setAsking(true); else void choose("any_user"); }}>Save</Button></div>
           </div>
         </AdminDialog>
       ) : null}
-      {!locked && asking ? (
+      {((!locked && asking) || (locked && remoteDialog === "dialog:confirm-invitation-policy")) ? (
         <AdminDialog title="Administrators only?" onClose={() => setAsking(false)}>
-          <div className="dlg">
+          <div className="dlg" inert={locked || undefined}>
             <h3>Administrators only?</h3>
             <div className="sub">
               From now on an ordinary user of {settings.name} cannot invite.{" "}

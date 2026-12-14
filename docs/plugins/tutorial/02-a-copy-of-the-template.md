@@ -32,7 +32,7 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.16.0
+version: 0.18.0
 # The major version of maxitor-plugin-sdk the plugin is built with; Maxitor must be built with the same.
 sdk: 1
 ```
@@ -74,17 +74,17 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Against a given core:
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.14.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.21.0
 ```
 
 ```text
-the plugin fits maxitor 4.14.0
+the plugin fits maxitor 4.21.0
 ```
 
 and against one outside `requires.maxitor`, with exit 1:
 
 ```text
-core_range: io.github.bystrovmaxim.notes 0.16.0 needs maxitor >=4.14,<5; this core is maxitor 3.29.0
+core_range: io.github.bystrovmaxim.notes 0.18.0 needs maxitor >=4.17,<5; this core is maxitor 3.29.0
 ```
 
 ## Build the frontend as Maxitor will

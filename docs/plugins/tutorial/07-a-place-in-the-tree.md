@@ -72,11 +72,13 @@ Your frontend draws only its content. `PanelDocument` of `@maxitor/panel` gives 
 <!-- quote: packages/maxitor-plugin-template/web/app/layout.tsx -->
 ```tsx
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <PanelDocument build={version}>{children}</PanelDocument>;
+  return <PanelDocument draftRecovery build={version}>{children}</PanelDocument>;
 }
 ```
 
-The page's controls are its own, and it does not draw them. It gives them to the shell — `PanelPage` of `@maxitor/panel` — as data when it opens: Draft gives the State filter and its two actions, Published gives the item's writers for the filter at the top left and the choice of cards or a table for the bottom bar. The shell draws them in the same places as on every page of Maxitor and writes each into the address:
+Notes sets `draftRecovery` because its editors register private recovery callbacks. Omit the flag until all writable editors can recover. See [writes and private editors](../core-api.md#writes-and-private-editors).
+
+The page describes its own controls. It gives them to the shell — `PanelPage` of `@maxitor/panel` — as data when it opens: Draft gives the State filter and its two actions, Published gives the item's writers for the filter at the top left and the choice of cards or a table for the bottom bar. The shell draws them in the same places as on every page of Maxitor and writes each into the address:
 
 <!-- quote: packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx -->
 ```tsx

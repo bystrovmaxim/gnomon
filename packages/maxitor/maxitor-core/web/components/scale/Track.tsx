@@ -55,6 +55,7 @@ type Drag =
   | { kind: "pinch"; distance: number; view: View; centre: number };
 
 export function Track({
+  sharedHover, onHover,
   view,
   domain,
   width,
@@ -73,6 +74,8 @@ export function Track({
   onRange,
   onMilestone,
 }: {
+  sharedHover?: {x:number; y:number};
+  onHover?: (point?: {x:number; y:number}) => void;
   view: View;
   domain: View;
   width: number;
@@ -106,7 +109,16 @@ export function Track({
   const hatch = useId().replace(/:/g, "");
   const box = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, number>());
-  const [hover, setHover] = useState<{ x: number; y: number; shift: boolean } | null>(null);
+  const [localHover, setHover] = useState<{ x: number; y: number; shift: boolean } | null>(null);
+  const hover = sharedHover ? {x:sharedHover.x * width, y:sharedHover.y, shift:false} : localHover;
+  const lastShared = useRef(-Infinity);
+  function pointAt(point: typeof localHover) {
+    setHover(point);
+    if (!onHover) return;
+    if (point && performance.now() - lastShared.current < 80) return;
+    lastShared.current = performance.now();
+    onHover(point ? {x:Math.max(0, Math.min(1, point.x / width)), y:Math.max(0, point.y)} : undefined);
+  }
   const [drag, setDrag] = useState<Drag | null>(null);
   const X = (time: number) => xOf(time, view, width);
   const T = (x: number) => timeAt(x, view, width);
@@ -203,7 +215,7 @@ export function Track({
     const x = localX(event.currentTarget, event.clientX);
     if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, x);
     if (!drag) {
-      setHover({ x, y: localY(event.currentTarget, event.clientY), shift: event.shiftKey });
+      pointAt({ x, y: localY(event.currentTarget, event.clientY), shift: event.shiftKey });
       return;
     }
     if (drag.kind === "pinch") {
@@ -264,7 +276,7 @@ export function Track({
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => pointAt(null)}
     >
       <svg width={width} height={height} className="mx-track-svg" aria-hidden>
         <defs>

@@ -13316,6 +13316,15 @@
       "type": "generic:result"
     },
     {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:click",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams",
+      "target_id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:click",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams|field|maxitor.core.presence.actions.move_pointer_action.MovePointerParams:code",
       "is_dag": false,
       "properties": {},
@@ -13572,6 +13581,120 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@connection|aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "is_dag": true,
+      "properties": {
+        "description": "The originating channel",
+        "key": "socket"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "The selected leader and page",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|@summary_aspect|maxitor.core.presence.actions.preview_action.PreviewAction:preview_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewAction:preview_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|domain|maxitor.core.domains.OrganizationDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.domains.OrganizationDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|generic:params|maxitor.core.presence.actions.preview_action.PreviewParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction|generic:result|maxitor.core.actions.account.EmptyResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "target_id": "maxitor.core.actions.account.EmptyResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:code",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:code",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:complete",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:complete",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:data",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:data",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:part",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:part",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams|field|maxitor.core.presence.actions.preview_action.PreviewParams:view",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "target_id": "maxitor.core.presence.actions.preview_action.PreviewParams:view",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary|@required_context|maxitor.core.presence.actions.read_presence_action.ReadPresenceAction:presence_summary:reqctx:user.session_id",
       "is_dag": false,
       "properties": {
@@ -13765,6 +13888,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
       "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:query",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams|field|maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:shell",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams",
+      "target_id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:shell",
       "type": "field"
     },
     {
@@ -29146,6 +29278,17 @@
       "type": "Params"
     },
     {
+      "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:click",
+      "label": "click",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.presence.actions.move_pointer_action.MovePointerParams:code",
       "label": "code",
       "properties": {
@@ -29288,6 +29431,83 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction",
+      "label": "PreviewAction",
+      "properties": {
+        "description": "Publish a preview of the active panel's controls"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewAction:preview_summary",
+      "label": "preview_summary",
+      "properties": {
+        "description": "Accept a complete preview from the active leader"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams",
+      "label": "PreviewParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:code",
+      "label": "code",
+      "properties": {
+        "description": "The address code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:complete",
+      "label": "complete",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:data",
+      "label": "data",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:part",
+      "label": "part",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.preview_action.PreviewParams:view",
+      "label": "view",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceAction",
       "label": "ReadPresenceAction",
       "properties": {
@@ -29416,6 +29636,17 @@
     {
       "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:query",
       "label": "query",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.presence.actions.read_presence_action.ReadPresenceParams:shell",
+      "label": "shell",
       "properties": {
         "description": "",
         "entity_schema": false,

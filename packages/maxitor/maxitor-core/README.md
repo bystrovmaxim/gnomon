@@ -1,5 +1,7 @@
 # Maxitor core
 
+Plugin authors can look up the [Core API reference](../../../docs/plugins/core-api.md) and [Core and plugin responsibilities](../../../docs/plugins/responsibilities.md). The frame hosts the shared notification stack for system events and `useNotify()` requests from mounted panels.
+
 Maxitor's own core: people sign in, register organizations and land in an organization's frame, an organization's administrator installs plugins into it, and every plugin's pages open in that frame. It has its own PostgreSQL database, a backend of AOA actions, a plugin installer and a Next.js application.
 
 | Part | Where | What it does |
@@ -62,15 +64,25 @@ The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAX
 
 Choose **Take lead** while following to lead the entire group. On a phone, tap **Following** to open the action. Every participant then follows the new leader directly. The previous leader sees a notice and can take the lead again after three seconds. The action is available when the leader's page supports private draft recovery.
 
-While following, pan or zoom to explore the page independently. The return button in the lower right restores the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes.
+Refreshing the tab with F5 keeps Follow active if it reconnects within 15 seconds. The viewer resumes at the leader's current authorized view. Refreshing both tabs works too. Opening a copy of the page leaves that copy independent. After Stop, refreshing does not start Follow again.
+
+While following, pan or zoom to explore the page independently. The target in the leader’s colour appears at the right end of the zoom row. Click it to return to the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes. It restores each pane after a filter change, including when an older panel reports the new view through its card state.
+
+If you try to change sections while following, the frame names the leader and explains why this tab stays on their page. Choose **Keep following** to stay or **Stop following** to navigate independently. You can also open a link in another tab.
+
+The frame shows the leader's selected record, expanded branches and legends. Each person sees only records they can read. A primary press draws two short rings at that point. When you stop following, your own tree and selection are still there.
+
+The group pointer stays visible over table edges, controls and dialog fields. A pointer outside the current viewport appears at its edge. The frame renews a stationary position every four seconds. Clear a marker on leave or lost access and expire an unrefreshed sample after ten seconds.
 
 Shared cards carry an anchor and kind for a comparison pane. The core checks the record for both people before delivery. Each viewer’s bottom-toolbar switch controls their own cards. A plugin may answer the authenticated `GET /p/{owner}/api/{organization}/follow-anchor` read with `{"readable": true}` for an authorized page, anchor and moment.
+
+The frame shares panel windows through the existing presence socket. A server advertising `windows: 1` accepts the measured window stack alongside permitted control values. The panel package owns capture and passive rendering. The core checks the active tab, pane, current page and record permissions. Old peers keep the control-only view. With `focus_scroll: 1` a controlled dialog can also display an active field’s scroll offset without moving focus or changing the viewer’s draft. The [verification notes](../../../specs/088-presence-following/verification.md#window-layout-v1-13-december-2026) cover two-browser geometry, privacy and image comparisons.
 
 ## The core's passport
 
 `maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 2, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
-Choose a colleague’s avatar in the header, then select Follow on their card to follow their active tab through pages, filters and history. When more people are present than fit in the header, +N opens a list for choosing a person. A closed section leaves the follower on the last readable page. The core resumes navigation when the leader returns to an accessible section. Only the tab that started following becomes read-only. The shell offers to save or discard an open edit before joining. Stop restores the tab's ordinary permissions at its current location. The [write contract](../../../specs/088-presence-following/contracts/access.md) lists the protected organization and Notes actions.
+Choose a colleague’s avatar in the header, then select Follow on their card to follow their active tab through pages, filters and history. When more people are present than fit in the header, +N opens a list for choosing a person. A closed section leaves the follower on the last readable page. The core resumes navigation when the leader returns to an accessible section. Panning and zooming preserve the same scene origin across different window sizes. The Users table and search keep their distance from the layer tabs, including when either window is resized. Only the tab that started following becomes read-only. The shell offers to save or discard an open edit before joining. Stop restores the tab's ordinary permissions at its current location. The [write contract](../../../specs/088-presence-following/contracts/access.md) lists the protected organization and Notes actions.
 
 ## Running it
 

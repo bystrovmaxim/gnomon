@@ -7,7 +7,7 @@ export function AdminCanvas({ children, filters, layers = false, fullWidth = fal
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(0);
-  const [height, setHeight] = useState(700);
+  const [bounds, setBounds] = useState({x:0, y:0, width:minWidth, height:700});
   useEffect(() => {
     if (!host.current) return;
     const element = host.current;
@@ -20,13 +20,23 @@ export function AdminCanvas({ children, filters, layers = false, fullWidth = fal
   useEffect(() => {
     if (!scene.current) return;
     const element = scene.current;
-    const measure = () => setHeight(element.scrollHeight);
+    const measure = () => setBounds({x:0, y:0, width:element.offsetWidth, height:element.scrollHeight});
     const observer = new ResizeObserver(measure);
     observer.observe(scene.current); measure();
     return () => observer.disconnect();
-  }, [Boolean(viewport), filters, phone]);
+  }, [Boolean(viewport)]);
   const left = filters && !phone ? 184 : 24;
   const top = layers ? (filters && phone ? 120 : 72) : filters && phone ? 72 : 24;
-  const width = Math.max(minWidth, Math.min(fullWidth ? Infinity : 1100, viewport - left - 24));
-  return <div ref={host} className="admin-canvas-host">{viewport ? <MaxitorCanvas key={`${filters}:${phone}`} label="Administration canvas" bounds={{x:0,y:0,width,height}} initialCamera={{x:left,y:top,zoom:1}}><div ref={scene} className="admin-scene" style={{width, "--admin-visible-width": `${Math.max(280,viewport-left-24)}px`} as CSSProperties}>{children}</div></MaxitorCanvas> : null}</div>;
+  const style = {
+    width: `var(--mx-leader-viewport-width, ${viewport}px)`,
+    "--admin-min-width": minWidth + "px",
+    "--admin-max-width": fullWidth ? "100%" : "1100px",
+  } as CSSProperties;
+  return <div ref={host} className="admin-canvas-host">{viewport > 0 && (
+    <MaxitorCanvas label="Administration canvas" bounds={bounds} initialCamera={{x:left, y:top, zoom:1}}>
+      <div className="admin-layout" data-filters={filters || undefined} style={style}>
+        <div ref={scene} className="admin-scene">{children}</div>
+      </div>
+    </MaxitorCanvas>
+  )}</div>;
 }

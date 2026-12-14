@@ -4,7 +4,7 @@
 // with "Send again" on those still sent. Every refusal of the backend is said as the mockup words it.
 "use client";
 import { usePrivateDraft, useFollowEditor } from "@maxitor/panel/collaboration";
-import { Button } from "@maxitor/panel";
+import { Button, useSharedDialogFields } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { listMyInvitations, resendInvitation, sendInvitation } from "@/lib/users-client";
 import { Alert, Field } from "@/components/fields";
 import { Icon } from "@/components/marks";
+import type { FormPreview } from "@maxitor/panel/windows";
 import type { Invitation, Refusal } from "@/lib/core";
 
 export const STATE_WORDS: Record<Invitation["state"], string> = {
@@ -80,7 +81,9 @@ export function RefusalText({ refusal, organization, admin, onOpenUser, onResend
   }
 }
 
-export function InviteDialog({ code, organization, admin, onClose, onSent, onOpenUser }: {
+export function InviteDialog({ code, organization, admin, onClose, onSent, onOpenUser, preview = false, headerPreview }: {
+  headerPreview?: FormPreview;
+  preview?: boolean;
   code: string;
   organization: string;
   /** The person is an administrator: the mark is offered, and a blocked person's card can be opened. */
@@ -98,11 +101,19 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
   const [mine, setMine] = useState<Invitation[] | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const panelFields = useSharedDialogFields("dialog:invite", preview ? undefined : {email, jobTitle, administrator:mark});
+  const headerValue = (label: string) => headerPreview?.fields.find(field => field.label === label)?.value;
+  const received = headerPreview ? {
+    email:headerValue("Email"),
+    jobTitle:headerValue("Job title (optional)"),
+    administrator:headerValue("Organization administrator") === "true",
+  } : panelFields;
+  const visibleMark = preview ? received?.administrator ?? false : mark;
   async function loadMine() {
     setMine(await listMyInvitations(code));
   }
   useEffect(() => {
-    if (!onSent) void loadMine();
+    if (!onSent && !preview) void loadMine();
     // The list of the person's own invitations stands under the menu's dialog alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -123,7 +134,8 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
   }
   useFollowEditor(!!(email || mark || jobTitle), async () => !busy && email.includes("@") && await send(), onClose);
 
-  usePrivateDraft("invitation", !!(email || mark || jobTitle), {email, mark, jobTitle}, saved => {
+  usePrivateDraft("invitation", !preview && !!(email || mark || jobTitle), {email, mark, jobTitle}, saved => {
+    if (preview) return;
     setEmail(saved.email); setJobTitle(saved.jobTitle); setMark(saved.mark);
   });
 
@@ -139,23 +151,23 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
 
   return (
     <AdminDialog title={`Invite to ${organization}`} onClose={onClose}>
-      <div className="dlg sheet">
+      <div className="dlg sheet" inert={preview || undefined}>
         <div className="grab" aria-hidden="true" />
         <h3>Invite to {organization}</h3>
         <div className="sub">A letter names you and the organization and asks the person to sign in to Maxitor with this email. It holds no link.</div>
         {sent ? <Alert kind="ok"><b>The invitation is sent to {sent.email}.</b> It waits until {day(sent.expires_at)}.</Alert> : null}
         {refusal ? <RefusalText refusal={refusal} organization={organization} admin={admin} onOpenUser={onOpenUser} onResend={(id) => void resend(id)} /> : null}
-        <Field label="Email" type="email" value={email} onChange={(v) => { setEmail(v); setRefusal(null); }} autoComplete="off" autoFocus bad={refusal?.error === "already_user" || refusal?.error === "already_invited"} />
-        <Field label="Job title (optional)" maxLength={160} value={jobTitle} onChange={setJobTitle} autoComplete="organization-title" />
+        <Field label="Email" type="email" value={preview ? received?.email ?? "" : email} onChange={(v) => { setEmail(v); setRefusal(null); }} autoComplete="off" autoFocus bad={refusal?.error === "already_user" || refusal?.error === "already_invited"} />
+        <Field label="Job title (optional)" maxLength={160} value={preview ? received?.jobTitle ?? "" : jobTitle} onChange={setJobTitle} autoComplete="organization-title" />
         {admin ? (
           <label className="arow" style={{ cursor: "pointer" }}>
             <div className="an">Organization administrator<div className="as">invites and blocks users, appoints administrators and changes the organization’s settings</div></div>
-            <input type="checkbox" className="switch" checked={mark} onChange={(e) => setMark(e.target.checked)} aria-label="Organization administrator" />
+            <input type="checkbox" className="switch" checked={visibleMark} onChange={(e) => setMark(e.target.checked)} aria-label="Organization administrator" />
           </label>
         ) : (
           <div className="fine2" style={{ margin: "-4px 0 10px" }}>The person becomes an ordinary user. Only an administrator invites an administrator.</div>
         )}
-        {admin && mark ? <div className="hintb warn2">Can invite and block users and appoint other administrators.</div> : null}
+        {admin && visibleMark ? <div className="hintb warn2">Can invite and block users and appoint other administrators.</div> : null}
         {mine && mine.length ? (
           <>
             <div className="dsec">Sent by you</div>

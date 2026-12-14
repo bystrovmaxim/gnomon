@@ -1,5 +1,9 @@
 # Changelog — maxitor-plugin-sdk
 
+## 1.10.1 — 2026-12-13 16:14
+
+Navigation validation now directs plugin authors using the retired room entry to the people controls in the organization header. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 1.10.0 — 2026-12-12 20:08
 
 Plugins can ask the core for the current write permission of a signed user token. The guard preserves the caller’s organization and audience and refuses a mutation when the core cannot confirm permission. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

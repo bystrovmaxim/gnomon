@@ -1,7 +1,7 @@
 """Publish the authorized page and read its roster changes."""
 
-from typing import Literal, cast
-from urllib.parse import unquote_plus
+from typing import Annotated, Any, Literal, cast
+from urllib.parse import parse_qs, unquote_plus
 
 from maxitor.core.actions.account import EmptyResult
 from maxitor.core.actions.organizations import OpenParams
@@ -9,10 +9,11 @@ from maxitor.core.domains import OrganizationDomain
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.presence.page_access import follow_capable, readable_page
+from maxitor.core.presence.previews import readable_previews
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.shared_anchors import CardAnchor, Pane, readable_cards
 from maxitor.core.roles import AccountRole
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
@@ -27,12 +28,62 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 from aoa.fastapi import SocketChannelController
 
 
-class CameraFrame(BaseModel):
-    """The canvas point at the viewport centre and the absolute magnification."""
+class CameraViewport(BaseModel):
+    width: float = Field(gt=0, le=100_000)
+    height: float = Field(gt=0, le=100_000)
 
+
+class CameraPoint(BaseModel):
     x: float = Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)
     y: float = Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)
+
+
+class CameraFrame(CameraPoint):
+    """The scene centre, exact CSS translation when available and absolute magnification."""
+
     zoom: float = Field(ge=0.1, le=4)
+    origin: CameraPoint | None = None
+    viewport: CameraViewport | None = None
+
+
+class ScaleWindow(BaseModel):
+    start: float = Field(alias="from", ge=0, le=1e14)
+    to: float = Field(ge=0, le=1e14)
+
+
+class ScaleHover(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=10000)
+
+
+class HistoryPreview(BaseModel):
+    legend: bool
+    hide_small: bool = Field(alias="hideSmall")
+    view: ScaleWindow | None = None
+    hover: ScaleHover | None = None
+
+
+class TreeView(BaseModel):
+    """Opaque expansion keys only. The viewer resolves them against their own tree."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    branches: list[Annotated[str, Field(pattern=r"^[a-f0-9]{24}$")]] = Field(max_length=128)
+    collapsed: bool
+
+
+class PanelFocus(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    selection: str | None = Field(default=None, min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9_.:-]+$")
+    legend: bool | None = None
+
+
+class ShellView(BaseModel):
+    tree: TreeView | None = None
+    panels: dict[Pane, PanelFocus] | None = None
+    menu: Literal["people", "person", "me", "orgs", "invite", "methods"] | None = None
+    person: str | None = Field(default=None, max_length=128)
+    history: bool = False
+    scale: HistoryPreview | None = None
 
 
 class ReadPresenceParams(OpenParams):
@@ -43,6 +94,7 @@ class ReadPresenceParams(OpenParams):
     pointers: bool = False
     collaboration: bool = False
     draft_recovery: bool = False
+    shell: ShellView | None = None
     cards: dict[Pane, CardAnchor] | None = None
     cameras: dict[Literal["one", "a", "b"], CameraFrame] | None = None
 
@@ -106,13 +158,25 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                 tab.draft_recovery = params.draft_recovery
                 registry.wake_followers(tab)
             sharing = registry.shares_camera(binding)
+            if sharing and card_request == channel.card_request and params.shell is not None:
+                shell = params.shell.model_dump(exclude_none=True, by_alias=True)
+                roster = registry.pages.get((tab.organization, page)) if page else None
+                if shell.get("menu") != "person" or not roster or shell.get("person") not in roster.people:
+                    shell.pop("person", None)
+                if shell != tab.shell:
+                    tab.shell = shell
+                    registry.wake_followers(tab)
             if sharing and params.cameras is not None:
-                frames = {side: frame.model_dump() for side, frame in params.cameras.items()}
+                frames: dict[str, dict[str, Any]] = {
+                    side: frame.model_dump(exclude_none=True) for side, frame in params.cameras.items()
+                }
                 if frames != tab.cameras:
                     tab.cameras = frames
                     registry.wake_followers(tab)
             if sharing and card_request == channel.card_request and params.cards is not None:
-                proposed = {side: card.model_dump() for side, card in params.cards.items()}
+                proposed: dict[str, dict[str, Any]] = {
+                    side: card.model_dump(by_alias=True, exclude_none=True) for side, card in params.cards.items()
+                }
                 if proposed != tab.cards:
                     tab.cards = proposed
                     registry.wake_followers(tab)
@@ -140,13 +204,50 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         destination = ("/", "")
             source = registry.tabs.get(root or "")
             cards = source.cards if source else {}
-            permitted = {}
-            if source and source.socket and cards and not blocked and page and destination == (page, tab.query):
+            shell_snapshot = source.shell if source else {}
+            fields = parse_qs(query)
+            halves = fields.get("mode") == ["side_by_side"] and bool(fields.get("from"))
+            panels = {
+                side: dict(focus) for side, focus in shell_snapshot.get("panels", {}).items()
+                if (side in ("a", "b")) == halves
+            }
+            # A selected identity needs the same two record grants as a card.
+            # It can remain selected while another record has a tooltip.
+            selections = {
+                side: {"kind": "card", "anchor": focus.pop("selection")} for side, focus in panels.items()
+                if focus.get("selection")
+            }
+            permitted: dict[str, dict[str, str]] = {}
+            if source and source.socket and (cards or selections) and not blocked and page and destination == (page, tab.query):
                 tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
-                origin = await store.organization_for(params.code, source.account)
+                sender, login = source.account, source.session
+                origin = await store.organization_for(params.code, sender)
                 if origin and origin["id"] == member["id"]:
-                    published = await readable_cards(store, tokens, origin, source.account, source.session, page, query, cards)
-                    permitted = await readable_cards(store, tokens, member, account, session, page, query, published)
+
+                    async def visible(anchors: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+                        if not anchors:
+                            return {}
+                        published = await readable_cards(store, tokens, origin, sender, login, page, query, anchors)
+                        return await readable_cards(store, tokens, member, account, session, page, query, published)
+
+                    permitted = await visible(cards)
+                    # A hover and a selection on the same record share the grant.
+                    # Dialog capabilities never stand in for a record grant.
+                    for side, card in permitted.items():
+                        if card["kind"] != "dialog" and selections.get(side, {}).get("anchor") == card["anchor"]:
+                            panels[side]["selection"] = selections.pop(side)["anchor"]
+                    for side, selected in (await visible(selections)).items():
+                        panels[side]["selection"] = selected["anchor"]
+            visible_shell = dict(shell_snapshot)
+            if "panels" in visible_shell:
+                visible_shell["panels"] = {side: focus for side, focus in panels.items() if focus}
+            previews = source.previews if source else {}
+            visible_previews = {}
+            if source and source.socket and previews and not blocked and page and destination == (page, tab.query):
+                tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
+                visible_previews = await readable_previews(
+                    store, tokens, member, source, page, query, previews, account, session
+                )
             if (
                 registry.channels.get(socket) is channel
                 and channel.view == params.view
@@ -180,6 +281,8 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         "leader": leader,
                         "leader_id": source.person if source and not blocked else None,
                         "share_camera": sharing,
+                        "shell": visible_shell if source and camera_access and source.shell is shell_snapshot else {},
+                        "previews": visible_previews if camera_access and source and source.previews is previews else {},
                         "cards": permitted if camera_access and source and source.cards is cards else {},
                         "cameras": source.cameras if source and camera_access else {},
                         "blocked": blocked,

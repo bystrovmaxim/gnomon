@@ -4,6 +4,8 @@ You write a working Maxitor plugin step by step, on the plugin template `package
 
 The [plugin concept](../concept.md) explains how plugins are built and why; [versioned storage](../versioned-storage.md) explains how a plugin keeps its data and its past. This tutorial is the path through them.
 
+Use the [Core API reference](../core-api.md) to look up a call, its result and its limits. Read [Core and plugin responsibilities](../responsibilities.md) when deciding where a feature belongs.
+
 | # | Chapter | What it gives | Written by |
 |---|---|---|---|
 | 1 | [What you will build](01-what-you-will-build.md) | The plugin, the tools, the local stand running | bystrovmaxim/gnomon#99, bystrovmaxim/gnomon#110 |

@@ -115,7 +115,7 @@ class PresenceRegistryController(BaseController):
             if self.shares_camera(old):
                 self.pointers.leave(old)
             previous = self.tabs[old]
-            previous.cards = {}
+            previous.clear_overlays()
             if previous.page != tab.page:
                 self._publish(previous, remove=True)
         self.selected[key] = binding
@@ -178,7 +178,8 @@ class PresenceRegistryController(BaseController):
         if changed or channel.view != view:
             self.pointers.leave(channel.binding)
             tab.cameras.clear()
-            tab.cards = {}
+            tab.shell = {}
+            tab.clear_overlays()
         tab.query = query
         if page_name != tab.page:
             if page := self._page(tab):
@@ -216,7 +217,7 @@ class PresenceRegistryController(BaseController):
             self._prune(tab)
         self.pointers.leave(binding)
         tab.socket = None
-        tab.cards = {}
+        tab.clear_overlays()
         self.wake_followers(tab)
         key = tab.organization, tab.account
         if self.selected[key] == binding:
@@ -326,7 +327,7 @@ class PresenceRegistryController(BaseController):
             for binding in self.people.get((org, account), ()):
                 self.pointers.leave(binding)
                 if not self.shares_camera(binding):
-                    self.tabs[binding].cards = {}
+                    self.tabs[binding].clear_overlays()
                 socket = self.tabs[binding].socket
                 if socket:
                     socket.send_volatile("follow_state", {"type": "following_changed"})
@@ -395,6 +396,10 @@ class PresenceRegistryController(BaseController):
                     tab.retained = (tab.page or "/", tab.query)
                     affected.add(selected.account)
                     self._new_mode(binding)
+                    if not old or old.target != selected.account:
+                        selected.socket.send(
+                            {"type": "follower_joined", "name": tab.name, "person": tab.person}
+                        )
             rev = forest.revision
             tab.remember(request_id, rev, status)
             if status == "ok":

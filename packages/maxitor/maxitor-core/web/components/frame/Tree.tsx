@@ -8,6 +8,7 @@
 
 import { TreeMark } from "@/components/frame/treeMarks";
 import Link from "next/link";
+import { useExpandedBranches, type BranchView } from "./useBranchView";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { windowAddress } from "@/lib/address";
@@ -45,11 +46,15 @@ export function Tree({
   level,
   selected,
   onEnter,
+  branches,
+  blockNavigation,
   onChosen,
   onTitles,
 }: {
   code: string;
   nodes: TreeNode[];
+  branches: BranchView;
+  blockNavigation?: () => void;
   /** The plugins in dependency order: the order of ties among children. */
   owners: string[];
   /** The panel's moment; null reads now. */
@@ -67,13 +72,14 @@ export function Tree({
   /** The titles of a list's instances as they load, by "<node>=<key>": the top row's path names them. */
   onTitles: (titles: Record<string, string>) => void;
 }) {
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const {setOpen} = branches;
+  const expanded = useExpandedBranches(branches);
   const [parts, setParts] = useState<Record<string, Part>>({});
 
   // Everything on the way to the open node opens with it, list instances included — but nothing above the level, and
   // nothing that is entered: those are levels of their own, never rows of this one (spec 085).
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || blockNavigation) return;
     const line = lineOf(nodes, selected.node);
     const from = level === null ? -1 : line.findIndex((node) => node.name === level.node.name);
     const below = from < 0 ? line : line.slice(from + 1);
@@ -86,7 +92,7 @@ export function Tree({
       }
       return next;
     });
-  }, [nodes, selected, level]);
+  }, [nodes, selected, level, setOpen]);
 
   // A moment changed, or the panel entered or left a section — Back included —: every list is read again, so what
   // changed meanwhile, or failed to be read before, shows without reloading the page.
@@ -122,13 +128,15 @@ export function Tree({
     [at, code, onTitles],
   );
 
-  const toggle = (place: string) =>
+  const toggle = (place: string) => {
+    if (blockNavigation) return blockNavigation();
     setOpen((was) => {
       const next = new Set(was);
       if (next.has(place)) next.delete(place);
       else next.add(place);
       return next;
     });
+  };
 
   const isSelected = (node: TreeNode, scope: Scope) =>
     selected !== null && selected.node.name === node.name && node.scope.every((name) => selected.scope[name] === scope[name]) && (!node.each || selected.scope[node.each.key] === scope[node.each.key]);
@@ -151,7 +159,7 @@ export function Tree({
     const path = pathOf(node, scope);
     // A node that is entered shows "›" instead of the arrow: a click makes a level of it, never a branch of this one.
     const entered = node.opens === "enter";
-    const shut = !open.has(place);
+    const shut = !expanded(place);
     const fold = entered ? (
       <span className="mx-node-fold" />
     ) : hasChildren ? (
@@ -173,6 +181,7 @@ export function Tree({
     const className = `mx-node${top ? " top" : ""}${isSelected(node, scope) ? " on" : ""}`;
     const indent = { paddingLeft: `calc(${depth} * var(--mx-space-6))` };
     const chosen = () => {
+      if (blockNavigation) return blockNavigation();
       if (entered) onEnter(node, scope, title);
       else if (hasChildren) setOpen((was) => new Set(was).add(place));
       // A page opens and the drawer closes with it; a level entered on a phone keeps the drawer, its head and its rows.
@@ -180,7 +189,9 @@ export function Tree({
     };
     if (path !== null) {
       return (
-        <Link className={className} style={indent} href={windowAddress(code, node.owner, path, carry, at)} aria-current={isSelected(node, scope) ? "page" : undefined} onClick={chosen}>
+        <Link className={className} style={indent} href={windowAddress(code, node.owner, path, carry, at)} aria-current={isSelected(node, scope) ? "page" : undefined} onClick={event => {
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) chosen();
+        }}>
           {inner}
         </Link>
       );
@@ -203,9 +214,9 @@ export function Tree({
     const kids = nodes.some((n) => n.parent === node.name);
     const entered = node.opens === "enter";
     return (
-      <div key={place} role="treeitem" aria-expanded={entered || !kids ? undefined : open.has(place)}>
+      <div key={place} role="treeitem" aria-expanded={entered || !kids ? undefined : expanded(place)}>
         {row(node, scope, node.title, depth, place, kids, depth === 0)}
-        {!entered && kids && open.has(place) ? <div role="group">{branch(node.name, scope, depth + 1)}</div> : null}
+        {!entered && kids && expanded(place) ? <div role="group">{branch(node.name, scope, depth + 1)}</div> : null}
       </div>
     );
   }
@@ -221,9 +232,9 @@ export function Tree({
           const instancePlace = `${place}@${entry.key}`;
           const label = entry.title || entry.key;
           return (
-            <div key={instancePlace} role="treeitem" aria-expanded={entered || !kids ? undefined : open.has(instancePlace)}>
+            <div key={instancePlace} role="treeitem" aria-expanded={entered || !kids ? undefined : expanded(instancePlace)}>
               {row(node, inner, label, depth, instancePlace, kids, false)}
-              {!entered && kids && open.has(instancePlace) ? <div role="group">{branch(node.name, inner, depth + 1)}</div> : null}
+              {!entered && kids && expanded(instancePlace) ? <div role="group">{branch(node.name, inner, depth + 1)}</div> : null}
             </div>
           );
         }}

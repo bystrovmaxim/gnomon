@@ -13,7 +13,7 @@ import { usePanel } from "./PanelProvider";
 import { NO_HISTORY } from "./protocol";
 import { Actions } from "./shell/Actions";
 import { actionsShown, isMissing, LAYER, milestoneActions, withParam } from "./shell/address";
-import { AnchoredDetail, CardsContext, useAnchoredCards, type CardReader } from "./content/AnchoredCards";
+import { AnchoredDetail, CardsContext, SharedDialogContext, useAnchoredCards, type CardReader } from "./content/AnchoredCards";
 import { BottomBar } from "./shell/BottomBar";
 import { Filters } from "./shell/Filters";
 import { Layers } from "./shell/Layers";
@@ -136,12 +136,14 @@ export function PanelPage({
     <ShellContext.Provider value={shell}>
       <div className="mx-shell" ref={filtersRef}>
         <CardsContext.Provider value={readCard ? {enabled:cards.enabled, pin:cards.pin} : null}>
-          <div className={content}>{children}</div>
+          <SharedDialogContext.Provider value={cards.dialogs}><div className={content}>{children}</div></SharedDialogContext.Provider>
         </CardsContext.Provider>
         {readCard && cards.local && <AnchoredDetail card={cards.local} read={readCard} leader={false} offset={false} />}
         {readCard && cards.remote && <AnchoredDetail card={cards.remote} read={readCard} leader offset={cards.local?.anchor === cards.remote.anchor} />}
         {filters.length ? <Filters sections={filters} query={own} write={write} /> : null}
-        {layers ? <Layers layers={layers} query={own} write={write} /> : null}
+        {layers ? (
+          <div className="mx-layer-rail"><Layers layers={layers} query={own} write={write} /></div>
+        ) : null}
         <BottomBar zoom={zoom} sections={readCard ? [...bar, {kind:"switch", icon:"hover-cards", title:cards.enabled ? "Hide cards on hover" : "Show cards on hover", on:cards.enabled, onChange:cards.setEnabled}] : bar} query={own} write={write} />
         {showActions ? <Actions actions={comparing ? [] : shownActions} stepper={comparing ? stepper : undefined} /> : null}
       </div>

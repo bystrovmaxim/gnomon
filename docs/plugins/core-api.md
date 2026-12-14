@@ -1,0 +1,177 @@
+# Maxitor core API for plugins
+
+Use this page to find a contract. For a complete implementation, follow the [Notes tutorial](tutorial/index.md). For a design decision, see [Core and plugin responsibilities](responsibilities.md).
+
+| I need to… | Start here |
+|---|---|
+| Show an action result to the current person | [Notifications](#notifications) |
+| Know whether my plugin can run | [Installation and compatibility](#installation-and-compatibility) |
+| Authenticate a request or call a dependency | [Gateway](#gateway) |
+| Save safely during Follow | [Writes and private editors](#writes-and-private-editors) |
+| Read versioned data | [Organization and time](#organization-and-time) |
+| Build the page, move or filter it | [Page and address](#page-and-address) |
+| Follow a camera, card or field | [Canvas and shared views](#canvas-and-shared-views) |
+| Supply the scale and comparisons | [History](#history) |
+| Diagnose messages between the page and its host | [Transport](#transport) |
+
+This edition covers Maxitor 4.21.0, `maxitor-plugin-sdk` 1.10.1 and `@maxitor/panel` 0.17.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+
+## Notifications
+
+Call `const notify = useNotify()` in a client component under `PanelDocument`. Call `notify(text)` after the action has produced its result. The call returns `void`. Use it for local feedback that remains useful if the panel changes. Keep field validation at the field.
+
+```tsx
+"use client";
+
+import { Button, useMoment, useNotify } from "@maxitor/panel";
+import { useTabReadOnly } from "@maxitor/panel/collaboration";
+
+export function SaveDraft({ save }: { save: () => Promise<boolean> }) {
+  const notify = useNotify();
+  const readOnly = useTabReadOnly();
+  const { at } = useMoment();
+  const locked = readOnly || at !== null;
+
+  return (
+    <Button disabled={locked} onClick={async () => {
+      if (!locked && await save()) notify("Draft saved");
+    }}>
+      Save draft
+    </Button>
+  );
+}
+```
+
+The caller supplies a permission-checked `save` operation with the [write checks](#writes-and-private-editors) below. When it succeeds twice in the `notes` panel, the user sees **notes** and **Draft saved** on one card. Closing the card allows that message again. A different owner has a separate card. The host supplies the sender, icon, keyboard-accessible close button and position. The message stays in this workspace’s memory until dismissal or workspace teardown. It never travels to followers or into saved notices.
+
+The host accepts plain text. It trims whitespace, collapses runs and drops one terminal full stop, preserving an ellipsis. The result must have 1–240 Unicode code points. Extra keys, control characters, directional overrides or isolates and inputs longer than 480 UTF-16 units are ignored. Markup is displayed literally. Keep secrets and private drafts out of messages. Only the core creates Follow and Take lead cards. Those cards survive reload in the tab’s session storage when available.
+
+## Installation and compatibility
+
+Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Ship a format 3 `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile, `frontend.navigation` at the tree, and `database.schema` and `database.foreign_keys` at the table declarations. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
+
+From the checkout, with the workspace installed, this check reads the template without installing it in an organization.
+
+```python
+from datetime import date
+from pathlib import Path
+
+from maxitor_plugin_sdk.checks import check_plugin
+from maxitor_plugin_sdk.date_bounds import parse
+
+assert check_plugin(Path("packages/maxitor-plugin-template")) == []
+assert parse("now-30d..now", date(2026, 11, 12)) == (date(2026, 10, 13), date(2026, 11, 12))
+```
+
+| Operation in [maxitor_plugin_sdk](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk) | When to call and what comes back |
+|---|---|
+| `checks.check_plugin(root)`, `read_plugin(root)` | Before packaging, pass the directory holding `pyproject.toml`. The first returns a list of problems. The second also returns the parsed passport or `None` as the first element. Fix every problem. `maxitor-plugin-check packages/maxitor-plugin-template` runs `checks.main` and exits nonzero on errors. |
+| `plugin_schema.read_plugin_schema(path)`, `parse_plugin_schema(text)` | Inspect the declared model from a file or YAML. Both produce a `PluginSchema` containing `Table`, `Column` and `Key` definitions. Handle `PluginSchemaError` before deployment. |
+| `GET /api/v1/core/passport`, `compat.CorePassport.of(document)` | Discover the target’s `version`, readable formats and SDK major. Check the returned document before assuming that a feature is available. |
+| `compat.PluginPassport.of(document)`, `decide(core, plugins)`, `decide_change(core, installed, change)` | For installation tools, parse the plugin and its `Dependency` constraints. Test a full set or a proposed `Change`. An empty list passes. Each `Refusal` explains a mismatch. An offline result grants no runtime access. |
+
+For detailed diagnostics the checker uses `retired_node`, `passport_role_problems`, `node_role_problems`, `opens_problems`, `navigation_problems` and `foreign_key_problems` on the corresponding declarations. `named_actions` extracts references, `action_names` discovers implementations and `source_problems` checks the two together. `find_cycle` returns a dependency cycle or `None`. `frontend.frontend_problems(root)` reports page layout violations. Prefer the combined check in plugin CI. See [the package walkthrough](tutorial/02-a-copy-of-the-template.md).
+
+## Gateway
+
+The [Notes backend](tutorial/06-the-backend.md) shows token verification and the [server component](../../packages/maxitor-plugin-template/web/app/%5Borg%5D/notes/server.ts) shows the server-side read. The browser enters through Maxitor. Keep credentials server-side.
+
+| Request | Caller and result | Failure |
+|---|---|---|
+| `/w/demo/notes/…`, `/p/notes/api/demo/…` | Use the first address for a workspace page. A browser read or write to the second reaches the enabled Notes version for organization `demo`. The gateway replaces the session cookie with a short-lived bearer token scoped to that plugin. A server-rendered panel forwards its incoming authorization only to its own backend via `MAXITOR_PLUGIN_API`. | Refuse an invalid session, mismatched organization or unavailable plugin. Never turn a failed read into a write. |
+| `GET /api/v1/jwks` | Use `MAXITOR_CORE_JWKS_URL` to obtain verification keys. Verify EdDSA, expiry, audience (passport `id`), organization and actor before the action. Map verified roles with `roles.CORE_ROLES`. | Reject unknown keys, invalid tokens and a role that lacks permission. A hidden menu item provides no authorization. |
+| `POST /api/v1/gateway/exchange` | A backend uses `MAXITOR_GATEWAY_URL` with `{token, plugin, organization, kind, write}`. Give a direct dependency’s short name, the current organization code, `backend` or `frontend` and `write: true` for a mutation. The response contains the dependency’s `address` and its own `token` for the same actor. | Invalid credentials or organization give 401, a missing or disabled dependency 404 and a stopped version 502. Respect tab write refusals. Never reuse the caller’s token at the destination. |
+| `POST /api/v1/gateway/service-token` | A backend gives `{service_key, organization}` to obtain its own service token for work without a person. Keep the deployed key in the backend. | A wrong key or organization gives 401. Service access cannot replace a refused user mutation. |
+
+Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. Check the target object and action with the current actor on each request. The host’s `/api/v1/gateway/pass` and the collaboration socket are internal.
+
+## Writes and private editors
+
+Use [@maxitor/panel/collaboration](../../packages/maxitor-panel/src/collaboration.ts) in the browser and [follow_guard](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/follow_guard.py) in the backend. A page can become read-only between opening a form and submitting it.
+
+1. Call `useTabReadOnly()` during render. Disable editing when it is true or when permissions or the selected moment forbid editing. Check again on submission. Another tab can remain writable.
+2. Spread `...tabWriteHeaders()` into the headers of **each** user mutation at send time. It supplies `x-maxitor-tab` and `x-maxitor-tab-revision`. Never cache the values in a draft.
+3. After authentication, check `await FollowGuard(jwks_url, audience).refusal(bearer, organization)` immediately before the mutation. Pass the token without the `Bearer ` prefix, the passport ID as audience and the route’s organization code. The SDK posts to `/api/v1/presence/plugin-write`. Only `None` clears this check. Refuse `following_read_only` and `tab_write_refused`, including stale state and transport failures. Apply domain permissions, version checks and the transaction as usual.
+4. For an unsaved editor, `useFollowEditor(dirty, save, discard)` registers callbacks while dirty. `save()` resolves to true on success. Returning false stops the transition. `discard()` explicitly abandons local changes. To recover an editor after handover, call `usePrivateDraft(id, dirty, value, restore)` with a stable editor ID and a cloneable value. Set `draftRecovery` on the document only when **all** writable editors participate. The temporary copy belongs to this tab and page, side and moment. Reloading the entire tab loses in-memory drafts.
+
+The host maintains `TabContext`. `tabContext()` reads the current snapshot and `watchTab(listener)` returns an unsubscribe function. The frame drives `setTabContext`, `preserveDrafts` and `resolveFollowEditors` with `EditorChoice` (probe, save, discard). Plugins must leave those transitions to the host.
+
+## Organization and time
+
+Use the version’s `MAXITOR_PLUGIN_DSN` and the functions below through its search path. Bind values in SQL. Only trusted constants may supply expressions, aliases and version-table names. Read [versioned storage](versioned-storage.md), [reading](tutorial/04-reading.md) and [writing](tutorial/05-writing.md) for complete transactions.
+
+| Need | Call and result |
+|---|---|
+| Resolve the route | `member_organization(code, account)` returns the organization ID for an active member. Run `core_functions.MEMBER_ORGANIZATION_SQL` with the code and account. Stop on a missing result. `is_member(organization, account)` checks current membership. |
+| Show an author at a moment | `member_name(organization, account, at)` resolves the historical name. The SDK’s `core_functions.member_name` builds the SQL expression from three trusted references. Keep missing names empty or use the page’s fallback. |
+| Serialize writes | In the transaction, `change_time(organization)` takes the organization lock. `change_time_sql(["note_versions"])` builds a query that also advances past the plugin’s last change. Supply **all** relevant version tables and bind the organization ID as `$1`. Share this value across the whole write. |
+| Detect new data | `watermark(organization)` gives the latest core change. `watermark_sql(version_tables)` also includes the plugin’s changes and can return SQL `NULL` before the first one. Invalid table names raise `ValueError`. |
+| Select versions | `moments.moment_text(expression)` builds SQL for a UTC timestamp with six fractional digits. `in_force("n", "$2::text::timestamptz")` gives the predicate for a version at that moment. `overlaps(alias, start, end)` selects candidates for an interval. Invalid aliases or parameter forms raise `ValueError`. Always add organization and object visibility conditions. |
+| Apply a calendar filter | `date_bounds.parse(value, today)` gives inclusive date bounds. `within(moment, bounds)` tests a timestamp. `resolve(bound, end, today)` resolves a single edge. `shift(day, n, unit)` and `period_edge(day, unit, end)` handle moving periods. An absent bound is open. Keep a filter day distinct from an exact historical instant. |
+
+## Page and address
+
+Import from [@maxitor/panel](../../packages/maxitor-panel/src/index.ts) unless a subpath is named. Hooks run in client components inside the document. See [the tree](tutorial/07-a-place-in-the-tree.md) and [the page](tutorial/08-the-page.md).
+
+| Contract | Use and effect |
+|---|---|
+| `PanelDocument` | Wrap the layout once, for example `<PanelDocument build="0.18.0">{children}</PanelDocument>`. It loads tokens and `@maxitor/panel/panel.css`, runs the provider and announces readiness. `lang` defaults to English and `prefixSegments` to one organization segment for a plugin. |
+| `PanelPage` | Supply a `title` and content. Add `filters`, `layers`, `bar`, `actions`, `history`, `readCard`, `stepper` and `onMilestoneAction` as needed. The host and shell reserve space and render the controls. Use `FilterSection` with `ChoiceFilter`, `TextFilter`, `RangeFilter` and `FilterRow`, `Layers` with `LayerOption`, `BarSection` with `ButtonSection`, `ChoiceSection` or `SwitchSection`, and `PageAction` for page operations. |
+| `usePanelPath()`, `usePanelQuery()` | Read the owner-relative path and `Query` string map, including an optional `at`. `momentFrom(query)` also works on the server and returns the exact string or `null`. Keep the original precision. |
+| `usePanelRouter()` | For a discrete action use `router.push({ path: "/items", query: { view: "table" } })`. Use `router.replace({ query: { ...query, search: "pay" } })` while typing. Supply the full desired query. A missing path keeps the current path. A follower cannot redirect the host. |
+| `useOpenPanel()` | Ask the host to open an authorized page, for example `open("core", "/settings/plugins", {})`. Use the owner and its internal path. The host checks access and permitted dependencies. An inaccessible target must never be assumed open. |
+| `isReserved(name)`, `LAYER`, `PAINT` | The host owns `at`, `mode`, `from` and all leading underscores, case insensitive. Changing them through the page router throws in development and is reported and ignored in production. The shell uses `layer` and `paint`. |
+| `openDatePicker(options)`, `openDateRangePicker(options)` | Pass `DatePickerOptions` or `RangePickerOptions` with the appropriate `Anchor` and optional `Preset` choices. Await a `Bound` or `Range`, or `null` on cancellation. `readRange(value)`, `writeRange(range)` and `resolveBound(bound, end, today)` convert address values and edges. `inRange(day, range)` tests a row. |
+| `readNumbers(value)` and `numberIn(value, range)` | Read numeric endpoints or test a row against a range. An open endpoint becomes `null`. Use the same encoding in a custom filter as in the shell. |
+
+The [address helpers](../../packages/maxitor-panel/src/shell/address.ts) are available at `@maxitor/panel/address`. `filterOn` reads an option set, `toggleFilter` writes a change, `chosen` and `isMissing` handle absent choices, and `writeChoice` and `writeNumbers` serialize options and ranges. `withParam(query, name, null)` removes a parameter. `filtersOn` counts active filters and `visibleRows` returns matching rows and a remaining count. `reservedIn`, `changedReserved` and `checkWrite` protect host names. The shell uses `actionsShown` and `milestoneActions` to choose eligible controls.
+
+## Canvas and shared views
+
+| Contract | Use and effect |
+|---|---|
+| `MaxitorCanvas`, `useCanvas()` | Wrap content in a canvas with its world `Bounds`, optional label and `initialCamera`. Inside it, read the `Camera` and viewport. `toCanvas(point)` and `toScreen(point)` translate a `Point`. Account for the shell’s `Insets`. Let the shared canvas publish pan and zoom. |
+| `register(locator)`, `locate(anchor)` | A `Locator` returns bounds or `null` for a stable anchor. Return the unregister function from your effect. `fit(bounds)` fits the region, `show(point)` reveals a point and `bring(anchor)` attempts to reveal the named target. Missing anchors must remain inaccessible. |
+| `Card`, `Dialog`, `Button`, `EmptyState` | Render standard content, modal actions, controls and empty results. `ButtonProps` includes native attributes and the shared variant. Use `Icon` with an `IconName` and check dynamic names with `hasIcon`. `PersonDisk` uses the shared palette through `personColour`. |
+| `DataTable` | Supply rows, total, a stable row key, position and typed `Column` definitions with `CellKind`. `LIST_HEAD`, `LIST_ROW`, `LIST_WIDTH` and `listHeight(rows)` keep list bounds aligned with camera tracking. |
+| `PanelPage.readCard` | Resolve a shared card or tooltip from the **viewer’s** authorized records by anchor and kind. Return no details for an unknown or hidden record. Closing it clears the shared target. |
+| `useSharedDialog(anchorOrNull)` | For a custom dialog, publish its stable identity or close it with `null`. The return value identifies the remote dialog, if any. Resolve it using current access. `useSharedDialogFields(anchor, fields)` exchanges declared non-secret `DialogFields`. `useSharedDialogInputs(anchor)` returns approved passive `DialogInput` values for that remote dialog or `undefined`. Never feed them into the local editor or its submit handlers. |
+
+The standard panel handles cameras, pointer movement, click feedback and supported windows. A viewer may temporarily move their own camera and return to the leader. A restricted destination leaves the last accessible page in place. The core resumes when the leader returns to a permitted page. Cursors belong to the connected Follow group only. Preserve stable anchors across renders. Mark sensitive regions `data-follow-private` and use correct password and one-time-code semantics. Never send the contents of a private draft store. Eligible visible input may be previewed while the form is open.
+
+## History
+
+Start with [Now and the past](tutorial/09-now-and-the-past.md), [history on the scale](tutorial/10-history-on-the-scale.md) and [comparisons](tutorial/11-comparing.md). Page read access applies independently to each moment and every returned record.
+
+| Contract | Use and effect |
+|---|---|
+| `useMoment()`, `useWatermark(listener)`, `useBackToNow()` | Read `MomentContext`. `at` is the current pane’s moment or `null` for now. `against` is the other moment. Diff draws B against A. Side by side gives each pane its own `Side` (`a` or `b`). `milestone` identifies an exact match. Refresh live data when the watermark listener receives a timestamp. Invoke the returned Back to now function after an authorized publication. |
+| `PanelPage.history` | Describe reading, bars, milestones, card actions and supported `Comparison` values in `PageHistory`. A page may narrow `COMPARISONS` (`diff`, `side_by_side`) within the passport. `NO_HISTORY` offers no comparison. Declare each `Kind` with a term, definition, `Tone`, `Look` and `Lead` from `TONES`, `LOOKS` and `LEADS`. Each `MilestoneAction` names its kinds and action. A rollback is a new authorized write. |
+| Python `history.bars_of(versions, start, end, width)` | Pass authorized `Version` records covering the interval. Get a list of `Bar` counts of additions, changes and removals over `(start, end]`. Width is in seconds and must be positive. Use [history format 2](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/history-2.schema.json) for returned data. |
+| `@maxitor/panel/history` | Represent a `Milestone` with a `BadgeIcon` from `BADGE_ICONS`. Build its card from `CardBlock`, `LinePart` and `Chip`. `barsOf(value)` validates bars or returns `null`. `acceptMilestones(value, setup)` separates kept and refused data. `blocksOf(value)` returns accepted blocks. `inForce(milestones, moment)` finds the applicable milestone or `null`. |
+| `historyOf(value)`, `checkHistory(history, allowed)` | The frame parses the declaration or receives `null`. It then checks `HistoryAllowed` actions and comparisons and gets `kept` and `refused`. Omit unsupported capabilities. |
+| `useCounts(counts)`, `useChangeStep(listener)`, `usePanelHidden(anchors)` | Report totals to the scale, receive a step of −1 or +1, and declare filtered anchors for comparison tracking. `countsOf(entries)` totals each `Change` status. Render `StatusIcon` or `StatusDisk`, use `CHANGE_SIGN` and build the complete filter with `changeFilterRows(present)`. |
+| `ChangeStepper`, `DiffCard`, `VersionsBetween` | Turn ordered `ChangeEntry` values into `ChangeLine` rows with `changeLines`. With changes available, `nextChange(position, by, total)` wraps and `stepperText(position, total)` labels the position. A `DiffTarget` holds `Difference` or `ChangedPart` details. `shownValue(value)` formats a field. Supply `Between` entries to show intervening versions. |
+
+## Transport
+
+For diagnosis, see [the protocol](../../packages/maxitor-panel/src/protocol.ts). The hooks and shell above send these messages. Plugin code does not need to implement a parallel connection. The receiver requires `trusted(event, expectedWindow)`, checking the origin and exact mounted peer. `pageMessage(data)` parses a `PageMessage` and `coreMessage(data)` parses a `CoreMessage`. Invalid messages return `null` and have no effect.
+
+| Direction | Messages and meaning |
+|---|---|
+| Page → host | `panel.ready` identifies the build, shell and draft capabilities. `panel.title` and `panel.history` declare the page. `panel.notify` requests a local notice. |
+| Page → host | `panel.navigate` changes the page address. `panel.open` requests another owner. `panel.now` asks for the live moment. `panel.keys` forwards a scale step. `panel.counts` gives comparison totals. |
+| Page → host | `panel.hidden` lists filtered anchors. `panel.pointer` and `panel.choose` report hover and selection chains. `panel.shown` reports which target the page could reveal. |
+| Page → host | `panel.motion` carries a scoped pointer or its removal, `panel.card` a shared surface or its closure, and `panel.camera` a frame with the cause of movement. |
+| Host → page | `panel.location` sets the path, query and moment context. `panel.watermark` signals a change. `panel.mark` highlights or clears a chain. `panel.bring` requests movement and `panel.step` advances comparison selection. |
+| Host → page | `panel.peers` updates group pointers. `panel.leaderCard` and `panel.applyCamera` apply the permitted card and camera for this scope. Ignore obsolete scopes. |
+
+The following integration helpers are for the host and shared panel implementation. Their package exports let those two parts use exactly the same definitions.
+
+- `@maxitor/panel/protocol` defines `CameraFrame`, `CameraPane`, `CameraFrames`, `SharedCard`, `PaneCards`, `AnchorPoint`, `PanelFocus` and `PeerPoint`. `cameraFrame(value)` checks the shape. `cameraScope(path, query, at, side)` separates views. `CANVAS_BACKGROUND` and `PANEL_VIEWPORT` identify coordinate spaces. Respect `MAX_HIDDEN`, `MAX_CHAIN`, `MAX_ANCHOR` and `MAX_KINDS` when declaring data.
+- `@maxitor/panel/keys` maps `stepOfKey(event)` and `changeStepOfKey(event)` to a direction or `null`. `STEP_KEYS` and `StepKeyName` describe the supported arrow keys. The shell leaves text editing and slider input alone.
+- `@maxitor/panel/windows` defines `Field`, `Surface`, `FormPreview`, `Previews`, `WindowBox` and `WindowLayout`. `watchForm`, `FormMirror` and `passiveInput` prepare a passive view. `observePanelFocus`, `reflectPanelFocus` and `watchGroupPointers` carry selection and pointer feedback. The host also owns the private `panel.tab`, `panel.followEditor` and `panel.escape` relays.
+
+## Keeping this reference current
+
+A proposal in the [concept](concept.md) or an issue is a plan until its contract ships. Starting with #76, update this reference and the [responsibility chapter](responsibilities.md) in the same step as a changed contract. Include a real call, outcome, access and failure cases, the compatible versions and a check against the implementation. The [coverage test](../../tests/scripts/test_plugin_core_api.py) checks names, messages and links. The [tutorial tests](tutorial/13-tests.md) describe the behavioral checks.

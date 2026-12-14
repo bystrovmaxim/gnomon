@@ -65,10 +65,15 @@ def test_older_formats_are_refused_by_name(tmp_path: Path, format_: int, refusal
     assert check_plugin(_copy(tmp_path, document)) == [f"navigation.yaml: {refusal}"]
 
 
-@pytest.mark.parametrize(("key", "value"), [("history", {"read": "list_item_notes"}), ("room", {"shared": ["view"]}), ("controls", {"views": {}})])
-def test_a_node_that_declares_what_its_page_gives_is_refused_naming_it(tmp_path: Path, key: str, value: dict) -> None:
+@pytest.mark.parametrize(
+    ("key", "value", "guidance"),
+    [
+        ("history", {"read": "list_item_notes"}, "declare history on the page"),
+        ("room", {"shared": ["view"]}, "remove room from navigation.yaml; the organization header handles following"),
+        ("controls", {"views": {}}, "declare controls on the page"),
+    ],
+)
+def test_retired_node_field_names_the_node_and_its_replacement(tmp_path: Path, key: str, value: dict, guidance: str) -> None:
     document = _template()
     _item_draft(document)[key] = value
-    assert check_plugin(_copy(tmp_path, document)) == [
-        f"navigation.yaml: 'item-draft' declares {key}; the page gives its history and controls, and a room shares nothing"
-    ]
+    assert check_plugin(_copy(tmp_path, document)) == [f"navigation.yaml: 'item-draft' declares {key}; {guidance}"]
