@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
 
-When someone presents the private plugin form in Yandex Browser, a colleague following in Chrome sees the same borders on the release selector and the focused field. The [browser checks](../../specs/088-presence-following/quickstart.md#shared-form-checks) compare every pixel at both 1× and 2×.
+When someone presents the private plugin form in Yandex Browser or Chrome, a colleague following in Chrome sees the same borders on the release selector and the focused field. The rounded highlight stays sharp as focus moves between the URL and checksum. The [browser checks](../../specs/088-presence-following/quickstart.md#shared-form-checks) compare every pixel at both 1× and 2×.
 
 ## 4.21.0 — 2026-12-14 17:05
 

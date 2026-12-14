@@ -240,3 +240,9 @@ The panel now centres the dialog during layout. The [form check](../../packages/
 The local QA build passed 68 comparisons at 1× and 68 at 2× with zero changed pixels. At each scale, Plugins passed 13 states each with Chrome and Yandex Browser leading a Chrome viewer. Notes passed 14 states per version, with Yandex Browser leading on 0.16.0 and 0.17.0 and Chrome on 0.18.0.
 
 Twelve fresh Yandex Browser sessions ran the 13 Plugins states at 1×. All 156 pairs matched on the first capture. The main demo also passed all 13 Plugins comparisons at both scales with Yandex Browser leading Chrome.
+
+### Focus ring at 2×, 14 December 2026
+
+The published check on `60c6a8e4` exposed a second difference in Chrome at 2×. Seven pixels on the lower left curve of the SHA-256 field's focus ring changed by one colour level. The input already painted separately, but its surrounding border and shadow still repainted with the dialog.
+
+A probe switched focus from a horizontally scrolled URL to the partial and complete checksum 24 times. On the original build, 24 of 128 pairs differed at those seven pixels. Giving the focused wrapper its own paint layer on both sides produced 128 identical pairs on the demo. The new layer assertion also failed on the original CSS. Both browser pairs then passed the 13 Plugins states at both scales on the QA build, with no differing pixels and no viewer writes.

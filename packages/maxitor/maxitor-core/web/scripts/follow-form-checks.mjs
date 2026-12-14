@@ -241,10 +241,14 @@ async function checkPluginInput(source, viewer, leader, follower, payloads) {
       // A locator screenshot starts at the outer pixel of the dialog.
       const x = Math.floor(rect.left + rect.width / 2) - Math.floor(dialog.left);
       const y = Math.round(rect.top) - Math.floor(dialog.top);
-      return {shadow:style.boxShadow, edge:{x:x * devicePixelRatio, y:y * devicePixelRatio, color:style.borderColor}};
+      return {
+        shadow:style.boxShadow, layer:style.willChange,
+        edge:{x:x * devicePixelRatio, y:y * devicePixelRatio, color:style.borderColor},
+      };
     };
     const expected = await active.evaluate(appearance);
     assert.notEqual(expected.shadow, "none");
+    assert.equal(expected.layer, "opacity", "Isolate the field's rounded focus ring from text repaints");
     assert.deepEqual(await passive.evaluate(appearance), expected);
     assert.equal(await mirror.innerText(), await dialog.innerText());
     if (process.argv.includes("--pixels")) await expectPixels(dialog, mirror, state, expected.edge);
