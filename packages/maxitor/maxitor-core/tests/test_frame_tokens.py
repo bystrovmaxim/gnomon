@@ -27,6 +27,9 @@ def test_a_style_written_with_tokens_is_accepted(tmp_path: Path) -> None:
     (tmp_path / "Row.tsx").write_text(
         'export const Row = () => <div style={{ padding: "var(--mx-space-4)" }} />; // 8px\n', encoding="utf-8"
     )
+    (tmp_path / "rail.css").write_text(
+        "@container mx-layers (max-width: 520px) { .row { height: var(--mx-control); } }\n", encoding="utf-8"
+    )
     answer = _check(tmp_path)
     assert answer.returncode == 0, answer.stderr
 
@@ -38,6 +41,9 @@ def test_a_style_written_with_tokens_is_accepted(tmp_path: Path) -> None:
         (".row { background: rgba(15, 23, 42, 0.1); }", "a colour function"),
         (".row { height: 44px; }", "a size number"),
         (".row { gap: .5rem; }", "a size number"),
+        ("@container mx-layers (max-width: 521px) {", "a size number"),
+        ("@container mx-layers (max-width: 520px) { .row { gap: 5px; } }", "a size number"),
+        ("@media (max-width: 520px) { .row { color: #ff0000; } }", "a colour code"),
     ],
 )
 def test_a_colour_or_a_size_outside_the_tokens_is_refused(tmp_path: Path, line: str, found: str) -> None:

@@ -7,6 +7,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Show an action result to the current person | [Notifications](#notifications) |
 | Know whether my plugin can run | [Installation and compatibility](#installation-and-compatibility) |
 | Authenticate a request or call a dependency | [Gateway](#gateway) |
+| Enable following and check a record | [Follow support and record access](#follow-support-and-record-access) |
 | Save safely during Follow | [Writes and private editors](#writes-and-private-editors) |
 | Read versioned data | [Organization and time](#organization-and-time) |
 | Build the page, move or filter it | [Page and address](#page-and-address) |
@@ -14,7 +15,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.21.0, `maxitor-plugin-sdk` 1.10.1 and `@maxitor/panel` 0.17.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.21.1, `maxitor-plugin-sdk` 1.10.2 and `@maxitor/panel` 0.17.1. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -85,13 +86,26 @@ The [Notes backend](tutorial/06-the-backend.md) shows token verification and the
 
 Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. Check the target object and action with the current actor on each request. The host’s `/api/v1/gateway/pass` and the collaboration socket are internal.
 
+## Follow support and record access
+
+The host calls the enabled plugin’s backend as the relevant organization member. Use the short plugin name for `{owner}` and the organization code for `{organization}`. Authenticate the gateway bearer and require the current member’s access on both reads. See the [Notes routes](../../packages/maxitor-plugin-template/src/maxitor_notes/app.py) and [the working visit](tutorial/12-presence-and-following.md).
+
+| Request | When to serve it | Success and fallback |
+|---|---|---|
+| `GET /p/{owner}/api/{organization}/follow-contract` | Declare support once per enabled backend after protecting all mutations and preparing dirty editors. | Return HTTP 200 with exactly `{"version":1}`. The version is an integer. An unavailable route, a different shape or an unsupported version leaves Follow unavailable for that destination. An existing follower waits on the last accessible page. |
+| `GET /p/{owner}/api/{organization}/follow-anchor` | A record pointer, selection, card or anchored preview needs a grant. Read `page` relative to the plugin, the stable `anchor` and optional UTC `at`. Resolve them against the caller’s permitted data. | Return HTTP 200 with `{"readable":true}` for a readable anchor. Otherwise return `{"readable":false}` or refuse the read. The core checks both people. Missing evidence withholds the record without interrupting the page. |
+
+For example, `GET /p/notes/api/acme/follow-anchor?page=%2Fitems%2Fledger%2Fpublished&anchor=revision%3A3` can return `{"readable":true}` if revision 3 is current and readable on that item. For historical comparisons the core supplies the moment for the relevant side. A difference view can also resolve a removed record in the earlier snapshot. The response carries a decision only. Render card content from the viewer’s own records.
+
+Notes 0.16.0 supports the tab write check. Notes 0.17.0 adds record grants and 0.18.0 adds private editor recovery. The host can mirror ordinary windows on a compatible earlier panel without upgrading the plugin. It cannot infer permission to read a record from its position on screen.
+
 ## Writes and private editors
 
 Use [@maxitor/panel/collaboration](../../packages/maxitor-panel/src/collaboration.ts) in the browser and [follow_guard](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/follow_guard.py) in the backend. A page can become read-only between opening a form and submitting it.
 
 1. Call `useTabReadOnly()` during render. Disable editing when it is true or when permissions or the selected moment forbid editing. Check again on submission. Another tab can remain writable.
 2. Spread `...tabWriteHeaders()` into the headers of **each** user mutation at send time. It supplies `x-maxitor-tab` and `x-maxitor-tab-revision`. Never cache the values in a draft.
-3. After authentication, check `await FollowGuard(jwks_url, audience).refusal(bearer, organization)` immediately before the mutation. Pass the token without the `Bearer ` prefix, the passport ID as audience and the route’s organization code. The SDK posts to `/api/v1/presence/plugin-write`. Only `None` clears this check. Refuse `following_read_only` and `tab_write_refused`, including stale state and transport failures. Apply domain permissions, version checks and the transaction as usual.
+3. After authentication, check `await FollowGuard(jwks_url, audience).refusal(bearer, organization)` immediately before the mutation. Pass the token without the `Bearer ` prefix, the passport ID as audience and the route’s organization code. The SDK calls `POST /api/v1/presence/plugin-write` with `{token, organization, audience}`. HTTP 200 with an empty JSON object returns `None` and clears this check. An unexpected response fails closed. Refuse `following_read_only` and `tab_write_refused`, including stale state and transport failures. Apply domain permissions, version checks and the transaction as usual.
 4. For an unsaved editor, `useFollowEditor(dirty, save, discard)` registers callbacks while dirty. `save()` resolves to true on success. Returning false stops the transition. `discard()` explicitly abandons local changes. To recover an editor after handover, call `usePrivateDraft(id, dirty, value, restore)` with a stable editor ID and a cloneable value. Set `draftRecovery` on the document only when **all** writable editors participate. The temporary copy belongs to this tab and page, side and moment. Reloading the entire tab loses in-memory drafts.
 
 The host maintains `TabContext`. `tabContext()` reads the current snapshot and `watchTab(listener)` returns an unsubscribe function. The frame drives `setTabContext`, `preserveDrafts` and `resolveFollowEditors` with `EditorChoice` (probe, save, discard). Plugins must leave those transitions to the host.
@@ -174,4 +188,4 @@ The following integration helpers are for the host and shared panel implementati
 
 ## Keeping this reference current
 
-A proposal in the [concept](concept.md) or an issue is a plan until its contract ships. Starting with #76, update this reference and the [responsibility chapter](responsibilities.md) in the same step as a changed contract. Include a real call, outcome, access and failure cases, the compatible versions and a check against the implementation. The [coverage test](../../tests/scripts/test_plugin_core_api.py) checks names, messages and links. The [tutorial tests](tutorial/13-tests.md) describe the behavioral checks.
+A proposal in the [concept](concept.md) or an issue is a plan until its contract ships. Starting with #76, update this reference and the [responsibility chapter](responsibilities.md) in the same step as a changed contract. Include a real call, outcome, access and failure cases, the compatible versions and a check against the implementation. The [coverage test](../../tests/scripts/test_plugin_core_api.py) checks public names, messages, plugin routes and links. The [tutorial tests](tutorial/13-tests.md) describe the behavioral checks.

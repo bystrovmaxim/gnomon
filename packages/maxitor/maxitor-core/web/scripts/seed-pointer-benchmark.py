@@ -41,15 +41,15 @@ async def main():
                     name, email = f"Load {i:04d}", f"pointer-{i:04d}@example.test"
                     await store.insert(
                         "account",
-                        dict(
-                            id=account,
-                            name=name,
-                            email=email,
-                            policy_version=1,
-                            policy_accepted_at=at,
-                            policy_accepted_ip="127.0.0.1",
-                            created_at=at,
-                        ),
+                        {
+                            "id": account,
+                            "name": name,
+                            "email": email,
+                            "policy_version": 1,
+                            "policy_accepted_at": at,
+                            "policy_accepted_ip": "127.0.0.1",
+                            "created_at": at,
+                        },
                         at,
                         account,
                         "LoadFixture",
@@ -57,51 +57,51 @@ async def main():
                     if i == 0:
                         await store.insert(
                             "organization",
-                            dict(
-                                id=org,
-                                name="Pointer load",
-                                code="pointer-load",
-                                who_may_invite="any_user",
-                                created_by=account,
-                                created_at=at,
-                            ),
+                            {
+                                "id": org,
+                                "name": "Pointer load",
+                                "code": "pointer-load",
+                                "who_may_invite": "any_user",
+                                "created_by": account,
+                                "created_at": at,
+                            },
                             at,
                             account,
                             "LoadFixture",
                         )
                     await store.insert(
                         "sign_in",
-                        dict(
-                            id=str(uuid4()),
-                            account_id=account,
-                            provider="email",
-                            provider_subject=email,
-                            email=email,
-                            password_hash=password_hash,
-                            password_changed_at=at,
-                            added_ip="127.0.0.1",
-                            added_at=at,
-                        ),
+                        {
+                            "id": str(uuid4()),
+                            "account_id": account,
+                            "provider": "email",
+                            "provider_subject": email,
+                            "email": email,
+                            "password_hash": password_hash,
+                            "password_changed_at": at,
+                            "added_ip": "127.0.0.1",
+                            "added_at": at,
+                        },
                         at,
                         account,
                         "LoadFixture",
                     )
                     await store.insert(
                         '"user"',
-                        dict(
-                            organization_id=org,
-                            id=user,
-                            account_id=account,
-                            name=name,
-                            is_admin=True,
-                            status="active",
-                            created_at=at,
-                        ),
+                        {
+                            "organization_id": org,
+                            "id": user,
+                            "account_id": account,
+                            "name": name,
+                            "is_admin": True,
+                            "status": "active",
+                            "created_at": at,
+                        },
                         at,
                         account,
                         "LoadFixture",
                     )
-                    accounts.append(dict(email=email, password=password, person=user))
+                    accounts.append({"email": email, "password": password, "person": user})
 
             await store.in_transaction(seed)
         finally:

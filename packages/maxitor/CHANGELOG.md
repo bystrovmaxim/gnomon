@@ -5,6 +5,10 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.21.1 — 2026-12-14 17:41
+
+Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 4.21.0 — 2026-12-14 17:05
 
 When a colleague starts following you or takes the lead, a card shows their initials, name and what happened. Reconnecting and refreshing keep the same card until you close it. Maxitor also folds repeated notices saved by earlier versions. The leader’s name sits beside separate Stop and Take lead buttons. On narrow screens both actions share the Following menu. Stopping clears the controls quietly. After a refresh, each panel waits for its canvas to open before applying the leader’s position and zoom. Plugins can use the same cards for their own local messages. The [Core API reference](../../docs/plugins/core-api.md) and [division of responsibilities](../../docs/plugins/responsibilities.md) explain how to use the shared controls and which decisions stay with a plugin.

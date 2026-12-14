@@ -192,7 +192,8 @@ def test_dependency_and_cached_tokens_keep_the_live_tab_restriction(world: World
         return world.client.post("/api/v1/presence/plugin-write",
                                  json={"token": token, "organization": CODE, "audience": audience})
 
-    assert decide(original).is_success and decide(delegated, "io.x.notes").is_success
+    for allowed in (decide(original), decide(delegated, "io.x.notes")):
+        assert allowed.status_code == 200 and allowed.json() == {}
     assert decide(unbound).json() == {"error": "tab_binding_required"}
     assert decide(original, "io.x.notes").json() == {"error": "invalid_plugin_token"}
     org = world.storage.tables["organization"][0]["id"]

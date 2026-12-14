@@ -173,6 +173,37 @@ def preview_frames(value):
                "complete": offset + 3200 >= len(data)}
 
 
+def assert_preview_scope(lead, follower):
+    """Require a complete frame, the correct sender, an active panel and a readable record."""
+    form = {"one": {"kind": "dialog", "title": "Create", "actions": ["Save"],
+                    "fields": [{"kind": "textarea", "label": "Description", "value": "Я😀" * 5000}]}}
+    # The old control-only shape still passes without inserting a layout.
+    assert PREVIEWS.validate_python(form)["one"].model_dump(exclude_none=True) == form["one"]
+    form["one"]["layout"] = window_preview()
+    frames = list(preview_frames(form))
+    for frame in frames[:-1]:
+        lead.send_json(frame)
+    report(lead)
+    assert report(follower)["previews"] == {}
+    lead.send_json(frames[-1])
+    report(lead)
+    assert report(follower)["previews"] == form
+    for frame in preview_frames({}):
+        follower.send_json(frame)
+    assert report(follower)["previews"] == form
+    for frame in preview_frames({"b": form["one"]}):
+        lead.send_json(frame)
+    report(lead)
+    assert report(follower)["previews"] == {}
+    for frame in preview_frames({"one": {**form["one"], "anchor": "users:missing"}}):
+        lead.send_json(frame)
+    report(lead)
+    assert report(follower)["previews"] == {}
+    for frame in frames:
+        lead.send_json(frame)
+    report(lead)
+
+
 def test_private_section_keeps_view_and_guard_then_resumes_history() -> None:
     w = World()
     anna = w.sign_up()
@@ -208,33 +239,7 @@ def test_private_section_keeps_view_and_guard_then_resumes_history() -> None:
                 }
                 assert report(lead, cameras=cameras)["share_camera"]
                 assert report(follower)["cameras"] == cameras
-                form = {"one": {"kind": "dialog", "title": "Create", "actions": ["Save"],
-                                "fields": [{"kind": "textarea", "label": "Description", "value": "Я😀" * 5000}]}}
-                # The old control-only shape still passes without inserting a layout.
-                assert PREVIEWS.validate_python(form)["one"].model_dump(exclude_none=True) == form["one"]
-                form["one"]["layout"] = window_preview()
-                frames = list(preview_frames(form))
-                for frame in frames[:-1]:
-                    lead.send_json(frame)
-                report(lead)
-                assert report(follower)["previews"] == {}
-                lead.send_json(frames[-1])
-                report(lead)
-                assert report(follower)["previews"] == form
-                for frame in preview_frames({}):
-                    follower.send_json(frame)
-                assert report(follower)["previews"] == form
-                for frame in preview_frames({"b": form["one"]}):
-                    lead.send_json(frame)
-                report(lead)
-                assert report(follower)["previews"] == {}
-                for frame in preview_frames({"one": {**form["one"], "anchor": "users:missing"}}):
-                    lead.send_json(frame)
-                report(lead)
-                assert report(follower)["previews"] == {}
-                for frame in frames:
-                    lead.send_json(frame)
-                report(lead)
+                assert_preview_scope(lead, follower)
                 with w.client.websocket_connect(SOCKET, headers=ORIGIN) as independent:
                     attach(independent, join(w))
                     separate = report(independent)

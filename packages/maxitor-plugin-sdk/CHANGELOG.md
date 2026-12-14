@@ -1,5 +1,9 @@
 # Changelog — maxitor-plugin-sdk
 
+## 1.10.2 — 2026-12-14 17:41
+
+`FollowGuard` now refuses a write when the core returns an unexpected response body. An unreadable decision leaves the editor’s data intact and returns `tab_write_refused`. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 1.10.1 — 2026-12-13 16:14
 
 Navigation validation now directs plugin authors using the retired room entry to the people controls in the organization header. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

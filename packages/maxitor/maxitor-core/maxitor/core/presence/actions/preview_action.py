@@ -56,6 +56,6 @@ class PreviewAction(BaseAction[PreviewParams, EmptyResult]):
                 previews = {}
             tab.preview_parts.clear()
             if tab.previews != previews:
-                tab.previews = {side: preview for side, preview in previews.items()}
+                tab.previews = dict(previews.items())
                 registry.wake_followers(tab)
         return EmptyResult()

@@ -41,7 +41,7 @@ function changes(doc: Document, update: () => void) {
 // outline on both sides without changing the page's own selection or focus.
 function highlight(doc: Document, attribute: string) {
   const style = doc.createElement("style");
-  style.textContent = `[${attribute}] { outline: 2px solid var(--mx-accent, #6d38dc) !important; outline-offset: -2px; }`;
+  style.textContent = `[${attribute}] { outline: var(--mx-ring) solid var(--mx-palette-violet) !important; outline-offset: calc(-1 * var(--mx-ring)); }`;
   doc.head.append(style);
   let marked: Element | null = null;
   function mark(item: Element | null) {

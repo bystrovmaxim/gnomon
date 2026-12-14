@@ -34,7 +34,7 @@ export function sharedEditors(doc: Document) {
     const rule = sheet.sheet?.cssRules[1] as CSSStyleRule | undefined;
     if (!rule) return;
     // Keep the browser's focus colour. Only the local document supplies this value.
-    rule.style.boxShadow = `0 0 0 var(--mx-ring, 2px) ${style.outlineColor}`;
+    rule.style.boxShadow = `0 0 0 var(--mx-ring) ${style.outlineColor}`;
     if (ring) ring.setAttribute(marker, "");
     ring = node;
     node.setAttribute(marker, "ring");

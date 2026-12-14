@@ -80,8 +80,12 @@ class Room:
 
 
 class PointerRelay:
-    def __init__(self, clock: Callable[[], float]) -> None:
-        self.authorize: Callable[[Sample, list[Subscription]], Awaitable[set[Subscription]]] | None = None
+    def __init__(
+        self,
+        clock: Callable[[], float],
+        authorize: Callable[[Sample, list[Subscription]], Awaitable[set[Subscription]]] | None = None,
+    ) -> None:
+        self.authorize = authorize
         self.clock = clock
         self.rooms: dict[Scope, Room] = {}
         self.tabs: dict[str, Subscription] = {}
@@ -165,13 +169,14 @@ class PointerRelay:
             for sample in samples:
                 if sample.check_code:
                     sample.readers = set()
-                    if self.authorize and self.tabs.get(sample.sender.binding) is sample.sender:
+                    authorize = self.authorize
+                    if authorize is not None and self.tabs.get(sample.sender.binding) is sample.sender:
                         remaining = sample.lifetime - (self.clock() - sample.moved)
                         if remaining <= 0:
                             continue
                         try:
                             async with asyncio.timeout(remaining):
-                                sample.readers = await self.authorize(sample, list(room.members.values()))
+                                sample.readers = await authorize(sample, list(room.members.values()))
                         except TimeoutError:
                             continue
                         except Exception:

@@ -54,12 +54,15 @@ class WindowLayout(BaseModel):
     boxes: list[WindowBox] = Field(min_length=1, max_length=192)
     paints: list[dict[str, PaintValue]] = Field(max_length=64)
 
-    @model_validator(mode="after")
-    def bounded_tree(self) -> Self:
+    def _validate_paints(self) -> None:
         for paint in self.paints:
             for key, value in paint.items():
                 if key not in _PAINT or not re.fullmatch(_PAINT[key], value, re.ASCII):
                     raise ValueError("Unsupported appearance")
+
+    @model_validator(mode="after")
+    def bounded_tree(self) -> Self:
+        self._validate_paints()
         roots = 0
         depths: list[int] = []
         for box in self.boxes:

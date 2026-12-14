@@ -61,7 +61,7 @@ export function paintOf(style: CSSStyleDeclaration | Paint): Paint {
   for (const key of keys) {
     const value = style[key];
     if (!value || typeof value !== "string" || value.length > 200 || !properties[key].test(value)) continue;
-    if ((key === "backgroundColor" && value === "rgba(0, 0, 0, 0)") ||
+    if ((key === "backgroundColor" && /^rgba\(\d+,\s*\d+,\s*\d+,\s*0(?:\.0+)?\)$/.test(value)) ||
         (key === "opacity" && value === "1") || (key === "outlineOffset" && !result.outline)) continue;
     result[key] = value;
   }

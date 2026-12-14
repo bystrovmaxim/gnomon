@@ -59,7 +59,22 @@ class Preview(BaseModel):
         return self
 
 
-PREVIEWS = TypeAdapter(dict[Literal["one", "a", "b", "header"], Preview])
+PreviewPane = Literal["one", "a", "b", "header"]
+PREVIEWS = TypeAdapter(dict[PreviewPane, Preview])
+
+
+def _can_share_invitation(
+    source: Tab, preview: Preview, origin: dict[str, Any], member: dict[str, Any]
+) -> bool:
+    """The shell can mirror only its native invitation form, when both sides can invite."""
+    if preview.layout and any(box.kind != "native" for box in preview.layout.boxes):
+        return False
+    return (
+        preview.kind == "fields"
+        and not preview.anchor
+        and source.shell.get("menu") == "invite"
+        and all(person["is_admin"] or person.get("who_may_invite") == "any_user" for person in (origin, member))
+    )
 
 
 async def readable_previews(
@@ -84,11 +99,7 @@ async def readable_previews(
         return {}
     for pane, preview in previews.items():
         if pane == "header":
-            if preview.layout and any(box.kind != "native" for box in preview.layout.boxes):
-                continue
-            if preview.kind == "fields" and not preview.anchor and source.shell.get("menu") == "invite" and all(
-                person["is_admin"] or person.get("who_may_invite") == "any_user" for person in (origin, member)
-            ):
+            if _can_share_invitation(source, preview, origin, member):
                 result[pane] = preview
             continue
         if (pane in ("a", "b")) != halves:

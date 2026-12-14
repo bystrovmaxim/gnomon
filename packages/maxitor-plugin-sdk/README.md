@@ -10,6 +10,12 @@ What a Maxitor plugin and Maxitor itself share.
 | `maxitor_plugin_sdk.follow_guard.FollowGuard` | After checking the signed token and its route organization, call `await guard.refusal(bearer, organization)` before a user mutation. Construct the guard with the trusted core JWKS URL and the plugin audience. A return value of `None` admits the tab to the action’s ordinary access checks. |
 | `maxitor_plugin_sdk.roles` | The core's roles a plugin's actions check: `MemberRole`, `AdministratorRole`, `ServiceRole`, and `CORE_ROLES` for a token coordinator's registry. A plugin declares no roles of its own; the check refuses a passport with `roles` and a node asking for anything but `member` or `administrator`. |
 
+## Authorizing an edit during Follow
+
+A page uses `tabWriteHeaders()` at send time. After authenticating the gateway token and matching the organization, call `await FollowGuard(jwks_url, passport_id).refusal(bearer, organization)` before writing. Only `None` allows the action to continue to its ordinary authorization checks. Translate `following_read_only` and `tab_write_refused` into a refusal before touching storage. A malformed response or an unavailable core must leave the data unchanged.
+
+A plugin advertises its write protection through `follow-contract`. Use `follow-anchor` to authorize an individual record at the requested moment. See [the two reads and their results](../../docs/plugins/core-api.md#follow-support-and-record-access), [who owns each decision](../../docs/plugins/responsibilities.md) and [the two-tab test](../../docs/plugins/tutorial/12-presence-and-following.md#run-the-same-write-in-both-tabs).
+
 ## Checking one plugin's files
 
 ```bash

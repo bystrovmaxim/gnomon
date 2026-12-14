@@ -147,3 +147,86 @@ On the running demo, Demo followed Boris in Users. Clicking the passive name lef
 The original end message failed the state test. A separate reload test reproduced a 48 CSS pixel camera error twice. The recorded shell reported a card before the canvas existed. The parent sent the leader’s x = −24 frame 27 ms before the panel reported its own x = 24, and never resent the unchanged frame. The parent now waits for the mounted document’s first camera report. Each side still accepts later scope confirmations from installed panels that suppress camera echoes.
 
 All 49 targeted web tests, TypeScript, the token check on the changed controls and the isolated production build passed. Browser checks covered Users on desktop and phone, reconnection, Notes on a phone, handover, a Notes editor and full reloads. Delaying the first pane on Users and Notes Published preserved both camera origins and zoom levels exactly. Stop followed by reload remained independent.
+
+## Phase 9 — Local verification, 14 December 2026
+
+The local branch `feature/issue-76-presence-following` starts at `f4f5dfd6`. The [pull request checks](https://github.com/bystrovmaxim/gnomon/pull/134/checks) track each published revision.
+
+### Phase audit
+
+Each row lists the versions raised and graphs changed relative to the preceding phase. The audit checked the package headings and timestamps, component versions, Python and npm manifests, locks, the Notes passport and the panel's reported version. The core frontend and Notes frontend inherited older npm versions at the base. Each was aligned on its first change, in phases 2 and 3 respectively.
+
+| Phase | Revision | Maxitor | Core frontend | Panel | SDK | Notes / frontend | Changed graphs |
+|---|---|---|---|---|---|---|---|
+| 1 | `5b7f406a` | — | — | — | — | — | — |
+| 2 | `50a44a42` | 4.13.0 | 1.12.0 | — | — | — | Maxitor |
+| 3 | `09c1f600` | 4.14.0 | 1.13.0 | 0.9.0 | 1.10.0 | 0.16.0 / 0.10.0 | Maxitor, Notes |
+| 4 | `38ebf35d` | 4.15.0 | 1.14.0 | 0.10.0 | — | — | Maxitor |
+| 5 | `a19f65e0` | 4.16.0 | 1.15.0 | 0.11.0 | — | 0.17.0 / 0.11.0 | Maxitor, Notes |
+| 6 | `686d2ca7` | 4.17.0 | 1.16.0 | 0.12.0 | — | 0.18.0 / 0.12.0 | Maxitor |
+| 7 | `fd9e5de7` | 4.18.0 | 1.17.0 | 0.13.0 | — | — | Maxitor |
+| 8 | `6ce6e982` | 4.21.0 | 1.20.0 | 0.17.0 | 1.10.1 | — | Maxitor |
+| 9 | This change | 4.21.1 | 1.20.1 | 0.17.1 | 1.10.2 | — | — |
+
+Maxitor web moved to 1.28.3 with the first graph change in phase 2. Phase 1 passed script and icon checks. Isolated copies of phases 2–8 passed the affected Python and Node tests, frontend type checks and workspace lock checks. Rebuilding the five graphs reproduced the tracked files in every copy. The phase 9 results follow below.
+
+### Release inventory
+
+| Level | Base | Phase 9 | Cross-check |
+|---|---|---|---|
+| Maxitor | 4.12.1 | 4.21.1 | `pyproject.toml` and `uv.lock` |
+| Core frontend | 1.11.1 | 1.20.1 | `version.toml`, package and npm lock |
+| Maxitor web | 1.28.2 | 1.28.3 | Component version for the shared graph file |
+| Panel | 0.8.0 | 0.17.1 | Package, `SHELL_VERSION` and both consumer locks |
+| Plugin SDK | 1.9.0 | 1.10.2 | Python package, workspace lock and SDK major 1 |
+| Notes template | 0.15.1 | 0.18.0 | Package, lock and passport with `requires.maxitor` set to `>=4.17,<5` |
+| Notes frontend | 0.9.1 | 0.12.0 | Component version, package and npm lock |
+
+`uv lock --check` passed. `maxitor plugin check packages/maxitor-plugin-template --core 4.21.1` reported `the plugin fits maxitor 4.21.1`. The exporter in `./update-graphs.sh` reproduced all five configured graphs without drift. `graph-builder check --config graph-builder.toml` accepted all five. Relative to the base the graph changes are in `packages/maxitor/maxitor-web/graph.json` and `packages/maxitor-plugin-template/graph.json`. No standalone viewer behavior changed in this step.
+
+### Targeted checks
+
+| Scope | Passed | Evidence |
+|---|---:|---|
+| Core | 98 | Presence, relay, Follow, the walkthrough, handover, record grants, gateway tokens and frame styles |
+| SDK | 9 | Current write decision and navigation format |
+| Notes | 19 | Signed organization requests, route coverage and all eight mutations |
+| Panel | 56 | Windows, anchors, camera, shell, administration canvas, protocol and package version |
+| Core frontend | 4 | Tab identity, reload and notices |
+| Documentation | 45 | Public panel and SDK symbols, messages, backend routes, links, chapter index and exact source excerpts |
+
+These 231 test cases exclude repeated runs and deliberate failures. Ruff and package boundaries passed. Mypy and Pylint checked 37 implementation modules with no findings. The core and Notes frontend type checks, isolated Next production build and token check passed. The first token check found 14 violations. The new regression exercises a phone container query and rejects an arbitrary breakpoint or an inline declaration with a hard-coded size or colour. Existing dependency warnings include the Starlette test client deprecation.
+
+The [tutorial command](../../docs/plugins/tutorial/12-presence-and-following.md#run-the-same-write-in-both-tabs) passed all six cases. With the same login and title the following tab received HTTP 403, the independent tab received HTTP 200 and the following tab still received HTTP 403. Notes refused all eight write routes before acquiring a connection both during Follow and with the write service offline. A private test process that incorrectly locked the entire account failed only the independent-tab case. Allowing a write on loss of the service failed only the offline case, on the first database acquisition.
+
+The first contract test accepted JSON `true` and `1.0` as version 1. Both now pause the visit, as do a string and an unknown version. A valid reply resumes the visit. An unverified record remains hidden while its page stays available. The gateway and SDK tests agree that a successful write decision is HTTP 200 with `{}`. A malformed decision denies the write. A separate WebSocket assertion verifies the published `jobTitle` alias and the absence of the dialog in an independent tab.
+
+The [reference](../../docs/plugins/core-api.md) TSX sample type-checked and its Python example ran. Removing `useNotify`, `panel.notify`, `FollowGuard`, `follow-anchor` or `/api/v1/presence/plugin-write` one at a time from a temporary copy failed only the corresponding coverage check. The [responsibilities chapter](../../docs/plugins/responsibilities.md) and reference now distinguish automatic panel behavior from the owner’s write and record checks.
+
+### Browser evidence on the local QA stand
+
+The isolated stand on port 3076 used two authenticated browser sessions. The checks covered table edges, controls, dialogs, a stationary pause, phone pointers, selection, click rings, legends, navigation explanations, reconnect, F5 in Users and Notes, a delayed comparison pane and a silent Stop. Users reported a maximum table and tab discrepancy of 0 CSS px across pan, zoom and resize. The Notes 0.17.0 Published page passed the phone pointer check and the two-pane pointer check.
+
+The pointer check initially targeted `revision:0` on a Notes 0.16.0 Draft. That version cannot grant an individual record. The relay withheld the pointer. This is a compatibility limit on the main demo, which remains on 0.16.0. No record fallback to raw coordinates was added. The Users invitation test uses the regular Users camera scenario. The `--forms` switch targets Notes Draft or Settings → Plugins.
+
+| Strict window comparison | Browser pair | Crops | Differing pixels |
+|---|---|---:|---:|
+| Notes 0.16.0 | Chrome and Chrome | 14 | 0 |
+| Notes 0.17.0 | Chrome and Chrome | 14 | 0 |
+| Notes 0.18.0 | Yandex Browser and Chrome | 14 | 0 |
+| Settings → Plugins | Chrome and Chrome | 11 | 0 |
+| Settings → Plugins | Yandex Browser and Chrome | 11 | 0 |
+
+The 64 crops used the same strict RGBA comparison described above. They cover focused fields, editing, clearing, scroll and window state changes. The viewer issued zero mutations in the form checks.
+
+### Published verification
+
+**T032.** The published implementation at `b5ef535b` passed the Vite build and all 109 layout modes on Chromium, Firefox and WebKit at both viewport sizes. The standalone ERD check moved the scene, zoomed and opened the UserEventChangeProfileSpecEntity card. The [walkthrough](quickstart.md) passed 34 two-session scenarios, including 64 strict image comparisons with zero differing pixels. Seven signed-in people exercised independent groups and a split. Both socket deliveries and visible pointers stayed inside each group. Revoking access left the observer on the last permitted page and a permitted visit resumed automatically.
+
+A separate repeat used Chrome 158 on the Organization page with a 30-second warm-up and a two-minute measurement per case. The empty page measured 16.7 ms at p95. With 100 tabs and 100 moving pointers the frame interval was 16.7 ms at p95 and pointer latency was 69 ms at p95. With 1,000 tabs and ten moving pointers the values were 16.8 ms and 72 ms. Neither case disconnected. The original 33 ms target stayed in effect. The cause of the [earlier 33.4 ms result](#capacity) remains unknown.
+
+**T036.** The [first run](https://github.com/bystrovmaxim/gnomon/actions/runs/49321671569) found the same failures on Python 3.12 and 3.14. The fixes separate the roster, Follow commands and viewer grants, keep the existing wire fields, align the Notes tests with its passport, and parse JSX when checking the layer prop. New benchmark databases use generated credentials. No thresholds or scanner exceptions changed.
+
+The focused checks covered 104 core cases, nine plugin compatibility cases and 26 panel and Notes cases. Removing the camera sharing flag broke the restricted-visit test. Omitting the layer value broke only the administration placement assertion. Both passed after restoration.
+
+The [latest checks](https://github.com/bystrovmaxim/gnomon/pull/134/checks) and the [PR verification record](https://github.com/bystrovmaxim/gnomon/pull/134) identify the exact revision for each result. GitHub Actions runs both Python suites, packaging, template compatibility and versions. Each pushed revision receives a separate browser run through `bash scripts/check_before_pr.sh`.

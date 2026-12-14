@@ -8,7 +8,7 @@ function ripple(doc: Document, node: HTMLElement, ttl: number) {
   const reduced = doc.defaultView!.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (const delay of [0, 120]) {
     const ring = doc.createElement("span");
-    ring.style.cssText = "position:absolute;box-sizing:border-box;left:-22px;top:-22px;width:44px;height:44px;border:2px solid var(--peer-color);border-radius:50%;opacity:0";
+    ring.style.cssText = "position:absolute;box-sizing:border-box;left:calc(-1 * var(--mx-control-sm));top:calc(-1 * var(--mx-control-sm));width:calc(2 * var(--mx-control-sm));height:calc(2 * var(--mx-control-sm));border:var(--mx-ring) solid var(--peer-color);border-radius:50%;opacity:0";
     node.append(ring);
     if (reduced) ring.style.opacity = "0.5";
     else {
@@ -22,7 +22,11 @@ function ripple(doc: Document, node: HTMLElement, ttl: number) {
 
 // The core attaches this to the same-origin document while this pane participates.
 // Capture at the document so crossing a child, portal or fixed toolbar is not a leave.
-export function watchGroupPointers(doc: Document, send: (point: AnchorPoint | null, click?: boolean) => void) {
+export function watchGroupPointers(
+  doc: Document,
+  send: (point: AnchorPoint | null, click?: boolean) => void,
+  colourOf: (person: string) => string = () => "var(--mx-palette-violet)",
+) {
   const win = doc.defaultView!;
   const overlay = doc.createElement("div");
   overlay.className = "mx-peer-layer";
@@ -140,10 +144,10 @@ export function watchGroupPointers(doc: Document, send: (point: AnchorPoint | nu
         if (!node.hasAttribute("data-edge")) {
           node.dataset.edge = "";
           label.textContent = initials(row.name ?? "");
-          label.style.cssText = "position:absolute;left:0;top:0;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--peer-color);color:white;text-shadow:none;box-shadow:0 1px 4px rgba(0,0,0,.25)";
+          label.style.cssText = "position:absolute;left:0;top:0;display:grid;place-items:center;width:var(--mx-control-sm);height:var(--mx-control-sm);border-radius:var(--mx-radius-round);background:var(--peer-color);color:var(--mx-on-ink);text-shadow:none;box-shadow:var(--mx-shadow-float)";
         }
         node.style.transform += ` rotate(${at.angle + 135}deg)`;
-        label.style.transform = `translate(4px,4px) rotate(${-at.angle - 135}deg)`;
+        label.style.transform = `translate(var(--mx-space-2),var(--mx-space-2)) rotate(${-at.angle - 135}deg)`;
       } else if (node.hasAttribute("data-edge")) {
         delete node.dataset.edge;
         const label = node.firstElementChild as HTMLElement;
@@ -184,9 +188,7 @@ export function watchGroupPointers(doc: Document, send: (point: AnchorPoint | nu
         // changes that boundary's pixels. Move only the marker's own layer.
         node.style.willChange = "transform";
         node.style.transformOrigin = "0 0";
-        let hue = 0;
-        for (const c of row.id) hue = (31 * hue + c.charCodeAt(0)) >>> 0;
-        node.style.setProperty("--peer-color", `hsl(${hue % 360} 67% 36%)`);
+        node.style.setProperty("--peer-color", colourOf(row.id));
         overlay.append(node);
       }
       peers.set(key, {row, node, expires:performance.now() + (row.ttl ?? 0)});

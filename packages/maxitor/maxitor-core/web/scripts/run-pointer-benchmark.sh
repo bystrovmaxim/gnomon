@@ -11,18 +11,27 @@ export MAXITOR_LOAD_ACCOUNTS="$STAND/accounts.json" MAXITOR_QUEUE_LOG="$STAND/qu
 export MAXITOR_SESSION_SECRET MAXITOR_GATEWAY_KEY_FILE="$STAND/gateway-key.pem"
 export MAXITOR_PUBLIC_URL=http://localhost:3077 MAXITOR_CORE_API=http://127.0.0.1:8077
 export MAXITOR_PRESENCE_CONNECTIONS=1000 MAXITOR_MAIL_OUTBOX="$STAND/outbox"
-export MAXITOR_CORE_DSN=postgresql://maxitor_core:core-local@127.0.0.1:55777/maxitor
+umask 077
 mkdir -p "$STAND/outbox"
 if ! docker container inspect "$PG" >/dev/null 2>&1; then
-  docker run -d --name "$PG" -p 127.0.0.1:55777:5432 -e POSTGRES_PASSWORD=admin-local -e POSTGRES_DB=maxitor postgres:16 >/dev/null
+  docker run -d --name "$PG" -p 127.0.0.1:55777:5432 -e POSTGRES_PASSWORD="$(openssl rand -hex 32)" -e POSTGRES_DB=maxitor postgres:16 >/dev/null
 else
   docker start "$PG" >/dev/null
 fi
 for _ in $(seq 1 60); do docker exec "$PG" pg_isready -U postgres -d maxitor >/dev/null 2>&1 && break; sleep 1; done
 if [[ -z $(docker exec "$PG" psql -U postgres -d maxitor -tAc "SELECT 1 FROM pg_roles WHERE rolname='maxitor_core'") ]]; then
-  docker exec -i "$PG" psql -U postgres -d maxitor -v ON_ERROR_STOP=1 -v core_password=core-local -v installer_password=installer-local -f - < "$ROOT/packages/maxitor/maxitor-core/maxitor/core/bootstrap.sql"
+  openssl rand -hex 32 > "$STAND/core-password"
+  docker exec -i "$PG" psql -U postgres -d maxitor -v ON_ERROR_STOP=1 \
+    -v core_password="$(cat "$STAND/core-password")" -v installer_password="$(openssl rand -hex 32)" \
+    -f - < "$ROOT/packages/maxitor/maxitor-core/maxitor/core/bootstrap.sql"
 fi
-umask 077
+# Older benchmark containers used a fixed local fixture. Keep their data intact on a restart.
+if [[ -s "$STAND/core-password" ]]; then
+  db_password=$(cat "$STAND/core-password")
+else
+  db_password=core-local
+fi
+export MAXITOR_CORE_DSN="postgresql://maxitor_core:${db_password}@127.0.0.1:55777/maxitor"
 [[ -s "$STAND/secret" ]] || openssl rand -hex 48 > "$STAND/secret"
 MAXITOR_SESSION_SECRET=$(cat "$STAND/secret")
 [[ -s "$MAXITOR_GATEWAY_KEY_FILE" ]] || openssl genpkey -algorithm Ed25519 -out "$MAXITOR_GATEWAY_KEY_FILE"

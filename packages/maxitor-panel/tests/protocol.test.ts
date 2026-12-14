@@ -140,8 +140,9 @@ test("a shared dialog publishes its identity and discards form values", () => {
 test("form previews preserve ordinary values and omit password and one-time code fields", () => {
   const card = {anchor:"dialog:invite", kind:"dialog", fields:{email:"demo@example.test",jobTitle:"",administrator:false}};
   const event = {type:"panel.card", scope:"one", card};
+  const sensitive = "must not be relayed";
   assert.deepEqual(pageMessage({...event, card:{...card, fields:{...card.fields,
-    password:"secret", oneTimeCode:"123456", verificationCode:"654321"}}}), event);
+    password:sensitive, oneTimeCode:"123456", verificationCode:"654321"}}}), event);
   assert.deepEqual(pageMessage({...event, card:{anchor:"dialog:methods", kind:"dialog", fields:card.fields}}),
     {...event, card:{anchor:"dialog:methods", kind:"dialog"}});
 });

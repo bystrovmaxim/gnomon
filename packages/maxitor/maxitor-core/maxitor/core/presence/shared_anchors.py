@@ -120,26 +120,25 @@ async def _readable_at(
         return any(str(row["id"]) == record and (
             not sep or (field in row and field not in {"id", "title", "changed_at", "author"})
         ) for row in rows)
-    else:
-        target = await store.pass_target(member["code"], account, owner, "backend")
-        if not target or not target["address"]:
-            return False
-        token = tokens.issue(
-            target["passport_id"],
-            account,
-            session,
-            member["code"],
-            roles_of(target["is_admin"]),
-            datetime.now(UTC),
+    target = await store.pass_target(member["code"], account, owner, "backend")
+    if not target or not target["address"]:
+        return False
+    token = tokens.issue(
+        target["passport_id"],
+        account,
+        session,
+        member["code"],
+        roles_of(target["is_admin"]),
+        datetime.now(UTC),
+    )
+    async with httpx.AsyncClient(trust_env=False, timeout=2) as client:
+        response = await client.get(
+            f"{target['address']}/p/{owner}/api/{member['code']}/follow-anchor",
+            params={
+                "page": "/" + path,
+                "anchor": anchor,
+                **({"at": moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")} if at else {}),
+            },
+            headers={"authorization": f"Bearer {token}"},
         )
-        async with httpx.AsyncClient(trust_env=False, timeout=2) as client:
-            response = await client.get(
-                f"{target['address']}/p/{owner}/api/{member['code']}/follow-anchor",
-                params={
-                    "page": "/" + path,
-                    "anchor": anchor,
-                    **({"at": moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")} if at else {}),
-                },
-                headers={"authorization": f"Bearer {token}"},
-            )
-        return response.status_code == 200 and response.json().get("readable") is True
+    return response.status_code == 200 and response.json().get("readable") is True

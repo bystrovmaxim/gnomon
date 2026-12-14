@@ -41,6 +41,12 @@ test("only the appearance allowlist reaches the renderer", () => {
   assert.deepEqual(paintOf(styles), {...layout.paints[0], outline:styles.outline, boxShadow:styles.boxShadow});
 });
 
+test("a transparent background has no paint even with nonzero RGB channels", () => {
+  assert.deepEqual(paintOf({backgroundColor:"rgba(10, 20, 30, 0)"}), {});
+  const tint = {backgroundColor:"rgba(10, 20, 30, 0.01)"};
+  assert.deepEqual(paintOf(tint), tint);
+});
+
 test("a legacy caption must be a static UI literal from this document's cached public bundle", async () => {
   const requests: string[] = [];
   const origin = "https://stand.test";

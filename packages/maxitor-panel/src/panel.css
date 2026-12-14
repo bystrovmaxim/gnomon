@@ -38,7 +38,7 @@ html, body.mx-panel-document { margin: 0; background: transparent; font-family: 
   .mx-dialog { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-width: none; max-height: 90%; border: 0; border-radius: var(--mx-sheet-radius) var(--mx-sheet-radius) 0 0; }
 }
 
-.mx-anchor-detail { position: fixed; top: 0; left: 0; z-index: var(--mx-layer-shell-pop); visibility: hidden; pointer-events: none; width: max-content; max-width: min(320px, 90vw); }
+.mx-anchor-detail { position: fixed; top: 0; left: 0; z-index: var(--mx-layer-shell-pop); visibility: hidden; pointer-events: none; width: max-content; max-width: min(var(--mx-scale-card-tip), 90vw); }
 .mx-anchor-detail .mx-card { position: static; max-height: 34vh; overflow: hidden; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.mx-anchor-detail .mx-card-head { display: grid; gap: 2px; }
+.mx-anchor-detail .mx-card-head { display: grid; gap: var(--mx-space-1); }
 .mx-anchor-detail small { color: var(--mx-ink-muted); font-weight: 400; }

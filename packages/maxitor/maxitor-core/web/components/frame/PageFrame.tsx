@@ -11,6 +11,7 @@ import { cameraScope, checkHistory, coreMessage, NO_HISTORY, pageMessage, truste
 import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { colorOf } from "@/lib/colors";
 import type { PointerBatch } from "@/lib/presence";
 import { FormMirror, watchForm, watchGroupPointers, observePanelFocus, reflectPanelFocus } from "@maxitor/panel/windows";
 import { PanelNotifications } from "./NotificationStack";
@@ -206,7 +207,7 @@ export function PageFrame({
   useEffect(() => {
     if (state !== "ready" || !panelDocument || !motion || !pointerEpoch || mountedScope !== scope) return;
     // Use one observer in the actual mounted document, including older plugin builds.
-    const pointers = watchGroupPointers(panelDocument, (point, click) => motion(cameraSide, point, click));
+    const pointers = watchGroupPointers(panelDocument, (point, click) => motion(cameraSide, point, click), colorOf);
     const update = (event: Event) => {
       const {reset, rows} = (event as CustomEvent<PointerBatch>).detail;
       if (reset) return pointers.dispose();

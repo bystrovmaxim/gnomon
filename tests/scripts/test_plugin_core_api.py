@@ -50,8 +50,27 @@ def test_sdk_reference_covers_modules_and_entry_points() -> None:
         assert not missing, (module.name, sorted(missing))
 
 
+def test_plugin_routes_match_the_reference() -> None:
+    reference = REFERENCE.read_text(encoding="utf-8")
+    core = (ROOT / "packages/maxitor/maxitor-core/maxitor/core/server.py").read_text(encoding="utf-8")
+    routes = re.findall(r'\("(get|post)", "(/api/v1/(?:gateway/[^"]+|presence/plugin-write|jwks|core/passport))"', core)
+    assert routes
+    for method, path in routes:
+        if path != "/api/v1/gateway/pass":
+            assert f"`{method.upper()} {path}`" in reference, path
+    template = (ROOT / "packages/maxitor-plugin-template/src/maxitor_notes/app.py").read_text(encoding="utf-8")
+    callbacks = set(re.findall(r'adapter\.get\(f"\{prefix\}/(follow-[\w-]+)"', template))
+    assert {"follow-contract", "follow-anchor"} <= callbacks
+    for name in callbacks:
+        assert f"`GET /p/{{owner}}/api/{{organization}}/{name}`" in reference, name
+
+
 def test_reference_and_boundaries_are_reachable() -> None:
     index = (PAGES / "tutorial/index.md").read_text(encoding="utf-8")
+    visit = (PAGES / "tutorial/12-presence-and-following.md").read_text(encoding="utf-8")
+    checks = (PAGES / "tutorial/13-tests.md").read_text(encoding="utf-8")
+    assert "useNotify()" in visit and "](../core-api.md#notifications)" in visit
+    assert "`useNotify`" in checks
     for page in (REFERENCE, PAGES / "responsibilities.md"):
         assert f"](../{page.name})" in index
         for link in re.findall(r"\]\(([^) #]+)(?:#[^)]+)?\)", page.read_text(encoding="utf-8")):

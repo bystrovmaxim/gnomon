@@ -41,6 +41,10 @@ def test_historical_card_checks_side_record_group_and_current_role_on_the_wire()
         assert result(follower)["status"] == "ok"
         outsider, _ = connect(other)
         page = "/core/settings/users"
+        invite_dialog = {"anchor": "dialog:invite", "kind": "dialog", "fields": {"jobTitle": "Editor", "administrator": False}}
+        report(leader, page, active=True, cards={"one": invite_dialog})
+        assert report(follower, page)["cards"] == {"one": invite_dialog}
+        assert report(outsider, page)["cards"] == {}
         query = "mode=side_by_side&from=2026-12-01T00%3A00%3A00Z&at=2026-12-02T00%3A00%3A00Z"
         w.plugins.administration_snapshot = AsyncMock(
             side_effect=lambda org, section, at: [{"id": "known"}] if at.day == 1 else []
@@ -104,7 +108,8 @@ def test_only_declared_fields_of_an_authorized_dialog_can_travel():
 
     card = {"anchor": "dialog:invite", "kind": "dialog", "fields": {"jobTitle": "", "administrator": False}}
     assert CardAnchor.model_validate(card).model_dump(by_alias=True, exclude_none=True) == card
-    for change in ({"fields": {"password": "example"}}, {"fields": {"otp": "123456"}},
+    private = "must not be relayed"
+    for change in ({"fields": {"password": private}}, {"fields": {"otp": "123456"}},
                    {"anchor": "dialog:methods"}, {"kind": "tooltip"}):
         with pytest.raises(ValidationError):
             CardAnchor.model_validate({**card, **change})

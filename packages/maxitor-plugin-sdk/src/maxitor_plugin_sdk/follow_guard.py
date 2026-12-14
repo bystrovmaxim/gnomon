@@ -23,9 +23,9 @@ class FollowGuard:
                         "audience": self.audience,
                     },
                 )
-            if response.status_code == 200:
+            if response.status_code == 200 and response.json() == {}:
                 return None
-            if response.status_code == 403 and response.json().get("error") == "following_read_only":
+            if response.status_code == 403 and response.json() == {"error": "following_read_only"}:
                 return "following_read_only"
         except (httpx.HTTPError, ValueError):
             pass

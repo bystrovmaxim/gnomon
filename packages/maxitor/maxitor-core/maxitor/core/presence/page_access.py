@@ -46,6 +46,38 @@ async def includes_instance(
             query["after"] = after
 
 
+def _match_page(page: str, parts: list[str]) -> dict[str, str] | None:
+    template = page.strip("/").split("/") if page != "/" else []
+    if len(parts) != len(template):
+        return None
+    scope = {}
+    for pattern, part in zip(template, parts, strict=True):
+        if pattern.startswith("{") and pattern.endswith("}") and part:
+            scope[pattern[1:-1]] = unquote(part)
+        elif pattern != part:
+            return None
+    return scope
+
+
+async def _visible_ancestors(
+    store: PluginsStorage, tokens: PluginTokensController, node: Node, by_name: dict[str, Node],
+    scope: dict[str, str], code: str, account: str, session: str,
+) -> bool:
+    ancestor: Node | None = node
+    try:
+        async with asyncio.timeout(3):
+            while ancestor:
+                if ancestor.each_key and (
+                    ancestor.each_key not in scope
+                    or not await includes_instance(store, tokens, ancestor, scope, code, account, session)
+                ):
+                    return False
+                ancestor = by_name.get(ancestor.parent)
+    except (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError):
+        return False
+    return True
+
+
 async def readable_page(
     store: PluginsStorage,
     tokens: PluginTokensController,
@@ -72,35 +104,9 @@ async def readable_page(
     for node in shown:
         if node.owner != owner or node.page is None:
             continue
-        template = node.page.strip("/").split("/") if node.page != "/" else []
-        if len(parts) != len(template):
-            continue
-        scope = {}
-        for pattern, part in zip(template, parts, strict=True):
-            if pattern.startswith("{") and pattern.endswith("}") and part:
-                scope[pattern[1:-1]] = unquote(part)
-            elif pattern != part:
-                break
-        else:
-            ancestor: Node | None = node
-            try:
-                async with asyncio.timeout(3):
-                    while ancestor:
-                        if ancestor.each_key and (
-                            ancestor.each_key not in scope
-                            or not await includes_instance(
-                                store,
-                                tokens,
-                                ancestor,
-                                scope,
-                                member["code"],
-                                account,
-                                session,
-                            )
-                        ):
-                            return None
-                        ancestor = by_name.get(ancestor.parent)
-            except (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError):
+        scope = _match_page(node.page, parts)
+        if scope is not None:
+            if not await _visible_ancestors(store, tokens, node, by_name, scope, member["code"], account, session):
                 return None
             canonical = "/".join(quote(unquote(part), safe="-_.!~*'()") for part in parts)
             return f"/{owner}/{canonical}" if canonical else f"/{owner}"
@@ -125,6 +131,10 @@ async def follow_capable(
                 f"{target['address']}/p/{owner}/api/{code}/follow-contract",
                 headers={"authorization": f"Bearer {token}"},
             )
-        return response.status_code == 200 and response.json() == {"version": 1}
+        if response.status_code != 200:
+            return False
+        # JSON true and 1.0 compare equal to 1 in Python. Only the integer declares this protocol.
+        contract = response.json()
+        return contract == {"version": 1} and not isinstance(contract["version"], (bool, float))
     except (httpx.HTTPError, ValueError):
         return False

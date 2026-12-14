@@ -1,6 +1,6 @@
 # 11. Comparing
 
-**Builds on**: [10. History on the scale](10-history-on-the-scale.md). **Next**: chapter 12, written with bystrovmaxim/gnomon#76.
+Continue from [10. History on the scale](10-history-on-the-scale.md) and go on to [12. Presence and following](12-presence-and-following.md).
 
 The card's mode switch compares two moments: **Diff** draws B with what changed since A marked on it, **Side by side** draws A and B in two panels. The passport says which comparisons the plugin's pages may draw, and a page may narrow the list:
 

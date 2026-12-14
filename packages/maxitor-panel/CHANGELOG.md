@@ -1,5 +1,9 @@
 # Changelog of @maxitor/panel
 
+## 0.17.1 — 2026-12-14 17:41
+
+The frame can give group pointers the same palette colours as the people in its header. Selection outlines, edge markers, click rings and editor focus use the shared design tokens. Window previews omit fully transparent backgrounds. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.17.0 — 2026-12-14 17:05
 
 A page can call `useNotify()` to show a short message in the workspace. The frame identifies the sender, keeps one copy of each open message and gives the reader a close button. Messages stay in the current tab.

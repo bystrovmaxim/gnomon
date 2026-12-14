@@ -74,11 +74,11 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Against a given core:
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.21.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.21.1
 ```
 
 ```text
-the plugin fits maxitor 4.21.0
+the plugin fits maxitor 4.21.1
 ```
 
 and against one outside `requires.maxitor`, with exit 1:
@@ -92,11 +92,11 @@ core_range: io.github.bystrovmaxim.notes 0.18.0 needs maxitor >=4.17,<5; this co
 Your wheel carries `web/` as sources; Maxitor's installer builds them with the core's own `@maxitor/panel`, whatever version your `package.json` names, and installs only what the core's npm list allows. Run the same step yourself, with Docker running and the core you target installed:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.14.0
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.21.1
 ```
 
 ```text
-maxitor-plugin/notes_0_16_0-frontend:<source-hash>-4.14.0
+maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.21.1
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

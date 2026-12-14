@@ -36,7 +36,7 @@ async def main():
     app = create_app(settings, resources={PRESENCE_CONNECTION_KEY: registry})
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8077, access_log=False))
     process = psutil.Process()
-    with Path(os.environ["MAXITOR_QUEUE_LOG"]).open("w", buffering=1) as log:
+    with Path(os.environ["MAXITOR_QUEUE_LOG"]).open("w", buffering=1, encoding="utf-8") as log:
 
         async def measure():
             while True:
@@ -46,17 +46,17 @@ async def main():
                 queues = [len(s._ordered) + len(s._volatile) for s in sockets]
                 print(
                     json.dumps(
-                        dict(
-                            time=time.time(),
-                            channels=len(sockets),
-                            accepted=relay.accepted,
-                            replaced=relay.replaced,
-                            pending=sum(len(r.pending) for r in rooms),
-                            queued=sum(queues),
-                            max_queue=max(queues, default=0),
-                            rss=process.memory_info().rss,
-                            cpu=process.cpu_percent(),
-                        )
+                        {
+                            "time": time.time(),
+                            "channels": len(sockets),
+                            "accepted": relay.accepted,
+                            "replaced": relay.replaced,
+                            "pending": sum(len(r.pending) for r in rooms),
+                            "queued": sum(queues),
+                            "max_queue": max(queues, default=0),
+                            "rss": process.memory_info().rss,
+                            "cpu": process.cpu_percent(),
+                        }
                     ),
                     file=log,
                 )

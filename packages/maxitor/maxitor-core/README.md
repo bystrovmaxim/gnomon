@@ -58,7 +58,13 @@ Everything the frame draws takes its colours and sizes from [`@maxitor/tokens`](
 
 ### People on the page
 
-Open the circles in the top row to see the names of people on the same organization page. A person appears once. Focusing another tab moves their circle to that tab's page. Changing filters or the time scale keeps the same roster. When their last tab disconnects, the circle shows “Reconnecting” for up to 15 seconds. A remaining connected tab takes over immediately.
+Select a person’s circle to open their card. Choose **Follow** to visit their active page, filters and history. Use **+N** to find a person who does not fit in the row. A follower’s name appears in a single notice that remains until dismissed. Only participants in the same group see one another’s pointers.
+
+The shell offers to save or discard an unsaved edit before joining. The participating tab becomes read-only. If the leader opens a restricted section, that tab stays on the last permitted page and resumes automatically on the leader’s return. **Stop** restores ordinary permissions at the current location. An independent tab can still edit with the same login.
+
+The [Notes to Users walkthrough](../../../docs/plugins/tutorial/12-presence-and-following.md) exercises both tabs against the same action. See the [write contract](../../../specs/088-presence-following/contracts/access.md) for the protected actions and the [plugin API](../../../docs/plugins/core-api.md#follow-support-and-record-access) for page and record authorization.
+
+Each person on the same organization page appears once. Your own circle appears in the people row while someone follows you. Focusing another tab moves their circle to that tab's page. Changing filters or the time scale keeps the same roster. When their last tab disconnects, the circle shows “Reconnecting” for up to 15 seconds. A remaining connected tab takes over immediately.
 
 The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAXITOR_PRESENCE_CONNECTIONS` on the single core process to set its socket limit. The default admission limit is 2,048. A single process on the recorded stand sustained 1,000 connected tabs, including ten moving pointers, for ten minutes. See the [load results and configuration](../../../specs/088-presence-following/verification.md). When the limit is full, ordinary page actions remain available and the frame retries automatically. The transport and its access checks are described in the [presence contract](../../../specs/088-presence-following/contracts/presence.md).
 
@@ -66,7 +72,7 @@ Choose **Take lead** while following to lead the entire group. On a phone, tap *
 
 Refreshing the tab with F5 keeps Follow active if it reconnects within 15 seconds. The viewer resumes at the leader's current authorized view. Refreshing both tabs works too. Opening a copy of the page leaves that copy independent. After Stop, refreshing does not start Follow again.
 
-While following, pan or zoom to explore the page independently. The target in the leader’s colour appears at the right end of the zoom row. Click it to return to the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes. It restores each pane after a filter change, including when an older panel reports the new view through its card state.
+The frame preserves the scene origin and zoom across different window sizes. The Users table and search keep their distance from the layer tabs during a resize. While following, pan or zoom to explore the page independently. The target in the leader’s colour appears at the right end of the zoom row. Click it to return to the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes. It restores each pane after a filter change, including when an older panel reports the new view through its card state.
 
 If you try to change sections while following, the frame names the leader and explains why this tab stays on their page. Choose **Keep following** to stay or **Stop following** to navigate independently. You can also open a link in another tab.
 
@@ -80,9 +86,7 @@ The frame shares panel windows through the existing presence socket. A server ad
 
 ## The core's passport
 
-`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 2, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
-
-Choose a colleague’s avatar in the header, then select Follow on their card to follow their active tab through pages, filters and history. When more people are present than fit in the header, +N opens a list for choosing a person. A closed section leaves the follower on the last readable page. The core resumes navigation when the leader returns to an accessible section. Panning and zooming preserve the same scene origin across different window sizes. The Users table and search keep their distance from the layer tabs, including when either window is resized. Only the tab that started following becomes read-only. The shell offers to save or discard an open edit before joining. Stop restores the tab's ordinary permissions at its current location. The [write contract](../../../specs/088-presence-following/contracts/access.md) lists the protected organization and Notes actions.
+`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
 ## Running it
 

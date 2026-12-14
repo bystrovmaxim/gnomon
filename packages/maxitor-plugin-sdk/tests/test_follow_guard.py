@@ -8,7 +8,13 @@ from maxitor_plugin_sdk.follow_guard import FollowGuard
 @pytest.mark.asyncio
 async def test_guard_preserves_user_and_audience_and_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     attempts = []
-    codes = [200, 403, 503]
+    answers = [
+        (200, {}),
+        (403, {"error": "following_read_only"}),
+        (403, []),
+        (200, {"error": "following_read_only"}),
+        (503, {}),
+    ]
 
     class Client:
         def __init__(self, **kwargs):
@@ -22,15 +28,18 @@ async def test_guard_preserves_user_and_audience_and_fails_closed(monkeypatch: p
 
         async def post(self, url, json):
             attempts.append((url, json))
-            if not codes:
+            if not answers:
                 raise httpx.ConnectError("offline")
-            return httpx.Response(codes.pop(0), json={"error": "following_read_only"})
+            status, body = answers.pop(0)
+            return httpx.Response(status, json=body)
 
     monkeypatch.setattr(httpx, "AsyncClient", Client)
     guard = FollowGuard("https://core.test/api/v1/jwks", "io.x.notes")
-    assert [await guard.refusal("opaque", "acme") for _ in range(4)] == [
+    assert [await guard.refusal("opaque", "acme") for _ in range(6)] == [
         None,
         "following_read_only",
+        "tab_write_refused",
+        "tab_write_refused",
         "tab_write_refused",
         "tab_write_refused",
     ]

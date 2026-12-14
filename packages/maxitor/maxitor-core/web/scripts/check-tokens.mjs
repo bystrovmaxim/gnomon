@@ -5,8 +5,8 @@
 //   node scripts/check-tokens.mjs                 the folders of the frame and of @maxitor/panel
 //   node scripts/check-tokens.mjs <path> …        the given files or folders
 //
-// Comments are skipped: a comment may speak of a size. So is a line of @media: a media query cannot read a custom
-// property, and its width is the tokens' --mx-phone (PHONE_MEDIA of @maxitor/tokens). Exits 1 and lists every line found, 0 when there is none.
+// Query conditions cannot read custom properties. Skip media conditions and the phone breakpoint
+// in container queries. Still check declarations on the same line and keep line numbers intact.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,9 @@ const DEFAULT_PATHS = [
   join(WEB, "app/(panel)"),
   join(REPOSITORY, "packages/maxitor-panel/src"),
 ];
+
+const phoneWidth = readFileSync(join(REPOSITORY, "packages/maxitor-tokens/tokens.css"), "utf8")
+  .match(/--mx-phone:\s*([\d.]+px);/)?.[1];
 
 const CHECKED = /\.(css|tsx|ts)$/;
 const FOUND = [
@@ -48,9 +51,12 @@ export function problems(paths) {
     withoutComments(readFileSync(file, "utf8"))
       .split("\n")
       .forEach((line, index) => {
-        if (line.trim().startsWith("@media")) return;
+        const declarations = line
+          .replace(/^\s*@media\b[^{]*/, "")
+          .replace(/^\s*@container(?:\s+[\w-]+)?\s*\(max-width:\s*([\d.]+px)\)/,
+            (query, size) => size === phoneWidth ? "" : query);
         for (const { name, pattern } of FOUND) {
-          if (pattern.test(line)) found.push(`${relative(REPOSITORY, file)}:${index + 1}: ${name}: ${line.trim()}`);
+          if (pattern.test(declarations)) found.push(`${relative(REPOSITORY, file)}:${index + 1}: ${name}: ${line.trim()}`);
         }
       });
   }

@@ -7,5 +7,5 @@
 
 .mx-peer-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 .mx-peer-pointer { position: absolute; top: 0; left: 0; pointer-events: none; white-space: nowrap; }
-.mx-peer-pointer::before { content: ""; display: inline-block; width: 11px; height: 16px; background: var(--peer-color); clip-path: polygon(0 0, 100% 64%, 52% 67%, 30% 100%); }
-.mx-peer-pointer { color: var(--peer-color); font: 600 12px/1.2 system-ui, sans-serif; text-shadow: 0 0 3px white, 0 0 2px white; }
+.mx-peer-pointer::before { content: ""; display: inline-block; width: var(--mx-text-count); height: var(--mx-icon); background: var(--peer-color); clip-path: polygon(0 0, 100% 64%, 52% 67%, 30% 100%); }
+.mx-peer-pointer { color: var(--peer-color); font: var(--mx-weight-bold) var(--mx-text-scale)/1.2 var(--mx-font); text-shadow: 0 0 var(--mx-ring-wide) var(--mx-on-ink), 0 0 var(--mx-ring) var(--mx-on-ink); }
