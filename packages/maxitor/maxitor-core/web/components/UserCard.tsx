@@ -2,6 +2,7 @@
 // A user's card (mockup 9.2–9.6): the lifecycle's states and the buttons that move it, the administrator mark as a
 // switch, the last active administrator's hint and how the user appeared. A user is never removed: Block stops them.
 "use client";
+import { useFollowEditor } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
@@ -16,7 +17,7 @@ export const USER_STATES: Record<string, string> = { active: "Active", blocked: 
 export function UserCard({ user, me, last, refusal, busy, organization, onClose, onBlock, onUnblock, onMark, readOnly = false, changeKind, onJobTitle }: {
   user: User;
   readOnly?: boolean;
-  onJobTitle?: (title: string) => Promise<void>;
+  onJobTitle?: (title: string) => Promise<boolean>;
   changeKind?: string;
   /** The signed-in administrator's own user id. */
   me: string;
@@ -32,6 +33,7 @@ export function UserCard({ user, me, last, refusal, busy, organization, onClose,
 }) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState(user.job_title ?? "");
+  useFollowEditor(editingTitle && title !== (user.job_title ?? ""), async () => !busy && !!await onJobTitle?.(title), () => setEditingTitle(false));
   useEffect(() => { setTitle(user.job_title ?? ""); setEditingTitle(false); }, [user.job_title]);
   const dim = last ? { disabled: true, title: "The last active administrator" } : { disabled: busy };
   return (

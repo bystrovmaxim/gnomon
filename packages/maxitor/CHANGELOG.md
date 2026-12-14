@@ -5,6 +5,10 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.14.0 — 2026-12-12 20:08
+
+A person can follow a colleague from the organization header. Pages, filters and historical comparisons follow the colleague’s active tab under the viewer’s own permissions. A private section leaves the viewer on the last readable page until navigation can resume. The core protects writes from the following tab, and other tabs keep their ordinary permissions. Core web is 1.13.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 4.13.0 — 2026-12-12 19:30
 
 The organization header now shows the people on the current page. Each person appears once, on the page of their most recently used tab. A brief disconnection keeps their place for 15 seconds. The core checks the current login, organization and page before sending roster updates. When all socket slots are in use, the page still works and the header reconnects automatically. Core web is 1.12.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

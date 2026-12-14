@@ -30,6 +30,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from maxitor_plugin_sdk.follow_guard import FollowGuard
 from maxitor_plugin_sdk.roles import CORE_ROLES
 from pydantic import ValidationError
 
@@ -46,6 +47,7 @@ from maxitor_notes.actions.add_item_action import AddItemAction
 from maxitor_notes.actions.add_note_action import AddNoteAction
 from maxitor_notes.actions.delete_note_action import DeleteNoteAction
 from maxitor_notes.actions.edit_note_action import EditNoteAction
+from maxitor_notes.actions.follow_contract_action import FollowContractAction
 from maxitor_notes.actions.list_item_notes_action import ListItemNotesAction
 from maxitor_notes.actions.list_items_action import ListItemsAction
 from maxitor_notes.actions.list_note_authors_action import ListNoteAuthorsAction
@@ -106,18 +108,20 @@ def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
         title=passport["title"],
         version=passport["version"],
     )
+    writes = OrganizationAuthCoordinator(tokens, FollowGuard(keys, passport["id"]))
     prefix = f"/p/{passport['name']}/api/{{organization}}"
-    adapter.post(f"{prefix}/items", AddItemAction, connections=connections)
-    adapter.patch(f"{prefix}/items", RenameItemAction, connections=connections)
+    adapter.get(f"{prefix}/follow-contract", FollowContractAction)
+    adapter.post(f"{prefix}/items", AddItemAction, connections=connections, auth_coordinator=writes)
+    adapter.patch(f"{prefix}/items", RenameItemAction, connections=connections, auth_coordinator=writes)
     adapter.get(f"{prefix}/lists/list_items", ListItemsAction, connections=connections)
-    adapter.post(f"{prefix}/notes", AddNoteAction, connections=connections)
-    adapter.patch(f"{prefix}/notes", EditNoteAction, connections=connections)
-    adapter.delete(f"{prefix}/notes/{{note_id}}", DeleteNoteAction, connections=connections)
-    adapter.delete(f"{prefix}/draft/{{note_id}}", RevertNoteChangeAction, connections=connections)
+    adapter.post(f"{prefix}/notes", AddNoteAction, connections=connections, auth_coordinator=writes)
+    adapter.patch(f"{prefix}/notes", EditNoteAction, connections=connections, auth_coordinator=writes)
+    adapter.delete(f"{prefix}/notes/{{note_id}}", DeleteNoteAction, connections=connections, auth_coordinator=writes)
+    adapter.delete(f"{prefix}/draft/{{note_id}}", RevertNoteChangeAction, connections=connections, auth_coordinator=writes)
     adapter.get(f"{prefix}/items/{{item_id}}/notes", ListItemNotesAction, connections=connections)
     adapter.get(f"{prefix}/lists/list_note_authors", ListNoteAuthorsAction, connections=connections)
-    adapter.post(f"{prefix}/revisions", PublishNotesAction, connections=connections)
-    adapter.post(f"{prefix}/revisions/rollback", RollbackPublicationAction, connections=connections)
+    adapter.post(f"{prefix}/revisions", PublishNotesAction, connections=connections, auth_coordinator=writes)
+    adapter.post(f"{prefix}/revisions/rollback", RollbackPublicationAction, connections=connections, auth_coordinator=writes)
     adapter.get(f"{prefix}/items/{{item_id}}/published", ListPublishedNotesAction, connections=connections)
     adapter.get(f"{prefix}/items/{{item_id}}/draft", ListNoteDraftAction, connections=connections)
     adapter.get(f"{prefix}/history/list_note_history", ListNoteHistoryAction, connections=connections)

@@ -3,12 +3,13 @@
 // administrator", off when the form opens; for an ordinary user no mark and the invitations they sent under the form,
 // with "Send again" on those still sent. Every refusal of the backend is said as the mockup words it.
 "use client";
+import { useFollowEditor } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useEffect, useState } from "react";
 
-import { listMyInvitations, resendInvitation, sendInvitation } from "@/app/users";
+import { listMyInvitations, resendInvitation, sendInvitation } from "@/lib/users-client";
 import { Alert, Field } from "@/components/fields";
 import { Icon } from "@/components/marks";
 import type { Invitation, Refusal } from "@/lib/core";
@@ -110,15 +111,17 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
     setBusy(true);
     const answer = await sendInvitation(code, email, admin && mark, jobTitle);
     setBusy(false);
-    if ("refused" in answer) return setRefusal(answer.refused);
+    if ("refused" in answer) { setRefusal(answer.refused); return false; }
     setRefusal(null);
-    if (onSent) return onSent(answer.invitation);
+    if (onSent) { onSent(answer.invitation); return true; }
     setSent(answer.invitation);
     setEmail("");
     setMark(false);
     setJobTitle("");
     await loadMine();
+    return true;
   }
+  useFollowEditor(!!(email || mark || jobTitle), async () => !busy && email.includes("@") && await send(), onClose);
 
   async function resend(invitationId: string) {
     setBusy(true);

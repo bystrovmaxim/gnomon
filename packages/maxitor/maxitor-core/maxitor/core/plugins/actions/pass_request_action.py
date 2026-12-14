@@ -20,10 +20,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from maxitor.core.errors import PluginNotRunningError
+from maxitor.core.errors import NotAllowedError, PluginNotRunningError
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from pydantic import Field
 
@@ -52,6 +53,9 @@ class PassParams(BaseParams):
 
     plugin: str = Field(pattern=PLUGIN_NAME, description="The plugin's name, the segment after /p/")
     organization: str = Field(pattern=ORGANIZATION_CODE, description="The organization's address code from the path")
+    write: bool = False
+    tab: str | None = Field(default=None, max_length=96, repr=False)
+    tab_revision: int | None = Field(default=None, ge=0)
     kind: Literal["backend", "frontend"] = Field(description="backend for /p/<name>/api/**, frontend otherwise")
 
 
@@ -73,6 +77,7 @@ def roles_of(is_admin: bool) -> list[str]:
 @meta(description="Decide whether a request may pass to a plugin and give its token and inner address", domain=PluginsDomain)
 @check_roles(AccountRole)
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab write mode")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="The core's signing key")
 class PassRequestAction(BaseAction[PassParams, PassResult]):
     """
@@ -112,9 +117,20 @@ class PassRequestAction(BaseAction[PassParams, PassResult]):
         roles = roles_of(bool(target["is_admin"]))
         tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
         session = ctx.get(Ctx.User.session_id)
+        if params.write or params.tab:
+            member = await store.organization_for(params.organization, account_id)
+            if not member:
+                raise AccessDenied(FORBIDDEN_OBJECT)
+            registry = cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY])
+            if params.tab_revision is None:
+                raise NotAllowedError("tab_binding_required")
+            if params.write:
+                registry.require_write(member["id"], account_id, str(session), params.tab or "", params.tab_revision)
+            elif not registry.matches(params.tab or "", member["id"], account_id, str(session)):
+                raise NotAllowedError("tab_binding_required")
         token = tokens.issue(
             str(target["passport_id"]), account_id, str(session) if session else None, params.organization, roles,
-            datetime.now(UTC),
+            datetime.now(UTC), tab=params.tab, tab_revision=params.tab_revision or 0,
         )
         return PassResult(
             token=token,

@@ -64,6 +64,8 @@ The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAX
 
 `maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 2, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
+Choose a colleague’s avatar in the header, then select Follow on their card to follow their active tab through pages, filters and history. When more people are present than fit in the header, +N opens a list for choosing a person. A closed section leaves the follower on the last readable page. The core resumes navigation when the leader returns to an accessible section. Only the tab that started following becomes read-only. The shell offers to save or discard an open edit before joining. Stop restores the tab's ordinary permissions at its current location. The [write contract](../../../specs/088-presence-following/contracts/access.md) lists the protected organization and Notes actions.
+
 ## Running it
 
 `pip install "maxitor[core]"` brings the backend: `maxitor-core migrate` brings the database up to date as `maxitor_core`, `maxitor-core serve` runs the backend. On this repository's checkout `./scripts/core-stand.sh up` runs everything at once: [Run Maxitor core locally](../../../docs/how-to/run-the-core-locally.md).

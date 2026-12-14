@@ -33,6 +33,9 @@ class Tab:
     person: str
     name: str
     page: str | None = None
+    query: str = ""
+    retained: tuple[str, str] | None = None
+    commands: dict[str, tuple[int, str]] = field(default_factory=dict)
     order: int = 0
     socket: SocketChannelController | None = None
     until: float = 0

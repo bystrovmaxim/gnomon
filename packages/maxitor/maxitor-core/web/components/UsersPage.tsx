@@ -3,13 +3,14 @@
 // opening its card on the right. Every change goes to the backend and the row shows
 // the answer; the page reads the lists again after an invitation is sent.
 "use client";
+import { useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 
 import { usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useContext } from "react";
 
-import { blockUser, listUsers, resendInvitation, setAdministrator, setJobTitle, unblockUser, withdrawInvitation, type User } from "@/app/users";
+import { blockUser, listUsers, resendInvitation, setAdministrator, setJobTitle, unblockUser, withdrawInvitation, type User } from "@/lib/users-client";
 import { AdministrationActions, AdministrationComparison } from "./administration/AdministrationPanel";
 import { invitationLists, snapshotUser, snapshotInvitation } from "./administration/compare";
 import { useAdministrationLayers } from "./administration/AdministrationLayers";
@@ -39,6 +40,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
   open: string | null;
 }) {
   const comparison = useContext(AdministrationComparison);
+  const following = useTabReadOnly();
   const readOnly = comparison?.historical ?? false;
   const router = useRouter();
   const panelQuery = Object.fromEntries(Object.entries(usePanelQuery()).filter(([key]) => key !== "at" && !key.startsWith("_")));
@@ -55,10 +57,10 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
   useEffect(() => { if (tab === "users") setInvitationId(null); else setUserId(null); }, [tab]);
   const setActions = useContext(AdministrationActions);
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || following) return;
     setActions([{ title: "Invite", icon: "plus", onClick: () => setInviting(true) }]);
     return () => setActions([]);
-  }, [setActions, readOnly]);
+  }, [setActions, readOnly, following]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sentAgain, setSentAgain] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,9 +102,10 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
     setBusy(true);
     const answer = await call();
     setBusy(false);
-    if ("refused" in answer) return setRefusal(answer.refused);
+    if ("refused" in answer) { setRefusal(answer.refused); return false; }
     setRefusal(null);
     showUser(answer.user);
+    return true;
   }
 
   async function changeInvitation(call: () => Promise<{ invitation: Invitation } | { refused: Refusal }>, again = false) {
@@ -159,7 +162,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
         {i.state === "expired" ? `expired ${day(i.expires_at)}` : null}
       </td>
       <td>
-        {i.state === "sent" && !readOnly ? (
+        {i.state === "sent" && !readOnly && !following ? (
           <div className="acts2">
             <Button type="button" variant="primary" disabled={busy || sentAgain === i.id} onClick={(e) => { e.stopPropagation(); openInvitation(i.id); void changeInvitation(() => resendInvitation(code, i.id), true); }}>Send again</Button>
             <Button type="button" variant="danger" disabled={busy} onClick={(e) => { e.stopPropagation(); openInvitation(i.id); void changeInvitation(() => withdrawInvitation(code, i.id)); }}>Withdraw</Button>
@@ -196,7 +199,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
         <UserCard
           key={user.id}
           user={user}
-          readOnly={readOnly}
+          readOnly={readOnly || following}
           changeKind={comparison?.compared ? changes.get(user.id)?.kind : undefined}
           me={me}
           organization={organization}
@@ -213,7 +216,7 @@ export function UsersPage({ code, organization, me, initial, tab: firstTab, open
       {invitation ? (
         <InvitationCard
           invitation={invitation}
-          readOnly={readOnly}
+          readOnly={readOnly || following}
           organization={organization}
           sentAgain={sentAgain === invitation.id}
           refusal={refusal}

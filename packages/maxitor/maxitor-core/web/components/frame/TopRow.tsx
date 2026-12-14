@@ -5,7 +5,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { signOut } from "@/app/actions";
 import { InviteDialog } from "@/components/InviteDialog";
@@ -14,12 +14,15 @@ import { Icon } from "@/components/marks";
 import { colorOf, initials } from "@/lib/colors";
 import type { Me } from "@/lib/core";
 
+import { resolveFollowEditors, type EditorChoice } from "@maxitor/panel/collaboration";
+import { Dialog, Button } from "@maxitor/panel";
 import type { Presence } from "@/lib/presence";
 
-type Pop = "people" | "me" | "orgs" | "methods" | "invite" | null;
+type Pop = `person:${string}` | "people" | "me" | "orgs" | "methods" | "invite" | null;
 
 export function TopRow({
   presence,
+  owner,
   account,
   current,
   path,
@@ -29,7 +32,8 @@ export function TopRow({
   onMenu,
   moment,
 }: {
-  presence: Presence;
+  presence: Presence & {command: (target: string | null) => void};
+  owner: string | null;
   account: Me;
   current: { code: string; name: string; isAdmin: boolean; mayInvite: boolean };
   /** The entered levels of the panel, the deepest last, and the open page: the crumbs of the top row. */
@@ -45,6 +49,56 @@ export function TopRow({
   moment: ReactNode;
 }) {
   const [pop, setPop] = useState<Pop>(methods ? "methods" : null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
+  useEffect(() => {
+    const escape = (event: Event) => {
+      if (event instanceof KeyboardEvent && (event.key !== "Escape" || event.defaultPrevented)) return;
+      if (document.querySelector('[role="dialog"], dialog[open], [aria-haspopup][aria-expanded="true"]')) return;
+      if (pop) { setPop(null); return; }
+      if (presence.leader && !target) setConfirmStop(true);
+    };
+    window.addEventListener("keydown", escape);
+    window.addEventListener("maxitor:panel-escape", escape);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("maxitor:panel-escape", escape);
+    };
+  }, [pop, presence.leader, target]);
+  const prepare = async (person: string, choice: EditorChoice) => {
+    if (busy) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      const address = window.location.href;
+      const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe.mx-panel-frame"));
+      const answers = await Promise.all([resolveFollowEditors(choice), ...frames.map(frame => new Promise<string>(resolve => {
+        const pipe = new MessageChannel();
+        const finish = (value: string) => { clearTimeout(timeout); pipe.port1.close(); resolve(value); };
+        const timeout = setTimeout(() => finish("unsupported"), choice === "save" ? 30000 : 2000);
+        pipe.port1.onmessage = event => finish(event.data);
+        frame.contentWindow?.postMessage({type:"panel.followEditor",choice}, window.location.origin,[pipe.port2]);
+      }))]);
+      if (address !== window.location.href || frames.some(frame => !frame.isConnected)) {
+        setTarget(null);
+        setProblem("The page changed. Choose the person again.");
+        return;
+      }
+      if (answers.every(result => result === "clean")) { setTarget(null); setPop(null); presence.command(person); }
+      else if (answers.includes("unsupported")) { setTarget(null); setProblem("This page needs an update before you can follow."); }
+      else { setTarget(person); if (answers.includes("failed")) setProblem("Changes could not be saved. Your editor is still open."); }
+    } catch { setTarget(person); setProblem("Changes could not be saved. Your editor is still open."); }
+    finally { setBusy(false); }
+  };
+  const person = presence.people.find(row => pop === `person:${row.id}`);
+  const showPeople = pop === "people" && presence.people.length > 0;
+  const togglePerson = (id: string) => setPop(pop === `person:${id}` ? null : `person:${id}`);
+  const overflowButton = (hidden: number, className: string) => hidden > 0 && (
+    <button type="button" className={`mx-people-button ${className}`} aria-label="More people on this page"
+      aria-expanded={showPeople} onClick={() => setPop(showPeople ? null : "people")}>+{hidden}</button>
+  );
   const orgs = account.organizations;
 
   const orgItems = orgs.map((o) => (
@@ -86,24 +140,36 @@ export function TopRow({
         </nav>
         <span className="mx-slot mx-slot-moment" data-slot="moment">{moment}</span>
         <span className="mx-slot mx-people" data-slot="presence">
+          {presence.leader ? <button className="mx-people-button" type="button" title="Stop following" onClick={() => setConfirmStop(true)}>Following {presence.leader} · Stop</button> : null}
+          {presence.blocked ? <span className="mx-presence-notice" role="status">This section is unavailable</span> : null}
+          {presence.error || problem ? <span className="mx-presence-notice" role="status">{problem || presence.error}</span> : null}
           {presence.unavailable ? <span role="status" className="mx-presence-notice">Collaborative viewing is temporarily unavailable</span> : null}
-          {presence.people.length > 0 ? (
-            <button type="button" className="mx-people-button" aria-expanded={pop === "people"} aria-label={`People on this page (${presence.people.length})`}
-              onClick={() => setPop(pop === "people" ? null : "people")}>
-              {presence.people.slice(0, 3).map(person => (
-                <span key={person.id} className={`mx-person${person.away ? " away" : ""}`} style={{ background: colorOf(person.id) }} title={person.name}>
-                  {initials(person.name)}<small>{person.followers}</small>
-                </span>
-              ))}
-              {presence.people.length > 3 ? <span className="mx-more-desktop">+{presence.people.length - 3}</span> : null}
-              {presence.people.length > 1 ? <span className="mx-more-mobile">+{presence.people.length - 1}</span> : null}
+          {presence.people.slice(0, 3).map((row, index) => (
+            <button key={row.id} type="button" className={`mx-person${row.away ? " away" : ""}${index > 0 ? " mx-desktop-person" : ""}`}
+              style={{ background: colorOf(row.id) }} title={row.name} aria-label={`View ${row.name}`}
+              aria-expanded={person?.id === row.id} onClick={() => togglePerson(row.id)}>
+              {initials(row.name)}<small>{row.followers}</small>
             </button>
-          ) : null}
-          {pop === "people" && presence.people.length > 0 ? (
-            <div className="mx-menu mx-people-list" aria-label="People on this page">
+          ))}
+          {overflowButton(presence.people.length - 3, "mx-more-desktop")}
+          {overflowButton(presence.people.length - 1, "mx-more-mobile")}
+          {showPeople ? (
+            <div className="mx-menu mx-people-list" role="group" aria-label="People on this page">
               <div className="mx-menu-group">People on this page</div>
-              {presence.people.map(person => <div key={person.id} className="mx-menu-item"><span>{person.name}</span>
-                <span className="mx-code">{person.away ? "Reconnecting · " : ""}{person.followers} followers</span></div>)}
+              {presence.people.map(row => <button key={row.id} type="button" className="mx-menu-item" onClick={() => togglePerson(row.id)}>
+                {row.name}<span className="mx-code">{row.away ? "Reconnecting" : row.id === presence.self ? "You" : ""}</span>
+              </button>)}
+            </div>
+          ) : null}
+          {person ? (
+            <div className="mx-menu mx-people-list" role="group" aria-label={person.name}>
+              <div className="mx-menu-who"><b>{person.name}{person.id === presence.self ? " · You" : ""}</b>
+                {person.followers} {person.followers === 1 ? "follower" : "followers"}
+              </div>
+              {person.away ? <div className="mx-menu-item">Reconnecting…</div>
+                : person.id === presence.self ? null
+                : presence.self && presence.followSupported ? <FollowOffer key={JSON.stringify([current.code, owner, person.id])} owner={owner} organization={current.code} busy={busy} onFollow={() => void prepare(person.id, "probe")} />
+                : <div className="mx-menu-item" role="status">{presence.followSupported === false ? "This server does not support following." : "Connecting…"}</div>}
             </div>
           ) : null}
         </span>
@@ -123,7 +189,7 @@ export function TopRow({
             <div className="mx-menu-group">Organizations</div>
             {orgItems}
             <a className="mx-menu-item" href="/new"><Icon.plus />Register an organization</a>
-            {current.mayInvite ? (
+            {current.mayInvite && !presence.leader ? (
               <button type="button" className="mx-menu-item" onClick={() => setPop("invite")}><Icon.mail />Invite to {current.name}</button>
             ) : null}
             <hr />
@@ -138,9 +204,57 @@ export function TopRow({
           </div>
         ) : null}
       </div>
-      {pop === "me" || pop === "orgs" || (pop === "people" && presence.people.length > 0) ? <div className="mx-veil" onClick={() => setPop(null)} /> : null}
+      {pop === "me" || pop === "orgs" || showPeople || person ? <div className="mx-veil" onClick={() => setPop(null)} /> : null}
+      {confirmStop && presence.leader ? <Dialog title="Stop following?" onClose={() => setConfirmStop(false)}>
+        <Button onClick={() => { setConfirmStop(false); presence.command(null); }}>Stop following</Button>
+        <Button onClick={() => setConfirmStop(false)}>Keep following</Button>
+      </Dialog> : null}
+      {target ? <Dialog title="Unsaved changes" onClose={() => setTarget(null)}><p>Save or discard your changes before following.</p>
+        <Button disabled={busy} onClick={() => void prepare(target,"save")}>Save and follow</Button>
+        <Button disabled={busy} onClick={() => void prepare(target,"discard")}>Discard and follow</Button>
+        <Button disabled={busy} onClick={() => setTarget(null)}>Cancel</Button></Dialog> : null}
       {pop === "methods" ? <SignInMethods account={account} back={`/w/${current.code}`} notice={methods} onClose={() => setPop(null)} /> : null}
       {pop === "invite" ? <InviteDialog code={current.code} organization={current.name} admin={current.isAdmin} onClose={() => setPop(null)} /> : null}
     </>
   );
+}
+
+
+// Check only when a person opens a card. The core rechecks access and the contract on Follow.
+function FollowOffer({ owner, organization, busy, onFollow }: {
+  owner: string | null;
+  organization: string;
+  busy: boolean;
+  onFollow: () => void;
+}) {
+  const plugin = owner && owner !== "core" ? owner : null;
+  const [status, setStatus] = useState<"checking" | "ready" | "unsupported" | "unavailable">(plugin ? "checking" : "ready");
+  useEffect(() => {
+    if (!plugin) return;
+    const controller = new AbortController();
+    async function check(name: string) {
+      try {
+        const reply = await fetch(`/p/${encodeURIComponent(name)}/api/${encodeURIComponent(organization)}/follow-contract`, {
+          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]), redirect: "error",
+        });
+        let next: typeof status = "unavailable";
+        if (reply.status === 404) next = "unsupported";
+        if (reply.ok) {
+          const contract = await reply.json();
+          next = contract?.version === 1 && Object.keys(contract).length === 1 ? "ready" : "unsupported";
+        }
+        if (!controller.signal.aborted) setStatus(next);
+      } catch {
+        if (!controller.signal.aborted) setStatus("unavailable");
+      }
+    }
+    void check(plugin);
+    return () => controller.abort();
+  }, [plugin, organization]);
+
+  if (status === "ready") return <button type="button" className="mx-menu-item" disabled={busy} onClick={onFollow}>Follow</button>;
+  const message = status === "checking" ? "Checking whether you can follow…"
+    : status === "unsupported" ? "This plugin version does not support following."
+    : "Following is temporarily unavailable on this page.";
+  return <div className="mx-menu-item" role="status">{message}</div>;
 }

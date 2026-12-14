@@ -1,13 +1,14 @@
 """Publish the authorized page and read its roster changes."""
 
 from typing import cast
+from urllib.parse import unquote_plus
 
 from maxitor.core.actions.account import EmptyResult
 from maxitor.core.actions.organizations import OpenParams
 from maxitor.core.domains import OrganizationDomain
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
-from maxitor.core.presence.page_access import readable_page
+from maxitor.core.presence.page_access import follow_capable, readable_page
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from pydantic import Field
@@ -29,6 +30,8 @@ class ReadPresenceParams(OpenParams):
     page: str = Field(min_length=1, max_length=1024, pattern=r"^/[^?#]*$")
     view: int = Field(ge=0)
     active: bool = False
+    query: str = Field(default="", max_length=2048, pattern=r"^[^#\r\n]*$")
+    collaboration: bool = False
 
 
 @meta(description="Publish the authorized page and read its roster changes", domain=OrganizationDomain)
@@ -71,5 +74,55 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
             session,
             params.page,
         )
-        registry.update(socket, page, params.view, activity)
+        # Editor links and sign-in dialogs belong to the local person. Share navigation filters and time.
+        public_fields = []
+        for field in params.query.split("&"):
+            key = unquote_plus(field.partition("=")[0])
+            if key not in {"edit", "methods"} and not key.startswith("_"):
+                public_fields.append(field)
+        query = "&".join(public_fields)
+        registry.update(socket, page, params.view, activity, query)
+        if params.collaboration and channel.binding in registry.tabs:
+            binding = channel.binding
+            tab = registry.tabs[binding]
+            observed = registry.leader_view(binding)
+            revision, root, desired, query, leader = observed
+            destination = None
+            blocked = False
+            if root:
+                tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
+                if (
+                    desired
+                    and await readable_page(store, tokens, member, account, session, desired) == desired
+                    and await follow_capable(store, tokens, member, account, session, desired)
+                ):
+                    destination = (desired, query)
+                else:
+                    blocked = True
+                    retained = tab.retained
+                    if (
+                        retained
+                        and await readable_page(store, tokens, member, account, session, retained[0]) == retained[0]
+                    ):
+                        destination = retained
+                    else:
+                        destination = ("/", "")
+            if registry.channels.get(socket) is channel and registry.leader_view(binding) == observed:
+                if destination and destination == (tab.page, tab.query):
+                    tab.retained = destination
+                socket.send_volatile(
+                    "follow_state",
+                    {
+                        "type": "follow_state",
+                        "self": tab.person,
+                        "view": params.view,
+                        "revision": revision,
+                        "readable": page is not None,
+                        "mode_revision": registry.write_versions.get(binding, 0),
+                        "leader": leader,
+                        "blocked": blocked,
+                        "destination": destination,
+                    },
+                )
+
         return EmptyResult()

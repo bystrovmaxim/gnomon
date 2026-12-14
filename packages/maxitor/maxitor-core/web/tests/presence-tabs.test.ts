@@ -24,7 +24,13 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
     fetch: async () => ({ok:true, json:async () => ({binding: String(++issued)})})});
   t.after(() => { for (const [key, value] of previous) { if (value === undefined) delete globals[key]; else globals[key] = value; } });
   const updates: Presence[] = [];
-  const first = new TabPresence("pines", state => updates.push(state));
+  const moves: string[][] = [];
+  const modes: boolean[] = [];
+  const first = new TabPresence("pines", state => updates.push(state), {
+    go: (page, query) => { moves.push([page, query]); },
+    context: (_binding, _revision, locked) => { modes.push(locked); },
+    lost: () => {},
+  });
   const second = new TabPresence("pines", () => {});
   await Promise.all([first.connect(), second.connect()]);
   const [a,b] = sockets;
@@ -50,5 +56,25 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   assert.equal(c.sent[1].active,false);
   c.receive({...chunk,view:2,revision:0,complete:true});
   assert.equal(updates.at(-1)?.unavailable,false);
+  assert.equal(c.sent[1].collaboration, undefined);
+  assert.equal(updates.at(-1)?.followSupported, false);
+  c.receive({type: "attached", follow: 1});
+  assert.equal(c.sent.at(-1)?.collaboration, true);
+  first.command("anna");
+  const request = c.sent.at(-1)!;
+  assert.equal(modes.at(-1), true);
+  c.receive({type: "follow_result", status: "ok", request_id: request.request_id, revision: 3});
+  const state = {type: "follow_state", view: 2, self: "boris", revision: 3, mode_revision: 1, leader: "Anna", blocked: false};
+  c.receive({...state, revision: 2, destination: ["/private", ""]});
+  c.receive({...state, destination: ["/notes", "mode=diff&from=yesterday"]});
+  assert.deepEqual(moves, [["/notes", "mode=diff&from=yesterday"]]);
+  assert.equal(modes.at(-1), true);
+  assert.equal(updates.at(-1)?.leader, "Anna");
+  assert.equal(updates.at(-1)?.followSupported, true);
+  first.command("anna");
+  c.receive({type: "follow_result", status: "stale", request_id: c.sent.at(-1)!.request_id, revision: 4});
+  assert.equal(updates.at(-1)?.error, "The group changed. Try again.");
+  first.navigate("/notes");
+  assert.equal(updates.at(-1)?.error, "");
   first.stop(); second.stop();
 });

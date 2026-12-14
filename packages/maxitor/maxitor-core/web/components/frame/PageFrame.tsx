@@ -5,6 +5,7 @@
 // only when another owner's page opens.
 "use client";
 
+import { tabContext, watchTab } from "@maxitor/panel/collaboration";
 import { changedReserved } from "@maxitor/panel/address";
 import { checkHistory, NO_HISTORY, pageMessage, trusted, type CoreMessage, type HistoryAllowed, type MomentContext, type PageHistory, type PageMessage, type Query } from "@maxitor/panel/protocol";
 import { useRouter } from "next/navigation";
@@ -107,6 +108,13 @@ export function PageFrame({
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
   }, []);
 
+  useEffect(() => {
+    if (state !== "ready") return;
+    const send = () => frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
+    send();
+    return watchTab(send);
+  }, [state]);
+
   // The window's address or the page's context changed: tell the page, unless it is what the page itself asked for.
   const current = useMemo(() => keyOf(address.path, address.query, context), [address, context]);
   useEffect(() => {
@@ -127,9 +135,14 @@ export function PageFrame({
   useLayoutEffect(() => {
     const receive = (event: MessageEvent) => {
       if (!trusted(event, frame.current?.contentWindow)) return;
+      if (event.data?.type === "panel.escape") {
+        window.dispatchEvent(new Event("maxitor:panel-escape"));
+        return;
+      }
       const message = pageMessage(event.data);
       if (!message) return;
       if (message.type === "panel.ready") {
+        frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
         setState("ready");
         setUnframed(!message.shell);
         if (!message.shell) console.warn(`Maxitor: the page ${address.path} of ${owner} has no Maxitor frame: it does not render the shell of @maxitor/panel`);

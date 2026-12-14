@@ -6,11 +6,13 @@ that answer what the test says, and a logger that keeps every line and its event
 
 from __future__ import annotations
 
+import json
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
+import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
@@ -342,6 +344,22 @@ class World:
             machine=machine,
         )
         self.client = TestClient(app)
+        self.client.event_hooks["request"].append(self._bind_organization_write)
+
+    def _bind_organization_write(self, request: httpx.Request) -> None:
+        """Existing API fixtures represent independent signed-in tabs. A supplied context is used verbatim."""
+        path = request.url.path
+        if request.method != "POST" or "x-maxitor-tab" in request.headers or not path.startswith((
+            "/api/v1/organizations/", "/api/v1/plugins/",
+        )):
+            return
+        code = json.loads(request.content or b"{}").get("code")
+        if code and request.headers.get("cookie"):
+            reply = self.client.post("/api/v1/presence/bind", json={"code": code},
+                                     headers={"Origin": "http://localhost:3000", "cookie":request.headers["cookie"]})
+            if reply.is_success:
+                request.headers["x-maxitor-tab"] = reply.json()["binding"]
+                request.headers["x-maxitor-tab-revision"] = "0"
 
     def signed(self, token: str) -> None:
         self.client.cookies.set(SESSION_COOKIE, token)

@@ -55,5 +55,5 @@ class AttachPresenceAction(BaseAction[AttachPresenceParams, EmptyResult]):
         if not channel or member is None or member["id"] != channel.organization:
             registry.close(socket, 4403, "membership ended")
         elif registry.attach(socket, params.binding, member["user_id"], member["user_name"]):
-            socket.send({"type": "attached", "version": 1})
+            socket.send({"type": "attached", "version": 1, "follow": 1})
         return EmptyResult()

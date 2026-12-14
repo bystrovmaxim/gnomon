@@ -81,16 +81,16 @@ export async function pluginDetails(code: string, passportId: string): Promise<O
 }
 
 /** install, retry, drop, disable or enable. */
-export async function changePlugin(code: string, passportId: string, verb: "install" | "retry" | "drop" | "disable" | "enable"): Promise<Outcome<{ state: string }>> {
-  return outcome(await core<{ state: string }>("POST", `/api/v1/plugins/${verb}`, { code, passport_id: passportId }));
+export async function changePlugin(tab: { binding: string; revision: number }, code: string, passportId: string, verb: "install" | "retry" | "drop" | "disable" | "enable"): Promise<Outcome<{ state: string }>> {
+  return outcome(await core<{ state: string }>("POST", `/api/v1/plugins/${verb}`, { code, passport_id: passportId }, undefined, tab));
 }
 
 export type Added = { version_id: string; sha256: string; purl: string; state: string };
 
-export async function addPrivatePlugin(code: string, purl: string, sha256: string): Promise<Outcome<Added>> {
-  return outcome(await core<Added>("POST", "/api/v1/plugins/private", { code, purl, sha256 }));
+export async function addPrivatePlugin(tab: { binding: string; revision: number }, code: string, purl: string, sha256: string): Promise<Outcome<Added>> {
+  return outcome(await core<Added>("POST", "/api/v1/plugins/private", { code, purl, sha256 }, undefined, tab));
 }
 
-export async function uploadPrivatePlugin(code: string, fileName: string, contentBase64: string): Promise<Outcome<Added>> {
-  return outcome(await core<Added>("POST", "/api/v1/plugins/private/upload", { code, file_name: fileName, content_base64: contentBase64 }));
+export async function uploadPrivatePlugin(tab: { binding: string; revision: number }, code: string, fileName: string, contentBase64: string): Promise<Outcome<Added>> {
+  return outcome(await core<Added>("POST", "/api/v1/plugins/private/upload", { code, file_name: fileName, content_base64: contentBase64 }, undefined, tab));
 }

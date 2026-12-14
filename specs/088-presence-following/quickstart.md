@@ -41,6 +41,26 @@ The development stand and a production Next build both returned HTTP 101 through
 
 On an isolated PostgreSQL stand with four socket slots, Anna and Boris signed in through separate browser contexts. A 390 px viewport exposed both names in the header menu. Moving focus between Anna's Users and Plugins tabs changed Boris's roster. Navigating Anna's existing shell to the organization root kept its socket. A second organization on the same path showed its own people. With four sockets open, the fifth tab displayed the capacity notice and its ordinary organization request succeeded. Closing a tab admitted the waiting tab and cleared the notice. Closing the selected tab returned Anna's presence to her remaining tab. The deterministic core tests exercise the exact 15-second boundary, session expiry, stale socket generations and out-of-order page authorization.
 
+### Phase 3 verification, 12 December 2026
+
+To check the Notes tree, set `MAXITOR_STAND_URL`, `MAXITOR_STAND_CODE`, `MAXITOR_STAND_EMAIL` and `MAXITOR_STAND_PASSWORD` for a populated test organization. From the checkout run:
+
+```sh
+node packages/maxitor/maxitor-core/web/scripts/check-notes-draft.mjs --tree-only
+node packages/maxitor/maxitor-core/web/scripts/check-notes-draft.mjs --tree-only --keyboard
+node packages/maxitor/maxitor-core/web/scripts/check-notes-draft.mjs --tree-only --touch
+```
+
+Each run starts at the Notes root, expands the listed items in the sidebar, and checks the address and embedded canvas for Draft and Published. The mouse case holds the button down while presence can update. The touch case reopens the phone drawer for each selection. Run the script without flags to check saving a private draft and reading it after reload.
+
+On a plugin page, open another person's card. A plugin that serves version 1 of its follow contract offers Follow. A legacy plugin such as Notes 0.15.0 shows the compatibility notice in the card. With Notes 0.16.0, start following on one item's Draft and open another item's Draft as the leader. The follower sees the second item, receives `403 following_read_only` on a protected write, and regains the editor after Stop.
+
+Two Chromium profiles on an isolated PostgreSQL stand followed from the organization header. Switching the leader to Users left the ordinary member on the previous page with the unavailable notice. Returning to a readable Notes Published comparison opened both A and B at the leader's dates. Stop required confirmation and restored independent editing in place.
+
+In Notes, Cancel and a failed save preserved the unsent text. A successful save or an explicit discard started following. A real gateway write and a direct Notes call with a pre-Follow bearer both returned `403 following_read_only`. Reading the persisted draft before and after showed no change. A separate binding in the same login added one note. Core tests also exercised a delegated token, stale revisions, chains, cycles, transfer and the 15-second reconnect boundary.
+
+In a separate test organization, two administrators opened Users. Cancel preserved the invitation draft. Discard began following. A direct invitation from the following administrator returned 403 with unchanged invitation and outbox counts. Withdrawing that administrator's role removed the open Users page, retained the link and returned the viewer to the organization root. Following resumed when the leader returned there. Two followers with distinct grants received separate navigation decisions in the core tests. Allowing editor parameters into the shared query made the private-section regression fail in isolation. Restoring the filter brought the targeted checks back to green.
+
 ## Load and saturation
 
 Drive one real core process through the public route. Isolate the generators from the measured browser and record commit, CPU/RAM, worker count, browser/device, message size, test duration and network. Start with an idle baseline. Run one group with 100 connections and 100 moving pointers, then 1,000 connections and 10 moving pointers. Each mover emits 20 updates/s on readable anchors. For each workload, warm up for 30 seconds, then measure for 2 minutes. Exclude warm-up samples. Pass when p95 movement-to-display latency is at most 200 ms, p95 observer frame interval is at most 33 ms, there are zero unexpected disconnects, and the pending delivery queue shows no sustained growth at constant offered load. The two timed runs take five minutes in total, excluding setup. Record offered, accepted and displayed updates separately: combining positions into one frame changes message counts. Capture end-to-end movement-to-paint latency (synchronized clocks or one instrumented clock), frame-time percentiles and unexpected disconnects. Also observe queue growth, dropped superseded positions, CPU, memory and outbound bytes. Check an independent tab receives zero pointer traffic throughout.

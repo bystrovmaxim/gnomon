@@ -1328,7 +1328,7 @@ wheels = [
 
 [[package]]
 name = "maxitor"
-version = "4.13.0"
+version = "4.14.0"
 source = { editable = "packages/maxitor" }
 dependencies = [
     { name = "jsonschema" },
@@ -1474,10 +1474,11 @@ dev = [
 
 [[package]]
 name = "maxitor-plugin-sdk"
-version = "1.9.0"
+version = "1.10.0"
 source = { editable = "packages/maxitor-plugin-sdk" }
 dependencies = [
     { name = "aoa-action-machine" },
+    { name = "httpx" },
     { name = "jsonschema" },
     { name = "packaging" },
     { name = "pyyaml" },
@@ -1486,6 +1487,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "aoa-action-machine", editable = "external/aoa/packages/aoa-action-machine" },
+    { name = "httpx", specifier = ">=0.28,<1" },
     { name = "jsonschema", specifier = ">=4.17,<5" },
     { name = "packaging", specifier = ">=24" },
     { name = "pyyaml", specifier = ">=6.0,<7" },
@@ -1493,7 +1495,7 @@ requires-dist = [
 
 [[package]]
 name = "maxitor-plugin-template"
-version = "0.15.1"
+version = "0.16.0"
 source = { editable = "packages/maxitor-plugin-template" }
 dependencies = [
     { name = "aoa-action-machine", extra = ["jwt", "postgres"] },

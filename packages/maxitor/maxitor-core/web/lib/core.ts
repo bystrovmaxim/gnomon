@@ -18,10 +18,11 @@ export type Refusal = { error: string; [detail: string]: unknown };
 export type Answer<T> = { ok: true; status: number; data: T } | { ok: false; status: number; refusal: Refusal };
 
 /** Call the backend from the application's server. */
-export async function core<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string): Promise<Answer<T>> {
+export async function core<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string, tab?: { binding: string; revision: number }): Promise<Answer<T>> {
   const incoming = await headers();
   const session = token ?? (await cookies()).get(SESSION_COOKIE)?.value;
   const sent: Record<string, string> = { accept: "application/json" };
+  if (tab) { sent["x-maxitor-tab"] = tab.binding; sent["x-maxitor-tab-revision"] = String(tab.revision); }
   if (body !== undefined) sent["content-type"] = "application/json";
   const forwarded = incoming.get("x-forwarded-for");
   if (forwarded) sent["x-forwarded-for"] = forwarded;

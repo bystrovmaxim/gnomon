@@ -48,9 +48,8 @@ async def test_the_cores_token_gives_the_person_in_the_organization_of_the_addre
     assert context.user.roles == (MemberRole,)
 
 
-async def test_the_organization_comes_from_the_address_not_from_the_token() -> None:
-    context = await _coordinator().process(_request({"organization": "globex"}, _token(org="acme")))
-    assert context.user.organization == "globex"
+async def test_the_token_must_authorize_the_address_organization() -> None:
+    assert await _coordinator().process(_request({"organization": "acme"}, _token(org="other"))) is None
 
 
 @pytest.mark.parametrize("path_params", [{}, {"organization": ""}, {"organization": "Acme"}, {"organization": "acme;drop"}, {"organization": "../core"}])

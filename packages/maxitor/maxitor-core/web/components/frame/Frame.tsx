@@ -70,7 +70,7 @@ export function Frame({
   const methods = search.get("methods");
 
   const address = useMemo(() => readAddress(pathname, search), [pathname, search]);
-  const presence = usePresence(current.code, account.account_id, address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/");
+  const presence = usePresence(current.code, account.account_id, address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/", search.toString());
   // The account's last place: the page in the present, kept with the account whenever it changes (spec 086, FR-022).
   const place = placeOf(pathname, search.toString());
   useEffect(() => {
@@ -296,6 +296,8 @@ export function Frame({
     />
   );
 
+  if (presence.checkingAccess) return <div role="status">Checking access…</div>;
+
   const level = levels.length ? levels[levels.length - 1] : null;
   const tree = (
     <Tree
@@ -315,7 +317,7 @@ export function Frame({
   return (
     <ScaleContext.Provider value={bridge}>
     <div className="mx-frame">
-      <TopRow presence={presence} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
+      <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
       <div className="mx-body">
         <aside className={`mx-tree${collapsed ? " collapsed" : ""}`}>
           <TreeHead collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} onBack={back} />

@@ -105,3 +105,26 @@ async def readable_page(
             canonical = "/".join(quote(unquote(part), safe="-_.!~*'()") for part in parts)
             return f"/{owner}/{canonical}" if canonical else f"/{owner}"
     return None
+
+
+async def follow_capable(
+    store: PluginsStorage, tokens: PluginTokensController, member: dict[str, Any], account: str, session: str, page: str
+) -> bool:
+    """A writable plugin opts in at its own backend. Legacy versions cannot host a follower."""
+    if page == "/" or page.startswith("/core/"):
+        return True
+    owner = page.split("/")[1]
+    code = member["code"]
+    target = await store.pass_target(code, account, owner, "backend")
+    if not target or not target["address"]:
+        return False
+    token = tokens.issue(target["passport_id"], account, session, code, roles_of(member["is_admin"]), datetime.now(UTC))
+    try:
+        async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+            response = await client.get(
+                f"{target['address']}/p/{owner}/api/{code}/follow-contract",
+                headers={"authorization": f"Bearer {token}"},
+            )
+        return response.status_code == 200 and response.json() == {"version": 1}
+    except (httpx.HTTPError, ValueError):
+        return False

@@ -21,8 +21,9 @@ export function PanelDocument({
   prefixSegments?: number;
   lang?: string;
 }) {
+  // Embedded documents can receive the same browser extension attributes as the outer frame.
   return (
-    <html lang={lang}>
+    <html lang={lang} suppressHydrationWarning>
       <body className="mx-panel-document">
         <Suspense>
           <PanelProvider build={build} prefixSegments={prefixSegments}>

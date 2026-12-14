@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, typ
 
 import { changeStepOfKey, stepOfKey, type StepKeyName } from "./keys";
 import { coreMessage, trusted, type CoreMessage, type MomentContext, type PageMessage, type Query, type Side } from "./protocol";
+import { resolveFollowEditors, setTabContext } from "./collaboration";
 import { SHELL_VERSION } from "./version";
 
 type Panel = {
@@ -112,6 +113,16 @@ export function PanelProvider({
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (!trusted(event, window.parent)) return;
+      if (event.data?.type === "panel.tab") {
+        const value = event.data.context;
+        if (value && typeof value.binding === "string" && typeof value.readOnly === "boolean" && Number.isSafeInteger(value.revision)) setTabContext(value);
+        return;
+      }
+      if (event.data?.type === "panel.followEditor" && event.ports[0] && ["probe","save","discard"].includes(event.data.choice)) {
+        const port = event.ports[0];
+        void resolveFollowEditors(event.data.choice).then(answer => port.postMessage(answer), () => port.postMessage("failed"));
+        return;
+      }
       const message = coreMessage(event.data);
       if (!message) return;
       // The address changed by Back, the tree, a control or the moment: rebuild from it, and say nothing back.
@@ -119,10 +130,21 @@ export function PanelProvider({
       else if (message.type === "panel.watermark") listeners.current.forEach((listener) => listener(message.at));
       else coreListeners.current.forEach((listener) => listener(message));
     };
+    const escape = async (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || window.parent === window ||
+          document.querySelector('[role="dialog"], dialog[open], [aria-haspopup][aria-expanded="true"]')) return;
+      if (await resolveFollowEditors("probe") === "clean") {
+        window.parent.postMessage({type: "panel.escape"}, window.location.origin);
+      }
+    };
+    window.addEventListener("keydown", escape);
     window.addEventListener("message", receive);
     // The children's effects ran first: a page drawn in the shell has marked it by now.
     send({ type: "panel.ready", build, shell: shelled.current, shellVersion: shelled.current ? SHELL_VERSION : "" });
-    return () => window.removeEventListener("message", receive);
+    return () => {
+      window.removeEventListener("message", receive);
+      window.removeEventListener("keydown", escape);
+    };
   }, [build, send, show]);
 
   // Shift and an arrow step the scale wherever the focus is: pressed in the page, the core is told (spec 079, FR-005).

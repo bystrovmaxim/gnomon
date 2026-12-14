@@ -80,11 +80,14 @@ from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, Wh
 from maxitor.core.plugins.tree_builder import core_nodes
 from maxitor.core.presence.actions.attach_presence_action import AttachPresenceAction
 from maxitor.core.presence.actions.close_presence_action import ClosePresenceAction
+from maxitor.core.presence.actions.follow_action import FollowAction
 from maxitor.core.presence.actions.issue_tab_binding_action import IssueTabBindingAction
 from maxitor.core.presence.actions.open_presence_action import OpenPresenceAction
+from maxitor.core.presence.actions.plugin_write_action import PluginWriteAction
 from maxitor.core.presence.actions.read_presence_action import ReadPresenceAction
 from maxitor.core.presence.auth_coordinator import PresenceAuthCoordinator, PresenceSocketAuthCoordinator
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
+from maxitor.core.presence.write_auth import WriteAuthCoordinator
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
@@ -152,6 +155,7 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/gateway/pass", PassRequestAction),
     ("post", "/api/v1/gateway/exchange", ExchangeTokenAction),
     ("post", "/api/v1/gateway/service-token", ServiceTokenAction),
+    ("post", "/api/v1/presence/plugin-write", PluginWriteAction),
     ("get", "/api/v1/jwks", CoreJwksAction),
 ]
 
@@ -235,10 +239,17 @@ def create_app(
         title="Maxitor core",
         version=version("maxitor"),
     )
+    write_auth = WriteAuthCoordinator(settings.session_secret, shared[PRESENCE_CONNECTION_KEY], shared[CORE_CONNECTION_KEY])
+    organization_writes = {
+        BlockUserAction, UnblockUserAction, SetAdministratorAction, SetJobTitleAction, SetWhoMayInviteAction,
+        SendInvitationAction, ResendInvitationAction, WithdrawInvitationAction,
+        RequestInstallAction, RetryInstallAction, DropFailedInstallAction, DisablePluginAction, EnablePluginAction,
+        AddPrivatePluginAction, UploadPrivatePluginAction,
+    }
     for method, path, action in ROUTES:
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
-        register(path, action, connections=connections or None)
+        register(path, action, connections=connections or None, auth_coordinator=write_auth if action in organization_writes else None)
     adapter.post(
         "/api/v1/presence/bind",
         IssueTabBindingAction,
@@ -251,7 +262,7 @@ def create_app(
     adapter.websocket(
         "/api/v1/organizations/{code}/presence",
         on_open=OpenPresenceAction, on_close=ClosePresenceAction,
-        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction},
+        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction},
         auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
         max_messages_per_second=80, max_message_bytes=4096,
         connections={

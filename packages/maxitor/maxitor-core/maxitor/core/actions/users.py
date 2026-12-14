@@ -170,7 +170,7 @@ async def change_user(
 
     await store.in_transaction(work)
     if to_state == "blocked":
-        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization_id, params.user_id)
+        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization_id, params.user_id, removed=True)
     await box.info(
         Channel.business,
         "User {%var.user_id} of {%var.organization_id} is {%var.status}",

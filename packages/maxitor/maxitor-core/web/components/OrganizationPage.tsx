@@ -1,19 +1,21 @@
 // packages/maxitor/maxitor-core/web/components/OrganizationPage.tsx
 // Organization cards expose the current policy; editing retains the withdrawal confirmation.
 "use client";
+import { useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useState } from "react";
 import { useOpenPanel } from "@maxitor/panel";
 
-import { setWhoMayInvite, type Settings } from "@/app/users";
+import { setWhoMayInvite, type Settings } from "@/lib/users-client";
 import { Alert } from "@/components/fields";
 import { Icon } from "@/components/marks";
 import { day, when } from "@/components/InviteDialog";
 import type { Invitation, Refusal } from "@/lib/core";
 
 export function OrganizationPage({ code, initial }: { code: string; initial: Settings }) {
+  const locked = useTabReadOnly();
   const openPanel = useOpenPanel();
   const [settings, setSettings] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -30,7 +32,7 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
     const answer = await setWhoMayInvite(code, value);
     setBusy(false);
     setAsking(false);
-    if ("refused" in answer) return setRefusal(answer.refused);
+    if ("refused" in answer) { setRefusal(answer.refused); return false; }
     setRefusal(null);
     setEditing(false);
     setSettings({ ...settings, who_may_invite: value, pending_by_users: value === "administrators" ? [] : settings.pending_by_users });
@@ -41,7 +43,12 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
       setWithdrawn(null);
       setSwitchedAt(null);
     }
+    return true;
   }
+  useFollowEditor(editing || asking, async () => {
+    if (busy || (draft === "administrators" && settings.pending_by_users.length && !asking)) return false;
+    return draft === settings.who_may_invite || await choose(draft);
+  }, () => { setEditing(false); setAsking(false); });
 
   const pending = settings.pending_by_users;
   return (
@@ -62,7 +69,7 @@ export function OrganizationPage({ code, initial }: { code: string; initial: Set
           </Alert>
         ) : null}
         <section className="admin-surface" aria-label="Invitation policy">
-          <header className="admin-surface-head"><h3>Invitation policy</h3><Button type="button" variant="primary" onClick={() => { setDraft(settings.who_may_invite); setEditing(true); }}>Edit</Button></header>
+          <header className="admin-surface-head"><h3>Invitation policy</h3><Button type="button" variant="primary" disabled={locked} onClick={() => { setDraft(settings.who_may_invite); setEditing(true); }}>Edit</Button></header>
           <dl className="admin-facts"><div><dt>Who may invite</dt><dd>{any ? "Any user of the organization" : "Administrators only"}</dd></div></dl>
           <p className="fine2">Only administrators can change this policy.</p>
         </section>

@@ -212,28 +212,11 @@ export function Tree({
 
   function list(node: TreeNode, scope: Scope, depth: number) {
     const place = placeOf(node, scope);
-    return <ListBranch key={place} node={node} scope={scope} depth={depth} place={place} />;
-  }
-
-  function ListBranch({ node, scope, depth, place }: { node: TreeNode; scope: Scope; depth: number; place: string }) {
-    const part = parts[place];
-    useEffect(() => {
-      if (!part) void load(node, scope, null);
-    }, [part, place]);
-    if (!part || part.state === "loading") return <div className="mx-node-note" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>Loading…</div>;
-    if (part.state === "failed") {
-      return (
-        <div className="mx-node-note bad" role="alert" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>
-          This list could not be read.
-          <button type="button" onClick={() => void load(node, scope, null)}>Try again</button>
-        </div>
-      );
-    }
     const kids = nodes.some((n) => n.parent === node.name);
     const entered = node.opens === "enter";
     return (
-      <>
-        {part.entries.map((entry) => {
+      <ListBranch key={place} node={node} scope={scope} depth={depth} part={parts[place]} load={load}>
+        {(entry) => {
           const inner = { ...scope, [node.each!.key]: entry.key };
           const instancePlace = `${place}@${entry.key}`;
           const label = entry.title || entry.key;
@@ -243,15 +226,8 @@ export function Tree({
               {!entered && kids && open.has(instancePlace) ? <div role="group">{branch(node.name, inner, depth + 1)}</div> : null}
             </div>
           );
-        })}
-        {part.entries.length === 0 ? <div className="mx-node-note" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>Nothing here yet.</div> : null}
-        {part.more ? (
-          <button type="button" className="mx-node" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }} onClick={() => void load(node, scope, part.next)}>
-            <span className="mx-node-fold" />
-            <span className="mx-node-title">More…</span>
-          </button>
-        ) : null}
-      </>
+        }}
+      </ListBranch>
     );
   }
 
@@ -274,6 +250,41 @@ export function Tree({
         {body.map((node) => (node.each ? list(node, scope, 0) : ordinary(node, scope, 0)))}
       </div>
       {foot.length ? <div className="mx-tree-foot mx-tree-root" role="tree" aria-label="Settings">{foot.map((node) => ordinary(node, scope, 0))}</div> : null}
+    </>
+  );
+}
+
+// Keep the component type stable when the shell updates between pointer-down and click.
+function ListBranch({ node, scope, depth, part, load, children }: {
+  node: TreeNode;
+  scope: Scope;
+  depth: number;
+  part: Part | undefined;
+  load: (node: TreeNode, scope: Scope, after: string | null) => Promise<void>;
+  children: (entry: Instance) => React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!part) void load(node, scope, null);
+  }, [part, load, node, scope]);
+  if (!part || part.state === "loading") return <div className="mx-node-note" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>Loading…</div>;
+  if (part.state === "failed") {
+    return (
+      <div className="mx-node-note bad" role="alert" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>
+        This list could not be read.
+        <button type="button" onClick={() => void load(node, scope, null)}>Try again</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      {part.entries.map(children)}
+      {part.entries.length === 0 ? <div className="mx-node-note" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>Nothing here yet.</div> : null}
+      {part.more ? (
+        <button type="button" className="mx-node" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }} onClick={() => void load(node, scope, part.next)}>
+          <span className="mx-node-fold" />
+          <span className="mx-node-title">More…</span>
+        </button>
+      ) : null}
     </>
   );
 }

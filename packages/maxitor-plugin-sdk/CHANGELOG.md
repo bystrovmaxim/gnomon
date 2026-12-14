@@ -1,5 +1,9 @@
 # Changelog — maxitor-plugin-sdk
 
+## 1.10.0 — 2026-12-12 20:08
+
+Plugins can ask the core for the current write permission of a signed user token. The guard preserves the caller’s organization and audience and refuses a mutation when the core cannot confirm permission. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 1.9.0 — 2026-11-12
 
 History format 2: `history-2.schema.json` replaces `history-1.schema.json`, and `HISTORY_FORMAT` is 2. A milestone names one of the kinds its page declared, with `small`, `flag`, `comment`, `link` and `opens` optional; a card is `{ blocks }` — `line`, `title`, `text`, `fields`, `person`, `chips`, `warn` —, each block of a known shape. `date_bounds` reads a filter's range of dates on the server the way the shell writes it, so a page and its bars choose the same rows. ([#98](https://github.com/bystrovmaxim/gnomon/issues/98))

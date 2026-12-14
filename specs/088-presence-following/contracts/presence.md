@@ -1,6 +1,6 @@
 # Core presence transport
 
-The phase 2 roster is implemented for the outer Maxitor frame. Follow, group commands and motion below belong to later phases. The public address is a same-origin WebSocket at `/api/v1/organizations/{code}/presence`. Use the session cookie, exact public Origin, an active organization membership and the [tab binding contract](access.md). Only the outer frame owns the socket; plugin and administration panels use the existing frame bridge. No client frame chooses an account, role, group or delivery recipient. The person selected as a Follow target is an opaque identity learned from an authorized roster.
+The outer frame implements the roster, Follow and Stop. Later phases add motion and leadership hand-over. The public address is a same-origin WebSocket at `/api/v1/organizations/{code}/presence`. Use the session cookie, exact public Origin, an active organization membership and the [tab binding contract](access.md). Only the outer frame owns the socket; plugin and administration panels use the existing frame bridge. No client frame chooses an account, role, group or delivery recipient. The person selected as a Follow target is an opaque identity learned from an authorized roster.
 
 ## Integration
 
@@ -17,7 +17,11 @@ The initial deployment has one authoritative core process for this live state an
 1. Issue a binding with the [HTTP action](access.md). Upgrade the public socket with the session cookie and Origin, without query parameters. The admitted socket receives `{"type":"ready","version":1}`. Send `{"type":"attach","version":1,"binding":"<binding>"}` within eight seconds and wait for `attached`.
 2. Send `{"type":"view","page":"/core/settings/users","view":1,"active":false}`. Use `/` for the organization root and prefix other paths with the owner. Increase the view number on navigation. Explicit user activity sets `active` for that report. A reconnect reuses the binding and obtains a fresh snapshot.
 3. A snapshot or delta carries the version, echoed view number, page revision, zero-based chunk index, completion flag, public people rows and removed ids. Apply a revision only after its last chunk. A `more` flag or a coalesced `roster_changed` hint asks the client to repeat its current view request. Each delivery rechecks the recipient's current grant. Large rosters are read in bounded batches. A periodic read also refreshes permissions on a quiet page.
-4. The adapter closes a full connection with `4429` before any roster data. An invalid binding yields `4409`, a replaced generation `4410`, and a changed grant `4411`. On expiry the client obtains a fresh binding if its cookie has been renewed. Counts are zero until the follow links of phase 3 exist.
+4. The adapter closes a full connection with `4429` before any roster data. An invalid binding yields `4409`, a replaced generation `4410`, and a changed grant `4411`. On expiry the client obtains a fresh binding if its cookie has been renewed. Counts reflect direct followers.
+
+## Phase 3 follow messages
+
+A compatible core adds `"follow":1` to `attached`. The frame can then include `collaboration:true` and the query string in a view. It sends `follow` with an opaque target from the current roster, a request ID and the observed topology revision. A null target requests Stop. `follow_result` acknowledges the operation. The next `follow_state` reports the current mode revision, leader, access decision and authorized destination. A blocked destination contains only the recipient's last readable address or the organization root. The shell applies history and comparison through its ordinary address handling.
 
 ## Messages
 

@@ -1,6 +1,11 @@
 // One instance belongs to one mounted organization frame. A duplicated browser tab starts from an empty binding.
 export type Person = { id: string; name: string; followers: number; away: boolean };
-export type Presence = { people: Person[]; unavailable: boolean };
+export type Presence = { people: Person[]; unavailable: boolean; followSupported?: boolean; self?: string; leader?: string | null; blocked?: boolean; error?: string; checkingAccess?: boolean };
+type Callbacks = {
+  context: (binding: string, revision: number, readOnly: boolean) => void;
+  go: (page: string, query: string) => void;
+  lost: () => void;
+};
 type Chunk = {
   type: "snapshot" | "delta"; version: number; view: number; revision: number; chunk: number;
   complete: boolean; more?: boolean; people: Person[]; removed: string[];
@@ -12,8 +17,19 @@ export class TabPresence {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private attached = false;
+  private supportsFollow = false;
   private pendingActivity = false;
   private page = "/";
+  private query = "";
+  private topology = 0;
+  private pendingFollow: string | null = null;
+  private modeRevision = 0;
+  private self?: string;
+  private leader: string | null = null;
+  private blocked = false;
+  private checkingAccess = false;
+  private error = "";
+  private readonly callbacks?: Callbacks;
   private view = 0;
   private attempts = 0;
   private unavailable = false;
@@ -23,13 +39,14 @@ export class TabPresence {
   private readonly code: string;
   private readonly render: (state: Presence) => void;
 
-  constructor(code: string, render: (state: Presence) => void) {
+  constructor(code: string, render: (state: Presence) => void, callbacks?: Callbacks) {
     this.code = code;
+    this.callbacks = callbacks;
     this.render = render;
   }
 
   private show() {
-    this.render({ people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), unavailable: this.unavailable });
+    this.render({ people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), unavailable: this.unavailable, followSupported: this.attached ? this.supportsFollow : undefined, self:this.self, leader:this.leader, blocked:this.blocked, checkingAccess: this.checkingAccess, error:this.error });
   }
 
   private clear() {
@@ -39,10 +56,12 @@ export class TabPresence {
     this.show();
   }
 
-  navigate(page: string) {
-    if (page === this.page) return;
+  navigate(page: string, query = "") {
+    if (page === this.page && query === this.query) return;
     this.page = page;
+    this.query = query;
     this.view++;
+    this.error = "";
     this.clear();
     this.read();
   }
@@ -52,13 +71,24 @@ export class TabPresence {
     this.read();
   }
 
+  command(target: string | null) {
+    if (!this.supportsFollow || !this.attached || this.socket?.readyState !== WebSocket.OPEN) return;
+    this.error = "";
+    const requestId = crypto.randomUUID();
+    if (target && this.binding) {
+      this.pendingFollow = requestId;
+      this.callbacks?.context(this.binding, this.modeRevision, true);
+    }
+    this.socket.send(JSON.stringify({type: "follow", target, request_id: requestId, revision: this.topology}));
+  }
+
   blur() {
     this.pendingActivity = false;
   }
 
   read() {
     if (!this.attached || this.socket?.readyState !== WebSocket.OPEN) return;
-    this.socket.send(JSON.stringify({ type: "view", page: this.page, view: this.view, active: this.pendingActivity }));
+    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), view: this.view, active: this.pendingActivity }));
     this.pendingActivity = false;
   }
 
@@ -79,6 +109,7 @@ export class TabPresence {
           throw new Error("binding unavailable");
         }
         this.binding = (await reply.json()).binding;
+        if (!this.stopped && this.binding) this.callbacks?.context(this.binding, 0, !!this.leader);
       }
       if (this.stopped) return;
       const url = new URL(`/api/v1/organizations/${encodeURIComponent(this.code)}/presence`, window.location.href);
@@ -94,9 +125,45 @@ export class TabPresence {
             socket.send(JSON.stringify({ type: "attach", version: 1, binding: this.binding }));
             break;
           case "attached":
+            this.topology = 0;
+            this.pendingFollow = null;
+            this.self = undefined;
+            this.supportsFollow = message.follow === 1;
             this.attached = true;
             this.read();
             break;
+          case "follow_result":
+            if (message.request_id === this.pendingFollow) this.pendingFollow = null;
+            if (Number.isInteger(message.revision)) this.topology = Math.max(this.topology, message.revision);
+            switch (message.status) {
+              case "ok": this.error = ""; break;
+              case "cycle": this.error = "Following would create a cycle."; break;
+              case "stale": this.error = "The group changed. Try again."; break;
+              case "unavailable": this.error = "Following is unavailable for this person on this page."; break;
+              default: this.error = "Could not change following. Try again.";
+            }
+            this.show();
+            this.read();
+            break;
+          case "follow_state": {
+            if (message.view !== this.view || message.revision < this.topology) break;
+            this.topology = message.revision;
+            this.self = message.self;
+            if (this.leader && !message.leader) this.error = "Following ended.";
+            this.leader = message.leader;
+            this.blocked = message.blocked;
+            this.modeRevision = message.mode_revision;
+            if (this.binding) this.callbacks?.context(this.binding, this.modeRevision, !!this.leader || !!this.pendingFollow);
+            const dst = message.destination ?? (this.checkingAccess && message.readable === false ? ["/", ""] : null);
+            if (this.checkingAccess && message.readable && (!dst || (dst[0] === this.page && dst[1] === this.query))) {
+              this.checkingAccess = false;
+              this.callbacks?.lost();
+            }
+            if (Array.isArray(dst) && (dst[0] !== this.page || dst[1] !== this.query)) this.callbacks?.go(dst[0], dst[1]);
+            this.show();
+            break;
+          }
+          case "following_changed":
           case "roster_changed":
             this.read();
             break;
@@ -111,9 +178,11 @@ export class TabPresence {
         this.socket = null;
         this.attached = false;
         // A live cookie may have been renewed while this socket kept its original expiry.
+        if (code === 4411 || code === 4403) this.checkingAccess = true;
         if (code === 4409 || code === 4401) this.binding = null;
         if ([4403, 4406, 4410].includes(code)) {
           this.clear();
+          if (code === 4403) this.callbacks?.lost();
           return;
         }
         this.later();

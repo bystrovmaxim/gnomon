@@ -612,6 +612,69 @@
       "type": "field"
     },
     {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|@check_roles|maxitor_plugin_sdk.roles.MemberRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_plugin_sdk.roles.MemberRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|@summary_aspect|maxitor_notes.actions.follow_contract_action.FollowContractAction:contract_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction:contract_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|domain|maxitor_notes.notes_domain.NotesDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.notes_domain.NotesDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|generic:params|maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction|generic:result|maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractParams|field|maxitor_notes.actions.follow_contract_action.FollowContractParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractResult|field|maxitor_notes.actions.follow_contract_action.FollowContractResult:version",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "target_id": "maxitor_notes.actions.follow_contract_action.FollowContractResult:version",
+      "type": "field"
+    },
+    {
       "id": "maxitor_notes.actions.list_item_notes_action.ListItemNotesAction:list_summary|@required_context|maxitor_notes.actions.list_item_notes_action.ListItemNotesAction:list_summary:reqctx:user.organization",
       "is_dag": false,
       "properties": {
@@ -4109,6 +4172,56 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction",
+      "label": "FollowContractAction",
+      "properties": {
+        "description": "Report support for tab-bound writes and the editor handshake"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractAction:contract_summary",
+      "label": "contract_summary",
+      "properties": {
+        "description": "Report the installed protocol version"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractParams",
+      "label": "FollowContractParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractResult",
+      "label": "FollowContractResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_notes.actions.follow_contract_action.FollowContractResult:version",
+      "label": "version",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },

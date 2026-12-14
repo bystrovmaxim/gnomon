@@ -4,6 +4,7 @@
 // retried or dropped, and a private plugin by a release's address or by uploading its wheel. While the installer has
 // work on the page — an install or a private version's check — the page reads its state again every few seconds.
 "use client";
+import { useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button } from "@maxitor/panel";
 import { AdminDialog } from "./administration/AdminDialog";
 
@@ -23,7 +24,7 @@ import {
   type Details,
   type Installed,
   type Listing,
-} from "@/app/plugins";
+} from "@/lib/plugins-client";
 import { Icon } from "@/components/marks";
 import { pluginTab } from "./administration/compare";
 import { colorOf } from "@/lib/colors";
@@ -137,11 +138,13 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     router.refresh();
   }, [router, states]);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const following = useTabReadOnly();
   const setActions = useContext(AdministrationActions);
   useEffect(() => {
+    if (following) return;
     setActions([{ title: "Add a private plugin", icon: "plus", onClick: () => setDialog({ kind: "private", mode: "release" }) }]);
     return () => setActions([]);
-  }, [setActions]);
+  }, [setActions, following]);
   const [panel, setPanel] = useState<Details | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -173,6 +176,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
 
   async function change(row: { passport_id: string; title: string }, verb: "install" | "retry" | "drop" | "disable" | "enable", done: string) {
     setFailure(null);
+    if (following) return;
     const answer = await changePlugin(code, row.passport_id, verb);
     if (!answer.ok) {
       if (answer.refusal.error === "needed_by" && "state" in row) {
@@ -198,14 +202,14 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
   const rowActions = (row: Installed) => {
     switch (row.state) {
       case "enabled":
-        return <Button type="button" variant="primary" onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
+        return <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
       case "disabled":
-        return <Button type="button" variant="primary" onClick={() => void change(row, "enable", `${row.title} is enabled again.`)}>Enable</Button>;
+        return <Button type="button" variant="primary" disabled={following} onClick={() => void change(row, "enable", `${row.title} is enabled again.`)}>Enable</Button>;
       case "failed":
         return (
           <>
-            <Button type="button" variant="primary" onClick={() => void change(row, "retry", `${row.title} is being installed again.`)}>Retry</Button>
-            <Button type="button" variant="danger" onClick={() => void change(row, "drop", `The failed install of ${row.title} is dropped.`)}>Drop</Button>
+            <Button type="button" variant="primary" disabled={following} onClick={() => void change(row, "retry", `${row.title} is being installed again.`)}>Retry</Button>
+            <Button type="button" variant="danger" disabled={following} onClick={() => void change(row, "drop", `The failed install of ${row.title} is dropped.`)}>Drop</Button>
           </>
         );
       default:
@@ -267,7 +271,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           </div>
           <div className="ft">
             <Button type="button" variant="link" className="lnk2" onClick={() => void openDetails(c.passport_id)}>Details</Button>
-            <Button type="button" variant="primary" disabled={!c.fits_core} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
+            <Button type="button" variant="primary" disabled={following || !c.fits_core} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
           </div>
         </>
       ) : c.state === "draft" ? (
@@ -278,9 +282,9 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           <div className="ft">
             <span />
             {c.reason?.startsWith("closed_repository") ? (
-              <Button type="button" variant="primary" onClick={() => setDialog({ kind: "private", mode: "upload" })}>Upload the wheel</Button>
+              <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "private", mode: "upload" })}>Upload the wheel</Button>
             ) : (
-              <Button type="button" variant="primary" onClick={() => setDialog({ kind: "private", mode: "release" })}>Add again</Button>
+              <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "private", mode: "release" })}>Add again</Button>
             )}
           </div>
         </>
@@ -356,7 +360,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           <ul className="bul"><li>Its sections leave the tree.</li><li>Its data stays as it is. Enabling it brings everything back.</li></ul>
           <div className="ft">
             <Button type="button" variant="secondary" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button type="button" variant="primary" onClick={() => void change(dialog.row, "disable", `${dialog.row.title} is disabled. Its data stays.`)}>Disable</Button>
+            <Button type="button" variant="primary" disabled={following} onClick={() => void change(dialog.row, "disable", `${dialog.row.title} is disabled. Its data stays.`)}>Disable</Button>
           </div>
         </Sheet>
       ) : null}
@@ -370,7 +374,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
               <div key={d.passport_id} className="dep">
                 <Tile id={d.passport_id} title={d.title} />
                 <div className="dn"><b>{d.title}</b><div>enabled · needs {dialog.row.title}</div></div>
-                {dependent ? <Button type="button" variant="primary" onClick={() => setDialog({ kind: "disable", row: dependent })}>Disable {d.title}</Button> : null}
+                {dependent ? <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row: dependent })}>Disable {d.title}</Button> : null}
               </div>
             );
           })}
@@ -558,7 +562,9 @@ function PrivateDialog({
     setBusy(false);
     if (answer.ok) onAdded();
     else setRefused(refusalText(answer.refusal));
+    return answer.ok;
   }
+  useFollowEditor(!!(purl || sha || file), async () => !busy && (mode === "release" ? !!(purl && sha) : !!file) && await submit(), onClose);
 
   return (
     <Sheet onClose={onClose}>

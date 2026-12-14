@@ -17,9 +17,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import jwt
+from maxitor_plugin_sdk.follow_guard import FollowGuard
+
 from aoa.action_machine.auth.jwt_auth.jwt_auth_coordinator import JwtAuthCoordinator
 from aoa.action_machine.context import Context
 from aoa.action_machine.runtime.base_coordinator import BaseCoordinator
+from maxitor_notes.notes_refusal_error import NotesRefusalError
 from maxitor_notes.organization_member import ORGANIZATION_CODE_PATTERN, OrganizationMember
 
 
@@ -33,8 +37,9 @@ class OrganizationAuthCoordinator(BaseCoordinator):
     AI-CORE-END
     """
 
-    def __init__(self, tokens: JwtAuthCoordinator) -> None:
+    def __init__(self, tokens: JwtAuthCoordinator, guard: FollowGuard | None = None) -> None:
         self._tokens = tokens
+        self._guard = guard
 
     def __repr__(self) -> str:
         """Name the coordinator only."""
@@ -48,6 +53,14 @@ class OrganizationAuthCoordinator(BaseCoordinator):
         context = await self._tokens.process(request_data)
         if context is None:
             return None
+        # The coordinator above verified this exact bearer (signature, audience, issuer and expiry).
+        bearer = request_data.headers.get("authorization", "").partition(" ")[2]
+        if not bearer or jwt.decode(bearer, options={"verify_signature": False}).get("org") != organization:
+            return None
+        if self._guard:
+            reason = await self._guard.refusal(bearer, organization)
+            if reason:
+                raise NotesRefusalError(reason, 403)
         user = context.user
         member = OrganizationMember(user_id=user.user_id, session_id=user.session_id, roles=user.roles, organization=organization)
         return Context(user=member, request=context.request, runtime=context.runtime)

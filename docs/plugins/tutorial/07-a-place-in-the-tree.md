@@ -81,7 +81,7 @@ The page's controls are its own, and it does not draw them. It gives them to the
 <!-- quote: packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx -->
 ```tsx
       filters={[{ title: "State", param: "state", rows: stateRows(changes) }]}
-      actions={[
+      actions={locked ? [] : [
         { title: "New note", icon: "plus", onClick: () => { setWriting(true); setSaid(""); } },
         { title: "Publish", onClick: () => openPublishing() },
       ]}

@@ -1,5 +1,9 @@
 # Changelog of @maxitor/panel
 
+## 0.9.0 — 2026-12-12 20:08
+
+A page can read its tab’s editing state, send its bound write context and register an unsaved editor. Before following, the frame waits for the page to save or discard its draft. Cancel and a failed save leave the draft open. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.8.0 — 2026-11-19 18:20
 
 `PanelPage.layers` now accepts an optional query `param` and accessible `label` for page choices such as Users or Marketplace. The core shell creates the pills at its fixed top-centre position, outside the canvas, and owns URL selection and keyboard navigation. Options without icons keep their labels and 44px touch targets on phones; drawing layers retain their existing `layer` parameter, icons and compact phone appearance. Panning and zooming move the content while the controls stay in place. Standalone prototypes share the production styles and shell placement.

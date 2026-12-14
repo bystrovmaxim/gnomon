@@ -10,6 +10,8 @@ import secrets
 import time
 from collections.abc import Callable
 
+from maxitor.core.errors import NotAllowedError
+from maxitor.core.presence.following import Following
 from maxitor.core.presence.live import Channel, Page, Tab
 from maxitor.core.tokens import SESSION_LIMIT
 
@@ -40,6 +42,8 @@ class PresenceRegistryController(BaseController):
         self.people: dict[tuple[str, str], set[str]] = {}
         self.selected: dict[tuple[str, str], str] = {}
         self.pages: dict[tuple[str, str], Page] = {}
+        self.forests: dict[str, Following] = {}
+        self.write_versions: dict[str, int] = {}
         self.order = 0
         self.revoked: set[str] = set()
         self._key = secrets.token_bytes(32)
@@ -91,7 +95,12 @@ class PresenceRegistryController(BaseController):
     def _publish(self, tab: Tab, *, remove: bool = False) -> None:
         page = self._page(tab)
         if page:
-            row = {"id": tab.person, "name": tab.name, "followers": 0, "away": tab.socket is None}
+            row = {
+                "id": tab.person,
+                "name": tab.name,
+                "followers": self.follower_count(tab),
+                "away": tab.socket is None,
+            }
             page.publish(tab.person, None if remove else row)
             self._prune(tab)
 
@@ -104,6 +113,8 @@ class PresenceRegistryController(BaseController):
             if previous.page != tab.page:
                 self._publish(previous, remove=True)
         self.selected[key] = binding
+        if old != binding:
+            self.wake_followers(tab)
         self._publish(tab)
 
     def attach(self, socket: SocketChannelController, binding: str, person: str, name: str) -> bool:
@@ -148,12 +159,16 @@ class PresenceRegistryController(BaseController):
         self.order += 1
         return self.order
 
-    def update(self, socket: SocketChannelController, page_name: str | None, view: int, activity: int) -> None:
+    def update(
+        self, socket: SocketChannelController, page_name: str | None, view: int, activity: int, query: str = ""
+    ) -> None:
         channel = self.channels.get(socket)
         if not channel or not channel.binding:
             return
         tab = self.tabs[channel.binding]
         key = tab.organization, tab.account
+        changed = page_name != tab.page or query != tab.query
+        tab.query = query
         if page_name != tab.page:
             if page := self._page(tab):
                 page.watchers.discard(socket)
@@ -168,6 +183,8 @@ class PresenceRegistryController(BaseController):
         tab.order = max(activity, tab.order)
         if takes_focus or self.selected[key] == channel.binding:
             self._select(channel.binding)
+        if changed and self.selected[key] == channel.binding:
+            self.wake_followers(tab)
         if channel.view != view:
             channel.view = view
             channel.revision = channel.partial_revision = -1
@@ -211,6 +228,7 @@ class PresenceRegistryController(BaseController):
         if self.selected.get(key) == binding:
             self._publish(tab, remove=True)
             del self.selected[key]
+        self.end_following(binding, key not in self.selected)
         del self.tabs[binding]
         self.people[key].discard(binding)
         if not self.people[key]:
@@ -228,13 +246,155 @@ class PresenceRegistryController(BaseController):
                 tab.until = self.clock()
                 self.expire(binding, tab.until)
 
-    def invalidate(self, organization: str, person: str | None = None) -> None:
+    def invalidate(self, organization: str, person: str | None = None, *, removed: bool = False) -> None:
         """Discard old grants and queued frames. A returning member rechecks the tree and live lists."""
         for socket, channel in list(self.channels.items()):
             tab = self.tabs.get(channel.binding or "")
             if channel.organization == organization and (not person or not tab or tab.person == person):
-                self.close(socket, 4411, "permissions changed")
+                if tab:
+                    if page := self._page(tab):
+                        page.watchers.discard(socket)
+                        if self.selected.get((organization, tab.account)) == channel.binding:
+                            self._publish(tab, remove=True)
+                        self._prune(tab)
+                    tab.page, tab.query = None, ""
+                    self.wake_followers(tab)
+                socket.close(4403 if removed else 4411, "permissions changed")
+                self.disconnect(socket, forget=removed)
+        if not removed:
+            return
         for binding, tab in list(self.tabs.items()):
             if tab.organization == organization and not tab.socket and (not person or tab.person == person):
                 tab.until = self.clock()
                 self.expire(binding, tab.until)
+
+    def follower_count(self, tab: Tab) -> int:
+        forest = self.forests.get(tab.organization)
+        return len(forest.incoming.get(tab.account, ())) if forest else 0
+
+    def wake_followers(self, tab: Tab) -> None:
+        forest = self.forests.get(tab.organization)
+        if forest:
+            for account in forest.descendants(tab.account):
+                owner = self.tabs.get(forest.links[account].binding)
+                if owner and owner.socket:
+                    owner.socket.send_volatile("follow_state", {"type": "following_changed"})
+
+    def _changed(self, org: str, affected: set[str]) -> None:
+        for account in affected:
+            selected = self.selected.get((org, account))
+            if selected:
+                self._publish(self.tabs[selected])
+            for binding in self.people.get((org, account), ()):
+                socket = self.tabs[binding].socket
+                if socket:
+                    socket.send_volatile("follow_state", {"type": "following_changed"})
+
+    def _new_mode(self, binding: str) -> None:
+        self.write_versions[binding] = self.write_versions.get(binding, 0) + 1
+        version = self.write_versions[binding]
+
+        def retire() -> None:
+            if self.write_versions.get(binding) == version and binding not in self.tabs:
+                self.write_versions.pop(binding, None)
+
+        asyncio.get_running_loop().call_later(SESSION_LIMIT.total_seconds(), retire)
+
+    def require_write(self, org: str, account: str, session: str, binding: str, version: int) -> None:
+        if not self.matches(binding, org, account, session):
+            raise NotAllowedError("tab_binding_required")
+        forest = self.forests.get(org)
+        link = forest.links.get(account) if forest else None
+        if link and link.binding == binding:
+            raise NotAllowedError("following_read_only")
+        if self.write_versions.get(binding, 0) != version:
+            raise NotAllowedError("stale_tab_revision")
+
+    def command(self, socket: SocketChannelController, target: str | None, revision: int, request_id: str) -> None:
+        channel = self.channels.get(socket)
+        if not channel or not channel.binding:
+            return
+        binding = channel.binding
+        tab = self.tabs[binding]
+        forest = self.forests.setdefault(tab.organization, Following())
+        if request_id in tab.commands:
+            rev, status = tab.commands[request_id]
+        else:
+            old = forest.links.get(tab.account)
+            affected = forest.descendants(tab.account) | {tab.account}
+            status = "ok"
+            if revision != forest.revision:
+                status = "stale"
+            elif target is None:
+                if old and old.binding == binding:
+                    forest.unlink(tab.account)
+                    self._new_mode(binding)
+                    affected.add(old.target)
+            else:
+                page = self._page(tab)
+                selected = next(
+                    (
+                        self.tabs[b]
+                        for (org, _), b in self.selected.items()
+                        if org == tab.organization and self.tabs[b].person == target
+                    ),
+                    None,
+                )
+                if not selected or not page or target not in page.people or selected.socket is None:
+                    status = "unavailable"
+                elif not forest.follow(tab.account, selected.account, binding):
+                    status = "cycle"
+                else:
+                    if old:
+                        affected.add(old.target)
+                        if old.binding != binding:
+                            self._new_mode(old.binding)
+                    tab.retained = (tab.page or "/", tab.query)
+                    affected.add(selected.account)
+                    self._new_mode(binding)
+            rev = forest.revision
+            if len(tab.commands) >= 64:
+                del tab.commands[next(iter(tab.commands))]
+            tab.commands[request_id] = rev, status
+            if status == "ok":
+                self._changed(tab.organization, affected)
+        socket.send({"type": "follow_result", "request_id": request_id, "revision": rev, "status": status})
+
+    def end_following(self, binding: str, absent: bool) -> None:
+        tab = self.tabs[binding]
+        forest = self.forests.get(tab.organization)
+        if not forest:
+            return
+        link = forest.links.get(tab.account)
+        affected = forest.descendants(tab.account) | {tab.account}
+        # At root expiry every follower leaves following. At intermediate expiry only its incident links end.
+        remove = set()
+        if link and link.binding == binding:
+            remove.add(tab.account)
+        if absent:
+            remove.update(affected if not link else forest.incoming.get(tab.account, ()))
+        for account in remove:
+            old = forest.unlink(account)
+            if old:
+                affected.add(old.target)
+                self._new_mode(old.binding)
+        if remove:
+            self._changed(tab.organization, affected)
+
+    def leader_view(self, binding: str) -> tuple[int, str | None, str | None, str, str | None]:
+        tab = self.tabs[binding]
+        forest = self.forests.get(tab.organization)
+        if not forest:
+            return 0, None, None, "", None
+        link = forest.links.get(tab.account)
+        if not link or link.binding != binding:
+            return forest.revision, None, None, "", None
+        root = self.selected.get((tab.organization, forest.root(tab.account)))
+        leader = self.tabs.get(root or "")
+        return (
+            forest.revision,
+            root,
+            leader.page if leader else None,
+            leader.query if leader else "",
+            leader.name if leader else None,
+        )

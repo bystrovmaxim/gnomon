@@ -136,3 +136,8 @@ Choosing Installed writes `?tab=installed`; choosing Marketplace omits the defau
 One native radio button is selected and in the tab order. Left/Right wrap, Home/End select the first/last option, and focus follows selection. Zero counts remain visible; omitted counts stay empty. Options may omit icons: text-only choices retain their labels and 44px touch targets on phones. Existing drawing layers keep their icons and compact phone appearance.
 
 Panning and zooming change content only; the controls keep their screen coordinates and text size. Administration retains 14px labels and 11px counts and starts content below the shell controls. The standalone mockup synchronizer copies the same production pill appearance and shell placement rules.
+
+
+## Following and unsaved changes
+
+Import `useTabReadOnly`, `useFollowEditor` and `tabWriteHeaders` from `@maxitor/panel/collaboration`. Apply read-only state alongside the page's ordinary permissions. Register a dirty editor with a save function that resolves to true only after the mutation succeeds, and a discard function that clears its local draft. Include the tab headers on page-data writes. The frame requests readiness over its private channel before joining a leader. Field values stay in the page.

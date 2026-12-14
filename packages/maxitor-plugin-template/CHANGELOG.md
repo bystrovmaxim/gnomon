@@ -5,6 +5,10 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.16.0 — 2026-12-12 20:08
+
+Notes supports following on Maxitor 4.14. Each mutation checks the current tab before changing data. Draft and Published honor read-only mode, and the editor can save or discard a private change before joining a colleague. Notes web is 0.10.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## [0.15.1] — 2026-11-19
 
 Published comparisons refresh their actual note content when B follows Now. The latest publication, its scale marker and its bars can arrive together without reloading the page; A and manually selected B dates retain their historical content. Comparison stays read only. A regression exercises the real refresh hook for ordinary, Diff and Side by side views.

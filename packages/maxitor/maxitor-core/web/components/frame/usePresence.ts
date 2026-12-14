@@ -1,17 +1,27 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { setTabContext } from "@maxitor/panel/collaboration";
 import { useLayoutEffect, useRef, useState } from "react";
 import { TabPresence, type Presence } from "@/lib/presence";
 
 const empty: Presence = { people: [], unavailable: false };
 
-export function usePresence(code: string, account: string, page: string) {
+export function usePresence(code: string, account: string, page: string, query: string) {
+  const router = useRouter();
   const session = useRef<TabPresence | null>(null);
   const [state, setState] = useState<Presence>(empty);
 
   useLayoutEffect(() => {
     setState(empty);
-    const tab = new TabPresence(code, setState);
+    const tab = new TabPresence(code, setState, {
+      context: (binding,revision,readOnly) => setTabContext({binding,revision,readOnly}),
+      go: (path, search) => {
+        if (!path.startsWith("/") || path.startsWith("//")) return;
+        router.replace(`/w/${encodeURIComponent(code)}${path === "/" ? "" : path}${search ? "?" + search : ""}`, {scroll:false});
+      },
+      lost: () => router.refresh(),
+    });
     session.current = tab;
     if (document.hasFocus() && !document.hidden) tab.activity();
     void tab.connect();
@@ -40,9 +50,10 @@ export function usePresence(code: string, account: string, page: string) {
       window.removeEventListener("keydown", input, true);
       document.removeEventListener("visibilitychange", visibility);
       tab.stop();
+      setTabContext({binding:"",revision:0,readOnly:false});
       session.current = null;
     };
-  }, [code, account]);
-  useLayoutEffect(() => session.current?.navigate(page), [page, code, account]);
-  return state;
+  }, [code, account, router]);
+  useLayoutEffect(() => session.current?.navigate(page,query), [page, query, code, account]);
+  return {...state, command: (target: string | null) => session.current?.command(target)};
 }

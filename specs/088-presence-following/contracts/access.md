@@ -2,11 +2,13 @@
 
 Proposed contract for [FR-005, FR-007, FR-009 and FR-011](../spec.md). Examples below describe expected behavior after integration.
 
-## Boundaries already in the checkout
+## Implemented write boundaries
 
-- The core [gateway](../../../packages/maxitor/maxitor-core/web/proxy.ts) calls the internal pass action for browser requests and the exchange action for delegated plugin calls. It strips incoming authorization and cookies before forwarding the plugin token. Today, pass receives plugin, organization and frontend/backend kind. Neither pass nor the current token identifies a browser tab.
-- Core administration also has a direct path. Its [server request helper](../../../packages/maxitor/maxitor-core/web/lib/core.ts) sends the session cookie to the core backend. A check in the plugin proxy alone would miss these calls.
-- Notes uses its [browser API helper](../../../packages/maxitor-plugin-template/web/app/%5Borg%5D/notes/api.ts) and a server-side [organization coordinator](../../../packages/maxitor-plugin-template/src/maxitor_notes/organization_auth_coordinator.py). Today the coordinator extracts the person, roles and session from the verified token and the organization from the URL. The action then checks ordinary access. The [token exchange](../../../packages/maxitor/maxitor-core/maxitor/core/plugins/actions/exchange_token_action.py) currently reissues only the existing identity, organization and roles for the dependency.
+The shell supplies `x-maxitor-tab` and `x-maxitor-tab-revision` to organization mutations. Next server actions carry the same context to the core. The core resolves it against the authenticated organization, account and session.
+
+The gateway signs the opaque binding and revision into its plugin token. Dependency exchange preserves both. Notes verifies the token and route organization and uses the SDK's `FollowGuard` for every data-changing action. The guard calls `POST /api/v1/presence/plugin-write` with the verified bearer, audience and organization. An independent tab can edit with its ordinary permissions. The core returns `403 following_read_only` for the participating follower tab, even with a token issued before Follow.
+
+The guarded core actions cover invite, resend, withdraw, invitation policy, block, unblock, administrator mark, job title, plugin install, retry, drop, enable, disable, private release and upload. Notes guards item creation and rename, draft add, edit, delete and revert, publish and rollback. A compatible Notes backend advertises `{"version":1}` on its authenticated `GET /follow-contract` route under the plugin API prefix.
 
 ## Implemented binding endpoint
 

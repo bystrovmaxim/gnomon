@@ -164,3 +164,45 @@ def test_a_service_key_gives_the_plugin_a_token_for_itself(world: World) -> None
 def test_another_key_or_organization_gives_nothing(world: World) -> None:
     assert service(world, "a made-up key").status_code == 401
     assert service(world, "the tasks key", "beta").status_code == 401
+
+
+def test_dependency_and_cached_tokens_keep_the_live_tab_restriction(world: World) -> None:
+    from maxitor.core.presence.following import Following
+
+    from tests.test_presence import join
+
+    first, second = join(world, CODE), join(world, CODE)
+    def token_for(binding: str | None) -> str:
+        response = world.client.post("/api/v1/gateway/pass", json={
+            "organization": CODE, "plugin": "tasks", "kind": "backend", "tab": binding, "tab_revision": 0,
+        })
+        assert response.is_success
+        return response.json()["token"]
+
+    incomplete = world.client.post("/api/v1/gateway/pass", json={
+        "organization": CODE, "plugin": "tasks", "kind": "backend", "write": True, "tab": first,
+    })
+    assert incomplete.json() == {"error": "tab_binding_required"}
+    original, independent, unbound = (token_for(binding) for binding in (first, second, None))
+    delegated = exchange(world, original, "notes").json()["token"]
+    signer = signer_of(world)
+    claims = signer.read(original)
+    assert claims and signer.read(delegated)["tab"] == first
+    def decide(token: str, audience: str = "io.x.tasks"):
+        return world.client.post("/api/v1/presence/plugin-write",
+                                 json={"token": token, "organization": CODE, "audience": audience})
+
+    assert decide(original).is_success and decide(delegated, "io.x.notes").is_success
+    assert decide(unbound).json() == {"error": "tab_binding_required"}
+    assert decide(original, "io.x.notes").json() == {"error": "invalid_plugin_token"}
+    org = world.storage.tables["organization"][0]["id"]
+    forest = world.presence.forests.setdefault(org, Following())
+    forest.follow(claims["sub"], "leader", first)
+    world.presence.write_versions[first] = 1
+    for token, aud in ((original, "io.x.tasks"), (delegated, "io.x.notes")):
+        assert decide(token, aud).json() == {"error": "following_read_only"}
+    assert decide(independent).is_success
+    forest.unlink(claims["sub"])
+    assert decide(original).json() == {"error": "stale_tab_revision"}
+    world.storage.tables['"user"'][0]["is_admin"] = False
+    assert decide(independent).json() == {"error": "membership_required"}
