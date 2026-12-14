@@ -59,6 +59,8 @@ database:
 - `backend.app` is the factory Maxitor's runner starts; `frontend.source` is where the frontend's sources travel inside the wheel: the installer builds them with the core's own `@maxitor/panel` before it deploys the version;
 - there is no `roles` section: a plugin works with the core's roles (chapter 6).
 
+Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. The current Notes template already requires `>=4.17,<5`. Keep that stricter range. If you add these pills to an older plugin, raise its lower bound to at least 4.12.1 and build against that core. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+
 ## Check it
 
 ```bash
