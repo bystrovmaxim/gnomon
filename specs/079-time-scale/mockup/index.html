@@ -1252,6 +1252,7 @@
 .avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
 img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
 </style>
+<link rel="stylesheet" href="../../072-maxitor-core/mockup/presence.css">
 </head>
 <body>
 <aside class="nav" id="nav"></aside>
@@ -1501,7 +1502,7 @@ function fpanel(side) {
 function tglKc(k) { const h = new Set(S.hideKc || []); h.has(k) ? h.delete(k) : h.add(k); go({ hideKc: [...h] }); }
 function paintCanvas(id) { go({ paintC: id, fsecC: id }); }
 function tglS(k) { const h = new Set(S.hideS); h.has(k) ? h.delete(k) : h.add(k); go({ hideS: [...h] }); }
-const zoombar = () => `<div class="zoombar"><button data-z="in">+</button><button data-z="out">−</button><button data-z="fit">⊡</button><span class="zpct">100%</span></div>`;
+const zoombar = () => `<div class="zoombar" role="toolbar" aria-label="View controls"><button data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button data-z="out" aria-label="Zoom out" title="Zoom out">−</button><button data-z="fit" aria-label="Fit" title="Fit">⊡</button><span class="zpct" aria-live="polite">100%</span></div>`;
 
 function camOf(side) {
   if (S.cam[side]) return S.cam[side];
@@ -2339,5 +2340,6 @@ document.addEventListener("mousedown", e => {
   openNum(m ? m[1] : "1.1");
 })();
 </script>
+<script src="../../072-maxitor-core/mockup/presence.js"></script>
 </body>
 </html>

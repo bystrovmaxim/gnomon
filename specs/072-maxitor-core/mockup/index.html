@@ -1745,6 +1745,7 @@ img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,
 .avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
 img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
 </style>
+<link rel="stylesheet" href="presence.css">
 </head>
 <body>
 <aside class="nav" id="nav"></aside>
@@ -2251,20 +2252,26 @@ function frameTree(drawer) {
     ${inSettings ? `<button class="mx-tree-button" title="Back" onclick="go({fpage:'root',usr:null,ivd:null})">${TM.back}</button>` : ""}
   </div>`;
   if (inSettings) return `${head}<div class="mx-level-head"><span class="mx-level-icon">${TM.settings}</span><span class="mx-level-title">Settings</span></div>
-    <div class="mx-tree-scroll" role="tree" aria-label="Settings">${SETTINGS_NODES.map(n => node(n.title, n.icon, S.fpage === n.key, n.key === "plugins" ? "" : `go({fpage:'${n.key}',usr:null,ivd:null,drawer:false})`, false)).join("")}</div>`;
+    <div class="mx-tree-scroll" role="tree" aria-label="Settings">${SETTINGS_NODES.map(n => node(n.title, n.icon, S.fpage === n.key, n.key === "plugins" && !S.presence ? "" : `go({fpage:'${n.key}',usr:null,ivd:null,drawer:false})`, false)).join("")}</div>`;
   return `${head}<div class="mx-tree-scroll mx-tree-root" role="tree" aria-label="The organization's tree"><div class="mx-tree-empty">Nothing here yet.<br>Plugins add their sections to this tree.</div></div>
     ${meAdmin() ? `<div class="mx-tree-foot mx-tree-root" role="tree" aria-label="Settings">${node("Settings", "gear", false, "go({fpage:'users',drawer:false})", true)}</div>` : ""}`;
 }
 function viewFrame() {
+  const integrated = Boolean(S.presence && SETTINGS_NODES.some(n => n.key === S.fpage));
   let page;
-  if (S.fpage === "users") page = adminHistoryView(S.utab !== "users" ? "invitations" : "users", pageUsers());
+  if (integrated) {
+    const filePanel = '<link rel="stylesheet" href="administration/browser.css"><link rel="stylesheet" href="presence.css"><body class="mx-panel-document"><div id="panel"></div><script src="administration/browser.js"><\/script></body>';
+    const source = location.protocol === 'file:' ? "srcdoc='" + filePanel + "'" : 'src="administration/index.html"';
+    page = S.denied ? "" : '<iframe class="demo-admin-frame" title="Administration" ' + source + '></iframe>';
+  }
+  else if (S.fpage === "users") page = adminHistoryView(S.utab !== "users" ? "invitations" : "users", pageUsers());
   else if (S.fpage === "organization") page = adminHistoryView("organization", pageOrganization());
   else page = `<div class="mx-panel-note"><b>Choose a section in the tree</b>Every plugin enabled in this organization adds its sections on the left.</div>`;
   const drawer = S.usr ? userDrawer() : S.ivd ? inviteDrawer() : "";
   const phoneTree = S.phone && S.drawer ? `<div class="mx-scrim" onclick="go({drawer:false})"></div><aside class="mx-tree drawer">${frameTree(true)}</aside>` : "";
   return `<div class="mx-frame">${frameTop()}<div class="mx-body">
     <aside class="mx-tree">${frameTree(false)}</aside>
-    <main class="mx-panel">${S.fpage === "users" ? peopleLayers() : ""}<div class="mx-panel-own">${page}</div>${drawer}</main>${phoneTree}
+    <main class="mx-panel">${S.fpage === "users" && !integrated ? peopleLayers() : ""}${integrated ? page : `<div class="mx-panel-own">${page}</div>`}${drawer}</main>${phoneTree}
   </div></div>`;
 }
 
@@ -2995,5 +3002,6 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") go({ pop: nu
 const asked = new URLSearchParams(location.search).get("screen");
 if (asked && stateOf(asked)) openNum(asked); else render();
 </script>
+<script src="presence.js"></script>
 </body>
 </html>

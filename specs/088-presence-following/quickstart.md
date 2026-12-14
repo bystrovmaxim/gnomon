@@ -1,0 +1,44 @@
+# Validation guide for issue #76
+
+The static prototype is available now. The live checks below are acceptance instructions for the implementation. A static walkthrough or a set of fake timers cannot establish that the gateway, a real plugin and two browsers agree.
+
+With two followers who have different permissions, enter an admin-only section, then return to a page both can read. The restricted follower keeps their last authorized page and receives no protected address or overlays. Verify automatic resumption without rejoining, also in A/B. Revoke access to the retained page during the wait and verify the content clears.
+
+## Prototype review (issue phase 1)
+
+From the repository root:
+
+```sh
+python3 -m http.server 8876 --bind 127.0.0.1 --directory specs
+```
+
+Use the existing server if that port already serves this checkout. Open [administration](http://127.0.0.1:8876/072-maxitor-core/mockup/index.html?screen=76.1) and the [comparison canvas](http://127.0.0.1:8876/079-time-scale/mockup/index.html?screen=76.1#76.1). Use the [walkthrough](../072-maxitor-core/mockup/presence.md) for desktop and phone. In addition to the twelve existing states, bring the prototype into line with the clarified spec: independent presence with other people present, group-only cursors, resolving edits before Follow, follower controls, a disconnected leader, and capacity refusal. Record which states are simulated and the maintainer's outcome before starting production changes.
+
+## Stand with real sessions
+
+Use Docker, Node 22+ and the repository's uv environment. Run the [core stand](../../docs/how-to/run-the-core-locally.md) from the checkout under test:
+
+```sh
+./scripts/core-stand.sh up
+```
+
+Open the shell at http://localhost:3000. Create a test organization and disposable users with the approved invitation flow, deploy the tested Notes version and create a sample item. Use distinct browser profiles or Playwright contexts for different accounts and two tabs of one context for the multiple-tab case. Include a second organization with the same page path. For #76, verify collaboration end to end in the installed Notes plugin and core administration: tabs, write permissions, private group pointers, cards and return to the leader's camera, including A/B on supported pages. On the existing standalone ERD, check that ordinary pan, zoom and entity selection still work. Closing #76 does not require the graphs plugin. In #77 phase 5, install and enable the graphs plugin and open its ERD in two distinct signed-in browser sessions. Start following, point at a named entity and verify that both users see the pointer and permitted card on that same entity. Detach the follower's camera, press Return and verify that it matches the leader's frame while following continues. Record the browser result on #77; this check must pass before #77 closes.
+
+| Walk | Expected evidence |
+| --- | --- |
+| Open independent tabs; focus the leader's Notes and Users tabs in turn. Follow from the header, navigate, change history and switch plugin. | One circle per person on the active page only. The following tab tracks the leader's active address. An independent tab retains its address and edit rights. |
+| Start Follow while editing a note. Try Cancel, failed save, successful save and explicit discard on separate attempts. Repeat on a user form. | Draft survives cancel and failure. Following begins after successful save or explicit discard. The follower's direct mutation request is refused with zero data changes; the authorized independent tab can save. |
+| Focus a follower’s second tab on the same page. Move over the same readable anchor in each tab and capture traffic at the follower and leader. | Boris follows Anna in tab F. He focuses his independent tab I on the same page and moves the pointer over a readable anchor. The header still shows Boris once. Anna receives zero pointer samples from I, and I receives zero peer pointers. Refocusing F and moving there restores ordinary group pointer delivery without a new Follow. |
+| Build the two groups and independent observer from the spec. Move pointers at readable anchors, open a leader card, then split the chain. | Inspect received events as well as pixels: outsiders receive zero foreign pointers before and after the split; departed peers disappear immediately. No duplicate card and no stale pointer from a preceding group snapshot. |
+| Pan away in A/B, inspect a tooltip, toggle each person's cards, return to the leader, then stop. Open People while editing independently and try Escape with a page popup open. Repeat on phone. | The same camera, selection, forms and toolbar still work. Exactly one return control; no change in header height. Four personal/leader card combinations. Existing dialogs keep keyboard and scroll behavior. |
+| Switch the lead concurrently, attempt a cycle, interrupt the leader connection, and revoke access to a historical record and to an administration page. | One resulting leader and one authoritative group snapshot. Three-second hand-over cooldown, ten-second idle fade. At 8 seconds following resumes read-only; at the 15-second deadline the follower stays independent. Revocation clears sensitive overlays and blocks content; no mutation or invitation is replayed. |
+
+Use a deterministic clock for exact boundary conditions in phase tests. On the stand, record the observed state and elapsed time. Disable the connection through a fixture or controlled disconnect, leaving HTTP reads available when testing collaboration loss alone.
+
+## Load and saturation
+
+Drive one real core process through the public route. Isolate the generators from the measured browser and record commit, CPU/RAM, worker count, browser/device, message size, test duration and network. Start with an idle baseline. Run one group with 100 connections and 100 moving pointers, then 1,000 connections and 10 moving pointers. Each mover emits 20 updates/s on readable anchors. For each workload, warm up for 30 seconds, then measure for 2 minutes. Exclude warm-up samples. Pass when p95 movement-to-display latency is at most 200 ms, p95 observer frame interval is at most 33 ms, there are zero unexpected disconnects, and the pending delivery queue shows no sustained growth at constant offered load. The two timed runs take five minutes in total, excluding setup. Record offered, accepted and displayed updates separately: combining positions into one frame changes message counts. Capture end-to-end movement-to-paint latency (synchronized clocks or one instrumented clock), frame-time percentiles and unexpected disconnects. Also observe queue growth, dropped superseded positions, CPU, memory and outbound bytes. Check an independent tab receives zero pointer traffic throughout.
+
+Measure sustainable simultaneous connections independently of group size. Increase connections in steps under a stated workload, identify the last stable step and report the limiting resource. When establishing the per-process capacity, confirm the candidate sustainable connection count with a separate 10-minute hold at constant load. Report queue depth over time and disconnects; a growing backlog or unexpected disconnect invalidates the candidate. Record the queue depth throughout each hold, not just the final sample. If a candidate fails, test a lower count. At the configured admission limit, open an extra tab, perform an ordinary authorized page action, observe the header notice and keep an existing group moving. Release one slot: the waiting tab should resume presence and clear the notice automatically. Keep measured capacity, hardware and observed latency together in the result. Neither target workload is a published capacity guarantee.
+
+For each implementation phase run its targeted tests and make the new regression fail in isolation before restoring the fix. Record browser evidence against the pushed commit and run the closing suite in CI as prescribed by the repository.
