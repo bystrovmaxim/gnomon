@@ -70,7 +70,7 @@ export function FormMirror({doc, preview}: {doc?: Document | null; preview?: For
   return createPortal(<>
     {!inline && <div className="mx-dialog-scrim" data-follow-preview="" />}
     <div role="dialog" className="mx-dialog" data-follow-preview="" aria-label={preview.title} inert
-      style={inline ? {top:"auto", bottom:"var(--mx-space-7)", transform:"translateX(-50%)", left:"50%"} : undefined}>
+      style={inline ? {top:"auto", bottom:"var(--mx-space-7)"} : undefined}>
       <b className="mx-dialog-title">{preview.title}</b>
       {preview.fields.map((field, index) => {
         const toggle = field.kind === "checkbox" || field.kind === "radio";
