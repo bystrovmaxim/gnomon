@@ -45,3 +45,7 @@ uv build
 ```
 
 The first command builds the frontend the way Maxitor's installer will — in the core's builder image, with the core's `@maxitor/panel`, through its npm list, without a network — and prints the image or the first error; the second builds the wheel, which carries `web/` as sources. Maxitor builds them again when it installs the version, and again for every core it is upgraded to.
+
+### Following a Notes card
+
+Draft and Published resolve shared cards from the records loaded for the viewer. The plugin checks current organization and item access at `follow-anchor`. A draft note must occur in that viewer’s own draft at the selected moment. A published note or revision must occur in the corresponding published snapshot.

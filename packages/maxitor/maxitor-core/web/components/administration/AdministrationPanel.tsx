@@ -32,7 +32,10 @@ export function AdministrationPanel({ section, snapshot, against, children }: { 
   const historical = Boolean(moment.at || moment.against);
   const title = section[0].toUpperCase() + section.slice(1);
   return <AdministrationActions.Provider value={setActions}><AdministrationLayers.Provider value={setLayers}><div className="mx-administration">
-    <PanelPage title={title} actions={actions} layers={layers} filters={against ? [{ title: "Changes", param: "changes", rows: changeFilterRows(compared.map(row => row.kind)) }] : []} history={{ read: "administration_history", bars: "administration_history", compare: ["diff", "side_by_side"] }}>
+    <PanelPage readCard={anchor => {
+      const record = visible.find(({row}) => anchor === `${section}:${row.id}`);
+      return record ? {title:record.row.title, detail:record.row.fields.map(field => `${field.name.replaceAll("_", " ")} · ${field.value}`).join("\n")} : null;
+    }} title={title} actions={actions} layers={layers} filters={against ? [{ title: "Changes", param: "changes", rows: changeFilterRows(compared.map(row => row.kind)) }] : []} history={{ read: "administration_history", bars: "administration_history", compare: ["diff", "side_by_side"] }}>
       <AdministrationComparison.Provider value={{ historical, entries: visible, compared: Boolean(against) }}><AdminCanvas minWidth={["users", "invitations"].includes(section) ? 1150 : 280} filters={Boolean(against)} layers={["users", "invitations"].includes(section) || (section === "plugins" && !historical)} fullWidth={section === "plugins"}>{historical ? <>
         <div className="admin-history-notice" role="status"><span>{against && !moment.side ? "Comparing A and B · read only" : "Viewing history · read only"}</span><Button type="button" variant="secondary" onClick={now}>Return to Now</Button></div>
 

@@ -1,6 +1,7 @@
 // The two accounts must have access to the same populated page on the local stand.
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+import { checkCards } from "./follow-card-checks.mjs";
 import { chromium } from "playwright";
 
 const origin = process.env.MAXITOR_STAND_URL ?? "http://localhost:3000";
@@ -8,6 +9,7 @@ const route = process.env.MAXITOR_CAMERA_PATH ?? "/w/demo/core/settings/users";
 const phone = process.argv.includes("--phone");
 const leaderName = process.env.MAXITOR_LEADER_NAME ?? "Demo";
 const browser = await chromium.launch({channel: process.env.MAXITOR_CHROME_CHANNEL});
+const sockets = new WeakMap();
 async function open(prefix, width) {
   const context = await browser.newContext({baseURL: origin, viewport: {width, height: 840}, hasTouch: width < 600});
   const response = await context.request.post("/api/v1/sign-in/password", {headers: {origin}, data: {
@@ -17,6 +19,9 @@ async function open(prefix, width) {
   await context.addCookies([{name: "__Host-maxitor_session", value: (await response.json()).session_token,
     url: "https://" + new URL(origin).host + "/", secure: true, httpOnly: true}]);
   const page = await context.newPage();
+  page.on("websocket", socket => {
+    if (new URL(socket.url()).pathname.endsWith("/presence")) sockets.set(page, socket);
+  });
   await page.goto(route);
   return page;
 }
@@ -38,7 +43,7 @@ async function move(canvas, key) {
   await canvas.focus();
   await canvas.press(key);
 }
-try {
+async function check() {
   const leader = await open("MAXITOR_LEADER", 1340);
   const follower = await open("MAXITOR_FOLLOWER", phone ? 390 : 1120);
   const compared = new URL(route, origin).searchParams.get("mode") === "side_by_side";
@@ -61,7 +66,8 @@ try {
   const users = new URL(route, origin).pathname.endsWith("/core/settings/users");
   const content = page => page.frameLocator("iframe.mx-panel-frame").nth(index);
   let draft, scroll;
-  if (users && !compared && !phone) {
+  const cards = process.argv.includes("--cards");
+  if (!cards && users && !compared && !phone) {
     await leader.setViewportSize({width:1340, height:430});
     await content(leader).getByRole("button", {name:"Invite", exact:true}).click();
     draft = content(leader).getByRole("textbox", {name:"Job title (optional)"});
@@ -81,6 +87,11 @@ try {
     console.error("Follow state:", await follower.locator(".mx-people").innerText());
     throw error;
   });
+  if (cards) {
+    await checkCards(leader, follower, index, phone, process.argv.includes("--private-draft"), sockets.get(follower));
+    console.log(route, phone ? "phone" : "desktop", "— shared card checks passed");
+    return;
+  }
   if (draft) {
     assert.deepEqual(await draft.evaluate(input => [input.value, input.selectionStart, input.selectionEnd,
       input === input.ownerDocument.activeElement, input.closest('[role="dialog"]').scrollTop]), ["Unsaved camera check", 2, 8, true, scroll]);
@@ -151,4 +162,5 @@ try {
   await delay(450);
   assert(same(last, await read(b)), "Stopping moved the follower's camera");
   console.log(route, phone ? "phone" : "desktop", "— camera followed, detached, returned and stopped");
-} finally { await browser.close(); }
+}
+try { await check(); } finally { await browser.close(); }

@@ -1,5 +1,9 @@
 # Changelog of @maxitor/panel
 
+## 0.11.0 — 2026-12-12 21:13
+
+Pages can register a reader for anchored cards. A person can hover, focus a record or tap it to see a tooltip and use the bottom-toolbar switch to control personal cards across both comparison panes. An open change card shares its anchor. The viewer’s page supplies the contents. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.10.0 — 2026-12-12 20:52
 
 The shared canvas reports its centre in scene coordinates and its zoom. A frame can use these values to show the same location on a different-sized screen. Moving an attached canvas by hand detaches it from the leader. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { setTabContext } from "@maxitor/panel/collaboration";
-import type { CameraFrame, CameraPane } from "@maxitor/panel/protocol";
+import type { CameraFrame, CameraPane, SharedCard } from "@maxitor/panel/protocol";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { TabPresence, type Presence } from "@/lib/presence";
 
@@ -59,5 +59,6 @@ export function usePresence(code: string, account: string, page: string, query: 
   const observe = useCallback((side: CameraPane, frame: CameraFrame, personal: boolean) => {
     session.current?.observeCamera(side, frame, personal);
   }, []);
-  return {...state, observe, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
+  const observeCard = useCallback((side: CameraPane, card: SharedCard | null) => session.current?.observeCard(side, card), []);
+  return {...state, observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
 }

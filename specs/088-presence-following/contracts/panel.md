@@ -45,3 +45,7 @@ For production acceptance, open two signed-in browser sessions plus an independe
 ## Camera messages
 
 The canvas sends `panel.camera` with `scope`, `frame` and `personal`. The frame contains finite scene coordinates `x` and `y` at the viewport centre and an absolute `zoom` from 0.1 through 4. The core sends `panel.applyCamera` with the same scope and frame. Both endpoints check the scope derived from the path, sorted page query, moment and comparison side. Applying a frame accounts for the receiving viewport size and produces no outgoing motion sample.
+
+## Anchored cards
+
+`panel.card` and `panel.leaderCard` carry the rendered scope and a nullable `card`. A non-null card contains only `anchor` and `kind` (card or tooltip). A null value closes the overlay. Only a registered page reader resolves the anchor. The viewer’s ordinary page data supplies the text and geometry. The bottom-toolbar preference belongs to the tab and is shared by its comparison panes.

@@ -20,6 +20,7 @@ class Channel:
     attach_timeout: asyncio.TimerHandle
     binding: str | None = None
     view: int = 0
+    card_request: int = 0
     revision: int = -1
     partial_revision: int = -1
     offset: int = 0
@@ -34,6 +35,7 @@ class Tab:
     name: str
     page: str | None = None
     query: str = ""
+    cards: dict[str, dict[str, str]] = field(default_factory=dict)
     cameras: dict[str, dict[str, float]] = field(default_factory=dict)
     retained: tuple[str, str] | None = None
     commands: dict[str, tuple[int, str]] = field(default_factory=dict)

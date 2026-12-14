@@ -317,7 +317,7 @@ export function Frame({
   );
 
   return (
-    <WorkspaceCamera.Provider value={{ observe: presence.observe, frames: presence.detached || presence.blocked ? undefined : presence.cameras }}>
+    <WorkspaceCamera.Provider value={{ observe: presence.observe, observeCard: presence.observeCard, cards: presence.cards, frames: presence.detached || presence.blocked ? undefined : presence.cameras }}>
     <ScaleContext.Provider value={bridge}>
     <div className="mx-frame">
       <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />

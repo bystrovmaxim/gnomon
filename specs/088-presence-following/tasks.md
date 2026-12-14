@@ -57,10 +57,10 @@ Implemented and verified in the working tree. The [stand record](quickstart.md#p
 
 ## Phase 5 — Anchored cards and tooltips (US5, US3)
 
-- [ ] T021 [P] [US5] Add panel card/tooltip contract tests beside `PANEL/protocol.ts` for the four personal/leader switch combinations, A/B side and an unreadable anchor.
-- [ ] T022 [P] [US3] In `packages/maxitor/maxitor-core/tests/test_shared_anchors.py` verify that a historical read or an untrusted client anchor cannot authorize delivery. Revoke access and inspect both the wire and rendered overlay.
-- [ ] T023 [US5] Implement leader anchor publication and recipient filtering under `CORE/presence/actions/`. Bind to page, side, group and access revision; invalidate stale queued overlays. Send anchor identities only to authorized recipients; resolve content as the viewer.
-- [ ] T024 [US5] Wire local openers into `PANEL/PanelProvider.tsx`, `PANEL/content/Card.tsx` and `PANEL/compare/DiffCard.tsx`. Use the existing bottom-toolbar switch, preserve private plugin cards and suppress unavailable local anchors. Walk all four combinations on desktop and phone.
+- [x] T021 [P] [US5] Add panel card/tooltip contract tests beside `PANEL/protocol.ts` for the four personal/leader switch combinations, A/B side and an unreadable anchor.
+- [x] T022 [P] [US3] In `packages/maxitor/maxitor-core/tests/test_shared_anchors.py` verify that a historical read or an untrusted client anchor cannot authorize delivery. Revoke access and inspect both the wire and rendered overlay.
+- [x] T023 [US5] Implement leader anchor publication and recipient filtering under `CORE/presence/actions/`. Bind to page, side, group and access revision; invalidate stale queued overlays. Send anchor identities only to authorized recipients; resolve content as the viewer.
+- [x] T024 [US5] Wire local openers into `PANEL/PanelProvider.tsx`, `PANEL/content/Card.tsx` and `PANEL/compare/DiffCard.tsx`. Use the existing bottom-toolbar switch, preserve private plugin cards and suppress unavailable local anchors. Walk all four combinations on desktop and phone.
 
 ## Phase 6 — Hand over leadership (US4)
 

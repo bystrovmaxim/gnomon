@@ -87,6 +87,7 @@ export function PageFrame({
   const cameraSide = context.side ?? "one";
   const scope = cameraScope(address.path, address.query, context.at, context.side);
   const [canvasScope, setCanvasScope] = useState("");
+  const leaderCard = workspace?.cards?.[cameraSide];
   const peer = workspace?.frames?.[cameraSide];
   const router = useRouter();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -121,6 +122,10 @@ export function PageFrame({
     return watchTab(send);
   }, [state]);
 
+  useEffect(() => {
+    if (state === "ready") tell({type: "panel.leaderCard", scope, card: leaderCard ?? null});
+  }, [state, scope, leaderCard?.anchor, leaderCard?.kind, tell, canvasScope]);
+
   // The canvas reports the scope after rendering the route; delayed updates for the prior document are ignored.
   useEffect(() => {
     if (scope === canvasScope && peer) tell({type: "panel.applyCamera", scope, frame: peer});
@@ -152,6 +157,10 @@ export function PageFrame({
       }
       const message = pageMessage(event.data);
       if (!message) return;
+      if (message.type === "panel.card") {
+        if (message.scope === scope) workspace?.observeCard(cameraSide, message.card);
+        return;
+      }
       if (message.type === "panel.camera") {
         if (message.scope === scope) {
           setCanvasScope(scope);

@@ -5,6 +5,10 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.17.0 — 2026-12-12 21:13
+
+Published notes and revisions can show the leader’s card during a shared visit. Draft checks the viewer’s own saved changes before sharing an identity. Historical comparisons use the selected pane’s moment. Notes web is 0.11.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
+
 ## 0.16.0 — 2026-12-12 20:08
 
 Notes supports following on Maxitor 4.14. Each mutation checks the current tab before changing data. Draft and Published honor read-only mode, and the editor can save or discard a private change before joining a colleague. Notes web is 0.10.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

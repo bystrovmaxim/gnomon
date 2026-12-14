@@ -1,8 +1,8 @@
-import type { CameraFrame, CameraFrames, CameraPane } from "@maxitor/panel/protocol";
+import type { CameraFrame, CameraFrames, CameraPane, PaneCards, SharedCard } from "@maxitor/panel/protocol";
 
 // One instance belongs to one mounted organization frame. A duplicated browser tab starts from an empty binding.
 export type Person = { id: string; name: string; followers: number; away: boolean };
-export type Presence = { cameras?: CameraFrames; detached?: boolean; leaderId?: string; people: Person[]; unavailable: boolean; followSupported?: boolean; self?: string; leader?: string | null; blocked?: boolean; error?: string; checkingAccess?: boolean };
+export type Presence = { cards?: PaneCards; cameras?: CameraFrames; detached?: boolean; leaderId?: string; people: Person[]; unavailable: boolean; followSupported?: boolean; self?: string; leader?: string | null; blocked?: boolean; error?: string; checkingAccess?: boolean };
 type Callbacks = {
   context: (binding: string, revision: number, readOnly: boolean) => void;
   go: (page: string, query: string) => void;
@@ -19,6 +19,8 @@ export class TabPresence {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private attached = false;
+  private localCards: PaneCards = {};
+  private leaderCards: PaneCards = {};
   private localCameras: CameraFrames = {};
   private leaderCameras: CameraFrames = {};
   private leaderId?: string;
@@ -55,7 +57,7 @@ export class TabPresence {
   }
 
   private show() {
-    this.render({ cameras: this.leaderCameras, detached: this.detached, leaderId: this.leaderId, people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), unavailable: this.unavailable, followSupported: this.attached ? this.supportsFollow : undefined, self:this.self, leader:this.leader, blocked:this.blocked, checkingAccess: this.checkingAccess, error:this.error });
+    this.render({ cards: this.leaderCards, cameras: this.leaderCameras, detached: this.detached, leaderId: this.leaderId, people: [...this.people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), unavailable: this.unavailable, followSupported: this.attached ? this.supportsFollow : undefined, self:this.self, leader:this.leader, blocked:this.blocked, checkingAccess: this.checkingAccess, error:this.error });
   }
 
   private clear() {
@@ -70,6 +72,8 @@ export class TabPresence {
     this.page = page;
     this.query = query;
     this.view++;
+    this.localCards = {};
+    this.leaderCards = {};
     this.localCameras = {};
     this.leaderCameras = {};
     this.error = "";
@@ -92,6 +96,14 @@ export class TabPresence {
       this.cameraTimer = undefined;
       this.read();
     }, 80);
+  }
+
+  observeCard(side: CameraPane, card: SharedCard | null) {
+    const previous = this.localCards[side];
+    if (previous?.anchor === card?.anchor && previous?.kind === card?.kind) return;
+    if (card) this.localCards[side] = card;
+    else delete this.localCards[side];
+    if (this.shareCamera) this.read();
   }
 
   returnToCamera() {
@@ -121,7 +133,7 @@ export class TabPresence {
 
   read() {
     if (!this.attached || this.socket?.readyState !== WebSocket.OPEN) return;
-    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), ...(this.shareCamera ? { cameras: this.localCameras } : {}), view: this.view, active: this.pendingActivity }));
+    this.socket.send(JSON.stringify({ type: "view", page: this.page, ...(this.supportsFollow ? {query: this.query, collaboration: true} : {}), ...(this.shareCamera ? { cameras: this.localCameras, cards: this.localCards } : {}), view: this.view, active: this.pendingActivity }));
     this.pendingActivity = false;
   }
 
@@ -186,6 +198,7 @@ export class TabPresence {
             if (this.leader && !message.leader) this.error = "Following ended.";
             if (!message.leader || (message.leader_id && this.leaderId && this.leaderId !== message.leader_id)) this.detached = false;
             this.leaderId = message.leader ? message.leader_id ?? this.leaderId : undefined;
+            this.leaderCards = message.cards ?? {};
             this.leaderCameras = message.cameras ?? {};
             const startSharing = !this.shareCamera && message.share_camera === true;
             this.shareCamera = message.share_camera === true;
@@ -217,6 +230,7 @@ export class TabPresence {
         if (this.socket !== socket || this.stopped) return;
         this.socket = null;
         this.shareCamera = false;
+        this.leaderCards = {};
         this.leaderCameras = {};
         this.attached = false;
         // A live cookie may have been renewed while this socket kept its original expiry.

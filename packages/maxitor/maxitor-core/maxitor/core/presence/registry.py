@@ -110,6 +110,7 @@ class PresenceRegistryController(BaseController):
         old = self.selected.get(key)
         if old and old != binding:
             previous = self.tabs[old]
+            previous.cards = {}
             if previous.page != tab.page:
                 self._publish(previous, remove=True)
         self.selected[key] = binding
@@ -170,6 +171,7 @@ class PresenceRegistryController(BaseController):
         changed = page_name != tab.page or query != tab.query
         if changed or channel.view != view:
             tab.cameras.clear()
+            tab.cards = {}
         tab.query = query
         if page_name != tab.page:
             if page := self._page(tab):
@@ -206,6 +208,8 @@ class PresenceRegistryController(BaseController):
             page.watchers.discard(socket)
             self._prune(tab)
         tab.socket = None
+        tab.cards = {}
+        self.wake_followers(tab)
         key = tab.organization, tab.account
         if self.selected[key] == binding:
             live = [other for other in self.people[key] if self.tabs[other].socket]
@@ -296,6 +300,8 @@ class PresenceRegistryController(BaseController):
             if selected:
                 self._publish(self.tabs[selected])
             for binding in self.people.get((org, account), ()):
+                if not self.shares_camera(binding):
+                    self.tabs[binding].cards = {}
                 socket = self.tabs[binding].socket
                 if socket:
                     socket.send_volatile("follow_state", {"type": "following_changed"})

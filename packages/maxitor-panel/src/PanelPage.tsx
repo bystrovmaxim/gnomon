@@ -13,6 +13,7 @@ import { usePanel } from "./PanelProvider";
 import { NO_HISTORY } from "./protocol";
 import { Actions } from "./shell/Actions";
 import { actionsShown, isMissing, LAYER, milestoneActions, withParam } from "./shell/address";
+import { AnchoredDetail, CardsContext, useAnchoredCards, type CardReader } from "./content/AnchoredCards";
 import { BottomBar } from "./shell/BottomBar";
 import { Filters } from "./shell/Filters";
 import { Layers } from "./shell/Layers";
@@ -35,6 +36,7 @@ export function PanelPage({
   filters = [],
   layers,
   bar = [],
+  readCard,
   actions = [],
   history,
   stepper,
@@ -45,6 +47,8 @@ export function PanelPage({
   filters?: FilterSection[];
   layers?: LayersInput;
   bar?: BarSection[];
+  /** Resolve a shared identity using only the visible records of this page and moment. */
+  readCard?: CardReader;
   actions?: PageAction[];
   /** How the page answers the core's time scale; without it the page is offered one moment only (spec 082). */
   history?: PageHistory;
@@ -57,6 +61,7 @@ export function PanelPage({
   const { send, markShell, context } = usePanel();
   // The provider sends panel.ready after its children mounted: it says then that this page renders the shell.
   markShell();
+  const cards = useAnchoredCards(readCard);
   useEffect(() => send({ type: "panel.title", text: title }), [send, title]);
   // The page gives its history when it opens and whenever it gives a new one; the core keeps only the last. A page
   // without one says so — no comparison —, or the core would keep a comparison the address carried from another page.
@@ -130,10 +135,14 @@ export function PanelPage({
   return (
     <ShellContext.Provider value={shell}>
       <div className="mx-shell" ref={filtersRef}>
-        <div className={content}>{children}</div>
+        <CardsContext.Provider value={readCard ? {enabled:cards.enabled, pin:cards.pin} : null}>
+          <div className={content}>{children}</div>
+        </CardsContext.Provider>
+        {readCard && cards.local && <AnchoredDetail card={cards.local} read={readCard} leader={false} offset={false} />}
+        {readCard && cards.remote && <AnchoredDetail card={cards.remote} read={readCard} leader offset={cards.local?.anchor === cards.remote.anchor} />}
         {filters.length ? <Filters sections={filters} query={own} write={write} /> : null}
         {layers ? <Layers layers={layers} query={own} write={write} /> : null}
-        <BottomBar zoom={zoom} sections={bar} query={own} write={write} />
+        <BottomBar zoom={zoom} sections={readCard ? [...bar, {kind:"switch", icon:"hover-cards", title:cards.enabled ? "Hide cards on hover" : "Show cards on hover", on:cards.enabled, onChange:cards.setEnabled}] : bar} query={own} write={write} />
         {showActions ? <Actions actions={comparing ? [] : shownActions} stepper={comparing ? stepper : undefined} /> : null}
       </div>
     </ShellContext.Provider>

@@ -62,6 +62,8 @@ The frame opens one authenticated, same-origin WebSocket per tab. Configure `MAX
 
 While following, pan or zoom to explore the page independently. The return button in the lower right restores the leader’s latest view. Filters and historical navigation continue to follow. The same button serves both comparison panes.
 
+Shared cards carry an anchor and kind for a comparison pane. The core checks the record for both people before delivery. Each viewer’s bottom-toolbar switch controls their own cards. A plugin may answer the authenticated `GET /p/{owner}/api/{organization}/follow-anchor` read with `{"readable": true}` for an authorized page, anchor and moment.
+
 ## The core's passport
 
 `maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 2, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.

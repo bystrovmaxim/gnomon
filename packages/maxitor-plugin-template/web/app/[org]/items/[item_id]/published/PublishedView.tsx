@@ -115,6 +115,13 @@ export function PublishedView({
 
   return (
     <PanelPage
+      readCard={(anchor, kind) => {
+        if (revision && anchor === `revision:${revision.number}`) return {title:revision.title, detail:revision.comment};
+        const note = shown.find(row => anchor === `note:${row.id}`);
+        if (!note) return null;
+        const before = kind === "card" ? other?.find(row => row.id === note.id)?.body : undefined;
+        return {title:note.writer_name, detail:before && before !== note.body ? `${before} → ${note.body}` : note.body};
+      }}
       title="Published"
       history={PUBLISHED_HISTORY}
       stepper={other !== null ? <ChangeStepper entries={compared.steps} position={position} onGo={setPosition} /> : undefined}

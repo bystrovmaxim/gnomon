@@ -54,6 +54,7 @@ from maxitor_notes.actions.list_note_authors_action import ListNoteAuthorsAction
 from maxitor_notes.actions.list_note_draft_action import ListNoteDraftAction
 from maxitor_notes.actions.list_published_notes_action import ListPublishedNotesAction
 from maxitor_notes.actions.publish_notes_action import PublishNotesAction
+from maxitor_notes.actions.read_follow_anchor_action import ReadFollowAnchorAction
 from maxitor_notes.actions.rename_item_action import RenameItemAction
 from maxitor_notes.actions.revert_note_change_action import RevertNoteChangeAction
 from maxitor_notes.actions.rollback_publication_action import RollbackPublicationAction
@@ -110,6 +111,7 @@ def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
     )
     writes = OrganizationAuthCoordinator(tokens, FollowGuard(keys, passport["id"]))
     prefix = f"/p/{passport['name']}/api/{{organization}}"
+    adapter.get(f"{prefix}/follow-anchor", ReadFollowAnchorAction, connections=connections)
     adapter.get(f"{prefix}/follow-contract", FollowContractAction)
     adapter.post(f"{prefix}/items", AddItemAction, connections=connections, auth_coordinator=writes)
     adapter.patch(f"{prefix}/items", RenameItemAction, connections=connections, auth_coordinator=writes)

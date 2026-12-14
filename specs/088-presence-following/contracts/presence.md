@@ -53,3 +53,7 @@ Test the origin and session through the actual stand, two channels with a failov
 ## Phase 4 camera transport
 
 The selected leader tab receives `share_camera: true` in its follow state. It coalesces observations for 80 ms and sends the latest `cameras` in a view update. The map supports the keys `one`, `a` and `b`. The core delivers frames when the follower is on the authorized destination with the matching query. A blocked viewer receives an empty map. Detaching and returning are local choices, so the core can continue sending the latest permitted frames.
+
+## Phase 5 shared cards
+
+The participating leader publishes a `cards` map on the existing view message. Each entry addresses one pane and contains a bounded anchor and a kind. Each follower receives a fresh map of permitted identities in `follow_state`. Missing entries close old overlays. For administration, check the section and record in the corresponding snapshot under current administrator access. For a plugin, ask the installed backend’s `follow-anchor` read for each identity with the sender’s and then the viewer’s separately scoped token. Missing support, timeouts and negative reads suppress the identity. Before sending, recheck the receiving channel, view request, follow revision, root and source state.

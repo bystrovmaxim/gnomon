@@ -99,3 +99,14 @@ test("camera messages carry a bounded centre and zoom in one rendered scope", ()
     assert.equal(coreMessage({...apply, frame}), null);
   }
 });
+
+test("shared cards carry only the bounded local identity or a close event", () => {
+  const card = {anchor:"users:123", kind:"tooltip"};
+  for (const [parse, type] of [[pageMessage, "panel.card"], [coreMessage, "panel.leaderCard"]] as const) {
+    assert.deepEqual(parse({type, scope:"b", card:{...card,title:"local only"}}), {type, scope:"b", card});
+    assert.deepEqual(parse({type, scope:"a", card:null}), {type, scope:"a", card:null});
+    for (const invalid of [{...card, anchor:""}, {...card, anchor:"x".repeat(201)}, {...card, kind:"html"}]) {
+      assert.equal(parse({type, scope:"one", card:invalid}), null);
+    }
+  }
+});

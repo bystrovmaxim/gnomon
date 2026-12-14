@@ -10,6 +10,7 @@ from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, Plu
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.presence.page_access import follow_capable, readable_page
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
+from maxitor.core.presence.shared_anchors import CardAnchor, Pane, readable_cards
 from maxitor.core.roles import AccountRole
 from pydantic import BaseModel, Field
 
@@ -40,6 +41,7 @@ class ReadPresenceParams(OpenParams):
     active: bool = False
     query: str = Field(default="", max_length=2048, pattern=r"^[^#\r\n]*$")
     collaboration: bool = False
+    cards: dict[Pane, CardAnchor] | None = None
     cameras: dict[Literal["one", "a", "b"], CameraFrame] | None = None
 
 
@@ -70,6 +72,8 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
         if not channel or not channel.binding:
             registry.close(socket, 4409, "tab binding required")
             return EmptyResult()
+        channel.card_request += 1
+        card_request = channel.card_request
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
         member = await store.organization_for(params.code, account)
         if member is None or member["id"] != channel.organization or await store.account(account) is None:
@@ -102,6 +106,11 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                 if frames != tab.cameras:
                     tab.cameras = frames
                     registry.wake_followers(tab)
+            if sharing and card_request == channel.card_request and params.cards is not None:
+                proposed = {side: card.model_dump() for side, card in params.cards.items()}
+                if proposed != tab.cards:
+                    tab.cards = proposed
+                    registry.wake_followers(tab)
             observed = registry.leader_view(binding)
             revision, root, desired, query, leader = observed
             destination = None
@@ -124,9 +133,19 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         destination = retained
                     else:
                         destination = ("/", "")
+            source = registry.tabs.get(root or "")
+            cards = source.cards if source else {}
+            permitted = {}
+            if source and source.socket and cards and not blocked and page and destination == (page, tab.query):
+                tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
+                origin = await store.organization_for(params.code, source.account)
+                if origin and origin["id"] == member["id"]:
+                    published = await readable_cards(store, tokens, origin, source.account, source.session, page, query, cards)
+                    permitted = await readable_cards(store, tokens, member, account, session, page, query, published)
             if (
                 registry.channels.get(socket) is channel
                 and channel.view == params.view
+                and channel.card_request == card_request
                 and registry.leader_view(binding) == observed
             ):
                 if destination and destination == (tab.page, tab.query):
@@ -145,6 +164,7 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
                         "leader": leader,
                         "leader_id": source.person if source and not blocked else None,
                         "share_camera": sharing,
+                        "cards": permitted if camera_access and source and source.cards is cards else {},
                         "cameras": source.cameras if source and camera_access else {},
                         "blocked": blocked,
                         "destination": destination,

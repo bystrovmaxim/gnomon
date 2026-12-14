@@ -7,6 +7,8 @@ export type Query = Record<string, string>;
 /** A canvas point at the centre of the user's viewport, in scene units. */
 export type CameraFrame = { x: number; y: number; zoom: number };
 export type CameraPane = "one" | Side;
+export type SharedCard = { anchor: string; kind: "card" | "tooltip" };
+export type PaneCards = Partial<Record<CameraPane, SharedCard>>;
 export type CameraFrames = Partial<Record<CameraPane, CameraFrame>>;
 
 export function cameraFrame(value: unknown): value is CameraFrame {
@@ -20,12 +22,21 @@ export function cameraScope(path: string, query: Query, at: string | null, side:
   return JSON.stringify([path, Object.entries(query).sort(([a], [b]) => a.localeCompare(b)), at, side]);
 }
 
+function cardOf(value: unknown): SharedCard | null | undefined {
+  if (value === null) return null;
+  if (!value || typeof value !== "object") return undefined;
+  const {anchor, kind} = value as SharedCard;
+  if (typeof anchor !== "string" || !/^[a-zA-Z0-9_.:-]{1,200}$/.test(anchor) || (kind !== "card" && kind !== "tooltip")) return undefined;
+  return {anchor, kind};
+}
+
 /** The arrows a page passes to the core with panel.keys, Shift held. */
 export const STEP_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const;
 export type StepKeyName = (typeof STEP_KEYS)[number];
 
 /** From the page to the core. */
 export type PageMessage =
+  | { type: "panel.card"; scope: string; card: SharedCard | null }
   | { type: "panel.camera"; scope: string; frame: CameraFrame; personal: boolean }
   /** `shell`: the page renders the shell of @maxitor/panel, `shellVersion` its version (spec 078, FR-020). */
   | { type: "panel.ready"; build: string; shell: boolean; shellVersion: string }
@@ -59,6 +70,7 @@ export type MomentContext = { at: string | null; against: string | null; side: S
 
 /** From the core to the page. */
 export type CoreMessage =
+  | { type: "panel.leaderCard"; scope: string; card: SharedCard | null }
   | { type: "panel.applyCamera"; scope: string; frame: CameraFrame }
   | { type: "panel.location"; path: string; query: Query; at: string | null; against: string | null; side: Side | null; milestone: string | null }
   | { type: "panel.watermark"; at: string }
@@ -90,6 +102,10 @@ export function pageMessage(data: unknown): PageMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.card": {
+      const card = cardOf(m.card);
+      return text(m.scope) && card !== undefined ? { type: m.type, scope: m.scope, card } : null;
+    }
     case "panel.camera":
       return text(m.scope) && cameraFrame(m.frame) && typeof m.personal === "boolean" ? {type: m.type, scope: m.scope, frame: m.frame, personal: m.personal} : null;
     case "panel.ready":
@@ -133,6 +149,10 @@ export function coreMessage(data: unknown): CoreMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
+    case "panel.leaderCard": {
+      const card = cardOf(m.card);
+      return text(m.scope) && card !== undefined ? { type: m.type, scope: m.scope, card } : null;
+    }
     case "panel.applyCamera":
       return text(m.scope) && cameraFrame(m.frame) ? {type: m.type, scope: m.scope, frame: m.frame} : null;
     case "panel.location": {

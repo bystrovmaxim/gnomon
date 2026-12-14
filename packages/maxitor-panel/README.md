@@ -143,3 +143,7 @@ Panning and zooming change content only; the controls keep their screen coordina
 Import `useTabReadOnly`, `useFollowEditor` and `tabWriteHeaders` from `@maxitor/panel/collaboration`. Apply read-only state alongside the page's ordinary permissions. Register a dirty editor with a save function that resolves to true only after the mutation succeeds, and a discard function that clears its local draft. Include the tab headers on page-data writes. The frame requests readiness over its private channel before joining a leader. Field values stay in the page.
 
 Pages using `MaxitorCanvas` participate in camera following automatically. The canvas sends the centre in scene coordinates and the absolute zoom. Each side of a comparison has its own camera. Opening a dialog or scrolling its contents keeps the camera attached.
+
+### Cards at shared anchors
+
+A page can pass `readCard(anchor, kind)` to `PanelPage`. Return a title and optional detail from the viewer’s visible records for this side and moment. Return `null` for a private, filtered or unknown anchor. Mark the corresponding element with `data-room-anchor`. Hover, keyboard focus or a tap opens its tooltip. An anchored `DiffCard` publishes the card identity while open. Each tab controls its personal cards in the bottom toolbar. Changing that switch applies to both comparison panes. The leader’s enabled cards use the viewer’s own reader.
