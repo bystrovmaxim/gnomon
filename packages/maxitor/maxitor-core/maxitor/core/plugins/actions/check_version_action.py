@@ -7,7 +7,7 @@ CheckVersionAction — the installer checks one draft version: active, rejected 
     the wheel ──► in the store by its sha256? ── no ──► download it (limits, allowed hosts) ──► store it
         │                                                    └── timeout / unreachable ──► stays draft, with the reason
         ▼
-    read it as a zip only ──► passport 2 ──► schema.yaml ──► navigation, its sources and its attachments to the core
+    read it as a zip only ──► passport 3 or 4 ──► schema.yaml ──► navigation, its sources and its attachments to the core
         ──► keys to the core ──► the core's range
         ──► its id and name are free, or the plugin is the same owner's ──► active
     any fault ──► rejected, with its reason
@@ -19,15 +19,11 @@ that id. A plugin's id and name are unique across the marketplace, private plugi
 
 from __future__ import annotations
 
-import json
 import uuid
 from importlib.metadata import version as package_version
-from pathlib import Path
 from typing import Any, Literal, cast
 
-import maxitor_plugin_sdk
 import yaml
-from jsonschema import Draft202012Validator
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
 from maxitor.core.plugins.events import DownloadTimedOutEvent, VersionActivatedEvent, VersionRejectedEvent
 from maxitor.core.plugins.gateways.wheel_source_gateway import (
@@ -46,8 +42,8 @@ from maxitor.core.plugins.storage.wheel_storage import (
 )
 from maxitor.core.plugins.tree_builder import Node, TreeRefusedError, check_version
 from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wheel
-from maxitor_plugin_sdk.checks import passport_role_problems
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, parse_plugin_schema
+from maxitor_plugin_sdk.checks import passport_problems, passport_role_problems
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pydantic import Field
 
@@ -62,7 +58,6 @@ from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseSta
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
-SCHEMAS = Path(maxitor_plugin_sdk.__file__).parent / "schemas"
 #: A waiting plugin's id starts with this; the check replaces it with the passport's.
 PENDING = "pending."
 
@@ -89,10 +84,6 @@ class CheckResult(BaseResult):
         description="active; rejected with its reason; draft when the wheel could not be had yet; gone when the"
         " version is no longer a draft; busy when another installer is checking it",
     )
-
-
-def _validator(name: str) -> Draft202012Validator:
-    return Draft202012Validator(json.loads((SCHEMAS / f"{name}.schema.json").read_text(encoding="utf-8")))
 
 
 #: What the frontend's sources must hold: the core builds them strictly by the lock file.
@@ -133,7 +124,7 @@ def inspect(contents: WheelContents) -> tuple[dict[str, Any], list[Node]]:
         raise VersionRejectedError(
             "passport", f"the passport is format 2; the core {package_version('maxitor')} reads format 3 — the frontend ships as sources (frontend.source)"
         )
-    problems = [e.message for e in _validator("plugin-passport-3").iter_errors(passport)]
+    problems = passport_problems(passport)
     if problems:
         raise VersionRejectedError("passport", problems[0])
     source_problem = _source_problem(contents.sources)
@@ -145,8 +136,8 @@ def inspect(contents: WheelContents) -> tuple[dict[str, Any], list[Node]]:
     if contents.dist_version and contents.dist_version != passport["version"]:
         raise VersionRejectedError("passport", f"the passport says {passport['version']}, the wheel {contents.dist_version}")
     try:
-        schema = parse_plugin_schema(contents.file(passport["database"]["schema"]) or "")
-        core_keys(contents.file(passport["database"].get("foreign_keys")), schema)
+        schema = contents.plugin_schema()
+        core_keys(contents.file(passport.get("database", {}).get("foreign_keys")), schema)
     except PluginSchemaError as error:
         raise VersionRejectedError("schema", error.problems[0]) from None
     except CoreKeysError as error:
@@ -171,7 +162,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
     """
     AI-CORE-BEGIN
     ROLE: Decide whether a version may be installed.
-    CONTRACT: active when the wheel, its passport 2, schema.yaml, navigation, keys and the core's range hold and its
+    CONTRACT: active when the wheel, its passport, schema.yaml, navigation, keys and the core's range hold and its
         id and name are free; rejected with the reason otherwise; draft with the reason while the wheel cannot be had.
     INVARIANTS: The wheel is only read, never run; it is kept by its hash before it is read.
     AI-CORE-END
@@ -293,12 +284,13 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
                     "plugin", {"id": found["plugin_id"]}, {"state": "withdrawn", "updated_at": changed}, changed, None, operation
                 )
             for dependency in passport.get("dependencies") or []:
+                extension = "extension" in dependency
                 await store.insert(
-                    "plugin_dependency",
+                    "plugin_extension_requirements" if extension else "plugin_dependency",
                     {
                         "id": str(uuid.uuid4()),
                         "plugin_version_id": found["id"],
-                        "passport_id": dependency["id"],
+                        ("extension_key" if extension else "passport_id"): dependency["extension" if extension else "id"],
                         "version_range": dependency["version"],
                         "created_at": changed,
                         "updated_at": None,

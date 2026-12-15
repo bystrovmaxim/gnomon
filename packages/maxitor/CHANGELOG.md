@@ -5,6 +5,26 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.22.0 — 2026-12-14 23:11
+
+### Added
+
+Administrators can now select trusted extensions for the whole installation. `maxitor setup --profile` in plugin installer 1.6.0 checks the core manifest, wheel digests, dependencies and approved socket rights before switching releases. A failed preparation leaves the previous selection usable. Each extension gets a PostgreSQL login and private schema. On restart, the core applies pending SQL once and records activation only when all bindings open. A missing enabled extension blocks startup. See the [operator guide](../../docs/how-to/run-the-core-locally.md#run-a-core-extension). ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
+
+`maxitor extension check` reports the requested settings and permissions offline. The [author tutorial](../../docs/extensions/tutorial/index.md) uses a private version read on a separate test build. The ordinary build has no sockets. Each read needs a live binding, its own grant and an internal role unavailable to user and service tokens.
+
+Plugin passport format 4 can require an extension. Core web 1.21.0 shows the required range and active release or absence. Installed plugins, including disabled ones, block incompatible platform updates. A queued install reports a conflict if the selection changes before it finishes. Format 3 remains supported.
+
+### Changed
+
+Both author checks use the exact target build. Supply `--core-wheel` for a different version. `maxitor plugin check` accepts `--extension` for offline checks. A plugin with no tables may omit the database declaration. A declared schema file is still required.
+
+The service graphs show private access checks and refusal events in Maxitor web 1.28.4, setup in plugin installer 1.6.0 and the plugin requirement relationship in plugin runner 1.4.3.
+
+### Fixed
+
+The time scale keeps a plugin page's history when the panel loads faster than the window changes address. In Notes, a new publication now stays visible on the scale after leaving the draft.
+
 ## 4.21.1 — 2026-12-14 17:41
 
 Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

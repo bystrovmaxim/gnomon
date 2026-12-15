@@ -12,7 +12,8 @@ from __future__ import annotations
 from typing import cast
 
 from maxitor.core.errors import ConflictError
-from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
+from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
 from maxitor.core.plugins.events import DisableRefusedEvent, PluginDisabledEvent
@@ -67,20 +68,20 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
         """Every enabled plugin that needs it is named in the refusal."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
-        organization = await administered(connections, params.code, account_id)
-        row = await live_row(connections, organization["id"], params.passport_id, "enabled")
-        dependents = await plugins(connections).enabled_dependents(organization["id"], params.passport_id)
-        if dependents:
-            names = [d["passport_id"] for d in dependents]
-            await box.warning(
-                Channel.business,
-                "Disabling {%var.passport_id} refused in {%var.organization_id}: needed by {%var.dependents}",
-                DisableRefusedEvent(
-                    organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, dependents=names
-                ),
-            )
-            raise ConflictError("needed_by", dependents=[{"passport_id": d["passport_id"], "title": d["title"]} for d in dependents])
-        await move(connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__)
+        async with lifecycle(connections, params.code, account_id) as (organization, changed):
+            row = await live_row(connections, organization["id"], params.passport_id, "enabled")
+            dependents = await plugins(connections).enabled_dependents(organization["id"], params.passport_id)
+            if dependents:
+                names = [d["passport_id"] for d in dependents]
+                await box.warning(
+                    Channel.business,
+                    "Disabling {%var.passport_id} refused in {%var.organization_id}: needed by {%var.dependents}",
+                    DisableRefusedEvent(
+                        organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, dependents=names
+                    ),
+                )
+                raise ConflictError("needed_by", dependents=[{"passport_id": d["passport_id"], "title": d["title"]} for d in dependents])
+            await move(connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__, changed)
         cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
         await box.info(
             Channel.business,

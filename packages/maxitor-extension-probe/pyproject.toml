@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "maxitor-extension-probe"
+version = "1.1.0"
+description = "Stand-only extension recording the running Maxitor version"
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["maxitor[core]>=4.22,<5"]
+
+[project.entry-points."maxitor.extensions"]
+probe = "maxitor_probe:bind"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/maxitor_probe"]

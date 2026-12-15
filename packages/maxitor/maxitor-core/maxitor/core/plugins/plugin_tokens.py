@@ -26,6 +26,7 @@ from typing import Any
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from maxitor_plugin_sdk.roles import CORE_ROLES
 
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
@@ -91,7 +92,7 @@ class PluginTokensController(BaseController):
             "sub": subject,
             "sid": session_id or str(uuid.uuid4()),
             "org": organization,
-            "roles": roles,
+            "roles": [name for name in roles if name in CORE_ROLES],
             "iat": int(now.timestamp()),
             "exp": int((now + TOKEN_LIFETIME).timestamp()),
         }

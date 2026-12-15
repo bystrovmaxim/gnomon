@@ -1,0 +1,397 @@
+{
+  "edges": [
+    {
+      "id": "aoa.action_machine.auth.any_role.AnyRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "aoa.action_machine.auth.any_role.AnyRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "aoa.action_machine.auth.guest_role.GuestRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary|@required_context|maxitor_probe.actions.record_observation.RecordObservationAction:record_summary:reqctx:env.MAXITOR_PROBE_KEY",
+      "is_dag": false,
+      "properties": {
+        "key": "env.MAXITOR_PROBE_KEY"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary",
+      "target_id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary:reqctx:env.MAXITOR_PROBE_KEY",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary|@required_context|maxitor_probe.actions.record_observation.RecordObservationAction:record_summary:reqctx:env.MAXITOR_PROBE_LABEL",
+      "is_dag": false,
+      "properties": {
+        "key": "env.MAXITOR_PROBE_LABEL"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary",
+      "target_id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary:reqctx:env.MAXITOR_PROBE_LABEL",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction|@check_roles|aoa.action_machine.auth.guest_role.GuestRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "target_id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction|@connection|maxitor_probe.storage.observation_storage.ObservationStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "This probe's private history",
+        "key": "history"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "target_id": "maxitor_probe.storage.observation_storage.ObservationStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction|@summary_aspect|maxitor_probe.actions.record_observation.RecordObservationAction:record_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "target_id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction|domain|maxitor_probe.probe_domain.ProbeDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "target_id": "maxitor_probe.probe_domain.ProbeDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction|generic:params|maxitor_probe.actions.record_observation.RecordParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "target_id": "maxitor_probe.actions.record_observation.RecordParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction|generic:result|maxitor_probe.actions.record_observation.RecordResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "target_id": "maxitor_probe.actions.record_observation.RecordResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordParams|field|maxitor_probe.actions.record_observation.RecordParams:version",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.actions.record_observation.RecordParams",
+      "target_id": "maxitor_probe.actions.record_observation.RecordParams:version",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordResult|field|maxitor_probe.actions.record_observation.RecordResult:id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.actions.record_observation.RecordResult",
+      "target_id": "maxitor_probe.actions.record_observation.RecordResult:id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity|domain|maxitor_probe.probe_domain.ProbeDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "target_id": "maxitor_probe.probe_domain.ProbeDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity|entity_field|maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:core_version",
+      "is_dag": false,
+      "properties": {
+        "field_name": "core_version",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "target_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:core_version",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity|entity_field|maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:created_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "created_at",
+        "ordinal": 3
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "target_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:created_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity|entity_field|maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "target_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity|entity_field|maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:label",
+      "is_dag": false,
+      "properties": {
+        "field_name": "label",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "target_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:label",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity|entity_field|maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:updated_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "updated_at",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "target_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:updated_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_probe.probe_domain.ProbeDomain|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_probe.probe_domain.ProbeDomain",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor_probe.storage.observation_storage.ObservationStorage|resource_entity|maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_probe.storage.observation_storage.ObservationStorage",
+      "target_id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "type": "resource_entity"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "aoa.action_machine.application.application.Application",
+      "label": "Application",
+      "properties": {
+        "description": "Logical application root for interchange graphs.",
+        "name": "application"
+      },
+      "type": "Application"
+    },
+    {
+      "id": "aoa.action_machine.auth.any_role.AnyRole",
+      "label": "AnyRole",
+      "properties": {
+        "description": "Engine sentinel: at least one assignable role required.",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "label": "GuestRole",
+      "properties": {
+        "description": "Engine sentinel: no authentication required for the action.",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "aoa.action_machine.model.stub_params.StubParams",
+      "label": "StubParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "aoa.action_machine.model.stub_result.StubResult",
+      "label": "StubResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction",
+      "label": "RecordObservationAction",
+      "properties": {
+        "description": "Record the running core version on connection"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary",
+      "label": "record_summary",
+      "properties": {
+        "description": "Append the observation with the current label"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary:reqctx:env.MAXITOR_PROBE_KEY",
+      "label": "env.MAXITOR_PROBE_KEY",
+      "properties": {
+        "key": "env.MAXITOR_PROBE_KEY"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordObservationAction:record_summary:reqctx:env.MAXITOR_PROBE_LABEL",
+      "label": "env.MAXITOR_PROBE_LABEL",
+      "properties": {
+        "key": "env.MAXITOR_PROBE_LABEL"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordParams",
+      "label": "RecordParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordParams:version",
+      "label": "version",
+      "properties": {
+        "description": "Version from the bound core read",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordResult",
+      "label": "RecordResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_probe.actions.record_observation.RecordResult:id",
+      "label": "id",
+      "properties": {
+        "description": "Identity of the saved observation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity",
+      "label": "ObservationCoreEntity",
+      "properties": {
+        "description": "One observation on entry to each probe binding.",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:core_version",
+      "label": "core_version",
+      "properties": {
+        "description": "Running release reported by the private read.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:created_at",
+      "label": "created_at",
+      "properties": {
+        "description": "Time the version was observed.",
+        "field_annotation": "datetime",
+        "field_type": "datetime",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "description": "Unique identity of this observation.",
+        "field_annotation": "UUID",
+        "field_type": "UUID",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:label",
+      "label": "label",
+      "properties": {
+        "description": "Operator label. NULL for observations made before 1.1.",
+        "field_annotation": "Union[str, NoneType]",
+        "field_type": "str | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_probe.datamodel.probe.observation.ObservationCoreEntity:updated_at",
+      "label": "updated_at",
+      "properties": {
+        "description": "Last change time. NULL until an update.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_probe.probe_domain.ProbeDomain",
+      "label": "ProbeDomain",
+      "properties": {
+        "description": "Observations of the running core",
+        "name": "probe",
+        "typed_events": true
+      },
+      "type": "Domain"
+    },
+    {
+      "id": "maxitor_probe.storage.observation_storage.ObservationStorage",
+      "label": "ObservationStorage",
+      "properties": {
+        "description": "Private history of observed core releases"
+      },
+      "type": "Resource"
+    }
+  ],
+  "schema_version": "2.0"
+}

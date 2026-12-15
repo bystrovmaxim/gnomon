@@ -23,6 +23,7 @@ from typing import Any
 
 import yaml
 from jsonschema import Draft202012Validator
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
 from maxitor_plugin_sdk.frontend import frontend_problems
 from maxitor_plugin_sdk.history import HISTORY_FOLDER
@@ -73,7 +74,7 @@ def read_plugin(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
     package = _package_folder(root, problems)
     if package is None:
         return None, problems
-    passport = _read(package / PASSPORT_FILE, "plugin-passport-3", problems)
+    passport = _read(package / PASSPORT_FILE, "plugin-passport", problems)
     if passport is None:
         return None, problems
     _check_version(root, passport, problems)
@@ -328,6 +329,15 @@ def _read(path: Path, schema: str, problems: list[str]) -> dict[str, Any] | None
     except yaml.YAMLError as unreadable:
         problems.append(f"{name}: not YAML ({unreadable.__class__.__name__})")
         return None
+    return _validate(name,schema,document,problems)
+
+
+def _validate(name: str, schema: str, document: Any, problems: list[str]) -> dict[str, Any] | None:
+    """Dispatch each parsed document by its own declared format."""
+    if schema == "plugin-passport":
+        issues = passport_problems(document)
+        problems.extend(f"{name}: {issue}" for issue in issues)
+        return None if issues or not isinstance(document, dict) else document
     refusal = _format_refusal(schema, document)
     if refusal:
         problems.append(f"{name}: {refusal}")
@@ -363,8 +373,6 @@ def _format_refusal(schema: str, document: object) -> str | None:
         return None
     if schema == "navigation" or schema.startswith("navigation-"):
         return _navigation_refusal(document)
-    if schema == "plugin-passport-3":
-        return _passport_refusal(document)
     return None
 
 
@@ -377,8 +385,41 @@ def _navigation_refusal(document: Mapping[str, Any]) -> str | None:
     return retired_node(document)
 
 
+def passport_problems(document: object) -> list[str]:
+    """Validate a project and a wheel with the same closed schema and cross-edge checks."""
+    if not isinstance(document, dict):
+        return ["expected a plugin passport"]
+    refusal = _passport_refusal(document)
+    if refusal:
+        return [refusal]
+    number = document.get("passport")
+    if isinstance(number, bool) or not isinstance(number, int) or number not in (3, 4):
+        return [f"passport format {number} is not read, expected 3 or 4"]
+    schema = json.loads((SCHEMAS / f"plugin-passport-{number}.schema.json").read_bytes())
+    problems = []
+    for error in Draft202012Validator(schema).iter_errors(document):
+        where = "/".join(str(part) for part in error.absolute_path) or "(top)"
+        problems.append(f"{where}: {error.message}")
+    if problems or number == 3:
+        return problems
+    seen = set()
+    for edge in document.get("dependencies", []):
+        kind = "id" if "id" in edge else "extension"
+        key = kind, edge[kind]
+        if key in seen:
+            problems.append(f"dependencies: duplicate {kind} {edge[kind]}")
+        seen.add(key)
+        try:
+            SpecifierSet(edge["version"])
+        except InvalidSpecifier:
+            problems.append(f"dependencies: invalid version range for {edge[kind]}")
+    return problems
+
+
 def _passport_refusal(document: Mapping[str, Any]) -> str | None:
-    """A passport of format 2, or one naming a built site in frontend.build."""
+    """Retired formats and a built frontend have actionable diagnostics."""
+    if document.get("passport") == 1:
+        return "passport format 1 carries migrations, declare tables in schema.yaml"
     if document.get("passport") == 2:
         return PASSPORT_FORMAT_2
     frontend = document.get("frontend")

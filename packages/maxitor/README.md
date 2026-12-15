@@ -18,11 +18,81 @@ Maxitor is one package with parts you choose at install time:
 | **the web part** | Maxitor's web part: the full graph, entity diagrams, use cases and lifecycles of an AOA service, live in the browser | `pip install "maxitor[web]"` |
 | **`repo-graph-port`** | A service that reads each graph's history from its repository — every merged pull request that changed the graph file is a version, with its description and tags — and serves any version's graph; the only part that talks to GitHub | `pip install "maxitor[repo-graph-port]"` |
 | **the core** | Maxitor's own core: sign-in by email and password or a provider the person's country allows, organizations and their frame, on its own PostgreSQL database ([its README](https://github.com/bystrovmaxim/gnomon/blob/main/packages/maxitor/maxitor-core/README.md)) | `pip install "maxitor[core]"` |
+| **`maxitor setup --profile`** | Prepares a complete deployment of approved core extensions on the installer host | `pip install "maxitor[plugin-installer]"` |
+| **`maxitor extension check`** | Reviews a local core extension wheel and its requested permissions against a specific Maxitor build | `pip install "maxitor[plugins]"` |
 | **`maxitor plugin check`** | Checks a plugin against a version of the core, with [`maxitor-plugin-sdk`](https://github.com/bystrovmaxim/gnomon/blob/main/packages/maxitor-plugin-sdk/README.md) | `pip install "maxitor[plugins]"` |
 | **`maxitor plugin build`** | Builds a plugin's frontend the way the core's installer builds it — the core's `@maxitor/panel`, its npm list, no network — and prints the image or the first error; needs Docker | `pip install "maxitor[plugins]"` |
 | **skills** | `aoa-graph-builder-setup`, the skill a coding agent follows to connect a project | comes with every install |
 
-`pip install "maxitor[all]"` installs everything but the plugin commands, which join it once `maxitor-plugin-sdk` is published. The base install brings only `jsonschema` and `jsonschema-rs` — nothing of AOA, no server — so it is all a CI job needs. A command whose part is not installed says which extra to add.
+`pip install "maxitor[all]"` includes the core and its SDK dependency. Use `pip install "maxitor[plugins]"` for the author commands alone. The base install brings only `jsonschema` and `jsonschema-rs` for graph checks. A command whose dependencies are missing names the extra to install.
+
+## Reviewing a core extension
+
+Run `maxitor extension check probe.whl --core 4.22.0` to check a local wheel against the installed Maxitor 4.22.0. Add `--core-wheel test-core.whl` to select a particular build, even at the same version. Its own passport and socket catalog determine the result. If the installed version differs, supply a matching local wheel.
+
+The check runs offline. It reads both packages without installing them or calling the extension. A successful review prints the distribution, extension ID, version, SHA-256, setting names with secret flags and each requested socket and right. The standard 4.22.0 build has an empty socket catalog. A package requesting `probe-read.version` therefore needs a test build that offers that read.
+
+### Using a private socket
+
+An extension imports its types from `maxitor.core.extension_api`. Its entry point `bind(binding)` returns an asynchronous context manager. The binding provides the extension’s declared settings, its own optional resource operation and a read-only map of approved connections. A saved operation expires when that binding closes, including when the same extension reconnects.
+
+On a test host that grants `probe-read.version`, `await binding.sockets["probe-read"].read_version()` returns only the running version. The call accepts no arguments. The stand admits only `probe`. In the two-consumer policy test a second identity has a connection without the right to read. The core creates a fresh internal context for each read. User and service tokens cannot grant that role, and the private action has no HTTP route.
+
+## Preparing a deployment
+
+After `maxitor-core migrate`, run `maxitor setup --profile /srv/maxitor/release.yaml`
+on the installer host. The profile selects an exact core build, all its dependencies,
+the extension wheels and the approvals for each extension. The installer verifies
+the complete set before changing the selected release. It keeps the previous
+environment available to running processes.
+
+See [Preparing core extensions](tools/plugin-installer/README.md#preparing-core-extensions)
+for the required accounts, files and recovery procedure. Setup ends at selection.
+Starting the selected release, running its migrations and activating it belong to
+the serving core.
+
+## Starting a prepared release
+
+On the serving host set `MAXITOR_EXTENSIONS_DIR` to the selection link and run
+`maxitor-core serve`. The launcher starts the selected Python environment in
+isolated mode. It checks the complete release before importing any extension.
+The server becomes ready after all migrations and bindings succeed. The
+[core guide](maxitor-core/README.md#starting-core-extensions) describes the
+order, private resources and recovery after a failed start.
+
+## Checking plugin requirements
+
+A plugin can require a core extension with a version range in passport format 4.
+Format 3 still works. In **Settings → Plugins**, the card and details show the
+active release or explain which requirement is missing. Only a platform
+administrator can change the extension set through setup.
+
+Check a local project against the installed Maxitor build with a simulated
+inventory. The example assumes a project that needs `probe >=1.0,<2`.
+
+```bash
+maxitor plugin check ./my-plugin --core 4.22.0 --extension probe=1.1.0
+```
+
+Repeat `--extension` for each available release. To check a different Maxitor
+version, also supply its local wheel with `--core-wheel`. The
+[compatibility guide](../../docs/plugins/compatibility.md#requiring-a-core-extension)
+covers the passport, older builds and refusals.
+
+### Check the same project against two releases
+
+The [local extension stand](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) supplies historical test wheels. From the repository root with Maxitor 4.22.0 installed, compare the unchanged Notes template.
+
+```bash
+PROJECT=packages/maxitor-plugin-template
+maxitor plugin check "$PROJECT" --core 4.22.0
+maxitor plugin check "$PROJECT" --core 4.21.1 \
+  --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
+```
+
+Each prints `the plugin fits maxitor` followed by the requested version. For 4.21.1 without the wheel argument the checker exits 2 and asks for `--core-wheel`. A missing file or the wrong wheel exits 1. For example, using 4.7.0 gives `requested maxitor 4.21.1, found 4.7.0`. An explicit target takes precedence even at the installed version. This rule applies to both author checks. `maxitor plugin build` uses the installed core.
+
+To try the private read from an empty project, follow [Writing an extension](../../docs/extensions/tutorial/index.md).
 
 ## Get started
 

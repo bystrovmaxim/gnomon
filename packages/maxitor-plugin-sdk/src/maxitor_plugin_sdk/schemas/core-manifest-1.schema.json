@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bystrovmaxim/gnomon/packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/core-manifest-1.schema.json",
+  "title": "Pinned target wheels for maxitor[core]",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "core",
+    "dependencies"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1
+    },
+    "core": {
+      "$ref": "#/$defs/pin"
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pin"
+      }
+    }
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "package",
+        "version",
+        "wheel",
+        "sha256"
+      ],
+      "properties": {
+        "package": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$(?!\\n)"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9.+!_-]+$(?!\\n)"
+        },
+        "wheel": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^:\\\\\\r\\n]+$(?!\\n)"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$(?!\\n)"
+    }
+  }
+}

@@ -1,5 +1,17 @@
 # Changelog — maxitor-plugin-sdk
 
+## 1.11.0 — 2026-12-14 23:11
+
+### Added
+
+Authors can validate `maxitor-extension.yaml`, migrations, imports and requested sockets against a chosen build without executing the extension. The SDK also validates the administrator profile, core manifest and selection lock. `decide_grants` counts connection-only requests toward capacity and keeps permissions separate for each caller. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
+
+Plugin passport format 4 accepts extension IDs and version ranges. `decide` and `decide_change` take an optional `extensions` inventory. Missing and incompatible releases produce `extension_missing` and `extension_range`. Format 3 still works.
+
+### Changed
+
+`core_target.select_core` reads the matching installation or an explicit wheel, including different builds with the same version. Plugin review accepts older targets without socket catalogs. Extension review requires the selected build's catalog.
+
 ## 1.10.2 — 2026-12-14 17:41
 
 `FollowGuard` now refuses a write when the core returns an unexpected response body. An unreadable decision leaves the editor’s data intact and returns `tab_write_refused`. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

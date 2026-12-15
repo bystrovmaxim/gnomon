@@ -21,11 +21,15 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from maxitor_plugin_sdk.checks import find_cycle
+from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
 
 #: The names of the plugin files a core may read, as the core passport lists them.
 FILE_KINDS = ("plugin-passport", "plugin-schema", "navigation", "foreign-keys")
 
-Kind = Literal["format", "core_range", "two_versions", "cycle", "sdk_major", "dependency"]
+Kind = Literal[
+    "format", "core_range", "two_versions", "cycle", "sdk_major", "dependency", "extension_missing", "extension_range"
+]
 
 
 @dataclass(frozen=True)
@@ -60,17 +64,22 @@ class PluginPassport:
     sdk: int | None
     formats: Mapping[str, int] = field(default_factory=dict)
     dependencies: tuple[Dependency, ...] = ()
+    extension_requirements: tuple[ExtensionRequirement, ...] = ()
 
     @classmethod
     def of(cls, document: Mapping[str, Any]) -> PluginPassport:
         """From a passport as ``checks.read_plugin`` answers it; formats default to the passport's own."""
+        edges = tuple(document.get("dependencies") or ())
         return cls(
             id=str(document["id"]),
             version=str(document["version"]),
             maxitor=str(document["requires"]["maxitor"]),
             sdk=int(document["sdk"]) if document.get("sdk") is not None else None,
             formats=dict(document.get("formats") or {"plugin-passport": int(document["passport"])}),
-            dependencies=tuple(Dependency(str(d["id"]), str(d["version"])) for d in document.get("dependencies") or ()),
+            dependencies=tuple(Dependency(str(d["id"]), str(d["version"])) for d in edges if "id" in d),
+            extension_requirements=tuple(
+                ExtensionRequirement(str(d["extension"]), str(d["version"])) for d in edges if "extension" in d
+            ),
         )
 
     @property
@@ -86,6 +95,9 @@ class Refusal:
     kind: Kind
     sides: tuple[str, ...]
     message: str
+    extension: str | None = None
+    required: str | None = None
+    actual: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +109,55 @@ class Change:
     removed: str | None = None
 
 
-def decide(core: CorePassport, plugins: Iterable[PluginPassport]) -> list[Refusal]:
+def inventory(extensions: Iterable[ExtensionRelease]) -> dict[str, ExtensionRelease]:
+    """Materialize the independent extension namespace once, refusing ambiguous releases."""
+    result = {}
+    for item in extensions:
+        if item.id in result:
+            raise ValueError(f"duplicate extension {item.id}")
+        result[item.id] = item
+    return result
+
+
+def extension_refusals(
+    label: str,
+    requirements: Iterable[ExtensionRequirement],
+    available: Mapping[str, ExtensionRelease],
+    *,
+    inventory_name: str = "installed",
+) -> list[Refusal]:
+    """Share the exact same decision between offline checks, plugin admission and setup."""
+    issues = []
+    for requirement in requirements:
+        key, spec = requirement.extension, requirement.versions
+        release = available.get(key)
+        if release is not None and within(release.version, spec):
+            continue
+        actual = release.version if release else None
+        observed = f"{inventory_name} {actual}" if release else "missing"
+        issues.append(
+            Refusal(
+                "extension_range" if release else "extension_missing",
+                (label, key),
+                f"{label} requires {key} {spec}, {observed}",
+                key,
+                spec,
+                actual,
+            )
+        )
+    return issues
+
+
+def decide(
+    core: CorePassport, plugins: Iterable[PluginPassport], *, extensions: Iterable[ExtensionRelease] = ()
+) -> list[Refusal]:
+    """Decide the whole set with plugin and extension identities kept separate."""
+    return _decide(core, plugins, inventory(extensions))
+
+
+def _decide(
+    core: CorePassport, plugins: Iterable[PluginPassport], releases: Mapping[str, ExtensionRelease]
+) -> list[Refusal]:
     """
     AI-CORE-BEGIN
     ROLE: Decide a whole set of plugins against one core.
@@ -106,6 +166,19 @@ def decide(core: CorePassport, plugins: Iterable[PluginPassport]) -> list[Refusa
     """
     plugins = list(plugins)
     refusals: list[Refusal] = []
+    for release in releases.values():
+        if release.core is not None and not within(core.version, release.core):
+            name = f"{release.id} {release.version}"
+            refusals.append(
+                Refusal(
+                    "core_range",
+                    (name, f"maxitor {core.version}"),
+                    f"{name} requires maxitor {release.core}, installed {core.version}",
+                    release.id,
+                    release.core,
+                    core.version,
+                )
+            )
     refusals += _two_versions(plugins)
     by_id = {p.id: p for p in plugins}
     for plugin in plugins:
@@ -113,6 +186,7 @@ def decide(core: CorePassport, plugins: Iterable[PluginPassport]) -> list[Refusa
         refusals += _core_range(core, plugin)
         refusals += _sdk_major(core, plugin)
         refusals += _dependencies(plugin, by_id)
+        refusals += extension_refusals(plugin.label, plugin.extension_requirements, releases)
     cycle = find_cycle({p.id: [d.id for d in p.dependencies] for p in plugins})
     if cycle is not None:
         refusals.append(
@@ -125,7 +199,13 @@ def decide(core: CorePassport, plugins: Iterable[PluginPassport]) -> list[Refusa
     return refusals
 
 
-def decide_change(core: CorePassport, installed: Iterable[PluginPassport], change: Change) -> list[Refusal]:
+def decide_change(
+    core: CorePassport,
+    installed: Iterable[PluginPassport],
+    change: Change,
+    *,
+    extensions: Iterable[ExtensionRelease] = (),
+) -> list[Refusal]:
     """
     AI-CORE-BEGIN
     ROLE: Decide one installation, upgrade or removal against the plugins already installed.
@@ -133,6 +213,7 @@ def decide_change(core: CorePassport, installed: Iterable[PluginPassport], chang
         a dependent names the change too, so the reader sees which plugin breaks which.
     AI-CORE-END
     """
+    releases = inventory(extensions)
     before = {p.id: p for p in installed}
     after = dict(before)
     if change.action == "remove":
@@ -154,7 +235,7 @@ def decide_change(core: CorePassport, installed: Iterable[PluginPassport], chang
             ]
         after[change.plugin.id] = change.plugin
         cause = f"upgrading {old.label} to {change.plugin.version}" if old else f"installing {change.plugin.label}"
-    refusals = decide(core, after.values())
+    refusals = _decide(core, after.values(), releases)
     if change.action == "install":
         return refusals
     return [_blamed(r, cause) if r.kind == "dependency" else r for r in refusals]
@@ -197,7 +278,7 @@ def _formats(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
 
 
 def _core_range(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
-    if _within(core.version, plugin.maxitor):
+    if within(core.version, plugin.maxitor):
         return []
     return [
         Refusal(
@@ -235,7 +316,7 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
                     f"{plugin.label} needs {needed.id} {needed.versions}, and {needed.id} is not installed",
                 )
             )
-        elif not _within(present.version, needed.versions):
+        elif not within(present.version, needed.versions):
             refusals.append(
                 Refusal(
                     "dependency",
@@ -246,7 +327,7 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
     return refusals
 
 
-def _within(version: str, versions: str) -> bool:
+def within(version: str, versions: str) -> bool:
     """Whether ``version`` is one of ``versions``; a malformed one never is."""
     try:
         return SpecifierSet(versions).contains(Version(version), prereleases=True)

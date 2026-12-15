@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bystrovmaxim/gnomon/packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/extension-profile-1.schema.json",
+  "title": "Administrator selection for a complete deployment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "core",
+    "extensions"
+  ],
+  "properties": {
+    "core": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest",
+        "sha256"
+      ],
+      "properties": {
+        "manifest": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^:\\\\\\r\\n]+$(?!\\n)"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/extension"
+      }
+    }
+  },
+  "$defs": {
+    "extension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "package",
+        "version",
+        "wheel",
+        "sha256",
+        "sockets",
+        "settings"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,58}$",
+          "not": {
+            "pattern": "^maxitor$|[\\r\\n]"
+          }
+        },
+        "package": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$(?!\\n)"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$(?!\\n)"
+        },
+        "wheel": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^:\\\\\\r\\n]+$(?!\\n)"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "sockets": {
+          "$ref": "#/$defs/sockets"
+        },
+        "settings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Z_][A-Z0-9_]*$(?!\\n)",
+            "not": {
+              "enum": [
+                "MAXITOR_EXTENSION_DB_PASSWORD",
+                "MAXITOR_INSTALLER_DSN",
+                "MAXITOR_INSTALLER_PASSWORD",
+                "MAXITOR_CORE_DSN",
+                "MAXITOR_CORE_PASSWORD",
+                "MAXITOR_SESSION_SECRET",
+                "MAXITOR_GATEWAY_KEY",
+                "MAXITOR_PLUGIN_DSN",
+                "MAXITOR_PLUGIN_SERVICE_KEY",
+                "MAXITOR_POSTBOX_KEY",
+                "MAXITOR_POSTBOX_SECRET"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "env"
+                ],
+                "properties": {
+                  "env": {
+                    "type": "string",
+                    "pattern": "^[A-Z_][A-Z0-9_]*$(?!\\n)",
+                    "not": {
+                      "enum": [
+                        "MAXITOR_EXTENSION_DB_PASSWORD",
+                        "MAXITOR_INSTALLER_DSN",
+                        "MAXITOR_INSTALLER_PASSWORD",
+                        "MAXITOR_CORE_DSN",
+                        "MAXITOR_CORE_PASSWORD",
+                        "MAXITOR_SESSION_SECRET",
+                        "MAXITOR_GATEWAY_KEY",
+                        "MAXITOR_PLUGIN_DSN",
+                        "MAXITOR_PLUGIN_SERVICE_KEY",
+                        "MAXITOR_POSTBOX_KEY",
+                        "MAXITOR_POSTBOX_SECRET"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^:\\\\\\r\\n]+$(?!\\n)"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$(?!\\n)"
+    },
+    "sockets": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "description": "An empty object requests a connection alone. A list requests additional rights.",
+        "oneOf": [
+          {
+            "type": "object",
+            "maxProperties": 0
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        ]
+      }
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$(?!\\n)"
+    }
+  }
+}

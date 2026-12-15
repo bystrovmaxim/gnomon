@@ -43,6 +43,8 @@ With the stand running:
 node packages/maxitor/maxitor-core/web/scripts/check-core.mjs
 ```
 
+The Plugins scenario opens the real format 3 Notes card and details. For two more views it supplies browser-only copies of the listing and detail responses with a missing or out-of-range `probe` requirement. It checks the refusal text and Install controls, removes the overrides and installs the unchanged template. The [backend exercise](../../specs/090-core-extensions/phase-6.md#compatibility) independently tests the server decisions with real installations.
+
 It walks the scenarios above in Chromium and prints `OK` or `FAIL` for each. The invitation scenarios use a second browser context and check the letter's decoded text, acceptance, the invitation setting, blocking and unblocking, the last administrator and the phone's bottom sheet. The check waits for the one-letter-per-minute limit when it invites the same address into another organization. `MAXITOR_STAND_URL` points it at a second stand, and `MAXITOR_STAND_OUTBOX` selects that stand's outbox when it is in another checkout. With a version deployed, the isolation of its database user is checked by
 
 ```bash
@@ -56,3 +58,137 @@ MAXITOR_STAND_DSN=postgresql://maxitor_core:core-local@127.0.0.1:55432/maxitor M
 ```
 
 `./scripts/core-stand.sh reset` removes the database, its letters, its wheels and its environment files; the next `up` starts from nothing.
+
+## Run a core extension
+
+For extension work use the isolated driver below. The ordinary web stand above ships with an empty socket catalog and no default profile. The driver creates its own PostgreSQL 16 container, application container, deployment volume, random loopback port and two OS accounts. It exercises the backend. For an empty project, follow [Writing an extension](../extensions/tutorial/index.md) instead of using the reference wheels below.
+
+### Build the target bundle
+
+Use Bash in the repository root with the pinned AOA submodule, Python 3.12, uv and Docker. Keep the directory private. The initial build needs network access for images and locked dependencies.
+
+```bash
+uv sync --frozen --all-extras --all-packages
+RUN_DIR="$(mktemp -d)"
+HOST=packages/maxitor/maxitor-core/tests/extension_host/stand.py
+.venv/bin/python "$HOST" prepare --root "$RUN_DIR"
+CORE="$(cat "$RUN_DIR/core-version")"
+export PATH="$RUN_DIR/host/bin:$PATH"
+```
+
+Look for `Clean visit` followed by the URL. The core process then stops. Preparation builds the ordinary Maxitor wheel and two isolated test builds. Each directory contains one core wheel, the exact local wheels for its dependencies and a separate `manifest.json`.
+
+| Directory under `$RUN_DIR` | Use |
+| --- | --- |
+| `ordinary` | Ordinary Maxitor of the same version. No test socket. |
+| `bundle` | Main test build with the private `probe-read.version` operation. |
+| `approval/bundle` | Isolated approval test with an additional read. Keep its profiles separate. |
+| `targets` | Historical passports for offline author checks only. |
+
+The [builder](../../packages/maxitor/maxitor-core/tests/extension_host/build_host.py) exports `maxitor[core]` from the frozen workspace lock. The [Linux image](../../packages/maxitor/maxitor-core/tests/extension_host/Dockerfile) downloads matching binary wheels with hashes and includes the local SDK and both AOA wheels. The builder hashes the final bytes of every wheel before writing the manifest. Repeat the build for a different Python or target platform. A native reviewer can check a wheel without installing its Linux dependencies.
+
+### Pin the build and grant one right
+
+Run these commands on the newly prepared stand. Use the digest of the exact manifest and a separate digest of the extension wheel. On another host verify the builder's trusted digests before approving the files. The command below writes a separate operator profile alongside the generated examples.
+
+```bash
+sha256() {
+  .venv/bin/python -c 'from pathlib import Path
+import hashlib, sys
+print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())' "$1"
+}
+WHEEL=wheels/maxitor_extension_probe-1.0.0-py3-none-any.whl
+MANIFEST="$(sha256 "$RUN_DIR/bundle/manifest.json")"
+EXTENSION="$(sha256 "$RUN_DIR/$WHEEL")"
+maxitor extension check "$RUN_DIR/$WHEEL" --core "$CORE" \
+  --core-wheel "$RUN_DIR/bundle/maxitor-$CORE-py3-none-any.whl"
+cat > "$RUN_DIR/operator.yaml" <<YAML
+core:
+  manifest: bundle/manifest.json
+  sha256: "$MANIFEST"
+extensions:
+  - id: probe
+    package: maxitor-extension-probe
+    version: "1.0.0"
+    wheel: $WHEEL
+    sha256: "$EXTENSION"
+    sockets:
+      probe-read: [version]
+    settings:
+      MAXITOR_PROBE_LABEL: initial
+      MAXITOR_PROBE_KEY: {file: private/initial}
+YAML
+```
+
+Check `request probe-read.version` and compare the printed SHA-256 with `$EXTENSION`. The secret is a private file created by the driver. Profile paths are relative to the profile. Manifest wheel paths are relative to the manifest. Each profile lists the **whole installation**. Leaving out an existing extension fails setup.
+
+### Select and verify a release
+
+```bash
+.venv/bin/python "$HOST" run --root "$RUN_DIR" -- maxitor setup --profile "$RUN_DIR/operator.yaml"
+.venv/bin/python "$HOST" start --root "$RUN_DIR"
+.venv/bin/python "$HOST" observe --root "$RUN_DIR"
+.venv/bin/python "$HOST" rebuild --root "$RUN_DIR"
+```
+
+Setup alone creates the `ext_probe` login, its schema and an empty `extension_migrations` ledger. Startup applies `0001_observations.sql`, binds the extension and records activation. Expect the reported core version, one observation and one migration. Rebuild replaces the application container and temporarily hides the source bundle. Expect the same first observation, a second observation and still one migration.
+
+The live selection is `/stand/deployment/current` inside Docker. The driver mirrors the public lock under `$RUN_DIR/deployment/current`. The following check compares both core digests, the version and the extension digest without opening a settings file.
+
+```bash
+.venv/bin/python - "$RUN_DIR" <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import json, sys, yaml
+
+root = Path(sys.argv[1])
+profile = yaml.safe_load((root / "operator.yaml").read_text())
+path = root / profile["core"]["manifest"]
+pin = json.loads(path.read_bytes())["core"]
+lock = json.loads((root / "deployment/current/extensions.lock").read_bytes())
+assert lock["core_version"] == pin["version"]
+assert lock["core_manifest_sha256"] == profile["core"]["sha256"] == sha256(path.read_bytes()).hexdigest()
+assert lock["core_wheel_sha256"] == pin["sha256"] == sha256((path.parent / pin["wheel"]).read_bytes()).hexdigest()
+entry, = lock["extensions"]
+wheel = profile["extensions"][0]
+assert entry["id"] == "probe" and entry["version"] == wheel["version"]
+assert entry["sha256"] == wheel["sha256"] == sha256((root / wheel["wheel"]).read_bytes()).hexdigest()
+print("Verified", lock["core_version"], lock["generation"], entry["version"])
+PY
+```
+
+`core.manifest sha256 mismatch` points to the raw manifest, including whitespace. A wheel mismatch names the distribution. A different build of `4.22.0` can have different sockets. Recover the approved bytes or review and pin a complete new bundle. Do not edit the lock or simply replace the expected digest with an unexplained one.
+
+### Update and stop
+
+Review the generated 1.1 profile before using it. It selects a new wheel, a new label and a new file reference while retaining the same core and `version` right.
+
+```bash
+cat "$RUN_DIR/probe-1.1.yaml"
+maxitor extension check "$RUN_DIR/wheels/maxitor_extension_probe-1.1.0-py3-none-any.whl" --core "$CORE"
+.venv/bin/python "$HOST" run --root "$RUN_DIR" -- maxitor setup --profile "$RUN_DIR/probe-1.1.yaml"
+.venv/bin/python "$HOST" restart --root "$RUN_DIR"
+.venv/bin/python "$HOST" observe --root "$RUN_DIR"
+.venv/bin/python "$HOST" stop --root "$RUN_DIR"
+```
+
+The driver drains the old process before the new one migrates. Expect the same first UUID, three observations, two ledger entries and `label updated` on the latest row. Stop retains data for inspection. Protect the volume and run directory. Leave the ordinary stand and its database alone.
+
+### Accounts and deployment files
+
+For a service deployment, mount the **parent** of `MAXITOR_EXTENSIONS_DIR` at the same absolute path for the installer, plugin worker and serving core. Setup replaces the `current` link to select `releases/<generation>/extensions`. Keep its sibling `runtime/`, its `extensions.lock` and each extension's passport, wheel and private `<id>.env` together. Keep secrets outside image layers. The shell that runs setup receives `MAXITOR_INSTALLER_DSN`. Serving uses `MAXITOR_CORE_DSN` and must never inherit installer credentials.
+
+The driver runs setup as `installer` with `MAXITOR_CORE_USER=serving`. Those accounts share a dedicated group. The trusted host launches the [private settings operation](../../packages/maxitor/maxitor-core/README.md#prepare-private-settings) as `serving` without a prompt. The process writes `probe.env` with mode `0600`. On update it verifies the prior login and carries forward only the generated role password. If the transfer fails, check the fixed launch permission, effective UID, directory traversal and database destination. Restore access and retry the complete profile. Avoid printing settings or relaxing permissions.
+
+### Recover an extension deployment
+
+| Observation | Operator action |
+| --- | --- |
+| Preparation failed before selection | Keep serving the previous generation. Correct the inputs and repeat setup. Retain protected preparation records and committed logins. |
+| Setup lost its reply | Compare the selected lock with the approved generation and hashes. A fully published release can start without another setup. |
+| Empty ledger after setup | Normal for a new schema. Start once to apply the first SQL file. |
+| Missing ledger in an existing schema | Stop affected services. Recover the private schema, its data and ledger together from a consistent backup. Verify the matching role, grants and protected login. Never create a blank ledger or replay historical SQL. |
+| Migration or binding failed | Drain old servers and workers. Preserve committed SQL and ledger entries. Fix the cause and retry a compatible release. A committed migration raises the minimum runnable version even if activation failed. |
+| Enabled extension missing or downgrade refused | Restore a complete compatible generation at its original path. Never remove activation records to force readiness. |
+
+The [core deployment reference](../../packages/maxitor/maxitor-core/README.md#extension-deployment-records) covers host permissions and coordinated restarts. Event delivery and its three sockets belong to [future work in #95](https://github.com/bystrovmaxim/gnomon/issues/95).

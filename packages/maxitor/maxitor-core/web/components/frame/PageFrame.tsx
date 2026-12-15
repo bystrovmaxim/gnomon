@@ -124,15 +124,22 @@ export function PageFrame({
   const panelAddress = `${base}${address.path === "/" ? "" : address.path}${queryString(contextQuery(address.query, context), context.at)}`;
   const [src] = useState(panelAddress);
   // What the page shows now: what it asked for, or what it was last told.
-  const shown = useRef(keyOf(address.path, address.query, context));
+  const current = useMemo(() => keyOf(address.path, address.query, context), [address, context]);
+  const committed = useRef(current);
+  const shown = useRef({ path: address.path, key: current });
   const scale = useScale();
   // The watermark the page last read at: a page at now is told when it moves past it.
   const told = useRef<string | null>(null);
   // What the page holds but its filters leave out: a pointer at one of them is shown as hidden (spec 081, FR-013).
   const hiddenAnchors = useRef<ReadonlySet<string>>(new Set());
   const [hidden, setHidden] = useState(0);
-  // The open page's history, as the page last gave it and the core's check kept it; one moment only until it gives one.
-  const [history, setHistory] = useState<PageHistory>(NO_HISTORY);
+  // A panel can show the next page and report its history before the shell commits the new address.
+  // Publish it only for that path, after Frame has cleared the previous page's scale during commit.
+  const [report, setReport] = useState<{ path: string; history: PageHistory } | null>(null);
+  const { giveHistory } = scale;
+  useEffect(() => {
+    if (report?.path === address.path) giveHistory(report.history);
+  }, [address.path, giveHistory, report]);
   // The frame enters the document only after the core's page is hydrated: a frame in the server's HTML starts loading
   // before the core listens, and a fast page's panel.ready would reach nobody.
   const [hydrated, setHydrated] = useState(false);
@@ -230,10 +237,12 @@ export function PageFrame({
   }, [panelDocument, canvasDocument, scope, mountedScope, peer?.x, peer?.y, peer?.zoom, peer?.origin?.x, peer?.origin?.y, peer?.viewport?.width, peer?.viewport?.height, tell]);
 
   // The window's address or the page's context changed: tell the page, unless it is what the page itself asked for.
-  const current = useMemo(() => keyOf(address.path, address.query, context), [address, context]);
   useEffect(() => {
-    if (state !== "ready" || current === shown.current) return;
-    shown.current = current;
+    // A render with the previous address while router.push is pending is not a Back navigation.
+    if (state !== "ready" || current === committed.current) return;
+    committed.current = current;
+    if (current === shown.current.key) return;
+    shown.current = { path: address.path, key: current };
     tell({ type: "panel.location", path: address.path, query: address.query, ...context });
   }, [address, context, current, state, tell]);
 
@@ -297,8 +306,7 @@ export function PageFrame({
           if (process.env.NODE_ENV === "production") console.warn(text);
           else console.error(text);
         }
-        setHistory(kept);
-        scale.giveHistory(kept);
+        setReport({ path: shown.current.path, history: kept });
       } else if (message.type === "panel.keys") scale.pressed(message.key);
       else if (message.type === "panel.pointer" || message.type === "panel.choose" || message.type === "panel.shown" || message.type === "panel.counts") onMessage?.(message);
       else if (message.type === "panel.now") {
@@ -316,7 +324,7 @@ export function PageFrame({
           console.error(`Maxitor: the page of ${owner} may not write ${refused.map((name) => JSON.stringify(name)).join(", ")}; the address is unchanged`);
           return;
         }
-        shown.current = keyOf(message.path, message.query, context);
+        shown.current = { path: message.path, key: keyOf(message.path, message.query, context) };
         const href = windowAddress(code, owner, message.path, message.query, address.at);
         if (message.mode === "push") router.push(href, { scroll: false });
         else router.replace(href, { scroll: false });
@@ -352,7 +360,7 @@ export function PageFrame({
         title={title}
         src={src}
         data-hidden={hidden}
-        data-history={JSON.stringify(history)}
+        data-history={JSON.stringify(report?.path === address.path ? report.history : NO_HISTORY)}
       /> : null}
       {state === "ready" && !nativeDialog && <FormMirror doc={panelDocument} preview={preview} />}
       {unframed && MARK_UNFRAMED ? (

@@ -31,6 +31,7 @@ import { checkScaleSelection, checkIntervalMove } from "./check-scale-selection.
 import { checkScaleGestureSequence } from "./check-scale-gestures.mjs";
 import { checkScaleLivePublication } from "./check-scale-live.mjs";
 import { checkRootTreeAlignment, checkEnteredTreePosition } from "./check-root-tree.mjs";
+import { checkExtensionCards } from "./check-extension-cards.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const BASE = process.env.MAXITOR_STAND_URL ?? "http://localhost:3000";
@@ -69,6 +70,14 @@ async function scenario(name, run) {
 
 function expect(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+/** Give direct fixture writes their own tab in the signed-in request context. A new tab starts at revision zero. */
+async function pluginWriteHeaders(request) {
+  const response = await request.post(`${BASE}/api/v1/presence/bind`, { headers: { Origin: BASE }, data: { code: CODE } });
+  expect(response.ok(), `binding a tab for plugin writes answered ${response.status()}`);
+  const { binding } = await response.json();
+  return { Origin: BASE, "x-maxitor-tab": binding, "x-maxitor-tab-revision": "0" };
 }
 
 /** The crumbs after the organization, as one line: each crumb stands after its separator (spec 079, FR-040). */
@@ -238,6 +247,10 @@ await scenario("Settings at the foot of the tree is entered and holds Organizati
   await admin.locator(".mcard").filter({ has: admin.locator(".ptitle", { hasText: /^Notes/ }) }).waitFor();
 });
 
+await scenario("Plugins shows missing and incompatible releases and keeps legacy offers installable", async () => {
+  await checkExtensionCards(page, admin);
+});
+
 await scenario("installing the template builds its version and its nodes join the tree", async () => {
   await page.goto(`${BASE}/w/${CODE}/core/settings/plugins`);
   await admin.getByRole("radio", { name: /Marketplace/ }).click();
@@ -254,7 +267,7 @@ await scenario("installing the template builds its version and its nodes join th
 
 await scenario("the template's items are added, renamed and listed through the gateway, and a note needs one", async () => {
   const api = `${BASE}/p/notes/api/${CODE}`;
-  const send = { headers: { Origin: BASE } };
+  const send = { headers: await pluginWriteHeaders(page.request) };
   // The runner may still be building the backend's image just after the plugin turned enabled: on a fresh stand the
   // first build installs every dependency and takes minutes.
   let added;
@@ -691,7 +704,7 @@ await scenario("phone scale gesture sequence: touch swipe, milestone, crossing A
 
 await scenario("an open scale receives another tab's publication, bars and Now boundary within five seconds", async () => {
   const created = await page.request.post(`${BASE}/p/notes/api/${CODE}/items`, {
-    headers: { Origin: BASE }, data: { title: `Live refresh ${RUN}` },
+    headers: await pluginWriteHeaders(page.request), data: { title: `Live refresh ${RUN}` },
   });
   expect(created.ok(), `creating the isolated live-refresh item answered ${created.status()}`);
   const { item_id: item } = await created.json();
@@ -1242,7 +1255,9 @@ await scenario("on a phone the shell folds: the filters into a button, the pills
   await phone.addCookies(await context.cookies());
   const p = await phone.newPage();
   // The draft is empty after the publication above: a new note gives the phone a card of the draft to open.
-  const written = await p.request.post(`${BASE}/p/notes/api/${CODE}/notes`, { headers: { Origin: BASE }, data: { item_id: ITEM, body: "Check the limits on a phone" } });
+  const written = await p.request.post(`${BASE}/p/notes/api/${CODE}/notes`, {
+    headers: await pluginWriteHeaders(p.request), data: { item_id: ITEM, body: "Check the limits on a phone" },
+  });
   expect(written.status() === 200, `a note for the phone answers ${written.status()}`);
   await p.goto(`${BASE}/w/${CODE}/notes/items/${ITEM}`);
   await p.locator("iframe.mx-panel-frame:not(.waiting)").waitFor({ timeout: 30_000 });
@@ -1269,16 +1284,19 @@ await scenario("a list of 10,000 rows lies whole on the canvas: rows in view onl
   expect((await frame.locator(".mx-list").getAttribute("data-rows")) === "10000", "the list does not hold 10,000 rows");
   const drawn = await frame.locator(".mx-list-row").count();
   expect(drawn > 0 && drawn < 80, `the page draws ${drawn} rows, not those in view`);
-  const head = async () => (await frame.locator(".mx-list-head").boundingBox()).y;
-  const before = await head();
+  const firstAccount = frame.locator(".mx-list-row").filter({ hasText: "Account 00001" });
+  await firstAccount.waitFor();
   const canvas = await frame.locator(".mx-canvas").boundingBox();
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
   for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, 600);
-  await page.waitForTimeout(300);
-  expect(Math.abs((await head()) - before) < 40, "the head does not stick to the top of the view");
-  const first = await frame.locator(".mx-list-row").first().innerText();
-  expect(!first.includes("Account 00001"), "the wheel did not move the list");
-  expect((await frame.locator(".mx-list-row").count()) < 80, "moving the camera draws more than the view");
+  await firstAccount.waitFor({ state: "detached" });
+  await frame.locator(".mx-list-row").first().waitFor();
+  // Fitting the list changes its starting margin. The pinned header sits one scaled border below the canvas top.
+  const offset = await frame.locator(".mx-list-head").evaluate((head) =>
+    head.getBoundingClientRect().top - head.closest(".mx-canvas").getBoundingClientRect().top);
+  expect(Math.abs(offset) <= 2, `the head is ${offset}px from the top of the view after scrolling`);
+  const moved = await frame.locator(".mx-list-row").count();
+  expect(moved > 0 && moved < 80, `moving the camera draws ${moved} rows`);
 });
 
 await scenario("the three kinds of filter write the address, and the address gives the same rows in a new tab", async () => {

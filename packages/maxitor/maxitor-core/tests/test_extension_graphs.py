@@ -1,0 +1,50 @@
+"""The three exporters run independently and must not copy the private host."""
+
+import json
+import os
+import subprocess
+import sys
+import tomllib
+
+from tests.extension_host.build_probe import ROOT
+
+EXPECTED = {
+    "maxitor": {"ExtensionStorage", "ExtensionMigrationsStorage", "ReportExtensionRefusalAction", "CoreExtensionRole"},
+    "plugin-installer": {"ExtensionStorage", "SetupAction", "SetupController", "InstallerRole"},
+    "maxitor-extension-probe": {"ObservationStorage", "RecordObservationAction"},
+}
+
+
+def test_graph_owners(tmp_path):
+    commands = tomllib.loads((ROOT / "graph-builder.toml").read_text())["graph"]
+    for graph in commands:
+        name = graph["name"]
+        if name not in EXPECTED:
+            continue
+        probe = name == "maxitor-extension-probe"
+        environment = dict(
+            os.environ,
+            PYTHONPATH=str(ROOT / "packages/maxitor-extension-probe/src") if probe else "",
+            MAXITOR_PROBE_KEY="never-export-private",
+            MAXITOR_PROBE_LABEL="never-export-label",
+        )
+        module = graph["build"].split(" -m ")[1]
+        raw = subprocess.check_output([sys.executable, "-m", module], env=environment, cwd=tmp_path)
+        nodes = json.loads(raw)["nodes"]
+        owners = {n["id"].split(".")[-1] for n in nodes if n["type"] in ("Role", "Resource", "Action")}
+        relevant = set.union(*EXPECTED.values())
+        if name == "maxitor":
+            # The combined core graph also owns the installer role used by marketplace actions.
+            relevant.remove("InstallerRole")
+        assert owners & relevant == EXPECTED[name]
+        assert b"never-export-" not in raw and b"extensions.stand" not in raw and b"PrivateReadAction" not in raw
+        if probe:
+            assert not any(n["id"].startswith("maxitor.") for n in nodes)
+            assert owners == EXPECTED[name] | {"GuestRole", "AnyRole"}
+            assert {n["id"].split(":")[-1] for n in nodes if n["type"] == "RequiredContext"} == {
+                "env.MAXITOR_PROBE_LABEL",
+                "env.MAXITOR_PROBE_KEY",
+            }
+        else:
+            assert b"maxitor_probe." not in raw and b"MAXITOR_PROBE_" not in raw
+    assert set(EXPECTED) <= {g["name"] for g in commands}

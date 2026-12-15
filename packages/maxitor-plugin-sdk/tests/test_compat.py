@@ -3,7 +3,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+import pytest
 from maxitor_plugin_sdk.compat import Change, CorePassport, Dependency, PluginPassport, decide, decide_change
+from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
 
 CORE = CorePassport(version="4.0.0", reads={"plugin-passport": [1], "navigation": [1], "foreign-keys": [1]}, sdk=1)
 
@@ -118,3 +123,74 @@ def test_a_core_upgrade_is_decided_against_every_plugin() -> None:
     newer = CorePassport(version="5.0.0", reads=CORE.reads, sdk=1)
     refusals = decide(newer, [TAGS, PEOPLE])
     assert [r.kind for r in refusals] == ["core_range", "core_range"]
+
+PROBE = ExtensionRequirement("probe", ">=1.0,<2")
+AUX = ExtensionRequirement("probe_aux", ">=2.0,<3")
+
+
+@pytest.mark.parametrize(
+    ("requirements", "inventory", "kind", "unmet", "actual"),
+    [
+        ((PROBE,), {}, "extension_missing", PROBE, None),
+        ((PROBE,), {"probe": "1.0.0"}, None, None, None),
+        ((PROBE,), {"probe": "1.1.0"}, None, None, None),
+        ((PROBE,), {"probe": "2.0.0"}, "extension_range", PROBE, "2.0.0"),
+        ((PROBE, AUX), {"probe": "1.1.0", "probe_aux": "2.1.0"}, None, None, None),
+        ((PROBE, AUX), {"probe": "1.1.0"}, "extension_missing", AUX, None),
+        ((PROBE, AUX), {"probe": "2.0.0", "probe_aux": "2.1.0"}, "extension_range", PROBE, "2.0.0"),
+    ],
+)
+def test_two_inventories_are_independent(requirements, inventory, kind, unmet, actual):
+    target = CorePassport("4.22.0", {"plugin-passport": [4]}, 1)
+    dependent = PluginPassport.of(
+        dict(
+            id=TAGS.id,
+            version=TAGS.version,
+            passport=4,
+            sdk=1,
+            requires={"maxitor": ">=4"},
+            dependencies=[dict(extension=r.extension, version=r.versions) for r in requirements],
+        )
+    )
+    assert dependent.dependencies == () and dependent.extension_requirements == requirements
+
+    def releases():
+        return (ExtensionRelease(k, v) for k, v in inventory.items())
+
+    refusals = decide(target, iter([dependent]), extensions=releases())
+    assert decide_change(target, iter([]), Change("install", dependent), extensions=releases()) == refusals
+    if kind is None:
+        assert refusals == []
+    else:
+        (refusal,) = refusals
+        assert (refusal.kind, refusal.extension, refusal.required, refusal.actual) == (
+            kind,
+            unmet.extension,
+            unmet.versions,
+            actual,
+        )
+        assert dependent.label in refusal.sides and unmet.extension in refusal.sides
+        assert f"{unmet.extension} {unmet.versions}" in refusal.message and (actual or "missing") in refusal.message
+
+
+def test_extension_core_and_duplicates():
+    item = ExtensionRelease("probe", "1.2.0", ">=5")
+    (refusal,) = decide(CORE, [], extensions=[item])
+    assert refusal.kind == "core_range" and "probe" in refusal.message and ">=5" in refusal.message
+    with pytest.raises(ValueError, match="probe"):
+        decide(CORE, [], extensions=[item, item])
+    with pytest.raises(ValueError, match="probe"):
+        decide_change(CORE, [], Change("install", TAGS), extensions=iter([item, item]))
+
+
+def test_only_plugin_edges_make_cycles_and_names_do_not_alias():
+    same = plugin("probe")
+    mixed = replace(TAGS, dependencies=(Dependency("probe", ">=1"),), extension_requirements=(PROBE,))
+    release = ExtensionRelease("probe", "1.0.0")
+    assert [r.kind for r in decide(CORE, [same, mixed])] == ["extension_missing"]
+    assert [r.kind for r in decide(CORE, [mixed], extensions=[release])] == ["dependency"]
+    assert not decide(CORE, [same, mixed], extensions=[release])
+    loop = replace(same, dependencies=(Dependency(TAGS.id, ">=1"),))
+    assert [r.kind for r in decide(CORE, [mixed, loop], extensions=[release])] == ["cycle"]
+    legacy = PluginPassport("notes", "1.0", ">=4", 1, {"plugin-passport": 3}, ())
+    assert not decide_change(CorePassport("4.22",{"plugin-passport":[3]},1),[], Change("install",legacy))

@@ -18,7 +18,6 @@ from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, D
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import read_wheel
-from maxitor.core.schemas import CoreSchemas
 from maxitor.plugin_installer.loop import run_action, run_forever
 from maxitor.plugin_installer.settings import InstallerSettings
 from packageurl import PackageURL
@@ -33,7 +32,7 @@ def connections_of(settings: InstallerSettings, pool: PostgresPool) -> dict[str,
     """The installer's connections, declared in place."""
     return {
         DEPLOY_CONNECTION_KEY: PerCallConnection(
-            factory=lambda: DeployStorage(pool=pool, schemas=CoreSchemas.from_environment()),
+            factory=lambda: DeployStorage(pool=pool, schemas=settings.schemas, selection_link=settings.extensions_dir),
             finalize=lambda storage: cast(DeployStorage, storage).close(),
         ),
         WHEELS_CONNECTION_KEY: WheelStorage(settings.wheel_store, settings.wheel_max_bytes),

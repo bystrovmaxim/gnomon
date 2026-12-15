@@ -4,6 +4,12 @@ The core owns the workspace and the rules shared by applications. A plugin owns 
 
 Look up each call in the [Core API reference](core-api.md). Follow the [tutorial](tutorial/index.md) to see how the two sides work together.
 
+## When a plugin requires an extension
+
+The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
+
+The platform administrator alone reviews the wheel, approves socket rights and runs setup. Setup writes the deployment directory and lock. A rebuild can reuse a complete prepared deployment. Do not assemble one by hand. A plugin owns its data and must use the [public API](core-api.md#installation-and-compatibility). Requiring an extension gives it no access to the extension's private schema, settings or core actions.
+
 ## Who owns each decision
 
 | Concern | The core must | The plugin must | The core must leave to the plugin | The plugin must leave to the core |

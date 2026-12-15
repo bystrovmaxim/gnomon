@@ -12,6 +12,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from maxitor.core.extensions.selection import Selection
+
 #: The ways in that are providers, in the order the page shows them.
 PROVIDERS = ("google", "github", "facebook", "yandex", "mailru")
 #: The ways in that work in Russia.
@@ -54,11 +56,14 @@ class CoreSettings:
     providers: dict[str, ProviderKeys] = field(default_factory=dict, repr=False)
 
     presence_connections: int = 2048
+    selection: Selection | None = None
 
     @classmethod
-    def from_environment(cls) -> CoreSettings:
+    def from_environment(cls, *, selection: Selection | None = None) -> CoreSettings:
         """The settings the environment gives."""
         env = os.environ
+        if selection is None and "MAXITOR_EXTENSIONS_DIR" in env:
+            selection = Selection.pin(Path(env["MAXITOR_EXTENSIONS_DIR"]))
         key_id, secret = env.get("MAXITOR_POSTBOX_KEY_ID"), env.get("MAXITOR_POSTBOX_SECRET")
         key_file = env.get("MAXITOR_POSTBOX_KEY_FILE")
         if key_file and not (key_id and secret):
@@ -72,6 +77,7 @@ class CoreSettings:
                 providers[name] = ProviderKeys(client_id, client_secret)
         return cls(
             session_secret=env["MAXITOR_SESSION_SECRET"],
+            selection=selection,
             presence_connections=int(env.get("MAXITOR_PRESENCE_CONNECTIONS", "2048")),
             public_url=env.get("MAXITOR_PUBLIC_URL", "http://localhost:3000").rstrip("/"),
             policy_version=int(env.get("MAXITOR_POLICY_VERSION", "1")),

@@ -207,3 +207,11 @@ def test_dependency_and_cached_tokens_keep_the_live_tab_restriction(world: World
     assert decide(original).json() == {"error": "stale_tab_revision"}
     world.storage.tables['"user"'][0]["is_admin"] = False
     assert decide(independent).json() == {"error": "membership_required"}
+
+def test_extension_name_grants_no_plugin_token_or_route(world: World) -> None:
+    version = world.plugins.tables["plugin_version"][1]["id"]
+    world.plugins.requirements[version] = [("calendar", ">=1,<2")]
+    world.plugins.active = {"calendar": "1.1.0"}
+    assert service(world, "calendar").status_code == 401
+    caller = signer_of(world).issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC))
+    assert exchange(world, caller, "calendar").status_code == 404

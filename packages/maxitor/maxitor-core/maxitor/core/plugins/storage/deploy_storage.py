@@ -17,11 +17,14 @@ import hashlib
 from dataclasses import dataclass
 from typing import Any
 
+from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.plugins.ddl import build_statements, literal
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
 
+from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 
 #: Connection key under which the installer's actions receive this storage.
@@ -47,6 +50,7 @@ class CoreKey:
 
 
 @meta(description="The installer's connection: the schema plugins, and building a plugin version as maxitor_installer")
+@entities(PluginExtensionRequirementCoreEntity, EnabledExtension)
 class DeployStorage(PluginsStorage):
     """
     AI-CORE-BEGIN

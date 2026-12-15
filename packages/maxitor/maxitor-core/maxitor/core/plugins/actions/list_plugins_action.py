@@ -17,6 +17,8 @@ from datetime import datetime
 from typing import Any
 
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.admit_requirements import display_requirements
+from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.roles import AccountRole
@@ -64,6 +66,7 @@ class InstalledSchema(BaseSchema):
     purl: str = Field(description="The version's source")
     installed_by: str = Field(description="The name of the administrator who installed it")
     installed_at: datetime = Field(description="When the install was asked for")
+    extension_requirements: list[ExtensionRequirementSchema] = Field(description="Required extensions and their active releases")
     depends_on: list[str] = Field(description="The passport ids of the plugins it needs")
     withdrawn: bool = Field(description="Whether the marketplace withdrew the plugin; it keeps working here")
     private: bool = Field(description="Whether it is the organization's private plugin")
@@ -82,6 +85,7 @@ class CardSchema(BaseSchema):
     state: str = Field(description="active; or draft and rejected for a private version still waiting or refused")
     reason: str | None = Field(description="Why a private version waits or was refused")
     fits_core: bool = Field(description="Whether the version fits this core")
+    extension_requirements: list[ExtensionRequirementSchema] = Field(description="Required extensions and their active releases")
     dependencies: list[DependencySchema] = Field(description="The plugins it needs")
 
 
@@ -102,7 +106,9 @@ class ListResult(BaseResult):
     counts: CountsSchema = Field(description="How many match on each tab")
 
 
-def _row(row: dict[str, Any], needs: dict[str, list[str]]) -> InstalledSchema:
+def _row(
+    row: dict[str, Any], needs: dict[str, list[str]], requirements: dict[str, list[ExtensionRequirementSchema]]
+) -> InstalledSchema:
     return InstalledSchema(
         passport_id=row["passport_id"],
         name=row["name"],
@@ -114,13 +120,21 @@ def _row(row: dict[str, Any], needs: dict[str, list[str]]) -> InstalledSchema:
         purl=row["purl"],
         installed_by=row["installed_by_name"],
         installed_at=row["installed_at"],
+        extension_requirements=requirements.get(row["version_id"], []),
         depends_on=needs.get(row["version_id"], []),
         withdrawn=row["plugin_state"] == "withdrawn",
         private=bool(row["private"]),
     )
 
 
-def _card(card: dict[str, Any], needs: dict[str, list[str]], states: dict[str, str], *, private: bool) -> CardSchema:
+def _card(
+    card: dict[str, Any],
+    needs: dict[str, list[str]],
+    states: dict[str, str],
+    requirements: dict[str, list[ExtensionRequirementSchema]],
+    *,
+    private: bool,
+) -> CardSchema:
     return CardSchema(
         passport_id=card["passport_id"],
         name=card["name"],
@@ -132,6 +146,7 @@ def _card(card: dict[str, Any], needs: dict[str, list[str]], states: dict[str, s
         state=card.get("state", "active"),
         reason=card.get("reason"),
         fits_core=fits_core(card.get("core_range")),
+        extension_requirements=requirements.get(card["version_id"], []),
         dependencies=[
             DependencySchema(passport_id=d, installed=states.get(d) in ("enabled", "disabled"))
             for d in needs.get(card["version_id"], [])
@@ -175,15 +190,16 @@ class ListPluginsAction(BaseAction[ListParams, ListResult]):
         states = await store.live_states(organization["id"])
         needs: dict[str, list[str]] = {}
         version_ids = [r["version_id"] for r in rows] + [c["version_id"] for c in offered]
+        requirements = await display_requirements(store, version_ids)
         for dependency in await store.dependencies(version_ids):
             needs.setdefault(dependency["version_id"], []).append(dependency["passport_id"])
-        live = [_row(r, needs) for r in rows if r["state"] != "removed"]
-        public = [_card(c, needs, states, private=False) for c in offered if c["owner_organization_id"] is None]
-        own = [_card(c, needs, states, private=True) for c in offered if c["owner_organization_id"] is not None]
-        own += [_card(c, needs, states, private=True) for c in waiting]
+        live = [_row(r, needs, requirements) for r in rows if r["state"] != "removed"]
+        public = [_card(c, needs, states, requirements, private=False) for c in offered if c["owner_organization_id"] is None]
+        own = [_card(c, needs, states, requirements, private=True) for c in offered if c["owner_organization_id"] is not None]
+        own += [_card(c, needs, states, requirements, private=True) for c in waiting]
         return ListResult(
             installed=live,
-            removed=[_row(r, needs) for r in rows if r["state"] == "removed"],
+            removed=[_row(r, needs, requirements) for r in rows if r["state"] == "removed"],
             marketplace=public,
             private=own,
             counts=CountsSchema(installed=len(live), marketplace=len(public) + len(own)),

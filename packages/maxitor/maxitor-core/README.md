@@ -40,6 +40,24 @@ An organization's administrator finds them in Settings at the foot of the organi
 
 A plugin carries no SQL: it declares its tables in `schema.yaml`, and the installer builds each version once — the schema `<name>_<x>_<y>_<z>`, the user `plg_<name>_<x>_<y>_<z>`, the tables with their version tables, the rights. The user sees nothing but its schema and reaches the core through five functions of the schema `organization`. Every line the domain writes is a typed event. The concept is in [plugins](../../../docs/plugins/concept.md); the addresses in [contracts/actions.md](../../../specs/073-plugin-marketplace/contracts/actions.md).
 
+### Extension requirements in Settings
+
+The organization list at `GET /api/v1/organizations/{code}/plugins` and details
+at `/{passport_id}` under that list expose `extension_requirements` for the
+offered or installed version. The list is empty for a format 3 plugin. A format
+4 requirement can appear even before the extension exists.
+
+```json
+{"extension":"probe","version":">=1.0,<2","installed_version":null,"status":"extension_missing"}
+```
+
+The other statuses are `compatible` and `extension_range`. A version must fit
+the active deployment and the selected deployment awaiting restart. The core
+checks both during install, retry and enable. On conflict HTTP 409 identifies
+the extension, range, observed version and inventory. A conflict with the
+selected release has `retryable: true`. No queue entry changes on refusal.
+A listing reads the active versions in one batch and takes no deployment lock.
+
 ## The frame
 
 Every page of an organization lives in one frame at `/w/<code>/...`, and only the core draws it ([the plugin concept, section 7](../../../docs/plugins/concept.md)):
@@ -86,7 +104,202 @@ The frame shares panel windows through the existing presence socket. A server ad
 
 ## The core's passport
 
-`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
+`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passports 3 and 4, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
+
+Both `maxitor plugin check` and `maxitor extension check` use the installed build when its version matches `--core`. An explicit `--core-wheel` wins even at that same version. To target another version, supply its wheel. Without the argument a different version exits 2. A missing or mismatched file exits 1. For example, the [format 3 Notes check](../../../docs/plugins/compatibility.md#check-another-build) passes against the 4.21.1 wheel, while that build refuses plugin format 4. The older build needs no socket catalog for reviewing plugins. Use the installed version for `maxitor plugin build`.
+
+## Extension deployment records
+
+Run `maxitor-core migrate` before the first [extension setup](../tools/plugin-installer/README.md#preparing-core-extensions).
+The [platform registry](schema/platform/README.md) holds releases that completed
+activation across all organizations. Its [installer view](schema/plugins/README.md)
+exposes the extension key, distribution, version, digest and generation. The
+installer uses this view to detect omissions even when the deployment link is
+missing. A selection by itself creates no activation record.
+
+Each new extension has an [empty migration ledger](schema/extensions/README.md)
+under its own restricted PostgreSQL login. Keep `MAXITOR_INSTALLER_DSN` out of the
+serving process. Setup uses a short-lived operation running under the core OS
+account to prepare the protected files.
+
+### Prepare a release bundle
+
+Use a build environment matching the serving Python, platform and architecture. For the worked example, run the [stand preparation](../../../docs/how-to/run-the-core-locally.md#build-the-target-bundle) from the checkout. Its `prepare` operation performs all three steps below and produces `$RUN_DIR/bundle/manifest.json`. Use that test build only on the isolated stand.
+
+1. Build the selected Maxitor wheel, `maxitor-plugin-sdk` and the two pinned AOA packages with `uv build --wheel`. Keep the checkout's ordinary wheel separate from the two test variants.
+2. Export the resolved set with `uv export --frozen --package maxitor --extra core --no-dev --no-emit-local`. On the target platform, use `python -m pip download --require-hashes --only-binary=:all: --no-deps -r requirements.txt -d bundle` on that export. Include the local wheels. Require exactly one wheel per direct and transitive dependency of `maxitor[core]`.
+3. Use the [release builder's `manifest` function](tests/extension_host/build_host.py) to record `format: 1`, `core` and `dependencies` as JSON. Each record holds a normalized `package`, exact `version`, relative `wheel` path and lowercase `sha256` of the finished wheel. Hash the raw manifest last. Distribute its trusted fingerprint separately from the files.
+
+The following example uses the stand's reference wheel and generated private file. Start in `$RUN_DIR`. Verify both hashes against the approved artifacts before writing the operator profile. Maxitor ships no default profile.
+
+```bash
+manifest=$(shasum -a 256 bundle/manifest.json | cut -d ' ' -f 1)
+wheel=wheels/maxitor_extension_probe-1.0.0-py3-none-any.whl
+extension=$(shasum -a 256 "$wheel" | cut -d ' ' -f 1)
+cat > operator.yaml <<YAML
+core:
+  manifest: bundle/manifest.json
+  sha256: "$manifest"
+extensions:
+  - id: probe
+    package: maxitor-extension-probe
+    version: "1.0.0"
+    wheel: $wheel
+    sha256: "$extension"
+    sockets:
+      probe-read: [version]
+    settings:
+      MAXITOR_PROBE_LABEL: initial
+      MAXITOR_PROBE_KEY: {file: private/initial}
+YAML
+```
+
+The profile must include every previously selected or activated ID. To add an extension, review the new package and add its complete entry. To update it, keep the ID and distribution, change the release, wheel and digest, then review settings and rights again. A requested right absent from the profile fails setup. A changed wheel under the same version also fails. The [author tutorial](../../../docs/extensions/tutorial/index.md) builds both releases from scratch.
+
+### Prepare private settings
+
+On a trusted POSIX host install `maxitor[plugin-installer]` for setup. Run `maxitor-core migrate` under the core database account first. Provision the installer service with `MAXITOR_INSTALLER_DSN` for `maxitor_installer`, an explicit host and database, and any custom schema names. Never pass its credentials to the web service. Keep all release inputs outside the deployment parent.
+
+On the installer host, with the service environment loaded, select a release using these three commands. On the isolated stand use the [driver's setup wrapper](../../../docs/how-to/run-the-core-locally.md#select-and-verify-a-release) instead.
+
+```bash
+export MAXITOR_EXTENSIONS_DIR=/srv/maxitor/deploy/current
+export MAXITOR_CORE_USER=maxitor
+maxitor setup --profile operator.yaml
+```
+
+The installer owns the deployment parent. Allow the serving account to traverse it and deny group and world writes. With distinct unprivileged users, include the installer in the serving user's dedicated primary group. Setup grants temporary candidate directory access through this group. Give the installer a noninteractive `sudo` rule restricted to the serving user and the exact [host command](../tools/plugin-installer/maxitor/plugin_installer/extensions/settings.py). Use the trusted host interpreter, `-I -m maxitor.core.extensions.prepare_settings`, absolute link, numeric serving UID and fixed host, port and database JSON. See the [stand's validated rule](tests/extension_host/runner.py) for a working example. Never grant an unrestricted Python command or run this operation from the candidate environment.
+
+The installer resolves an operator-owned private file or an environment reference. A private pipe transfers validated settings. The serving account writes `<id>.env` with mode `0600`, including the generated `MAXITOR_EXTENSION_DB_PASSWORD`. On upgrade the helper checks the old login, retains only that password and applies the new settings. If setup reports a private settings or login refusal, check the exact launch rule, UID, file ownership, parent traversal and database endpoint. Correct the cause and retry. Keep the old generation and protected preparation records intact. Never print private files or password verifiers.
+
+### Verify the selected build
+
+Mount the entire deployment parent at the same absolute path for all readers, including the plugin installer worker. Point them at the same `MAXITOR_EXTENSIONS_DIR`. Only setup writes this layout.
+
+```text
+current -> releases/<generation>/extensions
+releases/<generation>/
+  runtime/
+  extensions/
+    extensions.lock
+    probe/
+      maxitor-extension.yaml
+      maxitor_extension_probe-1.0.0-py3-none-any.whl
+      probe.env
+```
+
+Open `current/extensions.lock` as JSON. Match `generation` to the link, `core_manifest_sha256` to the approved manifest and `core_wheel_sha256` to both `core.sha256` **inside the manifest** and the hash of the actual core wheel. The profile's `core.sha256` instead pins the **manifest**. Match each extension's version, filename, digest and approved sockets. The lock contains no settings. A manifest mismatch can come from a single changed byte. A wheel mismatch can mean a different build at the same version. Restore verified files or review the new release. The [executable comparison](../../../docs/how-to/run-the-core-locally.md#select-and-verify-a-release) checks these pins.
+
+For a rebuild, preserve the complete prepared generation at the original absolute path and mount its private files from protected storage. The input wheel directory is unnecessary at startup. A copied deployment must retain its matching database and OS ownership. Back up the selection, protected settings and database together.
+
+## Starting core extensions
+
+Use the same absolute selection link on the installer and serving hosts. Start
+the command as the OS user that owns the private settings. Supply the usual core
+database URL, session secret and signing key through the service configuration.
+Remove installer credentials from that configuration.
+
+```bash
+export MAXITOR_EXTENSIONS_DIR=/srv/maxitor/deploy/current
+maxitor-core serve --host 127.0.0.1 --port 8020
+```
+
+The launcher resolves the link to a single release and starts its interpreter in
+isolated mode before importing the server. The process keeps that absolute
+runtime path for its lifetime. Switching the link later leaves its lazy imports
+in the same release. The ordinary `maxitor-core migrate` command remains
+independent of the selection.
+
+Before serving requests the core takes the deployment lock. It rechecks the
+link, reads previously enabled identities and verifies the running build,
+installed packages, wheel fingerprints, settings, socket grants and private
+ledgers. An unconfigured deployment is valid only when the enabled inventory is
+empty. A configured link must point to a complete deployment even when its
+extension list is empty. The core ignores unrelated installed entry points.
+
+After the whole set passes, the core imports the declared entry points. It builds
+a separate action machine, applies pending SQL and enters the bindings in
+identifier order. The deployment lock is released before the server accepts
+requests. Shutdown and a failed startup release bindings in reverse order.
+Before the first import the core checks the proposed releases against enabled
+and disabled plugins across every organization. After the last binding succeeds,
+one transaction publishes the full selection in `platform.enabled_extensions`
+and its history. Restarting the same generation leaves both tables unchanged.
+Each identity keeps its UUID across upgrades. A failed binding or write leaves
+the previous activation visible. Restore a missing deployment from a trusted
+copy and respect the version floor recorded by any committed migrations.
+
+### Binding an extension
+
+Export an asynchronous context manager named by the wheel's `maxitor.extensions`
+entry point. It receives a `Binding` with its approved sockets and declared
+settings. The following example is for a host that offers the version read.
+
+```python
+from contextlib import asynccontextmanager
+
+from maxitor.core.extension_api import Binding
+
+
+@asynccontextmanager
+async def bind(binding: Binding):
+    version = await binding.sockets["probe-read"].read_version()
+    if not version.version:
+        raise ValueError("the core returned an empty version")
+    yield
+```
+
+For a private database operation, decorate the context manager with
+`@resource_action(RecordObservationAction)` above `@asynccontextmanager`.
+Import the decorator from `maxitor.core.extension_api`. Define the action and its
+single declared PostgreSQL storage class inside the extension package. Call
+`await binding.resource(params)` with that action's parameter model. The host
+opens and closes the extension storage for the call using its private pool.
+An action can request a declared setting such as `env.MAXITOR_PROBE_LABEL`
+through `@context_requires`. Secret settings arrive as `SecretStr`. The host
+keeps the role password out of the binding and context.
+
+### Recovering from a failed start
+
+Drain older servers and workers before advancing the schema. Each SQL file runs
+in its own transaction with its ledger entry. Keep filenames and bytes of
+committed migrations unchanged. Append new files in lexical order. Leave
+transaction boundaries to the runner. A missing ledger requires recovery
+from a trusted backup. Neither startup nor repeat setup recreates it.
+
+An **empty** ledger is normal just after provisioning. A **missing** table in an existing schema blocks both operations. Stop the affected services and restore the private schema, its data and its ledger together from a consistent backup. Verify role ownership, the matching login and the compatible release before restarting. Never infer applied SQL from the table names.
+
+Before publication the preceding generation stays selected. If provisioning already committed, retry with the matching protected preparation record. After a lost publication reply, inspect the lock first. A complete new selection can start directly. Drain all old processes before the first new migration. A missing previously enabled ID requires restoring the complete compatible deployment.
+
+If the second file fails, the first remains committed. Correct the cause and
+start again with a compatible release. A binding failure also leaves committed
+migrations in place. A refusal such as `requested 1.0.0 below release floor 1.1.0`
+means the schema has already advanced. Restore a compatible deployment and
+retry. Restoring an older link alone cannot reverse database changes.
+
+### Future example for event delivery
+
+[Issue #95](https://github.com/bystrovmaxim/gnomon/issues/95) proposes `events` and the sockets `events-accept`, `core-reads` and `worker`. This illustrative profile uses placeholder filenames and hashes. It cannot run on the current build. The future worker will be a separately supervised `maxitor-core worker <id>` service, restarted on failure and with the core.
+
+```yaml
+core:
+  manifest: bundle/manifest.json
+  sha256: "<approved manifest digest>"
+extensions:
+  - id: events
+    package: maxitor-extension-events
+    version: "1.0.0"
+    wheel: wheels/maxitor_extension_events-1.0.0-py3-none-any.whl
+    sha256: "<approved events wheel digest>"
+    sockets:
+      events-accept: {}
+      core-reads: [version-events, enabled-plugins]
+      worker: {}
+    settings:
+      MAXITOR_EVENTS_KEEP_DELIVERED_DAYS: "7"
+      MAXITOR_EVENTS_MAX_BATCH: "50"
+      MAXITOR_EVENTS_MAX_PER_SECOND: "100"
+```
 
 ## Running it
 
@@ -95,6 +308,7 @@ The frame shares panel windows through the existing presence socket. A server ad
 | Variable | What it is |
 |---|---|
 | `MAXITOR_SESSION_SECRET` | The key the sessions are signed with. Required. |
+| `MAXITOR_EXTENSIONS_DIR` | Optional selection link for prepared extensions. Keep its parent visible across release changes. |
 | `MAXITOR_CORE_DSN` | The database, connected to as `maxitor_core`. |
 | `MAXITOR_PUBLIC_URL` | The address people open; providers send them back to `<it>/api/v1/sign-in/<provider>/callback`. |
 | `MAXITOR_GEOIP_DATABASE` | A country database in the MaxMind format (`.mmdb`): GeoLite2 Country or DB-IP Lite. Without it every address counts as Russia. |

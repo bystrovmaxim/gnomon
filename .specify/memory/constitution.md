@@ -1,5 +1,33 @@
 <!-- Sync Impact Report
-  Version change: 1.6.0 → 1.7.0 (MINOR: an amended rule).
+  Version change 1.10.0 → 1.11.0 (MINOR).
+  Rule 57 in Authentication distinguishes roles granted through a JWT role
+  registry from internal roles granted only by trusted application code.
+  Both kinds of roles use the same action access checks.
+  No sections were added or removed. No template updates or deferred items.
+
+  Version 1.10.0 (1.9.0 → 1.10.0, MINOR).
+  Rule 15 changed from “Layers beside the schema” to “Organisation of data layers”.
+  Packages keep the three responsibilities separate and document the purpose
+  and location of each layer. Folder names and nesting follow the package layout.
+  Rules 13, 17 and 25 now describe domain passports, entity names and resource
+  placement independently of the names of the model and resource folders.
+  No sections were added or removed. No template updates or deferred items.
+
+  Version 1.9.0 (1.8.0 → 1.9.0, MINOR).
+  Updated “Technology frame and schema rules” and “Workflow and checks”.
+  Local PostgreSQL in Docker is permitted for development and testing.
+  Test environments must be isolated. Unit tests and model checks stay
+  independent of a running database. Schema changes require offline SQL
+  generation, a fresh installation and an upgrade check.
+  No sections were added or removed. No template updates or deferred items.
+
+  Version 1.8.0 (1.7.0 → 1.8.0, MINOR).
+  Rule 2 changed from “Domains instead of a dump” to “Domains and database schemas”.
+  A database may use several schemas. The specification records ownership and
+  access rights. Repeated deployments share one definition in the snapshot.
+  No sections were added or removed. No template updates or deferred items.
+
+  Version 1.7.0: 1.6.0 → 1.7.0 (MINOR: an amended rule).
   Amended rule 56 in Authentication: the session token stays HS256; a token
     one service issues for another — the gateway's token for a plugin — is
     signed with EdDSA by a private key from the environment, carries its
@@ -143,23 +171,34 @@ Check: the specification names a metric and the way it is compared.
 
 ## Technology frame and schema rules
 
-Stack: Postgres is the target store of the schema. The current structure of
-the database is described by full snapshots of entities; the snapshot is the
-only source of structure, and the `revisions/` folders are a historical record
-of earlier transitions. DDL is expressed with SQLAlchemy Core operations.
-Postgres runs in Docker on the server and is not started locally: a change of
-the snapshot is read through in review and checked by offline SQL generation,
-and the database on the server is brought to the snapshot by direct commands.
+PostgreSQL is the target database. Full entity snapshots describe its
+current structure and are the only source of that structure. The
+`revisions/` folders record earlier transitions. DDL is expressed with
+SQLAlchemy Core operations.
+
+PostgreSQL MAY run in Docker on a server or locally. A local database MAY
+be used for development, integration tests and migration checks. Each test
+environment MUST be isolated from other environments and from production
+data.
 
 1. **The schema is code.** `schema/` holds the current snapshot of the database
    structure; the snapshot describes only the final state and is the only
    source of structure. An existing database is brought to the snapshot by
    direct commands written out from it; the structure on the server MUST NOT be
    edited from memory or "by eye", bypassing the snapshot and the repository.
-2. **Domains instead of a dump.** `schema/` is split into subfolders by domain.
-   The root of `schema/` holds only the environment and the commands for
-   working with the schema; no entity file lies in the root. There is one
-   Postgres schema — `public`: domain folders organise files, not namespaces.
+2. **Domains and database schemas.** `schema/` MUST be organised into folders
+   by domain. Its root MUST contain only the environment and commands for
+   working with the snapshot. Entity definitions MUST live in domain folders.
+   A domain groups entities by their business meaning. A PostgreSQL schema
+   provides a namespace and, together with role privileges, defines an access
+   boundary.
+   A database MAY use one or more PostgreSQL schemas. Several domains MAY
+   share a schema, and one domain MAY span several isolated schemas.
+   The specification MUST state each schema's purpose and owner and define
+   which operations each role may perform. Each role MUST have only the
+   privileges it needs for its work.
+   When the same structure is deployed in several isolated schemas, the
+   snapshot MUST define it exactly once.
 3. **One entity — one file.** A table or a view is described by its own file,
    which creates the entity from scratch in its current state. The same file
    holds indexes, FKs and the initial filling. The definition of each field
@@ -272,18 +311,17 @@ and the database on the server is brought to the snapshot by direct commands.
 12. **Forward only.** There is no reverse transition: a rollback is a restore
     from a backup, not a reverse operation. Before a destructive change
     (`DROP COLUMN`, `DROP TABLE`) a backup is mandatory.
-13. **Domain passport.** Each domain folder holds a `README.md` — the passport
-    of the domain, not a retelling of its tables; the rule applies to the
-    domains of `schema/`, and the folders of `datamodel/` and `resources/` have
-    no passports (rule 15). The passport MUST contain: the purpose of the domain
-    and why it exists; its boundaries — what belongs to it and what clearly does
-    not; the list of tables with the kind of each and one line of meaning; the
-    links — which domains it references and who references it; the order of
-    application — which entities are created from the snapshot and in what
-    order; who fills its data and from where; what the domain does not do.
-    The passport MUST be understandable to a person who did not write the
-    domain and MUST be updated in the same edit as the domain itself: an edit
-    of the snapshot without an updated passport is not accepted.
+13. **Domain passport.** Each domain folder in the schema snapshot MUST
+    contain a `README.md` that serves as the domain passport. The passport
+    belongs only to the snapshot. The model and resource layers MUST NOT
+    maintain separate copies.
+    The passport MUST explain why the domain exists, what it covers and what
+    it excludes. It MUST list each table, its kind and its purpose in one
+    line, identify the domains it references and those that reference it,
+    and give the creation order of the objects in the snapshot. It MUST also
+    say who supplies the data and where it comes from.
+    The passport MUST be understandable to someone new to the domain and
+    MUST be updated in the same edit as the domain's snapshot.
 
 14. **The snapshot is the only source of structure; revisions are history.**
     Table and view files MUST contain only the full description of the current
@@ -321,9 +359,14 @@ and the database on the server is brought to the snapshot by direct commands.
 - A decision that touches both terms and tables comes in one pull request: the
   term, the specification and the snapshot edit do not drift into separate
   edits.
-- There is no local database, but this does not cancel checks: a change of the
-  snapshot that cannot be run locally is read through in review and checked by
-  offline SQL generation.
+- Unit tests and checks that compare the model with the schema snapshot
+  MUST run without a live database. SQL generation from the snapshot MUST
+  work offline. Review each snapshot change and check the generated SQL.
+- Integration tests MAY use a running PostgreSQL instance to check
+  migrations, transactions, integrity constraints, privileges and data
+  isolation.
+- Every database structure change MUST be verified both on a fresh
+  installation and by upgrading an existing installation.
 - Every package MUST have a changelog — a file with the same name in the root of
   the package. An entry MUST be compact and MUST name what a dependent system
   sees: a route, a field, an event, a column, a value, an environment key, a
@@ -344,20 +387,25 @@ and the database on the server is brought to the snapshot by direct commands.
 
 ## Data model and resources
 
-15. **Layers beside the schema.** Beside `schema/` inside a package lie
-    `datamodel/` — business entities — and `resources/` — access to the
-    store. `datamodel/` is divided by the domains of `schema/`; `resources/`
-    by database, since a resource has no domain (rule 25). Neither has
-    passports: a domain passport describes tables, and the model and the
-    resources do not describe tables.
+15. **Organisation of data layers.** A package MUST keep the schema snapshot,
+    the business model and the resources that access data separate.
+    The snapshot describes the structure of stored data. The business model
+    describes entities, their fields and their relationships. Resources
+    provide access to physical stores.
+    The model MUST be organised by business domain and resources MUST be
+    organised by physical store (rule 25).
+    The package layout determines folder names and locations. The layers MAY
+    reside at different directory depths. Each package MUST use a consistent
+    folder naming convention. Its documentation MUST describe the purpose
+    and location of each layer it contains.
 16. **One file — one business entity.** Each business entity lives in its own
     file in the domain folder. A lifecycle is described in the file of the
     entity it belongs to — no separate file is created for it.
 
-17. **The model is the domain.** `datamodel/` describes business entities, not
-    tables: the name of the entity, its fields and links come from the domain,
-    not from the columns. The match with the table is checked separately and
-    MUST NOT be a reason to name a field after a column.
+17. **The model is the domain.** The business domain determines the names
+    and meanings of entities, fields and links. Their correspondence with
+    tables and columns MUST be checked separately (rule 32). A column name
+    MUST NOT dictate the name of a field.
 18. **A core table always has an entity.** Every core table MUST have a model
     entity.
 19. **A pure link gets no entity.** An association table that has no fields of
@@ -412,12 +460,12 @@ and the database on the server is brought to the snapshot by direct commands.
     foreign key, no join and no shared transaction; a relation that crosses
     two resources is glued by an action.
     Check: every entity a resource returns is listed in its `@entities`.
-25. **A resource has no domain.** A resource MUST NOT declare a domain: its
-    domains are the domains of its entities, and a resource that keeps none is
-    reached through the actions that use it. It lies in the storage package.
-    Writes are not bounded by domain: an action of any domain may write
-    through any resource it uses.
-    Check: no resource declares a domain.
+25. **A resource has no domain.** A resource MUST NOT declare a domain.
+    Its entities determine the domains it serves. A resource that keeps no
+    entities is reached through the actions that use it. Each resource MUST
+    reside in the data access layer for its physical store (rule 15).
+    An action in any domain may write through any resource it uses.
+    Check that no resource declares a domain.
 26. **A resource is a manager; a nested call gets a wrapper.** A resource owns
     the connection and the transport. A resource MUST take its base from the
     framework and inherit it **directly**, without its own mixins and
@@ -703,13 +751,27 @@ an ordinary table.
     Check: the password is compared with the hash; the secret and the private
     key are not read in the code; a recipient holds no signing key.
 
-57. **Roles are named classes; access is by role.** A role is an
-    `ApplicationRole` class with a name and a description. The `roles` claim (a
-    list of strings) is mapped to role classes by a registry; an unmapped name
-    is dropped, not used to reject the token. Access to an action is set by
-    `@check_roles`; an action open to anyone logged in uses
-    `@check_roles(GuestRole)`. Check: every role is declared as a class, its
-    name is in the registry, actions are protected by `@check_roles`.
+57. **Roles are named classes; access is by role.** Every role MUST be an
+    `ApplicationRole` class with a name and a description.
+
+    **Authentication roles.** Each authentication role MUST be registered by
+    name in the JWT role registry for the relevant token type. The authenticator
+    MUST map the strings in the `roles` claim through that registry and ignore
+    unknown names without rejecting an otherwise valid token.
+
+    **Internal roles.** Only trusted application code MAY grant an internal
+    role when it creates an internal execution context. Internal roles MUST
+    stay out of all JWT role registries. Token issuers MUST NOT include them
+    in user or service tokens. No token claim may confer an internal role.
+
+    Actions that require either kind of role MUST enforce access with
+    `@check_roles`. An action open to anyone logged in MUST use
+    `@check_roles(GuestRole)`.
+
+    Verify that a user or service token naming both a registered role and an
+    internal role grants only the registered role. An action requiring the
+    internal role MUST refuse that caller and accept an otherwise identical
+    call with the role granted by trusted application code.
 
 58. **A password is sensitive data.** A password is declared with a secret type
     and MUST NOT get into logs, error texts, telemetry or `repr`. A value that
@@ -934,4 +996,4 @@ an ordinary table.
 - The sources of truth about the data structure are the constitution, `specs/`
   and `schema/`. There are no others.
 
-**Version**: 1.7.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-11-11
+**Version**: 1.11.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-14

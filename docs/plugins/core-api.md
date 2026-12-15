@@ -15,7 +15,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.21.1, `maxitor-plugin-sdk` 1.10.2 and `@maxitor/panel` 0.17.1. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.22.0, `maxitor-plugin-sdk` 1.11.0 and `@maxitor/panel` 0.17.1. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -49,7 +49,17 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Ship a format 3 `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile, `frontend.navigation` at the tree, and `database.schema` and `database.foreign_keys` at the table declarations. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
+The public core passport at `GET /api/v1/core/passport` advertises plugin passport formats 3 and 4 and SDK major 1. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+
+An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
+
+```json
+{"extension":"probe","version":">=1.0,<2","installed_version":null,"status":"extension_missing"}
+```
+
+The other statuses are `compatible` and `extension_range`. A write can still fail if the platform has selected an incompatible update. See [immediate and queued refusals](compatibility.md#read-the-result-in-settings). Private core reads have no plugin route or token scope. A plugin cannot supply an extension profile or invoke setup over HTTP.
+
+Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Use format 3 as in Notes or format 4 for extension requirements. Ship `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile and `frontend.navigation` at the tree. If the plugin needs tables, supply `database.schema` and any `database.foreign_keys`. A plugin without tables may omit `database`. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
 
 From the checkout, with the workspace installed, this check reads the template without installing it in an organization.
 
@@ -69,7 +79,12 @@ assert parse("now-30d..now", date(2026, 11, 12)) == (date(2026, 10, 13), date(20
 | `checks.check_plugin(root)`, `read_plugin(root)` | Before packaging, pass the directory holding `pyproject.toml`. The first returns a list of problems. The second also returns the parsed passport or `None` as the first element. Fix every problem. `maxitor-plugin-check packages/maxitor-plugin-template` runs `checks.main` and exits nonzero on errors. |
 | `plugin_schema.read_plugin_schema(path)`, `parse_plugin_schema(text)` | Inspect the declared model from a file or YAML. Both produce a `PluginSchema` containing `Table`, `Column` and `Key` definitions. Handle `PluginSchemaError` before deployment. |
 | `GET /api/v1/core/passport`, `compat.CorePassport.of(document)` | Discover the target’s `version`, readable formats and SDK major. Check the returned document before assuming that a feature is available. |
-| `compat.PluginPassport.of(document)`, `decide(core, plugins)`, `decide_change(core, installed, change)` | For installation tools, parse the plugin and its `Dependency` constraints. Test a full set or a proposed `Change`. An empty list passes. Each `Refusal` explains a mismatch. An offline result grants no runtime access. |
+| `checks.passport_problems(document)` | Validate one plugin declaration against its format and check dependency entries. A valid document gives `[]`. The project and wheel readers share this validation. |
+| `core_target.select_core(version, core_wheel=None)` | Select the exact installed build or pass a local `Path` explicitly. Returns a `CoreTarget` with a passport and optional socket catalog. A different version without a wheel raises `LookupError`. |
+| `core_target.core_from_bytes(data, requested)` | Inspect an already read Maxitor wheel against a `packaging.version.Version`. An older wheel without a catalog may still answer plugin checks. |
+| `compat.inventory(extensions)` | Index `extensions.release.Release` objects by extension ID. Duplicate IDs raise `ValueError`. |
+| `compat.extension_refusals(label, requirements, available, inventory_name="installed")` | Compare one plugin version's `extensions.requirement.Requirement` entries with that inventory. Missing or incompatible releases yield `Refusal` records identifying the affected requirement. |
+| `compat.PluginPassport.of(document)`, `decide(core, plugins, extensions=())`, `decide_change(core, installed, change, extensions=())` | For installation tools, parse the plugin and its `Dependency` constraints. Test a full set or a proposed `Change`. An empty list passes. Each `Refusal` explains a mismatch. An offline result grants no runtime access. |
 
 For detailed diagnostics the checker uses `retired_node`, `passport_role_problems`, `node_role_problems`, `opens_problems`, `navigation_problems` and `foreign_key_problems` on the corresponding declarations. `named_actions` extracts references, `action_names` discovers implementations and `source_problems` checks the two together. `find_cycle` returns a dependency cycle or `None`. `frontend.frontend_problems(root)` reports page layout violations. Prefer the combined check in plugin CI. See [the package walkthrough](tutorial/02-a-copy-of-the-template.md).
 

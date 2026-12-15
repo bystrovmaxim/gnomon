@@ -12,9 +12,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
 from maxitor.core.storage.core_storage import UniqueRowError
 
+from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from tests.fakes import MemoryCoreStorage
 from tests.plugin_runtime_fakes import MemoryRuntimeReadings
@@ -26,12 +29,18 @@ def _matches(query: str, *words: str) -> bool:
 
 
 @meta(description="The schema plugins in memory, for tests")
+@entities(PluginExtensionRequirementCoreEntity, EnabledExtension)
 class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
     """Lists for the five tables; the core's organizations and users read from the core's memory."""
 
     def __init__(self, core: MemoryCoreStorage) -> None:
         super().__init__(connection_params="postgresql://unused")
         self.core = core
+        self.active: dict[str, str] = {}
+        self.pending: dict[str, str] | None = None
+        self.requirements: dict[str, list[tuple[str, str]]] = {}
+        self.guards = 0
+        self.reads = 0
         self.tables: dict[str, list[dict[str, Any]]] = {
             t: []
             for t in ("plugin", "plugin_version", "plugin_dependency", "plugin_node", "organization_plugin", "plugin_process")
@@ -99,6 +108,15 @@ class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
         return None
 
     async def close(self) -> None:
+        return None
+
+    async def begin(self) -> None:
+        return None
+
+    async def commit(self) -> None:
+        return None
+
+    async def rollback(self) -> None:
         return None
 
     async def in_transaction(self, work: Any) -> Any:
@@ -228,6 +246,31 @@ class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
                 "schema_name": version["schema_name"], "database_user": version["database_user"],
                 "row_id": row["id"] if row else None, "row_state": row["state"] if row else None,
                 "row_reason": row["reason"] if row else None}
+
+    async def deployment_guard(self) -> None:
+        self.guards += 1
+
+    async def extension_requirements(self, version_ids):
+        from aoa.action_machine.domain import AssociationOne
+
+        return [
+            PluginExtensionRequirementCoreEntity.partial(
+                plugin_version=AssociationOne(id=key), extension_key=name, version_range=spec
+            )
+            for key in version_ids
+            for name, spec in self.requirements.get(key, [])
+        ]
+
+    async def active_extensions(self):
+        self.reads += 1
+        return tuple(EnabledExtension.partial(extension_key=k, version=v) for k, v in self.active.items())
+
+    def selected_extensions(self):
+        from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+
+        if self.pending is None:
+            return None
+        return tuple(ExtensionRelease(k, v) for k, v in self.pending.items())
 
     async def dependencies(self, version_ids: list[str]) -> list[dict[str, Any]]:
         return [{"version_id": d["plugin_version_id"], "passport_id": d["passport_id"], "version_range": d["version_range"]}

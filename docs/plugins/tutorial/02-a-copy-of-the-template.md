@@ -73,32 +73,44 @@ It prints nothing and exits with 0. A passport that declares roles is refused:
 passport: a plugin declares no roles of its own; its actions check the core's member, administrator or service
 ```
 
-Against a given core:
+Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.21.1
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.22.0
 ```
 
 ```text
-the plugin fits maxitor 4.21.1
+the plugin fits maxitor 4.22.0
 ```
 
-and against one outside `requires.maxitor`, with exit 1:
+To try another core offline, use a local Maxitor 4.21.1 wheel. This example uses the [stand's historical target](../../how-to/run-the-core-locally.md#run-a-core-extension). Run the commands at the repository root with `RUN_DIR` set to that stand. You may substitute a real release wheel.
 
-```text
-core_range: io.github.bystrovmaxim.notes 0.18.0 needs maxitor >=4.17,<5; this core is maxitor 3.29.0
+```bash
+OLD="$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template \
+  --core 4.21.1 --core-wheel "$OLD"
 ```
+
+The format 3 Notes template still fits. Expect `the plugin fits maxitor 4.21.1`. A plugin that needs a core extension uses [format 4](../compatibility.md#requiring-a-core-extension). That format is too new for 4.21.1.
+
+| Change to the second command | Expected result |
+| --- | --- |
+| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.22.0 and asks for the option. |
+| Pass a nonexistent path | Exit 1 with `cannot read core wheel`. |
+| Pass `$RUN_DIR/targets/maxitor-4.7.0-py3-none-any.whl` | Exit 1 with `requested maxitor 4.21.1, found 4.7.0`. |
+
+`--core-wheel` applies to review. Use the **installed** core for the frontend build.
 
 ## Build the frontend as Maxitor will
 
 Your wheel carries `web/` as sources; Maxitor's installer builds them with the core's own `@maxitor/panel`, whatever version your `package.json` names, and installs only what the core's npm list allows. Run the same step yourself, with Docker running and the core you target installed:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.21.1
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.22.0
 ```
 
 ```text
-maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.21.1
+maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.22.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

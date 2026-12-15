@@ -158,3 +158,25 @@ def test_anyone_but_an_administrator_gets_404(world: World) -> None:
     for name, value in admin.items():
         world.client.cookies.set(name, value)
     assert page(world)["counts"]["marketplace"] == 3
+
+@pytest.mark.parametrize(
+    ("active", "status"),
+    [(None, "extension_missing"), ("1.0.0", "compatible"), ("1.1.0", "compatible"), ("2.0.0", "extension_range")],
+)
+def test_requirements_on_cards_and_details_are_scoped_and_batched(world, active, status):
+    version = world.plugins.tables["plugin_version"][0]["id"]
+    world.plugins.requirements[version] = [("probe", ">=1.0,<2")]
+    if active:
+        world.plugins.active["probe"] = active
+    listed = page(world)["marketplace"]
+    assert world.plugins.reads == 1 and world.plugins.guards == 0
+    expected = [dict(extension="probe", version=">=1.0,<2", installed_version=active, status=status)]
+    assert listed[1]["extension_requirements"] == expected
+    assert listed[0]["extension_requirements"] == listed[2]["extension_requirements"] == []
+    assert listed[1]["dependencies"] == []
+    details = world.client.get(f"/api/v1/organizations/{CODE}/plugins/{NOTES}").json()
+    assert details["extension_requirements"] == expected
+    assert "source" not in str(expected) and "extensions" not in details
+    assert world.plugins.reads == 2
+    assert act(world, SECRET, "install")[0] == 404
+    assert world.plugins.reads==2

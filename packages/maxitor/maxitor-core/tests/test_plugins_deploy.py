@@ -152,7 +152,7 @@ class World:
         return None
 
     async def run(self) -> str:
-        storage = DeployStorage(pool=PostgresPool(pool=Pool(self.connection)))
+        storage = DeployStorage(pool=PostgresPool(pool=Pool(self.connection)),selection_link=getattr(self,"selection_link",None))
         await storage.open()
         machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
         result = await machine.run(
@@ -256,3 +256,31 @@ async def test_a_version_without_a_built_frontend_is_not_deployed_and_the_instal
     failed = [p for s, p in world.connection.statements if s.startswith("UPDATE organization_plugin SET state = $1")]
     assert failed[-1][:2] == ("failed", reason.format(core=core_version()))
     assert not world.env().exists()
+
+@pytest.mark.parametrize("state", ["enabled", "failed", "removed"])
+async def test_stale_worker_never_updates_completed_row(tmp_path, state):
+    site = World(tmp_path)
+
+    def answer(sql, args):
+        row = site.answer(sql, args)
+        if "op.id = $2" in sql and site.connection.is_in_transaction():
+            row["state"] = state
+        return row
+
+    site.connection.answer = answer
+    assert await site.run() == "gone"
+    assert not site.env().exists() and not any(q.startswith(("CREATE", "UPDATE")) for q in site.queries())
+
+
+async def test_failed_worker_reclaims_before_reporting(tmp_path):
+    site = World(tmp_path, fail_on="CREATE SCHEMA")
+
+    def answer(sql, args):
+        row = site.answer(sql, args)
+        if "op.id = $2" in sql and "ROLLBACK" in site.queries():
+            row["state"] = "enabled"
+        return row
+
+    site.connection.answer = answer
+    assert await site.run() == "gone"
+    assert not any(q.startswith("UPDATE organization_plugin SET") for q in site.queries())
