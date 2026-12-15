@@ -5400,6 +5400,99 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|domain|maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:created_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "created_at",
+        "ordinal": 5
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:created_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:name",
+      "is_dag": false,
+      "properties": {
+        "field_name": "name",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:name",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:ordinal",
+      "is_dag": false,
+      "properties": {
+        "field_name": "ordinal",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:ordinal",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:release_version",
+      "is_dag": false,
+      "properties": {
+        "field_name": "release_version",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:release_version",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:sha256",
+      "is_dag": false,
+      "properties": {
+        "field_name": "sha256",
+        "ordinal": 3
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:sha256",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity|entity_field|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:updated_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "updated_at",
+        "ordinal": 6
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:updated_at",
+      "type": "entity_field"
+    },
+    {
       "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|domain|maxitor.core.domains.PlatformDomain",
       "is_dag": true,
       "properties": {},
@@ -14417,6 +14510,15 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.storage.extension_migrations_storage.ExtensionMigrationsStorage|resource_entity|maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.storage.extension_migrations_storage.ExtensionMigrationsStorage",
+      "target_id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.storage.extension_storage.ExtensionStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -23368,6 +23470,93 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity",
+      "label": "ExtensionMigrationCoreEntity",
+      "properties": {
+        "description": "Committed migrations for this private extension schema.",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:created_at",
+      "label": "created_at",
+      "properties": {
+        "description": "Time of the migration transaction.",
+        "field_annotation": "datetime",
+        "field_type": "datetime",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "description": "Record identity assigned by the migration runner.",
+        "field_annotation": "UUID",
+        "field_type": "UUID",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:name",
+      "label": "name",
+      "properties": {
+        "description": "Unique migration filename relative to the package migration directory.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:ordinal",
+      "label": "ordinal",
+      "properties": {
+        "description": "Position in the ordered migration sequence.",
+        "field_annotation": "int",
+        "field_type": "int",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:release_version",
+      "label": "release_version",
+      "properties": {
+        "description": "Release that committed this migration and raised the schema floor.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:sha256",
+      "label": "sha256",
+      "properties": {
+        "description": "SHA-256 of the original migration bytes.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.extensions.extension_migration.ExtensionMigrationCoreEntity:updated_at",
+      "label": "updated_at",
+      "properties": {
+        "description": "NULL throughout the life of this append-only record.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
       "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
       "label": "EnabledExtensionCoreEntity",
       "properties": {
@@ -30265,6 +30454,14 @@
       "label": "CoreStorage",
       "properties": {
         "description": "The core's database: the schemas platform and organization, written as the role maxitor_core"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor.core.storage.extension_migrations_storage.ExtensionMigrationsStorage",
+      "label": "ExtensionMigrationsStorage",
+      "properties": {
+        "description": "Read the private migration history and append one committed SQL file under the extension login"
       },
       "type": "Resource"
     },

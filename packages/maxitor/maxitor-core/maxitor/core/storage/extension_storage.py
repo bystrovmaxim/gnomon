@@ -23,6 +23,13 @@ async def installer_inventory(connection: Any, schemas: CoreSchemas) -> tuple[En
     return tuple(EnabledExtension.partial(**dict(row)) for row in rows)
 
 
+async def core_inventory(connection: Any, schemas: CoreSchemas) -> tuple[EnabledExtension, ...]:
+    """Read complete activation records on the serving process's guarded session."""
+    table = f"{identifier(schemas.platform)}.enabled_extensions"
+    rows = await connection.fetch(f"SELECT id, {_PUBLIC}, created_at, updated_at FROM {table} ORDER BY extension_key")
+    return tuple(EnabledExtension(**dict(row)) for row in rows)
+
+
 @meta(description="Activated extensions available to the serving core and the restricted installer view")
 @entities(EnabledExtension)
 class ExtensionStorage(PostgresStorage):
@@ -34,6 +41,4 @@ class ExtensionStorage(PostgresStorage):
 
     async def core_inventory(self, schemas: CoreSchemas) -> tuple[EnabledExtension, ...]:
         """Read full typed rows under the core login."""
-        table = f"{identifier(schemas.platform)}.enabled_extensions"
-        rows = await self._fetch(f"SELECT id, {_PUBLIC}, created_at, updated_at FROM {table} ORDER BY extension_key")
-        return tuple(EnabledExtension(**dict(row)) for row in rows)
+        return await core_inventory(self._require_connection(), schemas)

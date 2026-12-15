@@ -33,3 +33,20 @@ class Binding[Request, Reply]:
 
 
 type Bind[Request, Reply] = Callable[[Binding[Request, Reply]], AbstractAsyncContextManager[None]]
+
+
+def resource_action[Params, Result](action: type) -> Callable[[Bind[Params, Result]], Bind[Params, Result]]:
+    """Declare the single extension action served by binding.resource.
+
+    Apply this decorator outside @asynccontextmanager on bind. The action must
+    declare one storage class from its own package. The host supplies a fresh
+    instance using that extension's login and validates the action's parameters.
+    """
+
+    def declare(bind: Bind[Params, Result]) -> Bind[Params, Result]:
+        if hasattr(bind, "__maxitor_resource_action__"):
+            raise ValueError("a binding may declare only one resource action")
+        vars(bind)["__maxitor_resource_action__"] = action
+        return bind
+
+    return declare

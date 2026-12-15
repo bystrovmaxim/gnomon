@@ -16,5 +16,11 @@ This table is created before the first migration runs. The runner supplies each
 filename, digest and release from the verified wheel. There are no references
 to or from other domains. Each extension describes its own business tables.
 
+The [migration model](../../maxitor/core/datamodel/extensions/extension_migration.py)
+matches this snapshot. The [serving resource](../../maxitor/core/storage/extension_migrations_storage.py)
+checks the private login, schema and ledger grants before reading the ordered
+history. A digest covers the original file bytes, including line endings. A
+release below the highest committed migration version cannot start.
+
 The installer ships the compiled SQL as `extensions/extension_migrations.sql`.
 SQLAlchemy is a development dependency. Setup executes the checked SQL directly.

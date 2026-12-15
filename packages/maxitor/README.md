@@ -51,6 +51,15 @@ for the required accounts, files and recovery procedure. Setup ends at selection
 Starting the selected release, running its migrations and activating it belong to
 the serving core.
 
+## Starting a prepared release
+
+On the serving host set `MAXITOR_EXTENSIONS_DIR` to the selection link and run
+`maxitor-core serve`. The launcher starts the selected Python environment in
+isolated mode. It checks the complete release before importing any extension.
+The server becomes ready after all migrations and bindings succeed. The
+[core guide](maxitor-core/README.md#starting-core-extensions) describes the
+order, private resources and recovery after a failed start.
+
 ## Get started
 
 ### The fastest way: one prompt to your coding agent

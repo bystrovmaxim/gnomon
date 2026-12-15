@@ -102,6 +102,82 @@ under its own restricted PostgreSQL login. Keep `MAXITOR_INSTALLER_DSN` out of t
 serving process. Setup uses a short-lived operation running under the core OS
 account to prepare the protected files.
 
+## Starting core extensions
+
+Use the same absolute selection link on the installer and serving hosts. Start
+the command as the OS user that owns the private settings. Supply the usual core
+database URL, session secret and signing key through the service configuration.
+Remove installer credentials from that configuration.
+
+```bash
+export MAXITOR_EXTENSIONS_DIR=/srv/maxitor/deploy/current
+maxitor-core serve --host 127.0.0.1 --port 8020
+```
+
+The launcher resolves the link to a single release and starts its interpreter in
+isolated mode before importing the server. The process keeps that absolute
+runtime path for its lifetime. Switching the link later leaves its lazy imports
+in the same release. The ordinary `maxitor-core migrate` command remains
+independent of the selection.
+
+Before serving requests the core takes the deployment lock. It rechecks the
+link, reads previously enabled identities and verifies the running build,
+installed packages, wheel fingerprints, settings, socket grants and private
+ledgers. An unconfigured deployment is valid only when the enabled inventory is
+empty. A configured link must point to a complete deployment even when its
+extension list is empty. The core ignores unrelated installed entry points.
+
+After the whole set passes, the core imports the declared entry points. It builds
+a separate action machine, applies pending SQL and enters the bindings in
+identifier order. The deployment lock is released before the server accepts
+requests. Shutdown and a failed startup release bindings in reverse order.
+The current phase reads existing activation records. The durable write after
+the final binding and checks against installed plugins follow in phase 5.
+
+### Binding an extension
+
+Export an asynchronous context manager named by the wheel's `maxitor.extensions`
+entry point. It receives a `Binding` with its approved sockets and declared
+settings. The following example is for a host that offers the version read.
+
+```python
+from contextlib import asynccontextmanager
+
+from maxitor.core.extension_api import Binding
+
+
+@asynccontextmanager
+async def bind(binding: Binding):
+    version = await binding.sockets["probe-read"].read_version()
+    if not version.version:
+        raise ValueError("the core returned an empty version")
+    yield
+```
+
+For a private database operation, decorate the context manager with
+`@resource_action(RecordObservationAction)` above `@asynccontextmanager`.
+Import the decorator from `maxitor.core.extension_api`. Define the action and its
+single declared PostgreSQL storage class inside the extension package. Call
+`await binding.resource(params)` with that action's parameter model. The host
+opens and closes the extension storage for the call using its private pool.
+An action can request a declared setting such as `env.MAXITOR_PROBE_LABEL`
+through `@context_requires`. Secret settings arrive as `SecretStr`. The host
+keeps the role password out of the binding and context.
+
+### Recovering from a failed start
+
+Drain older servers and workers before advancing the schema. Each SQL file runs
+in its own transaction with its ledger entry. Keep filenames and bytes of
+committed migrations unchanged. Append new files in lexical order. Leave
+transaction boundaries to the runner. A missing ledger requires recovery
+from a trusted backup. Neither startup nor repeat setup recreates it.
+
+If the second file fails, the first remains committed. Correct the cause and
+start again with a compatible release. A binding failure also leaves committed
+migrations in place. A refusal such as `requested 1.0.0 below release floor 1.1.0`
+means the schema has already advanced. Restore a compatible deployment and
+retry. Restoring an older link alone cannot reverse database changes.
+
 ## Running it
 
 `pip install "maxitor[core]"` brings the backend: `maxitor-core migrate` brings the database up to date as `maxitor_core`, `maxitor-core serve` runs the backend. On this repository's checkout `./scripts/core-stand.sh up` runs everything at once: [Run Maxitor core locally](../../../docs/how-to/run-the-core-locally.md).
@@ -109,6 +185,7 @@ account to prepare the protected files.
 | Variable | What it is |
 |---|---|
 | `MAXITOR_SESSION_SECRET` | The key the sessions are signed with. Required. |
+| `MAXITOR_EXTENSIONS_DIR` | Optional selection link for prepared extensions. Keep its parent visible across release changes. |
 | `MAXITOR_CORE_DSN` | The database, connected to as `maxitor_core`. |
 | `MAXITOR_PUBLIC_URL` | The address people open; providers send them back to `<it>/api/v1/sign-in/<provider>/callback`. |
 | `MAXITOR_GEOIP_DATABASE` | A country database in the MaxMind format (`.mmdb`): GeoLite2 Country or DB-IP Lite. Without it every address counts as Russia. |

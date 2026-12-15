@@ -9,6 +9,35 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from maxitor.core.extensions.selection import Selection
+
+
+def _bootstrap(argv: list[str]) -> Selection | None:
+    """Run the selected interpreter once. The bootstrap process never imports the server."""
+    from maxitor.core.extensions.selection import Selection  # pylint: disable=import-outside-toplevel
+
+    marker = "_MAXITOR_PINNED_GENERATION"
+    expected = os.environ.pop(marker, None)
+    location = os.environ.get("MAXITOR_EXTENSIONS_DIR")
+    if location is None and expected is None:
+        return None
+    if not location:
+        raise ValueError("deployment link is missing")
+    selected = Selection.pin(Path(location))
+    if expected is not None:
+        if expected != selected.generation:
+            raise ValueError("deployment changed during relaunch")
+        selected.check_process()
+        return selected
+    executable = str(selected.runtime / "bin/python")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "MAXITOR_INSTALLER_"))}
+    env.update({marker: selected.generation, "MAXITOR_EXTENSIONS_DIR": str(selected.link), "VIRTUAL_ENV": str(selected.runtime)})
+    return os.execve(executable, [executable, "-I", "-B", "-m", "maxitor.core.launch", *argv], env)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -30,11 +59,19 @@ def main(argv: list[str] | None = None) -> None:
         for name in asyncio.run(apply_migrations(storage, CoreSchemas.from_environment())):
             print(name)
         return
+    try:
+        selected = _bootstrap(argv if argv is not None else sys.argv[1:])
+    except (ValueError, OSError) as error:
+        reason = str(error) if isinstance(error, ValueError) else "interpreter could not start"
+        print(f"maxitor-core serve: deployment refused: {reason}", file=sys.stderr)
+        raise SystemExit(1) from None
     import uvicorn  # pylint: disable=import-outside-toplevel
     from maxitor.core.server import create_app  # pylint: disable=import-outside-toplevel
+    from maxitor.core.settings import CoreSettings  # pylint: disable=import-outside-toplevel
 
+    app = create_app(settings=CoreSettings.from_environment(selection=selected)) if selected else create_app()
     uvicorn.run(
-        create_app(), host=args.host, port=args.port, proxy_headers=True, forwarded_allow_ips=args.forwarded_allow_ips
+        app, host=args.host, port=args.port, proxy_headers=True, forwarded_allow_ips=args.forwarded_allow_ips
     )
 
 

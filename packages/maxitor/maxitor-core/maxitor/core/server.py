@@ -9,7 +9,7 @@ tokens as they were built from the settings. A refusal of the core becomes its H
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, cast
@@ -58,6 +58,8 @@ from maxitor.core.actions.users import (
 )
 from maxitor.core.auth_coordinator import CoreAuthCoordinator
 from maxitor.core.errors import CoreRefusalError
+from maxitor.core.extensions.activate import startup
+from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
 from maxitor.core.gateways.mail import MAIL_CONNECTION_KEY, MailGateway, OutboxMailGateway, YandexCloudPostboxGateway
 from maxitor.core.gateways.providers import GATEWAYS
@@ -93,6 +95,7 @@ from maxitor.core.presence.pointer_access import pointer_readers
 from maxitor.core.presence.pointers import Sample, Subscription
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.write_auth import WriteAuthCoordinator
+from maxitor.core.schemas import CoreSchemas
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
@@ -182,6 +185,8 @@ def create_app(
     settings: CoreSettings | None = None,
     resources: Mapping[str, Any] | None = None,
     machine: ActionProductMachine | None = None,
+    *,
+    extensions: ExtensionRuntime | None = None,
 ) -> FastAPI:
     """
     AI-CORE-BEGIN
@@ -200,12 +205,17 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        if CORE_CONNECTION_KEY in given or settings.dsn is None:
-            yield
-            return
-        async with PostgresPool(settings.dsn, min_size=1, max_size=10) as pool:
-            pools["core"] = pool
-            yield
+        async with AsyncExitStack() as resources_in_use:
+            if CORE_CONNECTION_KEY not in given and settings.dsn is not None:
+                pools["core"] = await resources_in_use.enter_async_context(
+                    PostgresPool(settings.dsn, min_size=1, max_size=10)
+                )
+                resources_in_use.callback(pools.pop, "core")
+            runtime = extensions
+            if runtime is None and settings.dsn is not None:
+                runtime = ExtensionRuntime(settings.dsn, CoreSchemas.from_environment())
+            async with startup(settings.selection, runtime):
+                yield
 
     def open_storage() -> BaseResource:
         return CoreStorage(pool=pools["core"])
