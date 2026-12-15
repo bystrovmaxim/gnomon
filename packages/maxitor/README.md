@@ -31,6 +31,12 @@ Run `maxitor extension check probe.whl --core 4.22.0` to check a local wheel aga
 
 The check runs offline. It reads both packages without installing them or calling the extension. A successful review prints the distribution, extension ID, version, SHA-256, setting names with secret flags and each requested socket and right. The standard 4.22.0 build has an empty socket catalog. A package requesting `probe-read.version` therefore needs a test build that offers that read.
 
+### Using a private socket
+
+An extension imports its types from `maxitor.core.extension_api`. Its entry point `bind(binding)` returns an asynchronous context manager. The binding provides the extension’s declared settings, its own optional resource operation and a read-only map of approved connections. A saved operation expires when that binding closes, including when the same extension reconnects.
+
+On a test host that grants `probe-read.version`, `await binding.sockets["probe-read"].read_version()` returns only the running version. The call accepts no arguments. A second extension may share the socket with a connection-only approval and still cannot read the version. The core creates a fresh internal context for each read. User and service tokens cannot grant that role, and the private action has no HTTP route.
+
 ## Get started
 
 ### The fastest way: one prompt to your coding agent

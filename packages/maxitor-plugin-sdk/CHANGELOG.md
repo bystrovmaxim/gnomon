@@ -4,6 +4,8 @@
 
 The SDK publishes the schema for `maxitor-extension.yaml` and checks the wheel’s metadata, migrations, Python imports and socket requests without executing its code. Authors can compare two builds of the same Maxitor version using each build’s own socket catalog. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
 
+`decide_grants` checks a complete selection against the core catalog and each extension’s approvals. A connection with no read rights still counts toward capacity. If the selection exceeds the limit, the SDK refuses the group and names every claimant in stable order.
+
 ## 1.10.2 — 2026-12-14 17:41
 
 `FollowGuard` now refuses a write when the core returns an unexpected response body. An unreadable decision leaves the editor’s data intact and returns `tab_write_refused`. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

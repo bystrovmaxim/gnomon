@@ -17,24 +17,38 @@ existed; ``repo-graph-port`` keeps its own file beside it.
 ARCHITECTURE / DATA FLOW
 ═══════════════════════════════════════════════════════════════════════════════
 
-Importing the front's application and the core's server and migrator registers
-their actions, gateways, storages, entities and events; the graph is then written
-to standard output and nothing else. Run in a process of its own, apart from the demo's graph.
+Walk both service packages in module-name order, including internal actions with no routes.
+A fresh process keeps the installed extensions and test hosts out of the service graph.
 """
 
 from __future__ import annotations
 
 import importlib
+import pkgutil
 import sys
 
 from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 
 
+def _load_package(name: str) -> None:
+    """Discover every module below one service root without using extension entry points."""
+    package = importlib.import_module(name)
+    modules = pkgutil.iter_modules(package.__path__, prefix=f"{name}.")
+    for module in sorted(modules, key=lambda item: item.name):
+        # The plugins package also holds the separate installer and runner. The server loads
+        # its own part of that shared package through its registered routes.
+        if module.name == "maxitor.core.plugins":
+            continue
+        if module.ispkg:
+            _load_package(module.name)
+        else:
+            importlib.import_module(module.name)
+
+
 def main() -> None:
     """Write Maxitor's graph document to standard output."""
-    importlib.import_module("maxitor.web.api.app")
-    importlib.import_module("maxitor.core.server")
-    importlib.import_module("maxitor.core.storage.migrations_storage")
+    _load_package("maxitor.core")
+    _load_package("maxitor.web")
     sys.stdout.write(create_node_graph_coordinator().to_json())
 
 

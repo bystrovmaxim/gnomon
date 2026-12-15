@@ -32,6 +32,12 @@ Compare the printed SHA-256 and requested access with the release you intend to 
 
 Exit 0 means the package passed review. Exit 1 names a refused wheel, target or request. Exit 2 indicates a usage error, a missing extra or a version that requires an explicit core wheel.
 
+### Deciding access for a set of extensions
+
+`maxitor_plugin_sdk.extensions.catalog.decide_grants(target, passports, approvals)` checks all requested connections together. Each identity needs its own approval, including for a connection with no reads. The result contains only rights that the extension requested, the operator approved and the core offers to that identity.
+
+For example, a socket lists `probe` and `probe_peer` as consumers. The first requests and receives `[version]` and the second requests and receives `{}`. Capacity two admits both, with the version read available only to `probe`. Capacity one refuses the entire set and names both consumers in the same order regardless of input order. An empty set is valid.
+
 ## Checking one plugin's files
 
 ```bash

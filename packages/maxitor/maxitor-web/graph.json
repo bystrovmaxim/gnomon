@@ -8147,6 +8147,159 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extensions.core_extension_role.CoreExtensionRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.extensions.core_extension_role.CoreExtensionRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain|domain_event|maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "target_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent|field|maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:extension_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "target_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:extension_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent|field|maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:reason",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "target_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:reason",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent|field|maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:socket",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "target_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:socket",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent|field|maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:stage",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "target_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:stage",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams|field|maxitor.core.extensions.report_extension_refusal_action.RefusalParams:extension_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:extension_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams|field|maxitor.core.extensions.report_extension_refusal_action.RefusalParams:reason",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:reason",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams|field|maxitor.core.extensions.report_extension_refusal_action.RefusalParams:socket",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:socket",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams|field|maxitor.core.extensions.report_extension_refusal_action.RefusalParams:stage",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:stage",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction:report_summary|@emits|maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction:report_summary",
+      "target_id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "type": "@emits"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction|@check_roles|maxitor.core.extensions.core_extension_role.CoreExtensionRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction",
+      "target_id": "maxitor.core.extensions.core_extension_role.CoreExtensionRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction|@summary_aspect|maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction:report_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction:report_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction|domain|maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction",
+      "target_id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction|generic:params|maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction|generic:result|maxitor.core.extensions.report_extension_refusal_action.RefusalResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction",
+      "target_id": "maxitor.core.extensions.report_extension_refusal_action.RefusalResult",
+      "type": "generic:result"
+    },
+    {
       "id": "maxitor.core.plugins.actions.add_private_plugin_action.AddPrivateParams|field|maxitor.core.plugins.actions.add_private_plugin_action.AddPrivateParams:code",
       "is_dag": false,
       "properties": {},
@@ -25428,6 +25581,147 @@
         "required": true
       },
       "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.core_extension_role.CoreExtensionRole",
+      "label": "CoreExtensionRole",
+      "properties": {
+        "description": "A verified core extension calling a granted private operation",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain",
+      "label": "ExtensionAccessDomain",
+      "properties": {
+        "description": "Private socket connections and calls authorized by the core",
+        "name": "extension_access",
+        "typed_events": true
+      },
+      "type": "Domain"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
+      "label": "ExtensionRefusedEvent",
+      "properties": {},
+      "type": "Event"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:extension_id",
+      "label": "extension_id",
+      "properties": {
+        "description": "The extension claiming access",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:reason",
+      "label": "reason",
+      "properties": {
+        "description": "A stable refusal code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:socket",
+      "label": "socket",
+      "properties": {
+        "description": "The named socket, or an empty string for the binding itself",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent:stage",
+      "label": "stage",
+      "properties": {
+        "description": "The stage at which the core refused access",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams",
+      "label": "RefusalParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:extension_id",
+      "label": "extension_id",
+      "properties": {
+        "description": "The affected extension",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:reason",
+      "label": "reason",
+      "properties": {
+        "description": "The refusal code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:socket",
+      "label": "socket",
+      "properties": {
+        "description": "The affected socket, empty for a whole binding",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalParams:stage",
+      "label": "stage",
+      "properties": {
+        "description": "Binding or dispatch",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.RefusalResult",
+      "label": "RefusalResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction",
+      "label": "ReportExtensionRefusalAction",
+      "properties": {
+        "description": "Record why the host refused a core extension call"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.extensions.report_extension_refusal_action.ReportExtensionRefusalAction:report_summary",
+      "label": "report_summary",
+      "properties": {
+        "description": "Record the stage, extension, socket and refusal code"
+      },
+      "type": "SummaryAspect"
     },
     {
       "id": "maxitor.core.gateways.geoip.GeoIpGateway",
