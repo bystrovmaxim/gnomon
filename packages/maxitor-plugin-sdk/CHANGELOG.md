@@ -6,6 +6,8 @@ The SDK publishes the schema for `maxitor-extension.yaml` and checks the wheel�
 
 `decide_grants` checks a complete selection against the core catalog and each extension’s approvals. A connection with no read rights still counts toward capacity. If the selection exceeds the limit, the SDK refuses the group and names every claimant in stable order.
 
+The SDK now describes the administrator profile, pinned core manifest and deployment lock. Its lock reader checks each extension's identity and approvals. Setup can verify installed files against the reviewed wheel bytes without importing the extension.
+
 ## 1.10.2 — 2026-12-14 17:41
 
 `FollowGuard` now refuses a write when the core returns an unexpected response body. An unreadable decision leaves the editor’s data intact and returns `tab_write_refused`. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

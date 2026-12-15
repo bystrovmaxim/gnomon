@@ -64,8 +64,8 @@ may_import = ["action_machine", "graph_builder", "graph_compare"]
 # Production-only import exceptions (rare). Each row must include path, imports, reason, expires.
 [[allow]]
 path = "packages/maxitor/maxitor-core/maxitor/cli/launch.py"
-imports = ["maxitor"]
-reason = "The maxitor command delegates the web server and existing plugin commands to maxitor.web.launch."
+imports = ["maxitor", "plugin_installer"]
+reason = "The maxitor command delegates setup to the installer and the existing commands to the web launcher."
 expires = "When those commands have independent entry points."
 
 # Standalone packages live outside the ``aoa`` namespace and may import nothing from ``aoa``.

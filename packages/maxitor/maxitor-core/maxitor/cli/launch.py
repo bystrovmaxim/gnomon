@@ -6,6 +6,13 @@ import sys
 
 def main() -> None:
     """Keep existing web and plugin invocations in the web launcher."""
+    if sys.argv[1:2] == ["setup"]:
+        try:
+            from maxitor.plugin_installer import setup  # pylint: disable=import-outside-toplevel
+        except ModuleNotFoundError:
+            print('maxitor setup needs its extra: pip install "maxitor[plugin-installer]"', file=sys.stderr)
+            raise SystemExit(2) from None
+        raise SystemExit(setup.main(sys.argv[2:]))
     if sys.argv[1:2] == ["extension"]:
         _extension(sys.argv[2:])
         return

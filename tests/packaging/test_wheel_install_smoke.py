@@ -69,9 +69,11 @@ def test_wheel_contains_only_its_own_tree(dist_key: str) -> None:
 
 def test_packaged_extension_data() -> None:
     with ZipFile(_latest_wheel("maxitor")) as archive:
+        assert b"CREATE TABLE extension_migrations" in archive.read("maxitor/plugin_installer/extensions/extension_migrations.sql")
         assert archive.read("maxitor/core/extension-sockets.yaml") == b"format: 1\nsockets: {}\n"
     with ZipFile(_latest_wheel("maxitor-plugin-sdk")) as archive:
-        assert archive.read("maxitor_plugin_sdk/schemas/extension-passport-1.schema.json")
+        for schema in ("extension-passport", "extension-profile", "core-manifest", "extensions-lock"):
+            assert archive.read(f"maxitor_plugin_sdk/schemas/{schema}-1.schema.json")
 
 
 def _venv_python(venv: Path) -> Path:
@@ -154,6 +156,26 @@ def test_clean_install_author_command_names_its_extra(tmp_path: Path, command: s
     )
     assert started.returncode == 2
     assert started.stderr == f'maxitor {command} needs its extra: pip install "maxitor[plugins]"\n'
+
+
+def test_installed_setup_command(tmp_path: Path) -> None:
+    venv = tmp_path / "venv"
+    subprocess.run([_which_uv(), "venv", str(venv)], check=True, cwd=str(REPO_ROOT))
+    _uv_pip_install(_venv_python(venv), [_latest_wheel("maxitor")])
+    command = [str(venv / "bin" / "maxitor"), "setup", "--profile", "absent.yaml"]
+    bare = subprocess.run(command, capture_output=True, text=True, cwd=tmp_path, check=False)
+    assert bare.returncode == 2 and "maxitor[plugin-installer]" in bare.stderr
+    # Keep local AOA pins out of index resolution. The test runner supplies the extra's dependencies.
+    site = next(venv.glob("lib/python*/site-packages"))
+    paths = [item for item in sys.path if item.endswith("site-packages") or "/external/aoa/" in item]
+    (site / "test-dependencies.pth").write_text("\n".join(paths) + "\n", encoding="utf-8")
+    subprocess.run(
+        [_which_uv(), "pip", "install", f"--python={_venv_python(venv)}", "--no-deps", str(_latest_wheel("maxitor-plugin-sdk"))],
+        check=True, cwd=tmp_path
+    )
+    extra = subprocess.run(command, capture_output=True, text=True, cwd=tmp_path, check=False,
+                           env={"MAXITOR_EXTENSIONS_DIR": str(tmp_path / "current"), "MAXITOR_INSTALLER_DSN": "private"})
+    assert extra.returncode == 1 and "profile" in extra.stderr and "private" not in extra.stderr
 
 
 def test_clean_install_repo_graph_port_names_its_extra(tmp_path: Path) -> None:

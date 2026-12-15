@@ -3,9 +3,14 @@
 
 import configparser
 import hashlib
+import json
+import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from zipfile import ZipFile
+
+from packaging.utils import canonicalize_name
 
 from maxitor_plugin_sdk.extensions.files import distribution, open_wheel
 from maxitor_plugin_sdk.extensions.imports import check_sources
@@ -89,3 +94,59 @@ def review(data: bytes) -> Wheel:
         _migrations(archive, package, passport.migrations)
         check_sources(archive)
     return Wheel(name, hashlib.sha256(data).hexdigest(), package.replace("/", "."), passport)
+
+
+def _installed_path(site: Path, member: str, info: str) -> Path | None:
+    if member.endswith("/") or member == f"{info}/RECORD":
+        return None
+    data = info.removesuffix(".dist-info") + ".data/"
+    if member.startswith(data):
+        scheme, _, member = member[len(data):].partition("/")
+        runtime = site.parents[2]
+        if scheme == "data":
+            return runtime / member
+        if scheme == "scripts":
+            return runtime / "bin" / member
+        if scheme == "headers":
+            return runtime / "include/site" / site.parent.name / info.rsplit("-", 2)[0] / member
+        if scheme not in {"purelib", "platlib"}:
+            raise ValueError("unsupported wheel installation scheme")
+    return site / member
+
+
+def _compare(site: Path, path: Path, expected: bytes) -> bool:
+    if path.resolve() != path or not path.is_file():
+        return False
+    # PEP 427 scripts with a placeholder shebang are rewritten for the candidate interpreter.
+    if path.parent == site.parents[2] / "bin" and expected.startswith((b"#!python\n", b"#!pythonw\n")):
+        expected = b"#!" + os.fsencode(path.parent / "python") + b"\n" + expected.partition(b"\n")[2]
+    return path.read_bytes() == expected
+
+
+def verify_installed(site: Path, data: bytes, *, package: str | None = None) -> None:
+    """Check local provenance and actual importable files without importing the installed project."""
+    with open_wheel(data) as archive:
+        name, _, info = distribution(archive)
+        matches = [p for p in site.glob("*.dist-info") if canonicalize_name(p.name.removesuffix(".dist-info").rsplit("-", 1)[0]) == name]
+        if matches != [site / info]:
+            raise ValueError(f"{name}: missing or ambiguous installed distribution")
+        try:
+            origin = json.loads((site / info / "direct_url.json").read_bytes())
+            digest = origin["archive_info"]["hashes"]["sha256"]
+            if not origin["url"].startswith("file:") or digest != hashlib.sha256(data).hexdigest():
+                raise ValueError
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            raise ValueError(f"{name}: installed wheel origin mismatch") from None
+        owned = set()
+        for member in archive.namelist():
+            path = _installed_path(site, member, info)
+            if path is None:
+                continue
+            if not _compare(site, path, archive.read(member)):
+                raise ValueError(f"{name}: installed payload mismatch in {member}")
+            owned.add(path)
+        if package is not None:
+            folder = site.joinpath(*package.split("."))
+            for path in folder.rglob("*"):
+                if path.is_symlink() or (path.is_file() and path not in owned and "__pycache__" not in path.parts):
+                    raise ValueError(f"{name}: unexpected installed payload")

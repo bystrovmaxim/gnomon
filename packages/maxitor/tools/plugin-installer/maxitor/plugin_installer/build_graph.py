@@ -18,6 +18,7 @@ from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_
 def main() -> None:
     """Write the installer's graph document to standard output."""
     importlib.import_module("maxitor.plugin_installer.process")
+    importlib.import_module("maxitor.plugin_installer.setup")
     sys.stdout.write(create_node_graph_coordinator().to_json())
 
 

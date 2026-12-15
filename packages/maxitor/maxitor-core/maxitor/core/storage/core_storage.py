@@ -58,6 +58,7 @@ _UNVERSIONED: Mapping[str, frozenset[str]] = {"sign_in": frozenset({"password_ha
 #: The version table of each versioned table, and the columns that name one row of it.
 VERSIONED: Mapping[str, tuple[str, tuple[str, ...]]] = {
     "account": ("account_versions", ("id",)),
+    "enabled_extensions": ("enabled_extension_versions", ("id",)),
     "sign_in": ("sign_in_versions", ("id",)),
     "organization": ("organization_versions", ("organization_id",)),
     '"user"': ("user_versions", ("organization_id", "id")),

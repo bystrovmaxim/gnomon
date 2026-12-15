@@ -19,6 +19,111 @@
       "type": "application"
     },
     {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|domain|maxitor.core.domains.PlatformDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.domains.PlatformDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:created_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "created_at",
+        "ordinal": 6
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:created_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:extension_key",
+      "is_dag": false,
+      "properties": {
+        "field_name": "extension_key",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:extension_key",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:generation",
+      "is_dag": false,
+      "properties": {
+        "field_name": "generation",
+        "ordinal": 5
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:generation",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:package_name",
+      "is_dag": false,
+      "properties": {
+        "field_name": "package_name",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:package_name",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:updated_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "updated_at",
+        "ordinal": 7
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:updated_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:version",
+      "is_dag": false,
+      "properties": {
+        "field_name": "version",
+        "ordinal": 3
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:version",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity|entity_field|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:wheel_sha256",
+      "is_dag": false,
+      "properties": {
+        "field_name": "wheel_sha256",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:wheel_sha256",
+      "type": "entity_field"
+    },
+    {
       "id": "maxitor.core.domains.OrganizationDomain|application|aoa.action_machine.application.application.Application",
       "is_dag": true,
       "properties": {},
@@ -6319,6 +6424,99 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.storage.extension_storage.ExtensionStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.storage.extension_storage.ExtensionStorage",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction|@connection|maxitor.plugin_installer.extensions.setup_controller.SetupController",
+      "is_dag": true,
+      "properties": {
+        "description": "The local installer host and its protected settings operation",
+        "key": "extension_setup"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "target_id": "maxitor.plugin_installer.extensions.setup_controller.SetupController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction|@summary_aspect|maxitor.plugin_installer.extensions.setup_action.SetupAction:setup_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "target_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction:setup_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction|generic:params|maxitor.plugin_installer.extensions.setup_action.SetupParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "target_id": "maxitor.plugin_installer.extensions.setup_action.SetupParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction|generic:result|maxitor.plugin_installer.extensions.setup_action.SetupResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "target_id": "maxitor.plugin_installer.extensions.setup_action.SetupResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupParams|field|maxitor.plugin_installer.extensions.setup_action.SetupParams:profile",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupParams",
+      "target_id": "maxitor.plugin_installer.extensions.setup_action.SetupParams:profile",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupResult|field|maxitor.plugin_installer.extensions.setup_action.SetupResult:accepted",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupResult",
+      "target_id": "maxitor.plugin_installer.extensions.setup_action.SetupResult:accepted",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupResult|field|maxitor.plugin_installer.extensions.setup_action.SetupResult:report",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.plugin_installer.extensions.setup_action.SetupResult",
+      "target_id": "maxitor.plugin_installer.extensions.setup_action.SetupResult:report",
+      "type": "field"
+    },
+    {
       "id": "maxitor_plugin_sdk.roles.AdministratorRole|application|aoa.action_machine.application.application.Application",
       "is_dag": true,
       "properties": {},
@@ -6385,6 +6583,104 @@
       "label": "StubResult",
       "properties": {},
       "type": "Result"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "label": "EnabledExtensionCoreEntity",
+      "properties": {
+        "description": "One installed release per extension identifier. All organizations share the same selection.",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:created_at",
+      "label": "created_at",
+      "properties": {
+        "description": "Time of first activation.",
+        "field_annotation": "datetime",
+        "field_type": "datetime",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:extension_key",
+      "label": "extension_key",
+      "properties": {
+        "description": "Stable ASCII identifier from the extension passport.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:generation",
+      "label": "generation",
+      "properties": {
+        "description": "Deployment selected at successful activation.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "description": "Stable row identity assigned at first activation.",
+        "field_annotation": "UUID",
+        "field_type": "UUID",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:package_name",
+      "label": "package_name",
+      "properties": {
+        "description": "Normalized distribution owning the extension.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:updated_at",
+      "label": "updated_at",
+      "properties": {
+        "description": "Last change time. NULL until the first update.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:version",
+      "label": "version",
+      "properties": {
+        "description": "Release that last connected successfully.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity:wheel_sha256",
+      "label": "wheel_sha256",
+      "properties": {
+        "description": "SHA-256 of the activated wheel bytes.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
     },
     {
       "id": "maxitor.core.domains.OrganizationDomain",
@@ -11342,6 +11638,83 @@
       "label": "CoreStorage",
       "properties": {
         "description": "The core's database: the schemas platform and organization, written as the role maxitor_core"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor.core.storage.extension_storage.ExtensionStorage",
+      "label": "ExtensionStorage",
+      "properties": {
+        "description": "Activated extensions available to the serving core and the restricted installer view"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction",
+      "label": "SetupAction",
+      "properties": {
+        "description": "Select a reviewed deployment of core extensions under the installation guard"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupAction:setup_summary",
+      "label": "setup_summary",
+      "properties": {
+        "description": "Prepare and select the administrator's deployment"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupParams",
+      "label": "SetupParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupParams:profile",
+      "label": "profile",
+      "properties": {
+        "description": "Path to the operator's complete release profile",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupResult",
+      "label": "SetupResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupResult:accepted",
+      "label": "accepted",
+      "properties": {
+        "description": "Whether the complete deployment was selected",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_action.SetupResult:report",
+      "label": "report",
+      "properties": {
+        "description": "Public core fingerprints and selected releases or a safe refusal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.plugin_installer.extensions.setup_controller.SetupController",
+      "label": "SetupController",
+      "properties": {
+        "description": "Prepare a complete extension release on the installer host and atomically select it"
       },
       "type": "Resource"
     },

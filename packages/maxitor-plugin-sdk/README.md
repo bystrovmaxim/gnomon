@@ -38,6 +38,20 @@ Exit 0 means the package passed review. Exit 1 names a refused wheel, target or 
 
 For example, a socket lists `probe` and `probe_peer` as consumers. The first requests and receives `[version]` and the second requests and receives `{}`. Capacity two admits both, with the version read available only to `probe`. Capacity one refuses the entire set and names both consumers in the same order regardless of input order. An empty set is valid.
 
+## Reviewing the deployment inputs
+
+The [administrator profile](src/maxitor_plugin_sdk/schemas/extension-profile-1.schema.json)
+pins the digest of a local [core release manifest](src/maxitor_plugin_sdk/schemas/core-manifest-1.schema.json).
+The manifest lists the core and its entire dependency set. The profile lists the
+extension wheels and each extension's approved sockets. Changing the wheel digest
+alone cannot approve an additional read.
+
+The installer writes a public [selection lock](src/maxitor_plugin_sdk/schemas/extensions-lock-1.schema.json).
+`maxitor_plugin_sdk.extensions.lock.read_lock(raw)` validates its UTF-8 bytes and
+returns the core fingerprints, generation and ordered releases. Secret values and
+references stay out of this file. The [operator guide](../maxitor/tools/plugin-installer/README.md#preparing-core-extensions)
+explains how setup selects a generation and retries a failed update.
+
 ## Checking one plugin's files
 
 ```bash

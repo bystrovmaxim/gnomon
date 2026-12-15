@@ -88,6 +88,20 @@ The frame shares panel windows through the existing presence socket. A server ad
 
 `maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
+## Extension deployment records
+
+Run `maxitor-core migrate` before the first [extension setup](../tools/plugin-installer/README.md#preparing-core-extensions).
+The [platform registry](schema/platform/README.md) holds releases that completed
+activation across all organizations. Its [installer view](schema/plugins/README.md)
+exposes the extension key, distribution, version, digest and generation. The
+installer uses this view to detect omissions even when the deployment link is
+missing. A selection by itself creates no activation record.
+
+Each new extension has an [empty migration ledger](schema/extensions/README.md)
+under its own restricted PostgreSQL login. Keep `MAXITOR_INSTALLER_DSN` out of the
+serving process. Setup uses a short-lived operation running under the core OS
+account to prepare the protected files.
+
 ## Running it
 
 `pip install "maxitor[core]"` brings the backend: `maxitor-core migrate` brings the database up to date as `maxitor_core`, `maxitor-core serve` runs the backend. On this repository's checkout `./scripts/core-stand.sh up` runs everything at once: [Run Maxitor core locally](../../../docs/how-to/run-the-core-locally.md).

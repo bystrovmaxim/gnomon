@@ -18,6 +18,7 @@ Maxitor is one package with parts you choose at install time:
 | **the web part** | Maxitor's web part: the full graph, entity diagrams, use cases and lifecycles of an AOA service, live in the browser | `pip install "maxitor[web]"` |
 | **`repo-graph-port`** | A service that reads each graph's history from its repository — every merged pull request that changed the graph file is a version, with its description and tags — and serves any version's graph; the only part that talks to GitHub | `pip install "maxitor[repo-graph-port]"` |
 | **the core** | Maxitor's own core: sign-in by email and password or a provider the person's country allows, organizations and their frame, on its own PostgreSQL database ([its README](https://github.com/bystrovmaxim/gnomon/blob/main/packages/maxitor/maxitor-core/README.md)) | `pip install "maxitor[core]"` |
+| **`maxitor setup --profile`** | Prepares a complete deployment of approved core extensions on the installer host | `pip install "maxitor[plugin-installer]"` |
 | **`maxitor extension check`** | Reviews a local core extension wheel and its requested permissions against a specific Maxitor build | `pip install "maxitor[plugins]"` |
 | **`maxitor plugin check`** | Checks a plugin against a version of the core, with [`maxitor-plugin-sdk`](https://github.com/bystrovmaxim/gnomon/blob/main/packages/maxitor-plugin-sdk/README.md) | `pip install "maxitor[plugins]"` |
 | **`maxitor plugin build`** | Builds a plugin's frontend the way the core's installer builds it — the core's `@maxitor/panel`, its npm list, no network — and prints the image or the first error; needs Docker | `pip install "maxitor[plugins]"` |
@@ -36,6 +37,19 @@ The check runs offline. It reads both packages without installing them or callin
 An extension imports its types from `maxitor.core.extension_api`. Its entry point `bind(binding)` returns an asynchronous context manager. The binding provides the extension’s declared settings, its own optional resource operation and a read-only map of approved connections. A saved operation expires when that binding closes, including when the same extension reconnects.
 
 On a test host that grants `probe-read.version`, `await binding.sockets["probe-read"].read_version()` returns only the running version. The call accepts no arguments. A second extension may share the socket with a connection-only approval and still cannot read the version. The core creates a fresh internal context for each read. User and service tokens cannot grant that role, and the private action has no HTTP route.
+
+## Preparing a deployment
+
+After `maxitor-core migrate`, run `maxitor setup --profile /srv/maxitor/release.yaml`
+on the installer host. The profile selects an exact core build, all its dependencies,
+the extension wheels and the approvals for each extension. The installer verifies
+the complete set before changing the selected release. It keeps the previous
+environment available to running processes.
+
+See [Preparing core extensions](tools/plugin-installer/README.md#preparing-core-extensions)
+for the required accounts, files and recovery procedure. Setup ends at selection.
+Starting the selected release, running its migrations and activating it belong to
+the serving core.
 
 ## Get started
 

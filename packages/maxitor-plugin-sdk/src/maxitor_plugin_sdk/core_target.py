@@ -55,6 +55,11 @@ def _local_wheel(path: Path, requested: Version) -> CoreTarget:
         data = path.read_bytes()
     except OSError:
         raise ValueError(f"cannot read core wheel {path.name}") from None
+    return core_from_bytes(data, requested)
+
+
+def core_from_bytes(data: bytes, requested: Version) -> CoreTarget:
+    """Review the exact bytes held by setup, without reopening a mutable input path."""
     with open_wheel(data) as archive:
         name, version, _ = distribution(archive)
         if name != "maxitor":

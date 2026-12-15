@@ -12,6 +12,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from maxitor.core.schemas import CoreSchemas
+
 
 @dataclass(frozen=True)
 class InstallerSettings:
@@ -20,7 +22,8 @@ class InstallerSettings:
     ROLE: What the installer's process is configured with.
     CONTRACT: ``from_environment`` reads MAXITOR_INSTALLER_DSN (required), MAXITOR_WHEEL_STORE,
         MAXITOR_PLUGIN_RUNTIME, MAXITOR_PLUGIN_BUILDS, MAXITOR_WHEEL_MAX_BYTES, MAXITOR_WHEEL_TIMEOUT_SECONDS
-        and MAXITOR_INSTALLER_PERIOD_SECONDS.
+        and MAXITOR_INSTALLER_PERIOD_SECONDS. Setup also reads MAXITOR_EXTENSIONS_DIR, MAXITOR_CORE_USER
+        and the physical schema names.
     INVARIANTS: The DSN is never in the ``repr``.
     AI-CORE-END
     """
@@ -33,6 +36,9 @@ class InstallerSettings:
     wheel_max_bytes: int = 50 * 1024 * 1024
     wheel_timeout_seconds: float = 60.0
     period_seconds: float = 60.0
+    extensions_dir: Path | None = None
+    core_user: str | None = None
+    schemas: CoreSchemas = field(default_factory=CoreSchemas)
 
     @classmethod
     def from_environment(cls) -> InstallerSettings:
@@ -40,6 +46,9 @@ class InstallerSettings:
         env = os.environ
         return cls(
             dsn=env["MAXITOR_INSTALLER_DSN"],
+            extensions_dir=Path(env["MAXITOR_EXTENSIONS_DIR"]) if env.get("MAXITOR_EXTENSIONS_DIR") else None,
+            core_user=env.get("MAXITOR_CORE_USER"),
+            schemas=CoreSchemas.from_environment(),
             wheel_store=Path(env.get("MAXITOR_WHEEL_STORE", ".core-stand/wheels")),
             runtime=Path(env.get("MAXITOR_PLUGIN_RUNTIME", ".core-stand/plugins")),
             builds=Path(env.get("MAXITOR_PLUGIN_BUILDS", ".core-stand/builds")),
