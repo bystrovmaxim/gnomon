@@ -27,7 +27,7 @@ from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY,
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
 from maxitor.core.roles import AccountRole
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, parse_plugin_schema
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
 from pydantic import Field
 
 from aoa.action_machine.context.context_view import ContextView
@@ -147,7 +147,7 @@ def _tables(store: WheelStorage, sha256: str) -> list[str]:
         return []
     try:
         contents = read_wheel(data)
-        schema = parse_plugin_schema(contents.file((contents.passport.get("database") or {}).get("schema")) or "")
+        schema = contents.plugin_schema()
     except (WheelRefusedError, PluginSchemaError):
         return []
     return [table.name for table in schema.tables]

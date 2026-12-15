@@ -37,7 +37,7 @@ from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, D
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, parse_plugin_schema
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
 from pydantic import Field
 
 from aoa.action_machine.exceptions.handle_error import HandleError
@@ -155,7 +155,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     raise ValueError(f"the wheel {version['sha256']} is not in the store")
                 contents = read_wheel(wheel)
                 database = contents.passport.get("database") or {}
-                plugin_schema = parse_plugin_schema(contents.file(database.get("schema")) or "")
+                plugin_schema = contents.plugin_schema()
                 keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
                 runtime.write_env(schema_name, user, password, service_key)
                 wrote_env = True

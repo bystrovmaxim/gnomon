@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
+from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema
 
 #: A wheel may expand to at most this many bytes.
 MAX_EXPANDED_BYTES = 200 * 1024 * 1024
@@ -46,6 +47,13 @@ class WheelContents:
     actions: frozenset[str] = frozenset()
     #: The files of the frontend's sources, by their path inside the folder ``frontend.source`` names.
     sources: frozenset[str] = frozenset()
+
+    def plugin_schema(self) -> PluginSchema:
+        """A plugin without a database declaration has no tables. A declared file is mandatory."""
+        if "database" not in self.passport:
+            return PluginSchema()
+        database = self.passport.get("database") or {}
+        return parse_plugin_schema(self.file(database.get("schema")) or "")
 
     def file(self, path: str | None) -> str | None:
         """The text of ``path`` inside the wheel, as the passport names it; ``None`` when absent."""

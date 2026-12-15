@@ -4,7 +4,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from types import MappingProxyType
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from jsonschema import Draft202012Validator
 
@@ -86,7 +86,7 @@ def check_requests(passport: Passport, target: CoreTarget) -> None:
     _check_requests(passport, target.passport.version, read_catalog(target))
 
 
-def _approved(identity: str, name: str, requested: tuple[str, ...], approvals: Approvals) -> frozenset[str]:
+def _approved(identity: str, name: str, requested: tuple[str, ...], approvals: Approvals, source: Literal["profile", "lock"] | None) -> frozenset[str]:
     """A present but empty approval grants only the connection. Never grant an unused right."""
     allowed = approvals.get(identity, {}).get(name)
     if allowed is None:
@@ -95,11 +95,12 @@ def _approved(identity: str, name: str, requested: tuple[str, ...], approvals: A
         raise ValueError(f"invalid approval for {identity} on {name}")
     missing = sorted(set(requested).difference(allowed))
     if missing:
-        raise ValueError(f"permission_denied: {identity} requires {name}.{missing[0]}, missing approval")
+        detail = f"missing from {source}" if source else "missing approval"
+        raise ValueError(f"permission_denied: {identity} requires {name}.{missing[0]}, {detail}")
     return frozenset(requested)
 
 
-def decide_grants(target: CoreTarget, passports: Iterable[Passport], approvals: Approvals) -> Grants:
+def decide_grants(target: CoreTarget, passports: Iterable[Passport], approvals: Approvals, *, source: Literal["profile", "lock"] | None = None) -> Grants:
     """Validate the complete set before returning any grant. Order never chooses a winner."""
     sockets = read_catalog(target)
     ordered = sorted(passports, key=lambda item: item.id)
@@ -114,7 +115,7 @@ def decide_grants(target: CoreTarget, passports: Iterable[Passport], approvals: 
         _check_requests(item, target.passport.version, sockets)
         own = {}
         for name, rights in sorted(item.sockets.items()):
-            own[name] = _approved(item.id, name, rights, approvals)
+            own[name] = _approved(item.id, name, rights, approvals, source)
             claims[name].append(item.id)
         grants[item.id] = MappingProxyType(own)
     for name, identities in sorted(claims.items()):

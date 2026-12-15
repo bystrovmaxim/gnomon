@@ -15,7 +15,10 @@ def assert_parity(
     """Map model link names to stored foreign keys and explicitly omit inverse collections."""
     references = references or {}
     fields = {references.get(key, key): field for key, field in model.model_fields.items() if key not in inverse}
-    assert set(fields) == set(table.c.keys()), f"{table.name} fields differ: {set(fields) ^ set(table.c.keys())}"
+    for name in sorted(set(fields) ^ set(table.c.keys())):
+        model_type = fields[name].annotation if name in fields else "missing"
+        stored_type = table.c[name].type if name in table.c else "missing"
+        raise AssertionError(f"{table.name}.{name} model={model_type}, snapshot={stored_type}")
     assert table.comment and list(table.primary_key.columns.keys()) == ["id"]
     for column in table.columns:
         field = fields[column.name]

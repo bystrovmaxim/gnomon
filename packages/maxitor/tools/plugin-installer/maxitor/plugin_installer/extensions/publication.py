@@ -59,8 +59,12 @@ def payload(candidate: Path, release: Release, uid: int) -> None:
         directory.mkdir(mode=0o755 if separate else 0o700)
         with open_wheel(item.pin.data) as archive:
             path = item.wheel.package.replace(".", "/") + "/" + FILENAME
-            durable_file(directory / FILENAME, archive.read(path))
-        durable_file(directory / item.pin.wheel, item.pin.data)
+            passport = archive.read(path)
+        try:
+            durable_file(directory / FILENAME, passport)
+            durable_file(directory / item.pin.wheel, item.pin.data)
+        except OSError:
+            raise ValueError(f"{item.entry.id}: cannot write prepared payload") from None
         if uid != os.geteuid() and not separate:
             os.chown(directory, uid, -1, follow_symlinks=False)
     flush_directory(candidate / "extensions")

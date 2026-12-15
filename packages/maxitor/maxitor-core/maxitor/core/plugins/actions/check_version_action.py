@@ -43,7 +43,7 @@ from maxitor.core.plugins.storage.wheel_storage import (
 from maxitor.core.plugins.tree_builder import Node, TreeRefusedError, check_version
 from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wheel
 from maxitor_plugin_sdk.checks import passport_problems, passport_role_problems
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, parse_plugin_schema
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pydantic import Field
 
@@ -136,8 +136,8 @@ def inspect(contents: WheelContents) -> tuple[dict[str, Any], list[Node]]:
     if contents.dist_version and contents.dist_version != passport["version"]:
         raise VersionRejectedError("passport", f"the passport says {passport['version']}, the wheel {contents.dist_version}")
     try:
-        schema = parse_plugin_schema(contents.file(passport["database"]["schema"]) or "")
-        core_keys(contents.file(passport["database"].get("foreign_keys")), schema)
+        schema = contents.plugin_schema()
+        core_keys(contents.file(passport.get("database", {}).get("foreign_keys")), schema)
     except PluginSchemaError as error:
         raise VersionRejectedError("schema", error.problems[0]) from None
     except CoreKeysError as error:

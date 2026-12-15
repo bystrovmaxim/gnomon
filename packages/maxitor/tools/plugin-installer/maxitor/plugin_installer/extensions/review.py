@@ -115,6 +115,7 @@ def review(
     target = core_from_bytes(profile.core.data, Version(profile.core.version))
     extensions = tuple(_extension(path.parent, item) for item in sorted(profile.entries, key=lambda item: item["id"]))
     decide_grants(
-        target, (item.wheel.passport for item in extensions), {item.entry.id: item.entry.sockets for item in extensions}
+        target, (item.wheel.passport for item in extensions), {item.entry.id: item.entry.sockets for item in extensions},
+        source="profile",
     )
     return Release(profile.core, profile.digest, profile.dependencies, extensions)

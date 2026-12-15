@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Acceptance outcomes](spec.md#measurable-outcomes)
 
-This is the acceptance procedure for the completed implementation. The extension commands, test host and fixtures below are planned deliverables. They are unavailable on the baseline commit. Use the repository root and one shell unless indicated. Keep the usual [local stand](../../docs/how-to/run-the-core-locally.md) and its data separate.
+The [phase 6 results](phase-6.md) cover SC-001 through SC-005 and the graph comparison for SC-006. The author walkthrough belongs to phase 7. Use the repository root and one shell unless indicated. Keep the usual [local stand](../../docs/how-to/run-the-core-locally.md) and its data separate.
 
 ## Prerequisites and baseline
 
@@ -46,7 +46,11 @@ Each phase 6 stand check has one owner for a given condition and operation. Reco
 
 ## Prepare an isolated stand
 
-The phase 6 fixture driver uses the existing core stand's bootstrap and local wheel build steps with an isolated stand root, container and ports. It builds the ordinary core wheel and a test wheel of the same version with the private catalog and the corresponding handler. For each build it writes a [local manifest](contracts/files.md#core-release-manifest) and the full set of target wheels, including AOA and the SDK. It also prepares the two historical targets described below, a format 4 test plugin and four complete `probe` profiles. Use 1.0.0 and 1.1.0 for the main upgrade and the [two additional releases](#probe-releases-for-compatibility) for plugin compatibility. It computes real digests, writes private secret fixtures and brings up an empty migrated database. It leaves the core stopped. The driver must reject a reused directory belonging to a different stand.
+Use an empty directory owned by your account. The [driver](../../packages/maxitor/maxitor-core/tests/extension_host/stand.py) builds the ordinary core and two test wheels at the same version. The main test wheel supplies the private version read. The approval variant adds the SDK read. Each [manifest](contracts/files.md#core-release-manifest) pins the target dependencies from the workspace lock and local AOA and SDK wheels. The first build needs network access for the base images and locked dependencies.
+
+The driver also prepares two historical targets, the dependent and mixed plugins, private secret files and four complete profiles. Use 1.0.0 and 1.1.0 for the main upgrade and the [two additional releases](#probe-releases-for-compatibility) for plugin compatibility. The compatibility group supplies a ready frontend build record so it can test the actual marketplace, HTTP and installer paths without building an image for each plugin.
+
+Each stand has its own PostgreSQL 16 container, application container and deployment volume. Only the core port is published, on a random loopback port. After bootstrapping the database, `prepare` visits the passport with no extension selected, prints the URL and stops the core process. The URL serves requests again after `start`. Each group uses disposable resources separate from the main installation.
 
 ```sh
 export RUN_DIR="$(mktemp -d)"
@@ -78,7 +82,9 @@ During `prepare`, build two extra wheels from separate temporary copies of the m
 
 ## Prepare, start, restart and rebuild
 
-The fixture's `run` command resolves `maxitor` under `$RUN_DIR/host/bin` and supplies the test database and settings to its child. The initial and update profiles pin the test release with `core.manifest` and `core.sha256`. Each uses a private file reference for the secret. The environment-variable case is exercised separately. Only the installer process coordinating setup receives the installer DSN. The isolated fixture runs the [settings operation](contracts/deployment.md#private-settings-operation) and serving core under a different OS account. `start` runs the selected `maxitor-core serve`, waits for the existing passport route and records the process it owns. `observe` compares the public version with the observation from the extension's private data using its own credentials. No new diagnostic HTTP route is needed.
+Author checks use the installed reviewer under `$RUN_DIR/host/bin`. For setup, `run` copies the selected profile, bundle, wheels and private inputs into the Linux stand. The installer and serving accounts are separate. Only the installer receives the installer DSN. The serving account runs the [settings operation](contracts/deployment.md#private-settings-operation) and the core. The main profiles pin the test build with `core.manifest` and `core.sha256` and refer to a secret file. The interruption group also tests an environment reference.
+
+After successful setup the driver mirrors the selected lock under `$RUN_DIR/deployment/current`. Runtime files and private settings stay inside the stand. `start` launches the selected `maxitor-core serve` and waits for the public passport. `observe` compares its version with the private observation read as `ext_probe`. Both `restart` and `rebuild` hide the source bundle during startup. The latter replaces the application container from the same image and reuses the database and deployment volume.
 
 **SC-004.** In T087 the driver checks the database after setup and before the first start. Expect the `ext_probe` login, its schema and an empty `ext_probe.extension_migrations` table. The `observations` table must still be absent. After the first start expect one committed migration and one observation. Restart and rebuild must leave the same single ledger entry.
 

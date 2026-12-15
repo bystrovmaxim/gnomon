@@ -23,7 +23,7 @@ def test_renewal_requires_approval_for_the_same_bytes(tmp_path: Path, monkeypatc
     old = review(Bundle(tmp_path).write()).lock("a" * 32)
     before = old.encode()
     update = Bundle(tmp_path, "1.1.0", "version, sdk")
-    with pytest.raises(ValueError, match=r"probe requires probe-read\.sdk, missing approval"):
+    with pytest.raises(ValueError, match=r"probe requires probe-read\.sdk, missing from profile"):
         review(update.write(), old)
     assert old.encode() == before
     update.entry["sockets"]["probe-read"].append("sdk")

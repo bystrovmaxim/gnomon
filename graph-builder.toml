@@ -26,3 +26,8 @@ file = "packages/maxitor/tools/plugin-installer/graph.json"
 name = "plugin-runner"
 build = "uv run --extra dev python -m maxitor.plugin_runner.build_graph"
 file = "packages/maxitor/tools/plugin-runner/graph.json"
+
+[[graph]]
+name = "maxitor-extension-probe"
+build = "PYTHONPATH=packages/maxitor-extension-probe/src uv run --extra dev python -m maxitor_probe.build_graph"
+file = "packages/maxitor-extension-probe/graph.json"

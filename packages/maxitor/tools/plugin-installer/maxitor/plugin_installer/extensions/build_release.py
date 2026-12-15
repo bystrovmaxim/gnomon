@@ -62,7 +62,7 @@ def _materialize(folder: Path, pin: Pin) -> str:
 
 
 def build(candidate: Path, release: Release) -> None:
-    """Install all pinned wheels locally, then resolve the extension set under exact file constraints."""
+    """Install all pinned wheels locally, then resolve the extension set with the same pinned files."""
     _run([sys.executable, "-I", "-m", "venv", str(candidate / "runtime")], candidate, "isolated environment")
     install = [
         _python(candidate),
@@ -82,13 +82,10 @@ def build(candidate: Path, release: Release) -> None:
         paths = [_materialize(inputs, pin) for pin in core]
         _run([*install, "--no-index", "--no-deps", "--force-reinstall", *paths], inputs, "pinned maxitor[core] install")
         if release.extensions:
-            constraints = inputs / "pins.txt"
-            constraints.write_text(
-                "".join(f"{pin.package} @ {Path(path).as_uri()}\n" for pin, path in zip(core, paths, strict=True)),
-                encoding="utf-8",
-            )
+            # A direct-URL constraint loses the extra when pip resolves maxitor[core].
+            # Supply all pins as explicit local requirements so extras use the same artifacts.
             extensions = [_materialize(inputs, item.pin) for item in release.extensions]
             names = ", ".join(item.pin.package for item in release.extensions)
-            _run([*install, "--constraint", str(constraints), *extensions], inputs, f"dependencies of {names}")
+            _run([*install, *paths, *extensions], inputs, f"dependencies of {names}")
     verify(candidate, release)
     pip_check(candidate)

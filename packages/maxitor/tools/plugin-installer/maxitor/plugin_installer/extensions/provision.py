@@ -48,7 +48,7 @@ async def inspect_role(connection: Any, identity: str, known: bool) -> bool:
         raise ValueError("setup requires maxitor_installer")
     state = await connection.fetchrow(_STATUS, f"ext_{identity}")
     if state["has_schema"] and not state["ledger"]:
-        raise ValueError(f"{identity}: missing extension_migrations in existing schema")
+        raise ValueError(f"{identity}: missing ext_{identity}.extension_migrations in existing schema")
     if not state["has_role"] and not state["has_schema"] and not known:
         return False
     if not (state["has_role"] and state["has_schema"] and state["ledger"] and state["safe"]):

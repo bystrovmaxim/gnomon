@@ -74,24 +74,30 @@ class Dispatch:
         if self._live.get(identity) is not handle:
             await self._deny(identity, socket, "stale_handle")
 
+    async def _read(
+        self, identity: str, name: str, handle: object, right: str, args: tuple[object, ...], kwargs: dict[str, object]
+    ) -> object:
+        """Fixed host operations share the live handle, authority and result checks."""
+        await self._check_live(identity, handle, name)
+        if args or kwargs:
+            await self._deny(identity, name, "invalid_arguments")
+        if right not in self._grants[identity][name]:
+            await self._deny(identity, name, "permission_denied")
+        action = self._registry[name].operations[right]
+        try:
+            result = await self._machine.run(_context(identity), action(), _empty(action))
+        except Exception:
+            # A failing action may carry sensitive validation details. Report only a stable code.
+            await self._deny(identity, name, "read_failed")
+        await self._check_live(identity, handle, name)
+        expected = ActionSchemaIntentResolver.resolve_result_type(action)
+        if result.__class__ is not expected or set(vars(result)) != {right}:
+            await self._deny(identity, name, "invalid_result")
+        return vars(result)[right]
+
     def _socket(self, identity: str, name: str, handle: object) -> Socket:
         async def read_version(*args: object, **kwargs: object) -> Version:
-            await self._check_live(identity, handle, name)
-            if args or kwargs:
-                await self._deny(identity, name, "invalid_arguments")
-            if "version" not in self._grants[identity][name]:
-                await self._deny(identity, name, "permission_denied")
-            action = self._registry[name].operations["version"]
-            try:
-                result = await self._machine.run(_context(identity), action(), _empty(action))
-            except Exception:
-                # A failing action may carry sensitive validation details. Report only a stable code.
-                await self._deny(identity, name, "read_failed")
-            await self._check_live(identity, handle, name)
-            expected = ActionSchemaIntentResolver.resolve_result_type(action)
-            if result.__class__ is not expected or set(vars(result)) != {"version"}:
-                await self._deny(identity, name, "invalid_result")
-            value = vars(result)["version"]
+            value = await self._read(identity, name, handle, "version", args, kwargs)
             if not isinstance(value, str) or not value.strip():
                 await self._deny(identity, name, "invalid_result")
             return Version(value)
