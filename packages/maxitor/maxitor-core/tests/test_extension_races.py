@@ -7,6 +7,14 @@ from tests.extension_host.deployment import Deployment
 from tests.test_plugins_deploy import VERSION, World
 
 
+def assert_claim_order(queries):
+    assert queries.count("COMMIT") == 1 and "ROLLBACK" not in queries
+    guard = next(i for i, q in enumerate(queries) if "pg_advisory_xact_lock_shared" in q)
+    claim = next(i for i, q in enumerate(queries) if "pg_try_advisory_xact_lock" in q)
+    check = next(i for i, q in enumerate(queries) if "FROM plugin_extension_requirements" in q)
+    assert queries.index("BEGIN") < guard < claim < check < queries.index("COMMIT")
+
+
 @pytest.mark.parametrize("deployed", [None, "notes_0_4_0"])
 @pytest.mark.parametrize(
     ("active", "selected", "expected"),
@@ -41,11 +49,7 @@ async def test_worker_rechecks_under_claim(tmp_path, active, selected, expected,
     site.connection.answer = answer
     assert await site.run() == ("failed" if expected else "enabled")
     queries = site.queries()
-    assert queries.count("COMMIT") == 1 and "ROLLBACK" not in queries
-    guard = next(i for i, q in enumerate(queries) if "pg_advisory_xact_lock_shared" in q)
-    claim = next(i for i, q in enumerate(queries) if "pg_try_advisory_xact_lock" in q)
-    check = next(i for i, q in enumerate(queries) if "FROM plugin_extension_requirements" in q)
-    assert queries.index("BEGIN") < guard < claim < check < queries.index("COMMIT")
+    assert_claim_order(queries)
     if expected:
         (change,) = [p for q, p in site.connection.statements if q.startswith("UPDATE organization_plugin SET")]
         assert change[0] == "failed" and expected in change[1] and "probe >=1.0,<2" in change[1]

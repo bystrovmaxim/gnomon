@@ -30,42 +30,7 @@ def enabled(name):
     )
 
 
-@pytest.mark.parametrize(
-    ("case", "expected"),
-    [
-        ("folder", "probe_peer"),
-        ("unknown", "unlisted"),
-        ("linked", "probe_peer"),
-        ("wheel", "sha256"),
-        ("passport", "maxitor-extension.yaml"),
-        ("identity", "probe_peer"),
-        ("installed", "startup-probe-peer"),
-        ("origin", "origin"),
-        ("code", "payload"),
-        ("extra", "payload"),
-        ("bytecode", "payload"),
-        ("settings", "settings"),
-        ("mode", "settings"),
-        ("missing-setting", "settings"),
-        ("approval", "permission_denied"),
-        ("range", "requires maxitor"),
-        ("role", "probe_peer"),
-        ("schema", "probe_peer"),
-        ("ledger", "extension_migrations"),
-        ("active-ledger", "extension_migrations"),
-        ("missing-enabled", "alpha.*missing"),
-        ("conflict", "one.*two"),
-        ("renamed", "probe_peer"),
-        ("tamper", "probe_peer"),
-        ("lock", "lock"),
-    ],
-)
-async def test_reject_whole_set(tmp_path, case, expected):
-    deployment = Deployment(tmp_path)
-    deployment.add()
-    last = deployment.add("probe_peer", approved=case != "approval", core="<1" if case == "range" else ">=4")
-    host = RecordingRuntime(*PAIR)
-    host.fault = case
+def damage_release(tmp_path, deployment, last, case):
     wheel = next(last.glob("*.whl"))
     settings = last / "probe_peer.env"
     info = next(deployment.site.glob("startup_probe_peer-*.dist-info"))
@@ -101,6 +66,12 @@ async def test_reject_whole_set(tmp_path, case, expected):
         settings.chmod(0o644)
     if case == "missing-setting":
         settings.write_text(settings.read_text().replace("MAXITOR_PROBE_LABEL", "OTHER"))
+    if case == "lock":
+        (deployment.folder / "extensions.lock").write_text(json.dumps({"format": 1, "secret": "never-echo-this"}))
+
+
+def configure_registry(host, case):
+    host.fault = case
     if case == "active-ledger":
         host.active = (enabled("probe_peer"),)
         host.fault = "ledger"
@@ -112,8 +83,45 @@ async def test_reject_whole_set(tmp_path, case, expected):
         host.active = (enabled("probe_peer").model_copy(update={"package_name": "different"}),)
     if case == "tamper":
         host.active = (enabled("probe_peer").model_copy(update={"version": "1.0.0"}),)
-    if case == "lock":
-        (deployment.folder / "extensions.lock").write_text(json.dumps({"format": 1, "secret": "never-echo-this"}))
+
+
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    [
+        ("folder", "probe_peer"),
+        ("unknown", "unlisted"),
+        ("linked", "probe_peer"),
+        ("wheel", "sha256"),
+        ("passport", "maxitor-extension.yaml"),
+        ("identity", "probe_peer"),
+        ("installed", "startup-probe-peer"),
+        ("origin", "origin"),
+        ("code", "payload"),
+        ("extra", "payload"),
+        ("bytecode", "payload"),
+        ("settings", "settings"),
+        ("mode", "settings"),
+        ("missing-setting", "settings"),
+        ("approval", "permission_denied"),
+        ("range", "requires maxitor"),
+        ("role", "probe_peer"),
+        ("schema", "probe_peer"),
+        ("ledger", "extension_migrations"),
+        ("active-ledger", "extension_migrations"),
+        ("missing-enabled", "alpha.*missing"),
+        ("conflict", "one.*two"),
+        ("renamed", "probe_peer"),
+        ("tamper", "probe_peer"),
+        ("lock", "lock"),
+    ],
+)
+async def test_reject_whole_set(tmp_path, case, expected):
+    deployment = Deployment(tmp_path)
+    deployment.add()
+    last = deployment.add("probe_peer", approved=case != "approval", core="<1" if case == "range" else ">=4")
+    host = RecordingRuntime(*PAIR)
+    damage_release(tmp_path, deployment, last, case)
+    configure_registry(host, case)
     with pytest.raises(ValueError, match=expected) as refusal:
         await inspect(deployment, host)
     assert "never-echo-this" not in str(refusal.value) and "login-secret" not in str(refusal.value)

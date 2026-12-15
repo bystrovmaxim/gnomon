@@ -21,6 +21,7 @@ from aoa.action_machine.runtime.action_product_machine import ActionProductMachi
 from . import runner as r
 from .build_dependent import NOTES_ID, PLUGIN
 from .scenarios import UPDATE, changed, checkpoint, restore
+from .system import sql
 
 MIXED = "org.example.mixed"
 MAJOR = "probe-2.0.yaml"
@@ -102,7 +103,7 @@ async def marketplace(pattern):
     result = await worker(CheckVersionAction(), CheckParams(version_id=version), settings)
     assert result.state == "active", (pattern, result.state)
     # The admission boundary consumes an existing build. No Docker socket is mounted in the runner.
-    await r.sql(
+    await sql(
         """INSERT INTO plugins.plugin_build(id,plugin_version_id,core_version,state,image,started_at,finished_at)
                 VALUES (gen_random_uuid(),$1,$2,'built','stand-only',now(),now())""",
         version,

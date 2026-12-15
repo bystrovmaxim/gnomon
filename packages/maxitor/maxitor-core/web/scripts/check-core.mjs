@@ -72,6 +72,14 @@ function expect(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+/** Give direct fixture writes their own tab in the signed-in request context. A new tab starts at revision zero. */
+async function pluginWriteHeaders(request) {
+  const response = await request.post(`${BASE}/api/v1/presence/bind`, { headers: { Origin: BASE }, data: { code: CODE } });
+  expect(response.ok(), `binding a tab for plugin writes answered ${response.status()}`);
+  const { binding } = await response.json();
+  return { Origin: BASE, "x-maxitor-tab": binding, "x-maxitor-tab-revision": "0" };
+}
+
 /** The crumbs after the organization, as one line: each crumb stands after its separator (spec 079, FR-040). */
 async function crumbsOf(at) {
   return (await at.locator(".mx-path").innerText()).replace(/\s+/g, " ").replace(/^›\s*/, "").trim();
@@ -259,7 +267,7 @@ await scenario("installing the template builds its version and its nodes join th
 
 await scenario("the template's items are added, renamed and listed through the gateway, and a note needs one", async () => {
   const api = `${BASE}/p/notes/api/${CODE}`;
-  const send = { headers: { Origin: BASE } };
+  const send = { headers: await pluginWriteHeaders(page.request) };
   // The runner may still be building the backend's image just after the plugin turned enabled: on a fresh stand the
   // first build installs every dependency and takes minutes.
   let added;
@@ -696,7 +704,7 @@ await scenario("phone scale gesture sequence: touch swipe, milestone, crossing A
 
 await scenario("an open scale receives another tab's publication, bars and Now boundary within five seconds", async () => {
   const created = await page.request.post(`${BASE}/p/notes/api/${CODE}/items`, {
-    headers: { Origin: BASE }, data: { title: `Live refresh ${RUN}` },
+    headers: await pluginWriteHeaders(page.request), data: { title: `Live refresh ${RUN}` },
   });
   expect(created.ok(), `creating the isolated live-refresh item answered ${created.status()}`);
   const { item_id: item } = await created.json();
@@ -1247,7 +1255,9 @@ await scenario("on a phone the shell folds: the filters into a button, the pills
   await phone.addCookies(await context.cookies());
   const p = await phone.newPage();
   // The draft is empty after the publication above: a new note gives the phone a card of the draft to open.
-  const written = await p.request.post(`${BASE}/p/notes/api/${CODE}/notes`, { headers: { Origin: BASE }, data: { item_id: ITEM, body: "Check the limits on a phone" } });
+  const written = await p.request.post(`${BASE}/p/notes/api/${CODE}/notes`, {
+    headers: await pluginWriteHeaders(p.request), data: { item_id: ITEM, body: "Check the limits on a phone" },
+  });
   expect(written.status() === 200, `a note for the phone answers ${written.status()}`);
   await p.goto(`${BASE}/w/${CODE}/notes/items/${ITEM}`);
   await p.locator("iframe.mx-panel-frame:not(.waiting)").waitFor({ timeout: 30_000 });

@@ -262,3 +262,9 @@ The unmodified Notes project passed against installed 4.22.0 and the explicit 4.
 ### Release checks
 
 After an authorized push run `scripts/check_before_pr.sh` for the pushed commit alongside CI. The [core Chromium walkthrough](../../docs/how-to/run-the-core-locally.md#check-it-in-a-browser) also needs the separate ordinary web stand with a local outbox and isolated ports. Check the real Notes card before and after the two browser-only refusal fixtures. Record the actual results before marking T092 complete.
+
+### Browser results on 2026-12-15
+
+The client layout passed in Chromium, Firefox and WebKit on `56992ede`. On the isolated web stand the real Notes offer allowed installation before and after both simulated responses. The card and its details showed `Requires probe >=1.0,<2, missing` and `Requires probe >=1.0,<2, installed 2.0.0` in turn. Each response disabled installation on the card and removed the installation action from the details.
+
+The first direct Notes fixture write returned HTTP 403 because it had no tab binding. The walkthrough now obtains a binding from `POST /api/v1/presence/bind` in each writing context and supplies the initial revision. All 58 Chromium scenarios passed, including a real Notes installation, publishing from a second tab and opening the New note dialog on a phone-sized screen. The [checks on the current revision](https://github.com/bystrovmaxim/gnomon/pull/137/checks) determine release readiness.

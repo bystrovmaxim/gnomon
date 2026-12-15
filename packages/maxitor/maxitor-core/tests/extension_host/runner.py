@@ -1,6 +1,5 @@
 """Inside one disposable Linux host. Never use the developer's environment or a remote database."""
 
-import asyncio
 import json
 import os
 import signal
@@ -10,7 +9,6 @@ import time
 from pathlib import Path
 from urllib.request import urlopen
 
-import asyncpg
 import yaml
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -19,107 +17,36 @@ from test_extension_stand import check_digests, check_observations
 
 from .build_probe import digest
 from .contracts import VERSION
+from .system import (
+    BASE,
+    CORE,
+    GROUP,
+    INSTALLER,
+    LINK,
+    LOCK,
+    ROOT,
+    SECRET,
+    change,
+    clean,
+    command,
+    credentials,
+    dsn,
+    exists,
+    inventory,
+    ledger,
+    observations,
+    plugins,
+    rows,
+    user,
+    value,
+)
 
-ROOT = Path("/stand")
-LINK = ROOT / "deployment/current"
-LOCK = LINK / "extensions.lock"
-SECRET = LINK / "probe/probe.env"
 PORT = 8765
 PID = ROOT / "serving.json"
 LOG = ROOT / "serve.log"
-CORE, INSTALLER, GROUP = 24001, 24002, 24000
 RULE = Path("/etc/sudoers.d/stand")
-BASE = {"PATH": "/usr/local/bin:/usr/bin:/bin"}
 KEY = "MAXITOR_PROBE_KEY"
 LABEL = "MAXITOR_PROBE_LABEL"
-
-
-def credentials():
-    return json.loads((ROOT / "credentials").read_bytes())
-
-
-def dsn(user):
-    role = "postgres" if user == "postgres" else f"maxitor_{user}"
-    return f"postgresql://{role}:{credentials()[user]}@127.0.0.1:5432/maxitor"
-
-
-def user(uid):
-    return dict(user=uid, group=GROUP, extra_groups=[], cwd="/", start_new_session=True)
-
-
-def clean(output):
-    protected = [*credentials().values(), *(p.read_text() for p in (ROOT / "private").glob("*")), "SCRAM-SHA-256$"]
-    for path in LINK.parent.glob("releases/*/extensions/probe/probe.env"):
-        for line in path.read_text().splitlines():
-            if line.startswith("MAXITOR_EXTENSION_DB_PASSWORD="):
-                protected.append(json.loads(line.partition("=")[2]))
-    if any(token and token in output for token in protected):
-        raise AssertionError("Sensitive value in diagnostics")
-    return output
-
-
-def command(args, *, uid=INSTALLER, env=None, code=0, contains=(), data=None):
-    result = subprocess.run(
-        args, env=env or BASE, input=data or "", text=True, capture_output=True, timeout=300, **user(uid)
-    )
-    text = clean(result.stdout + result.stderr)
-    assert result.returncode == code and all(word in text for word in contains), (
-        args[0],
-        result.returncode,
-        contains,
-        text[-1100:],
-    )
-    return text.strip()
-
-
-async def sql(query, *args, database="maxitor", execute=False):
-    db = await asyncpg.connect(dsn("postgres"), database=database)
-    try:
-        if execute:
-            return await db.execute(query, *args)
-        return [list(row) for row in await db.fetch(query, *args)]
-    finally:
-        await db.close()
-
-
-def rows(query, *args):
-    return asyncio.run(sql(query, *args))
-
-
-def value(query, *args):
-    return rows(query, *args)[0][0]
-
-
-def change(query, *args, database="maxitor"):
-    asyncio.run(sql(query, *args, database=database, execute=True))
-
-
-def exists(table):
-    return value("SELECT to_regclass($1) IS NOT NULL", table)
-
-
-def observations():
-    if not exists("ext_probe.observations"):
-        return []
-    return rows(
-        "SELECT id::text, core_version, to_jsonb(o)->>'label' FROM ext_probe.observations o ORDER BY created_at, id"
-    )
-
-
-def ledger():
-    if not exists("ext_probe.extension_migrations"):
-        return []
-    return rows("SELECT id::text, name, sha256, release_version FROM ext_probe.extension_migrations ORDER BY ordinal")
-
-
-def inventory():
-    return rows("SELECT extension_key, version, wheel_sha256, generation FROM platform.enabled_extensions ORDER BY 1")
-
-
-def plugins():
-    return rows(
-        "SELECT organization_id::text, plugin_version_id::text, state, reason FROM plugins.organization_plugin ORDER BY 1,2"
-    )
 
 
 def selected():
@@ -208,6 +135,7 @@ def installer_env():
 
 
 def setup(name, *, reason=None, fault=None, extra=None):
+    # A failed setup must leave both the selected files and the database unchanged.
     before = state()
     previous = SECRET.resolve() if SECRET.is_file() else None
     args = ["maxitor", "setup", "--profile", ROOT / name]
@@ -413,6 +341,7 @@ def main():
             {"start": start, "observe": observe, "drain": drain, "restart": restart}[operation]()
         else:
             drain()
+            # Restart from the selected release with the installation bundle offline.
             bundle = ROOT / "bundle"
             hidden = ROOT / ".offline"
             bundle.rename(hidden)

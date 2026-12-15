@@ -33,5 +33,5 @@ def test_failed_private_payload_write_names_the_destination_not_a_bad_wheel(tmp_
         raise PermissionError("sensitive host details")
 
     monkeypatch.setattr(publication, "durable_file", deny)
-    with pytest.raises(ValueError, match="^probe: cannot write prepared payload$"):
+    with pytest.raises(ValueError, match=r"^probe: cannot write prepared payload$"):
         publication.payload(candidate, release, os.geteuid())
