@@ -4,7 +4,10 @@ A reference for a plugin's author: what a page gives the core's time scale, what
 
 ## The setup a page gives
 
-`PanelPage`'s `history`, sent as `panel.history` when the page opens and whenever it gives a new one.
+`PanelPage` sends its `history` as `panel.history` when the page opens and whenever the setup changes.
+When a panel requests a new path, it can report the new page's history immediately. The core keeps that
+setup for the requested path and applies it when the window reaches that page. For example, after publishing
+a draft in Notes, the scale shows the new publication even if the panel opens Published before the window's address changes.
 
 | Field | What it is | Rule |
 |---|---|---|

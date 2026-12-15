@@ -21,6 +21,10 @@ Both author checks use the exact target build. Supply `--core-wheel` for a diffe
 
 The service graphs show private access checks and refusal events in Maxitor web 1.28.4, setup in plugin installer 1.6.0 and the plugin requirement relationship in plugin runner 1.4.3.
 
+### Fixed
+
+The time scale keeps a plugin page's history when the panel loads faster than the window changes address. In Notes, a new publication now stays visible on the scale after leaving the draft.
+
 ## 4.21.1 — 2026-12-14 17:41
 
 Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))
