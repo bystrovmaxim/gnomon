@@ -1284,16 +1284,19 @@ await scenario("a list of 10,000 rows lies whole on the canvas: rows in view onl
   expect((await frame.locator(".mx-list").getAttribute("data-rows")) === "10000", "the list does not hold 10,000 rows");
   const drawn = await frame.locator(".mx-list-row").count();
   expect(drawn > 0 && drawn < 80, `the page draws ${drawn} rows, not those in view`);
-  const head = async () => (await frame.locator(".mx-list-head").boundingBox()).y;
-  const before = await head();
+  const firstAccount = frame.locator(".mx-list-row").filter({ hasText: "Account 00001" });
+  await firstAccount.waitFor();
   const canvas = await frame.locator(".mx-canvas").boundingBox();
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
   for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, 600);
-  await page.waitForTimeout(300);
-  expect(Math.abs((await head()) - before) < 40, "the head does not stick to the top of the view");
-  const first = await frame.locator(".mx-list-row").first().innerText();
-  expect(!first.includes("Account 00001"), "the wheel did not move the list");
-  expect((await frame.locator(".mx-list-row").count()) < 80, "moving the camera draws more than the view");
+  await firstAccount.waitFor({ state: "detached" });
+  await frame.locator(".mx-list-row").first().waitFor();
+  // Fitting the list changes its starting margin. The pinned header sits one scaled border below the canvas top.
+  const offset = await frame.locator(".mx-list-head").evaluate((head) =>
+    head.getBoundingClientRect().top - head.closest(".mx-canvas").getBoundingClientRect().top);
+  expect(Math.abs(offset) <= 2, `the head is ${offset}px from the top of the view after scrolling`);
+  const moved = await frame.locator(".mx-list-row").count();
+  expect(moved > 0 && moved < 80, `moving the camera draws ${moved} rows`);
 });
 
 await scenario("the three kinds of filter write the address, and the address gives the same rows in a new tab", async () => {
