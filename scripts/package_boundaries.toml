@@ -17,6 +17,13 @@ import_prefixes = ["maxitor.web"]
 # build the installer makes; nothing else of the web part touches the domain plugins.
 may_import = ["action_machine", "graph_builder", "graph_compare", "graph_map", "plugins"]
 
+# Only the command dispatcher may delegate to the existing web launcher.
+[packages.cli]
+current_roots = ["packages/maxitor/maxitor-core/maxitor/cli"]
+future_roots = ["packages/maxitor/maxitor-core/maxitor/cli"]
+import_prefixes = ["maxitor.cli"]
+may_import = []
+
 # Maxitor's core: accounts, organizations and the session. It imports neither the graph viewer nor a tool; it reaches
 # the domain plugins only to serve its routes and the organization's tree.
 [packages.core]
@@ -55,7 +62,11 @@ import_prefixes = ["maxitor.repo_graph_port"]
 may_import = ["action_machine", "graph_builder", "graph_compare"]
 
 # Production-only import exceptions (rare). Each row must include path, imports, reason, expires.
-allow = []
+[[allow]]
+path = "packages/maxitor/maxitor-core/maxitor/cli/launch.py"
+imports = ["maxitor"]
+reason = "The maxitor command delegates the web server and existing plugin commands to maxitor.web.launch."
+expires = "When those commands have independent entry points."
 
 # Standalone packages live outside the ``aoa`` namespace and may import nothing from ``aoa``.
 # ``maxitor.graph_builder`` is Maxitor's graph-file command, installed by ``pip install maxitor`` with no extra:

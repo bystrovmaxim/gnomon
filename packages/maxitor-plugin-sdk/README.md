@@ -1,10 +1,12 @@
 # maxitor-plugin-sdk
 
-What a Maxitor plugin and Maxitor itself share.
+File formats and compatibility checks for Maxitor, plugins and core extensions.
 
 | Module | What it holds |
 |---|---|
 | `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3: the frontend as sources in `frontend.source`; format 2 and `frontend.build` are refused by name), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
+| `maxitor_plugin_sdk.extensions` | The [extension passport schema](src/maxitor_plugin_sdk/schemas/extension-passport-1.schema.json), wheel inspection and checks of socket requests against the selected core. |
+| `maxitor_plugin_sdk.core_target` | Selects the installed Maxitor distribution or an explicit local wheel and reads its version, passport and optional socket catalog. |
 | `maxitor_plugin_sdk.checks` | One plugin's files against their schemas, and the rules across fields a schema cannot express. |
 | `maxitor_plugin_sdk.compat` | Whether plugins fit a core and each other. It is the only code that decides it. |
 | `maxitor_plugin_sdk.follow_guard.FollowGuard` | After checking the signed token and its route organization, call `await guard.refusal(bearer, organization)` before a user mutation. Construct the guard with the trusted core JWKS URL and the plugin audience. A return value of `None` admits the tab to the action’s ordinary access checks. |
@@ -15,6 +17,20 @@ What a Maxitor plugin and Maxitor itself share.
 A page uses `tabWriteHeaders()` at send time. After authenticating the gateway token and matching the organization, call `await FollowGuard(jwks_url, passport_id).refusal(bearer, organization)` before writing. Only `None` allows the action to continue to its ordinary authorization checks. Translate `following_read_only` and `tab_write_refused` into a refusal before touching storage. A malformed response or an unavailable core must leave the data unchanged.
 
 A plugin advertises its write protection through `follow-contract`. Use `follow-anchor` to authorize an individual record at the requested moment. See [the two reads and their results](../../docs/plugins/core-api.md#follow-support-and-record-access), [who owns each decision](../../docs/plugins/responsibilities.md) and [the two-tab test](../../docs/plugins/tutorial/12-presence-and-following.md#run-the-same-write-in-both-tabs).
+
+## Reviewing an extension wheel
+
+The `maxitor[plugins]` extra provides the command. Set `--core` to the intended release. An explicit `--core-wheel` takes precedence over the installed distribution and must match that release.
+
+```sh
+maxitor extension check probe.whl --core 4.22.0 --core-wheel test-core.whl
+```
+
+The SDK reads `maxitor-extension.yaml` from the package that owns the `maxitor.extensions` entry. For a socket named `probe-read`, `[version]` requests the version read and `{}` requests only the connection. Both require the core to list the extension as a consumer. The standard catalog has no sockets.
+
+Compare the printed SHA-256 and requested access with the release you intend to approve. The checker reads Python sources without importing them. Only `maxitor.core.extension_api` and its descendants are public to extensions. Static review cannot guarantee isolation once trusted code runs in the core.
+
+Exit 0 means the package passed review. Exit 1 names a refused wheel, target or request. Exit 2 indicates a usage error, a missing extra or a version that requires an explicit core wheel.
 
 ## Checking one plugin's files
 

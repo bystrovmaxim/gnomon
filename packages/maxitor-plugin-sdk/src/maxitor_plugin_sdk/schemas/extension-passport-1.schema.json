@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bystrovmaxim/gnomon/packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/extension-passport-1.schema.json",
+  "title": "Maxitor extension passport, format 1",
+  "description": "An extension declares the files and permissions it needs. A deployment approves its requests separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "core", "database", "settings", "sockets"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,58}$",
+      "not": {"pattern": "^maxitor$|[\\r\\n]"}
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$(?!\\n)"
+    },
+    "core": {
+      "description": "A nonempty version specifier set, interpreted as for plugins.",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["migrations"],
+      "properties": {
+        "migrations": {
+          "description": "Directory of forward SQL migrations relative to this passport.",
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^:\\\\]+$"
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "secret"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z_][A-Z0-9_]*$(?!\\n)",
+            "not": {
+              "enum": [
+                "MAXITOR_EXTENSION_DB_PASSWORD", "MAXITOR_INSTALLER_DSN", "MAXITOR_INSTALLER_PASSWORD",
+                "MAXITOR_CORE_DSN", "MAXITOR_CORE_PASSWORD", "MAXITOR_SESSION_SECRET", "MAXITOR_GATEWAY_KEY",
+                "MAXITOR_PLUGIN_DSN", "MAXITOR_PLUGIN_SERVICE_KEY", "MAXITOR_POSTBOX_KEY", "MAXITOR_POSTBOX_SECRET"
+              ]
+            }
+          },
+          "secret": {"type": "boolean"}
+        }
+      }
+    },
+    "sockets": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {
+        "description": "An empty object requests a connection alone. A list requests additional rights.",
+        "oneOf": [
+          {"type": "object", "maxProperties": 0},
+          {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$(?!\\n)"}
+  }
+}

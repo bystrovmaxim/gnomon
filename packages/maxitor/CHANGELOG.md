@@ -5,6 +5,10 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.22.0 — 2026-12-14 23:11
+
+Authors can run `maxitor extension check` with the `plugins` extra to review a wheel offline. The command reports the release fingerprint, required settings and requested permissions. Pass `--core-wheel` to check the exact build that will host the extension. The standard build offers no extension sockets. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
+
 ## 4.21.1 — 2026-12-14 17:41
 
 Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

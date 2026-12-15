@@ -1,5 +1,9 @@
 # Changelog — maxitor-plugin-sdk
 
+## 1.11.0 — 2026-12-14 23:11
+
+The SDK publishes the schema for `maxitor-extension.yaml` and checks the wheel’s metadata, migrations, Python imports and socket requests without executing its code. Authors can compare two builds of the same Maxitor version using each build’s own socket catalog. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
+
 ## 1.10.2 — 2026-12-14 17:41
 
 `FollowGuard` now refuses a write when the core returns an unexpected response body. An unreadable decision leaves the editor’s data intact and returns `tab_write_refused`. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

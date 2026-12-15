@@ -197,7 +197,7 @@ def _formats(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
 
 
 def _core_range(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
-    if _within(core.version, plugin.maxitor):
+    if within(core.version, plugin.maxitor):
         return []
     return [
         Refusal(
@@ -235,7 +235,7 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
                     f"{plugin.label} needs {needed.id} {needed.versions}, and {needed.id} is not installed",
                 )
             )
-        elif not _within(present.version, needed.versions):
+        elif not within(present.version, needed.versions):
             refusals.append(
                 Refusal(
                     "dependency",
@@ -246,7 +246,7 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
     return refusals
 
 
-def _within(version: str, versions: str) -> bool:
+def within(version: str, versions: str) -> bool:
     """Whether ``version`` is one of ``versions``; a malformed one never is."""
     try:
         return SpecifierSet(versions).contains(Version(version), prereleases=True)

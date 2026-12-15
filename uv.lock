@@ -1328,7 +1328,7 @@ wheels = [
 
 [[package]]
 name = "maxitor"
-version = "4.21.1"
+version = "4.22.0"
 source = { editable = "packages/maxitor" }
 dependencies = [
     { name = "jsonschema" },
@@ -1474,7 +1474,7 @@ dev = [
 
 [[package]]
 name = "maxitor-plugin-sdk"
-version = "1.10.2"
+version = "1.11.0"
 source = { editable = "packages/maxitor-plugin-sdk" }
 dependencies = [
     { name = "aoa-action-machine" },
