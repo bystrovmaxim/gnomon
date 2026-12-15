@@ -124,6 +124,94 @@
       "type": "entity_field"
     },
     {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|entity_field|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:created_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "created_at",
+        "ordinal": 3
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:created_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|entity_field|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:extension_key",
+      "is_dag": false,
+      "properties": {
+        "field_name": "extension_key",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:extension_key",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|entity_field|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|entity_field|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:updated_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "updated_at",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:updated_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|entity_field|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:version_range",
+      "is_dag": false,
+      "properties": {
+        "field_name": "version_range",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:version_range",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity|entity_relation|plugin_version",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "one",
+        "deprecated": false,
+        "description": "Plugin version that declares this requirement.",
+        "field_name": "plugin_version",
+        "has_inverse": true,
+        "inverse_entity_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
+        "inverse_field": "extension_requirements",
+        "optional": false,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "target_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
+      "type": "entity_relation"
+    },
+    {
       "id": "maxitor.core.domains.OrganizationDomain|application|aoa.action_machine.application.application.Application",
       "is_dag": true,
       "properties": {},
@@ -3351,6 +3439,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams|field|maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:version_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:version_id",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult|field|maxitor.core.plugins.actions.deploy_and_install_action.DeployResult:state",
       "is_dag": false,
       "properties": {},
@@ -5178,6 +5275,25 @@
       "type": "entity_relation"
     },
     {
+      "id": "maxitor.core.plugins.entities.PluginVersionCoreEntity|entity_relation|extension_requirements",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "many",
+        "deprecated": false,
+        "description": "Zero or more core extensions this plugin version requires",
+        "field_name": "extension_requirements",
+        "has_inverse": true,
+        "inverse_entity_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+        "inverse_field": "plugin_version",
+        "optional": false,
+        "relation_type": "composition"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "type": "entity_relation"
+    },
+    {
       "id": "maxitor.core.plugins.entities.PluginVersionCoreEntity|entity_relation|nodes",
       "is_dag": false,
       "properties": {
@@ -6253,6 +6369,42 @@
       "type": "domain_event"
     },
     {
+      "id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.plugins.entities.FrontendGenerationCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -6676,6 +6828,71 @@
       "label": "wheel_sha256",
       "properties": {
         "description": "SHA-256 of the activated wheel bytes.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "label": "PluginExtensionRequirementCoreEntity",
+      "properties": {
+        "description": "One required extension and range from a plugin version.",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:created_at",
+      "label": "created_at",
+      "properties": {
+        "description": "Time of marketplace acceptance.",
+        "field_annotation": "datetime",
+        "field_type": "datetime",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:extension_key",
+      "label": "extension_key",
+      "properties": {
+        "description": "Extension identifier from the plugin passport.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "description": "Stable requirement identity.",
+        "field_annotation": "UUID",
+        "field_type": "UUID",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:updated_at",
+      "label": "updated_at",
+      "properties": {
+        "description": "Time of last change. NULL until the first update.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity:version_range",
+      "label": "version_range",
+      "properties": {
+        "description": "Accepted versions exactly as declared.",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": false
@@ -9213,6 +9430,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:version_id",
+      "label": "version_id",
+      "properties": {
+        "description": "Version taken from the queue before the frontend build",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },

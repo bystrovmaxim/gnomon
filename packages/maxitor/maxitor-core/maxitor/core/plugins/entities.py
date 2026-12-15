@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
+from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from pydantic import Field
 
@@ -206,6 +207,11 @@ class PluginVersionCoreEntity(BaseCoreEntity):
         Inverse(PluginDependencyCoreEntity, "plugin_version"),
     ] = Field(description="The plugins it needs, from its passport")
 
+    extension_requirements: Annotated[
+        CompositeMany[PluginExtensionRequirementCoreEntity],
+        Inverse(PluginExtensionRequirementCoreEntity, "plugin_version"),
+    ] = Field(description="Zero or more core extensions this plugin version requires")
+
     nodes: Annotated[
         CompositeMany[PluginNodeCoreEntity],
         Inverse(PluginNodeCoreEntity, "plugin_version"),
@@ -362,5 +368,6 @@ class FrontendGenerationCoreEntity(BaseCoreEntity):
 # Relations name classes declared later in the module; resolve them now.
 PluginCoreEntity.model_rebuild()
 PluginVersionCoreEntity.model_rebuild()
+PluginExtensionRequirementCoreEntity.model_rebuild(_types_namespace={"PluginVersionCoreEntity": PluginVersionCoreEntity})
 PluginDependencyCoreEntity.model_rebuild()
 PluginNodeCoreEntity.model_rebuild()

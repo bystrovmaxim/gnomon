@@ -61,7 +61,7 @@ async def one_round(machine: ActionProductMachine, connections: Mapping[str, Any
             machine,
             connections,
             DeployAndInstallAction(),
-            DeployParams(organization_id=install.organization_id, row_id=install.row_id),
+            DeployParams(organization_id=install.organization_id, row_id=install.row_id, version_id=install.version_id),
         )
     await upgrade_round(machine, connections)
     return len(queue.versions) + len(queue.installs)

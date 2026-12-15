@@ -340,3 +340,61 @@ def test_sources_without_their_lock_are_refused_by_name() -> None:
     with pytest.raises(VersionRejectedError) as refused:
         inspect(read_wheel(wheel({"maxitor_notes/web/package-lock.json": None})))
     assert refused.value.detail == "frontend.source holds no package-lock.json; the core builds the frontend strictly by its lock file"
+
+MIXED = PASSPORT.replace("passport: 3", "passport: 4").replace(
+    "dependencies: []",
+    """dependencies:
+  - id: io.github.acme.tags
+    version: ">=1,<2"
+    source: {pip: acme-tags}
+  - extension: probe
+    version: ">=1.0,<2" """,
+)
+
+
+async def test_valid_mixed_wheel_stays_available_without_local_extensions(tmp_path):
+    world = World(tmp_path, data=wheel({"maxitor_notes/maxitor-plugin.yaml": MIXED}))
+    assert await world.run() == "active"
+    sql = world.connection.queries()
+    assert not any("enabled_extension" in statement for statement in sql)
+    for table, expected in [
+        ("plugin_dependency", "io.github.acme.tags"),
+        ("plugin_extension_requirements", "probe"),
+        ("plugin_extension_requirement_versions", "probe"),
+    ]:
+        index = next(i for i, q in enumerate(sql) if q.startswith(f"INSERT INTO {table} ("))
+        assert sql.index("BEGIN") < index < sql.index("COMMIT")
+        params = world.connection.statements[index][1]
+        assert expected in params and VERSION in params
+    legacy = World(tmp_path, data=wheel())
+    assert await legacy.run() == "active"
+    assert not any("plugin_extension" in q for q in legacy.connection.queries())
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "    source: {pip: acme}",
+        "    id: io.github.acme.tags",
+        "  - {extension: probe, version: '>=1'}",
+        "    unexpected: bad",
+    ],
+)
+def test_invalid_mixed_wheel(extra):
+    data = MIXED.replace("backend:", extra + "\nbackend:")
+    assert _reason({"maxitor_notes/maxitor-plugin.yaml": data}) == "passport"
+
+
+async def test_requirement_failure_rolls_back_version(tmp_path, monkeypatch):
+    world = World(tmp_path, data=wheel({"maxitor_notes/maxitor-plugin.yaml": MIXED}))
+    original = world.connection.execute
+
+    async def fail(sql, *args):
+        if sql.startswith("INSERT INTO plugin_extension_requirement_versions "):
+            raise RuntimeError("storage unavailable")
+        return await original(sql, *args)
+
+    monkeypatch.setattr(world.connection, "execute", fail)
+    assert await world.run() == "rejected"
+    assert "ROLLBACK" in world.connection.queries()
+    assert not any("active" in values for _,values in world.updates("plugin_version"))

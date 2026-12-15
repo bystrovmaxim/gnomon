@@ -7,7 +7,15 @@ import { core, type Refusal } from "@/lib/core";
 
 export type Dependency = { passport_id: string; installed: boolean };
 
+export type ExtensionRequirement = {
+  extension: string;
+  version: string;
+  installed_version: string | null;
+  status: "compatible" | "extension_missing" | "extension_range";
+};
+
 export type Installed = {
+  extension_requirements: ExtensionRequirement[];
   passport_id: string;
   name: string;
   title: string;
@@ -24,6 +32,7 @@ export type Installed = {
 };
 
 export type Card = {
+  extension_requirements: ExtensionRequirement[];
   passport_id: string;
   name: string;
   title: string;
@@ -46,6 +55,7 @@ export type Listing = {
 };
 
 export type Details = {
+  extension_requirements: ExtensionRequirement[];
   passport_id: string;
   name: string;
   title: string;

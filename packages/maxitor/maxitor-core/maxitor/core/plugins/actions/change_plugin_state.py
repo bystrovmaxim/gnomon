@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
@@ -22,20 +23,20 @@ async def live_row(connections: Connections, organization_id: str, passport_id: 
 
 
 async def move(
-    connections: Connections, organization_id: str, row_id: str, state: str, author: str, operation: str
+    connections: Connections,
+    organization_id: str,
+    row_id: str,
+    state: str,
+    author: str,
+    operation: str,
+    changed: datetime,
 ) -> None:
     """Move the row to ``state`` in one change under the organization's lock."""
-    store = plugins(connections)
-
-    async def work() -> None:
-        changed = await store.organization_lock(organization_id)
-        await store.update(
-            "organization_plugin",
-            {"organization_id": organization_id, "id": row_id},
-            {"state": state, "reason": None, "updated_at": changed},
-            changed,
-            author,
-            operation,
-        )
-
-    await store.in_transaction(work)
+    await plugins(connections).update(
+        "organization_plugin",
+        {"organization_id": organization_id, "id": row_id},
+        {"state": state, "reason": None, "updated_at": changed},
+        changed,
+        author,
+        operation,
+    )

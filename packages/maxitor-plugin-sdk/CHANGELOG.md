@@ -8,6 +8,8 @@ The SDK publishes the schema for `maxitor-extension.yaml` and checks the wheel�
 
 The SDK now describes the administrator profile, pinned core manifest and deployment lock. Its lock reader checks each extension's identity and approvals. Setup can verify installed files against the reviewed wheel bytes without importing the extension.
 
+Plugin passport format 4 lets an author require a core extension by name and version range. Format 3 projects continue to work. The SDK checks projects and wheels with the same rules. Both compatibility functions accept an optional extension inventory and report which release is missing or outside the requested range. Authors can check an older Maxitor build offline with its wheel.
+
 ## 1.10.2 — 2026-12-14 17:41
 
 `FollowGuard` now refuses a write when the core returns an unexpected response body. An unreadable decision leaves the editor’s data intact and returns `tab_write_refused`. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

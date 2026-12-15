@@ -3,10 +3,10 @@
 
 import asyncio
 import shutil
-from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import Any, cast
 
+from maxitor.core.extensions.compatibility import installed_conflicts
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.storage.deployment_guard import dedicated
@@ -28,7 +28,6 @@ from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
 SETUP = "extension_setup"
-Compatibility = Callable[[Any, Release], Awaitable[Sequence[str]]]
 
 
 async def _inspect(
@@ -94,11 +93,19 @@ def _select(link: Path, candidate: Path, lock: Lock) -> Outcome:
     return Outcome(lock)
 
 
-async def prepare(host: Host, profile: Path, *, compatibility: Compatibility | None = None) -> Outcome:
+async def _check_installed(connection: Any, host: Host, release: Release) -> None:
+    entries = tuple(item.entry for item in release.extensions)
+    conflicts = await installed_conflicts(connection, host.schemas, entries)
+    if conflicts:
+        raise ValueError(f"incompatible installed plugins: {', '.join(sorted(conflicts))}")
+
+
+async def prepare(host: Host, profile: Path) -> Outcome:
     """Repeat the complete decision under the guard. Only a prepared record can authorize recovery."""
     current = recovery.selected(host.link)
     async with dedicated(host.dsn, exclusive=False) as connection:
         release, _ = await _inspect(host, connection, profile, current)
+        await _check_installed(connection, host, release)
     candidate = publication.allocate(host.link)
     protected = False
     published: Outcome | None = None
@@ -110,10 +117,7 @@ async def prepare(host: Host, profile: Path, *, compatibility: Compatibility | N
             checked, sources = await _inspect(host, connection, profile, current)
             if checked != release:
                 raise ValueError("stale setup candidate, profile or package inputs changed")
-            if compatibility:
-                conflicts = await compatibility(connection, checked)
-                if conflicts:
-                    raise ValueError(f"incompatible installed plugins: {', '.join(sorted(conflicts))}")
+            await _check_installed(connection, host, checked)
             try:
                 verifiers = await _private_files(host, candidate, checked, current, sources)
             finally:
@@ -161,7 +165,9 @@ class SetupAction(BaseAction[SetupParams, SetupResult]):
     """Prepare one complete deployment without executing any extension migrations or bindings."""
 
     @summary_aspect("Prepare and select the administrator's deployment")
-    async def setup_summary(self, params: SetupParams, state: BaseState, box: ToolsBox, connections: Connections) -> SetupResult:
+    async def setup_summary(
+        self, params: SetupParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> SetupResult:
         """The result contains no settings, environment variables or credentials."""
         _ = state, box
         try:

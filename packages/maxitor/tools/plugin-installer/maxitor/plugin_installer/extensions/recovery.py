@@ -3,40 +3,16 @@
 
 import json
 import os
-import re
 import stat
 from pathlib import Path
 from uuid import uuid4
 
+from maxitor.core.extensions.selection import generation_lock, selected
 from maxitor.core.extensions.settings_file import flush_directory
 from maxitor.plugin_installer.extensions.publication import durable_file
-from maxitor_plugin_sdk.extensions.lock import Lock, read_lock
+from maxitor_plugin_sdk.extensions.lock import Lock
 
-
-def _lock(root: Path, generation: str) -> Lock:
-    if not re.fullmatch("[a-f0-9]{32}", generation):
-        raise ValueError("invalid deployment generation")
-    path = root / "releases" / generation / "extensions/extensions.lock"
-    if path.resolve(strict=True) != path or not path.is_file():
-        raise ValueError("unsafe deployment lock")
-    lock = read_lock(path.read_bytes())
-    if lock.generation != generation:
-        raise ValueError("mismatched deployment generation")
-    return lock
-
-
-def selected(link: Path) -> Lock | None:
-    """Absence differs from an unreadable selection, dangling link or foreign directory."""
-    try:
-        current = os.readlink(link)
-    except FileNotFoundError:
-        return None
-    except OSError:
-        raise ValueError("expected a deployment selection link") from None
-    match = re.fullmatch("releases/([a-f0-9]{32})/extensions", current)
-    if not match:
-        raise ValueError("invalid deployment selection target")
-    return _lock(link.parent, match[1])
+__all__ = ["forget", "recover", "remember", "selected"]
 
 
 def _record(generation: str, identity: str) -> dict[str, str]:
@@ -90,7 +66,7 @@ def recover(link: Path, identity: str, package: str) -> str:
         generation = str(record["generation"])
         if record != _record(generation, identity):
             raise ValueError
-        lock = _lock(link.parent, generation)
+        lock = generation_lock(link.parent, generation)
         if not any(entry.id == identity and entry.package == package for entry in lock.extensions):
             raise ValueError
         return generation

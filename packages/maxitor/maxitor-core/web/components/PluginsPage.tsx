@@ -23,9 +23,11 @@ import {
   uploadPrivatePlugin,
   type Card,
   type Details,
+  type ExtensionRequirement,
   type Installed,
   type Listing,
 } from "@/lib/plugins-client";
+import { requirementRefusal, requirementText } from "@/lib/pluginRequirements";
 import { Icon } from "@/components/marks";
 import { pluginTab } from "./administration/compare";
 import { colorOf } from "@/lib/colors";
@@ -44,6 +46,9 @@ type Dialog =
 /** The page's words for the backend's refusals. */
 function refusalText(refusal: Refusal): string {
   switch (refusal.error) {
+    case "extension_missing":
+    case "extension_range":
+      return requirementRefusal(refusal);
     case "missing_dependency":
       return `It needs ${(refusal.missing as string[]).join(", ")}, which is not installed here. Install it first.`;
     case "core_range":
@@ -115,6 +120,23 @@ function base64Of(data: ArrayBuffer): string {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
+}
+
+function ExtensionRequirements({ requirements }: { requirements: ExtensionRequirement[] }) {
+  if (!requirements.length) return null;
+  return requirements.map((item) => {
+    const fits = item.status === "compatible";
+    return (
+      <div key={item.extension} className={`req ${fits ? "ok" : "bad"}`}>
+        {fits ? <Icon.check /> : <Icon.x />}
+        <span>{requirementText(item)}</span>
+      </div>
+    );
+  });
+}
+
+function fitsExtensions(items: ExtensionRequirement[]) {
+  return items.every((item) => item.status === "compatible");
 }
 
 export function PluginsPage({ code, orgName, initial: first }: { code: string; orgName: string; initial: Listing }) {
@@ -261,6 +283,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           {row.state === "removed" ? `Removed — kept in ${orgName}'s history` : `Installed by ${row.installed_by} on ${day(row.installed_at)}`}
           {row.depends_on.length ? <> · needs <b>{row.depends_on.join(", ")}</b></> : null}
         </div>
+        <ExtensionRequirements requirements={row.extension_requirements} />
         {row.state === "installing" ? <div className="prog"><div className="cur"><span className="spin" />The installer is building and enabling it…</div></div> : null}
         {row.state === "failed" ? <div className="pnote bad"><Icon.alert /><div><b>The install failed:</b> {row.reason}. Nothing of {orgName} was changed.</div></div> : null}
         {row.withdrawn && row.state !== "removed" ? (
@@ -290,13 +313,14 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           {c.description ? <div className="desc">{marked(c.description, query)}</div> : null}
           <div className="reqs">
             <div className={`req ${c.fits_core ? "ok" : "bad"}`}>{c.fits_core ? <Icon.check /> : <Icon.x />}{c.fits_core ? "Works with this Maxitor" : "Needs another version of the core"}</div>
+            <ExtensionRequirements requirements={c.extension_requirements} />
             {c.dependencies.map((d) => (
               <div key={d.passport_id} className={`req ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}Needs {d.passport_id}{d.installed ? " — installed" : " — not installed"}</div>
             ))}
           </div>
           <div className="ft">
             <Button type="button" variant="link" className="lnk2" onClick={() => void openDetails(c.passport_id)}>Details</Button>
-            <Button type="button" variant="primary" disabled={following || !c.fits_core} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
+            <Button type="button" variant="primary" disabled={following || !c.fits_core || !fitsExtensions(c.extension_requirements)} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
           </div>
         </>
       ) : c.state === "draft" ? (
@@ -452,6 +476,9 @@ function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: De
             <dt>Name</dt><dd className="mono">{d.name}</dd>
             <dt>Core</dt><dd><span className="mono">{d.core_range}</span> {d.fits_core ? <span className="okt">— fits this core</span> : <span className="badt">— does not fit this core</span>}</dd>
             <dt>Needs</dt><dd>{d.dependencies.length ? d.dependencies.map((x) => `${x.passport_id} (${x.installed ? "installed" : "not installed"})`).join(", ") : "none"}</dd>
+            {d.extension_requirements.length ? (
+              <><dt>Core extensions</dt><dd><ExtensionRequirements requirements={d.extension_requirements} /></dd></>
+            ) : null}
             <dt>Owner</dt><dd>{d.private ? `${orgName} — private` : "Maxitor marketplace — public"}</dd>
           </dl>
           <div className="dsec">Its wheel</div>
@@ -470,7 +497,7 @@ function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: De
         </div>
         <div className="pf">
           <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-          {d.state === null && d.fits_core ? <Button type="button" variant="primary" onClick={onInstall}>Install</Button> : null}
+          {d.state === null && d.fits_core && fitsExtensions(d.extension_requirements) ? <Button type="button" variant="primary" onClick={onInstall}>Install</Button> : null}
         </div>
       </div>
     </AdminDialog>
@@ -508,10 +535,11 @@ function InstallDialog({
       {missing.length ? <div className="alert bad"><Icon.alert /><div><b>{details.title} cannot be installed yet:</b> it needs {missing.map((d) => d.passport_id).join(", ")}.</div></div> : null}
       <div className="dsec">Checks</div>
       <div className={`chk ${details.fits_core ? "ok" : "bad"}`}>{details.fits_core ? <Icon.check /> : <Icon.x />}<div>Works with this Maxitor<div className="d">The core is within <code>{details.core_range}</code> of its passport.</div></div></div>
+      <ExtensionRequirements requirements={details.extension_requirements} />
       {details.dependencies.map((d) => (
         <div key={d.passport_id} className={`chk ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}<div>Needs {d.passport_id}<div className="d">{d.installed ? `Installed in ${orgName}.` : `Not installed in ${orgName}. Install it first; then come back.`}</div></div></div>
       ))}
-      {missing.length === 0 ? (
+      {missing.length === 0 && fitsExtensions(details.extension_requirements) ? (
         <>
           <div className="dsec">What happens</div>
           {details.deployed ? (
@@ -530,7 +558,7 @@ function InstallDialog({
         {missing.length ? (
           <Button type="button" variant="primary" onClick={() => onFirst(missing[0].passport_id)}>Install {missing[0].passport_id} first</Button>
         ) : (
-          <Button type="button" variant="primary" disabled={!details.fits_core} onClick={() => onInstall(details)}>Install {details.title}</Button>
+          <Button type="button" variant="primary" disabled={!details.fits_core || !fitsExtensions(details.extension_requirements)} onClick={() => onInstall(details)}>Install {details.title}</Button>
         )}
       </div>
     </Sheet>

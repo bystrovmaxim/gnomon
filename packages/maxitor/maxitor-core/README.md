@@ -40,6 +40,24 @@ An organization's administrator finds them in Settings at the foot of the organi
 
 A plugin carries no SQL: it declares its tables in `schema.yaml`, and the installer builds each version once — the schema `<name>_<x>_<y>_<z>`, the user `plg_<name>_<x>_<y>_<z>`, the tables with their version tables, the rights. The user sees nothing but its schema and reaches the core through five functions of the schema `organization`. Every line the domain writes is a typed event. The concept is in [plugins](../../../docs/plugins/concept.md); the addresses in [contracts/actions.md](../../../specs/073-plugin-marketplace/contracts/actions.md).
 
+### Extension requirements in Settings
+
+The organization list at `GET /api/v1/organizations/{code}/plugins` and details
+at `/{passport_id}` under that list expose `extension_requirements` for the
+offered or installed version. The list is empty for a format 3 plugin. A format
+4 requirement can appear even before the extension exists.
+
+```json
+{"extension":"probe","version":">=1.0,<2","installed_version":null,"status":"extension_missing"}
+```
+
+The other statuses are `compatible` and `extension_range`. A version must fit
+the active deployment and the selected deployment awaiting restart. The core
+checks both during install, retry and enable. On conflict HTTP 409 identifies
+the extension, range, observed version and inventory. A conflict with the
+selected release has `retryable: true`. No queue entry changes on refusal.
+A listing reads the active versions in one batch and takes no deployment lock.
+
 ## The frame
 
 Every page of an organization lives in one frame at `/w/<code>/...`, and only the core draws it ([the plugin concept, section 7](../../../docs/plugins/concept.md)):
@@ -86,7 +104,7 @@ The frame shares panel windows through the existing presence socket. A server ad
 
 ## The core's passport
 
-`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passport 3, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
+`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passports 3 and 4, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
 ## Extension deployment records
 
@@ -131,8 +149,13 @@ After the whole set passes, the core imports the declared entry points. It build
 a separate action machine, applies pending SQL and enters the bindings in
 identifier order. The deployment lock is released before the server accepts
 requests. Shutdown and a failed startup release bindings in reverse order.
-The current phase reads existing activation records. The durable write after
-the final binding and checks against installed plugins follow in phase 5.
+Before the first import the core checks the proposed releases against enabled
+and disabled plugins across every organization. After the last binding succeeds,
+one transaction publishes the full selection in `platform.enabled_extensions`
+and its history. Restarting the same generation leaves both tables unchanged.
+Each identity keeps its UUID across upgrades. A failed binding or write leaves
+the previous activation visible. Restore a missing deployment from a trusted
+copy and respect the version floor recorded by any committed migrations.
 
 ### Binding an extension
 

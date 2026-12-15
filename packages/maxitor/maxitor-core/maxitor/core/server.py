@@ -225,7 +225,7 @@ def create_app(
             await storage.close()
 
     def open_plugins() -> BaseResource:
-        return PluginsStorage(pool=pools["core"])
+        return PluginsStorage(pool=pools["core"], selection_link=settings.selection.link if settings.selection else None)
 
     shared: dict[str, Any] = {
         CORE_CONNECTION_KEY: PerCallConnection(factory=open_storage, finalize=close_storage),

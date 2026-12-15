@@ -125,3 +125,49 @@ def test_the_lifecycles_allow_only_their_transitions(lifecycle: Any, state: str,
 def test_the_domain_lists_its_twenty_seven_events() -> None:
     assert len(PluginsDomain.events) == 27
     assert len(set(PluginsDomain.events)) == 27
+
+def test_requirement_model_history_and_grants():
+    from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
+    from maxitor.core.migrate import MIGRATIONS
+    from maxitor.core.plugins.entities import PluginVersionCoreEntity
+    from schema.build import compile_schema
+    from schema.plugins.plugin_extension_requirement_versions import plugin_extension_requirement_versions as history
+    from schema.plugins.plugin_extension_requirements import plugin_extension_requirements as table
+
+    from tests.schema_parity import assert_parity
+
+    assert_parity(PluginExtensionRequirementCoreEntity, table, references={"plugin_version": "plugin_version_id"})
+    assert "extension_requirements" in PluginVersionCoreEntity.model_fields
+    assert PluginVersionCoreEntity.model_fields["extension_requirements"].metadata[0].field_name == "plugin_version"
+    assert {fk.target_fullname for fk in table.foreign_keys} == {"plugins.plugin_version.id"}
+    assert set(table.c.keys()) <= set(history.c.keys())
+    for column in table.c:
+        assert history.c[column.name].nullable == column.nullable
+        assert str(history.c[column.name].type) == str(column.type)
+    assert PluginsStorage.versioned[table.name] == (history.name, ("id",))
+    ddl = compile_schema()["plugin_requirements"]
+    assert ddl == (MIGRATIONS / "plugins/0010_plugin_extension_requirements.sql").read_text()
+    assert "UNIQUE (plugin_version_id, extension_key)" in ddl and "(extension_key)" in ddl
+    assert "WHERE valid_to_at IS NULL" in ddl and "EXCLUDE USING gist" in ddl
+    assert "enabled_extensions" not in ddl and "GRANT ALL" not in ddl and "maxitor_installer" in ddl
+    assert "maxitor_plugin;" not in ddl
+
+
+async def test_requirement_batch_preserves_versions_without_targets():
+    rows = [
+        dict(version_id=key, extension_key="probe", version_range=spec) for key, spec in (("v1", ">=1"), ("v2", "<1"))
+    ]
+    pool, db = recording_pool(lambda sql, args: rows)
+    storage = PluginsStorage(pool=pool)
+    await storage.open()
+    try:
+        assert not await storage.extension_requirements([])
+        requirements = await storage.extension_requirements(["v1", "v2"])
+        assert [(row.plugin_version.id, row.extension_key, row.version_range) for row in requirements] == [
+            ("v1", "probe", ">=1"),
+            ("v2", "probe", "<1"),
+        ]
+        (query,) = db.queries()
+        assert "ANY(" in query and "enabled_extension" not in query
+    finally:
+        await storage.close()

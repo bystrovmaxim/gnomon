@@ -102,28 +102,27 @@ Why both `id` and `name`. `id` is unique in the world and stands in other plugin
 
 Version ranges are written as pip writes them (`>=2.1,<3`, `~=2.1`), and what "breaking" means is defined the same for the core and for plugins (section 3.4).
 
-The passport is checked by a JSON schema (`plugin-passport-3.schema.json`; format 1, which carried `backend.migrate`, and format 2, which carried a built site in `frontend.build`, are refused by name): an unknown field is an error, YAML is read by a safe loader without tags, the size is limited.
+The SDK chooses `plugin-passport-3.schema.json` or `plugin-passport-4.schema.json` by the declared format. Both reject unknown fields. Formats 1 and 2 are retired. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension).
 
 ## 3. The core, dependencies and compatibility
 
 ### 3.1. The core is a node of the graph too
 
-The core is Maxitor without plugins. Its `id` is `maxitor`, its version is the version of the `maxitor` package. The core describes itself by the passport `maxitor-core.yaml` in its package:
+The core has the identifier `maxitor`. Its passport in `maxitor-core.yaml` describes the formats it reads and the SDK major it expects. The public response at `GET /api/v1/core/passport` includes the distribution version.
 
 ```yaml
-core: 1
+passport: 1
 id: maxitor
-version: 4.0.0                       # equal to the version of the maxitor package
-reads:                               # the formats of a plugin's files this core understands
-  passport: [1]
-  navigation: [1]
-  foreign_keys: [1]
-navigation: maxitor/web/navigation.yaml   # the core's tree (section 7.1)
+version: 4.22.0
+reads:
+  plugin-passport: [3, 4]
+  plugin-schema: [1]
+  navigation: [3, 4]
+  foreign-keys: [1]
+sdk: 1
 ```
 
-For the compatibility check the core is **a node of the dependency graph** that is always installed and depends on nothing. `requires.maxitor` in a plugin's passport is an edge to that node, checked by the same code and by the same rules as an edge to another plugin. There is no separate "core check".
-
-Today the Maxitor application is both the core and the graph viewer. When the graph viewer becomes a plugin, the core releases version 4.0.0: what people relied on leaves it, and that is a breaking change.
+The core is always present. A plugin declares its compatible range in `requires.maxitor`. An extension declares its own range in `core`. A plugin and an extension have separate identities even if their names coincide.
 
 ### 3.2. Dependencies live in the passport only
 
@@ -135,40 +134,24 @@ Every edge of the graph is **an identifier and a version range**, as a pip requi
 |---|---|---|
 | plugin → core | `requires.maxitor` | the core's version |
 | plugin → plugin | `dependencies[].version` | the version of the installed or incoming plugin |
-| plugin → Python SDK | `maxitor-plugin-sdk>=4.2,<5` in `pyproject.toml` | the SDK version in the plugin's environment |
+| plugin → extension | `dependencies[].extension` and `version` in format 4 | the active release and any selected update |
+| plugin → Python SDK | `maxitor-plugin-sdk>=1.11,<2` in `pyproject.toml` | the SDK version in the plugin's environment |
 | plugin → frontend SDK | `@maxitor/panel` in `package.json` | none: the core builds every frontend with its own copy, so the page reports the core's library in `panel.ready` whatever `package.json` names |
 | plugin → Node | `requires.node` | the Node version on the server |
 
 A range is read by the rules of PEP 440 by one library — `packaging.specifiers`, the one pip uses. Nothing parses ranges by hand.
 
-**The SDKs move with the core.** `maxitor-plugin-sdk`, `@maxitor/panel` and `@maxitor/tokens` are released with the core's major version: SDK 4.x works with core 4.x. A plugin built with SDK 4.2 requires the core `>=4.2,<5`.
+**The core passport names the Python SDK major.** Maxitor 4.22.0 reads SDK major 1. The plugin's `requires.maxitor` should include only cores that provide the formats and features it needs.
 
 ### 3.3. One compatibility check
 
-The compatibility check is one function in `maxitor-plugin-sdk` (`maxitor_plugin_sdk.compat`). Everyone who needs to know "will it work here" calls it:
+The [SDK](../../packages/maxitor-plugin-sdk/README.md#deciding-compatibility) checks file formats, the core range, SDK major, unique versions and dependencies. Only plugin edges participate in cycle detection. Every refusal names the parties to the conflict.
 
-- `maxitor plugin check` — when a plugin is built, against the core version the developer names, and in the plugin's CI against the lowest and the highest bound of `requires.maxitor`;
-- the installer — on installing, upgrading, enabling and removing a plugin;
-- the core's upgrade — against every installed plugin;
-- the page of plugins in administration — to show what is compatible with what.
+An extension belongs to the installation. An organization's plugin can require a release of it. The requirement cannot add a route, grant a service token, request setup or prevent an unrelated plugin from being disabled.
 
-The check runs in one order, and the first refusal stops it:
+The Marketplace keeps a valid offer visible while an extension is absent. The organization sees the active version in Settings. The installer checks both active and selected releases before finishing an install. Setup evaluates every organization's installed version, including disabled plugins. A pending install reserves no version of an extension.
 
-1. **formats** — the plugin's `passport`, `navigation`, `foreign_keys` are in the `reads` of the core passport;
-2. **the core** — the core's version is in every plugin's `requires.maxitor` range;
-3. **dependencies** — for each plugin in the installation there is a version that falls into every range pointing at it; there is one of each plugin;
-4. **cycles** — the graph has none (section 3.5);
-5. **SDK** — the major version of the SDK in a plugin's environment equals the core's;
-6. **dependents** — on an upgrade or a removal no remaining plugin loses compatibility.
-
-A refusal names every side of the conflict, not only the first:
-
-```text
-Cannot install reports 0.4.0:
-  tags: notes 1.2.0 needs >=2.1,<3, reports 0.4.0 needs <2 — no version satisfies both
-```
-
-If everything holds, the check returns the plan: which versions are installed, in what order, what is upgraded.
+For example, a plugin requiring `probe >=1.0,<2` can run with 1.1.0. A proposed 2.0.0 release conflicts with that plugin. The platform administrator can identify the affected organization and plugin version from the setup report.
 
 ### 3.4. What "breaking" means
 
@@ -1073,10 +1056,10 @@ Starts the core with an empty database, installs the plugin from its sources by 
 ```bash
 npm --prefix web run build
 uv build
-maxitor plugin check dist/acme_maxitor_notes-1.0.0-py3-none-any.whl
+maxitor plugin check . --core 4.22.0
 ```
 
-`check` does everything the installer does before installing: the passport, the version, compatibility, cycles, the shape of `navigation.yaml` and `foreign-keys.yaml`, the presence of `_web`, the absence of binary modules.
+Run the check from the project directory. It reads the plugin files and compares them with the selected Maxitor build. Supply a local wheel for a different core version and repeat `--extension` for each simulated release. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 

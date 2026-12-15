@@ -16,7 +16,8 @@ from __future__ import annotations
 import uuid
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
-from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.events import InstallRefusedEvent
 from maxitor.core.plugins.organization_tree import organization_tree
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -86,61 +87,59 @@ class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
         """Refusals first, each written as an event; then one change."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
-        organization = await administered(connections, params.code, account_id)
-        store = plugins(connections)
-        found = await store.plugin_for(organization["id"], params.passport_id)
-        if found is None:
-            raise OrganizationNotFoundError("not_found")
+        async with lifecycle(connections, params.code, account_id) as (organization, changed):
+            store = plugins(connections)
+            found = await store.plugin_for(organization["id"], params.passport_id)
+            if found is None:
+                raise OrganizationNotFoundError("not_found")
 
-        async def refuse(reason: str, **details: object) -> ConflictError:
-            await box.warning(
-                Channel.business,
-                "Install of {%var.passport_id} refused in {%var.organization_id}: {%var.reason}",
-                InstallRefusedEvent(
-                    organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, reason=reason
-                ),
-            )
-            return ConflictError(reason, **details)
+            async def refuse(reason: str, **details: object) -> ConflictError:
+                await box.warning(
+                    Channel.business,
+                    "Install of {%var.passport_id} refused in {%var.organization_id}: {%var.reason}",
+                    InstallRefusedEvent(
+                        organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, reason=reason
+                    ),
+                )
+                return ConflictError(reason, **details)
 
-        if found["row_id"] is not None:
-            raise await refuse("already_installed", state=found["row_state"])
-        if found["plugin_state"] != "listed" or found["version_state"] != "active":
-            raise await refuse("not_installable")
-        if not fits_core(found["core_range"]):
-            raise await refuse("core_range", range=found["core_range"])
-        states = await store.live_states(organization["id"])
-        needed = await store.dependencies([found["version_id"]])
-        missing = [d["passport_id"] for d in needed if states.get(d["passport_id"]) not in ("enabled", "disabled")]
-        if missing:
-            raise await refuse("missing_dependency", missing=missing)
-        try:
-            await organization_tree(store, organization["id"], found)
-        except TreeRefusedError as error:
-            raise await refuse("navigation", detail=error.reason) from None
-        row_id = str(uuid.uuid4())
+            if found["row_id"] is not None:
+                raise await refuse("already_installed", state=found["row_state"])
+            if found["plugin_state"] != "listed" or found["version_state"] != "active":
+                raise await refuse("not_installable")
+            if not fits_core(found["core_range"]):
+                raise await refuse("core_range", range=found["core_range"])
+            await admit(store,found)
+            states = await store.live_states(organization["id"])
+            needed = await store.dependencies([found["version_id"]])
+            missing = [d["passport_id"] for d in needed if states.get(d["passport_id"]) not in ("enabled", "disabled")]
+            if missing:
+                raise await refuse("missing_dependency", missing=missing)
+            try:
+                await organization_tree(store, organization["id"], found)
+            except TreeRefusedError as error:
+                raise await refuse("navigation", detail=error.reason) from None
+            row_id = str(uuid.uuid4())
 
-        async def work() -> None:
-            changed = await store.organization_lock(organization["id"])
-            await store.insert(
-                "organization_plugin",
-                {
-                    "organization_id": organization["id"],
-                    "id": row_id,
-                    "plugin_id": found["plugin_id"],
-                    "plugin_version_id": found["version_id"],
-                    "state": "installing",
-                    "reason": None,
-                    "installed_by": organization["user_id"],
-                    "created_at": changed,
-                    "updated_at": None,
-                },
-                changed,
-                account_id,
-                type(self).__name__,
-            )
+            try:
+                await store.insert(
+                    "organization_plugin",
+                    {
+                        "organization_id": organization["id"],
+                        "id": row_id,
+                        "plugin_id": found["plugin_id"],
+                        "plugin_version_id": found["version_id"],
+                        "state": "installing",
+                        "reason": None,
+                        "installed_by": organization["user_id"],
+                        "created_at": changed,
+                        "updated_at": None,
+                    },
+                    changed,
+                    account_id,
+                    type(self).__name__,
+                )
 
-        try:
-            await store.in_transaction(work)
-        except UniqueRowError:
-            raise await refuse("already_installed", state="installing") from None
+            except UniqueRowError:
+                raise await refuse("already_installed", state="installing") from None
         return PluginStateResult(state="installing")

@@ -73,17 +73,17 @@ It prints nothing and exits with 0. A passport that declares roles is refused:
 passport: a plugin declares no roles of its own; its actions check the core's member, administrator or service
 ```
 
-Against a given core:
+Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.21.1
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.22.0
 ```
 
 ```text
-the plugin fits maxitor 4.21.1
+the plugin fits maxitor 4.22.0
 ```
 
-and against one outside `requires.maxitor`, with exit 1:
+To check a different core, supply its wheel. For example, a local 3.29.0 wheel with a readable passport lets the checker identify a core range conflict and exit with 1. See [checking older builds](../compatibility.md#requiring-a-core-extension) for the distinction between the version and the file formats a build reads.
 
 ```text
 core_range: io.github.bystrovmaxim.notes 0.18.0 needs maxitor >=4.17,<5; this core is maxitor 3.29.0
@@ -94,11 +94,11 @@ core_range: io.github.bystrovmaxim.notes 0.18.0 needs maxitor >=4.17,<5; this co
 Your wheel carries `web/` as sources; Maxitor's installer builds them with the core's own `@maxitor/panel`, whatever version your `package.json` names, and installs only what the core's npm list allows. Run the same step yourself, with Docker running and the core you target installed:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.21.1
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.22.0
 ```
 
 ```text
-maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.21.1
+maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.22.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

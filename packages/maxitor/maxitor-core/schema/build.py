@@ -7,11 +7,14 @@ from schema.extensions.extension_migrations import extension_migrations
 from schema.platform.enabled_extension_versions import enabled_extension_versions
 from schema.platform.enabled_extensions import enabled_extensions
 from schema.plugins.enabled_extensions_view import DESCRIPTION, GRANTS, VIEW, projection
+from schema.plugins.plugin_extension_requirement_versions import plugin_extension_requirement_versions
+from schema.plugins.plugin_extension_requirements import GRANTS as REQUIREMENT_GRANTS
+from schema.plugins.plugin_extension_requirements import plugin_extension_requirements
 from sqlalchemy import Table
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex, CreateTable, SetColumnComment, SetTableComment
 
-_DIALECT = postgresql.dialect()
+_DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]  # SQLAlchemy exposes an untyped dialect constructor.
 
 
 def _compile(statement: Any, namespace: str) -> str:
@@ -45,7 +48,13 @@ def compile_schema() -> dict[str, str]:
     view = f"CREATE VIEW {VIEW} AS\n{_compile(projection, 'platform')};\nCOMMENT ON VIEW {VIEW} IS '{DESCRIPTION}';\n"
     for column in projection.selected_columns:
         view += f"COMMENT ON COLUMN {VIEW}.{column.name} IS '{column.comment}';\n"
-    return {"platform": tables, "extensions": _table(extension_migrations), "plugins": view + GRANTS + "\n"}
+    requirements = _table(plugin_extension_requirements) + "\n" + _table(plugin_extension_requirement_versions)
+    return {
+        "platform": tables,
+        "extensions": _table(extension_migrations),
+        "plugins": view + GRANTS + "\n",
+        "plugin_requirements": requirements + "\n" + REQUIREMENT_GRANTS + "\n",
+    }
 
 
 if __name__ == "__main__":

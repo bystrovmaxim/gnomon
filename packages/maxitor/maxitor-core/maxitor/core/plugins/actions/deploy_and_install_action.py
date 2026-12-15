@@ -20,6 +20,8 @@ import hashlib
 import secrets
 from typing import Any, Literal, cast
 
+from maxitor.core.errors import ConflictError
+from maxitor.core.plugins.actions.admit_requirements import admit
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
 from maxitor.core.plugins.events import (
     DeployFailedEvent,
@@ -71,6 +73,7 @@ class DeployParams(BaseParams):
 
     organization_id: str = Field(description="The organization")
     row_id: str = Field(description="The organization's plugin row, in installing")
+    version_id: str | None = Field(default=None, description="Version taken from the queue before the frontend build")
 
 
 class DeployResult(BaseResult):
@@ -112,26 +115,41 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
         store = cast(DeployStorage, connections[DEPLOY_CONNECTION_KEY])
         runtime = cast(PluginRuntimeStorage, connections[RUNTIME_CONNECTION_KEY])
         row = await store.row(params.organization_id, params.row_id)
-        if row is None or row["state"] != "installing":
+        if (
+            row is None
+            or row["state"] != "installing"
+            or (params.version_id is not None and row["version_id"] != params.version_id)
+        ):
             return DeployResult(state="gone")
-        version = await store.version(row["version_id"])
-        if version is None:
-            return DeployResult(state="gone")
-        schema_name = schema_name_of(version["name"], version["version"])
-        user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
-        service_key = secrets.token_urlsafe(32)
+        schema_name = ""
+        reason = ""
         operation = type(self).__name__
         wrote_env = False
 
         async def work() -> str:
-            nonlocal wrote_env
+            nonlocal wrote_env, schema_name, reason
+            await store.deployment_guard()
             if not await store.try_claim(f"install:{params.row_id}"):
                 return "busy"
-            await store.version_lock(version["id"])
+            pending = await store.row(params.organization_id, params.row_id)
+            if not _same_request(row, pending):
+                return "gone"
+            await store.version_lock(row["version_id"])
+            version = await store.version(row["version_id"])
+            if version is None:
+                return "gone"
+            try:
+                await admit(store, {**version, "version_id": version["id"]})
+            except ConflictError as conflict:
+                reason = f"{conflict.reason}: {conflict.details['detail']}"
+                await _mark_failed(store, params, reason, operation)
+                return "failed"
             await _require_frontend(store, version["id"])
-            current = await store.version(version["id"])
-            built = current is not None and current["schema_name"] is None
+            schema_name = schema_name_of(version["name"], version["version"])
+            built = version["schema_name"] is None
             if built:
+                user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
+                service_key = secrets.token_urlsafe(32)
                 wheel = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).read(version["sha256"])
                 if wheel is None:
                     raise ValueError(f"the wheel {version['sha256']} is not in the store")
@@ -174,61 +192,90 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             if wrote_env:
                 runtime.remove_env(schema_name)
             reason = _reason(error)
-            await self._fail(store, params, reason, operation)
+            outcome = await self._fail(store, params, row, reason, operation)
+        return await self._report(box, params, row, outcome, reason, schema_name)
+
+    @staticmethod
+    async def _report(
+        box: ToolsBox, params: DeployParams, row: dict[str, Any], outcome: str, reason: str, schema_name: str
+    ) -> DeployResult:
+        """Report only the outcome that survived the transaction."""
+        if outcome == "failed":
             await box.critical(
                 Channel.business,
                 "Deploying {%var.passport_id} {%var.version} for {%var.organization_id} failed: {%var.reason}",
                 DeployFailedEvent(
                     organization_id=params.organization_id,
-                    passport_id=version["passport_id"],
-                    version=version["version"],
+                    passport_id=row["passport_id"],
+                    version=row["version"],
                     reason=reason,
                 ),
             )
             return DeployResult(state="failed")
         if outcome == "busy":
             return DeployResult(state="busy")
+        if outcome == "gone":
+            return DeployResult(state="gone")
         if outcome == "built":
             await box.info(
                 Channel.business,
                 "Version {%var.passport_id} {%var.version} deployed as {%var.schema_name}",
-                VersionDeployedEvent(
-                    passport_id=version["passport_id"], version=version["version"], schema_name=schema_name
-                ),
+                VersionDeployedEvent(passport_id=row["passport_id"], version=row["version"], schema_name=schema_name),
             )
         else:
             await box.info(
                 Channel.business,
                 "{%var.passport_id} already deployed as {%var.schema_name}; nothing built for {%var.organization_id}",
                 DeploySkippedEvent(
-                    organization_id=params.organization_id, passport_id=version["passport_id"], schema_name=schema_name
+                    organization_id=params.organization_id, passport_id=row["passport_id"], schema_name=schema_name
                 ),
             )
         await box.info(
             Channel.business,
             "{%var.passport_id} {%var.version} installed in {%var.organization_id}",
             PluginInstalledEvent(
-                organization_id=params.organization_id, passport_id=version["passport_id"], version=version["version"]
+                organization_id=params.organization_id, passport_id=row["passport_id"], version=row["version"]
             ),
         )
         return DeployResult(state="enabled")
 
     @staticmethod
-    async def _fail(store: DeployStorage, params: DeployParams, reason: str, operation: str) -> None:
-        """Record the failure in a transaction of its own."""
+    async def _fail(
+        store: DeployStorage, params: DeployParams, row: dict[str, Any], reason: str, operation: str
+    ) -> str:
+        """A rollback releases the original claim. Reacquire it before recording a build failure."""
 
-        async def work() -> None:
-            changed = await store.organization_lock(params.organization_id)
-            await store.update(
-                "organization_plugin",
-                {"organization_id": params.organization_id, "id": params.row_id},
-                {"state": "failed", "reason": reason, "updated_at": changed},
-                changed,
-                None,
-                operation,
-            )
+        async def work() -> str:
+            await store.deployment_guard()
+            if not await store.try_claim(f"install:{params.row_id}"):
+                return "busy"
+            if not _same_request(row, await store.row(params.organization_id, params.row_id)):
+                return "gone"
+            await _mark_failed(store, params, reason, operation)
+            return "failed"
 
-        await store.in_transaction(work)
+        return str(await store.in_transaction(work))
+
+
+def _same_request(expected: dict[str, Any], current: dict[str, Any] | None) -> bool:
+    """A retry of the same row is a new attempt with a different update time."""
+    return (
+        current is not None
+        and current["state"] == "installing"
+        and (current["version_id"], current.get("updated_at")) == (expected["version_id"], expected.get("updated_at"))
+    )
+
+
+async def _mark_failed(store: DeployStorage, params: DeployParams, reason: str, operation: str) -> None:
+    changed = await store.organization_lock(params.organization_id)
+    await store.update(
+        "organization_plugin",
+        {"organization_id": params.organization_id, "id": params.row_id},
+        {"state": "failed", "reason": reason, "updated_at": changed},
+        changed,
+        None,
+        operation,
+    )
 
 
 async def _require_frontend(store: DeployStorage, version_id: str) -> None:

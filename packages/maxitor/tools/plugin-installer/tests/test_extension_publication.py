@@ -184,10 +184,17 @@ def stand(monkeypatch):
     state = {"created": False, "lost": False, "passwords": [], "verifiers": []}
     lock = asyncio.Lock()
 
+    class Session:
+        async def fetch(self, sql):
+            state.setdefault("reads", []).append(sql)
+            if "database" in state:
+                return list(state["database"].execute(sql))
+            return state.get("requirements", [])
+
     @asynccontextmanager
     async def dedicated(dsn, *, exclusive):
         async with lock:
-            yield object()
+            yield Session()
 
     async def inventory(*args):
         return ()
@@ -242,8 +249,10 @@ async def test_failure_preserves_selected_files(tmp_path, host, stand, monkeypat
     async def conflicts(*args):
         return ["one", "two"] if fault == "compatibility" else []
 
+    if fault == "compatibility":
+        monkeypatch.setattr(setup_action, "installed_conflicts", conflicts)
     with pytest.raises(ValueError, match="one.*two" if fault == "compatibility" else "fault"):
-        await setup_action.prepare(host, Bundle(tmp_path, "1.1.0").write(), compatibility=conflicts)
+        await setup_action.prepare(host, Bundle(tmp_path, "1.1.0").write())
     assert recovery.selected(host.link) == initial.lock
     assert {p: p.read_bytes() for p in pinned.rglob("*") if p.is_file()} == saved
 

@@ -17,7 +17,9 @@ from typing import cast
 
 from maxitor.core.errors import OrganizationNotFoundError
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.admit_requirements import display_requirements
 from maxitor.core.plugins.actions.deploy_and_install_action import schema_name_of
+from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
 from maxitor.core.plugins.actions.list_plugins_action import DependencySchema
 from maxitor.core.plugins.actions.request_install_action import PluginParams
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -64,6 +66,7 @@ class DetailsResult(BaseResult):
     sha256: str = Field(description="The wheel's SHA-256")
     core_range: str | None = Field(description="The core range of its passport")
     fits_core: bool = Field(description="Whether it fits this core")
+    extension_requirements: list[ExtensionRequirementSchema] = Field(description="Required extensions and their active releases")
     dependencies: list[DependencySchema] = Field(description="The plugins it needs")
     sections: list[SectionSchema] = Field(description="The sections it adds to the tree")
     tables: list[str] = Field(description="The tables of its schema.yaml; empty when its wheel is not at hand")
@@ -107,6 +110,7 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
         if found is None:
             raise OrganizationNotFoundError("not_found")
         states = await store.live_states(organization["id"])
+        requirements = await display_requirements(store, [found["version_id"]])
         needed = await store.dependencies([found["version_id"]])
         sections = await store.sections([found["version_id"]])
         schema_name = found["schema_name"] or schema_name_of(found["name"], found["version"])
@@ -122,6 +126,7 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
             sha256=found["sha256"],
             core_range=found["core_range"],
             fits_core=fits_core(found["core_range"]),
+            extension_requirements=requirements.get(found["version_id"], []),
             dependencies=[
                 DependencySchema(passport_id=d["passport_id"], installed=states.get(d["passport_id"]) in ("enabled", "disabled"))
                 for d in needed

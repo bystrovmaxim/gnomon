@@ -113,3 +113,29 @@ class Selection:
             or not Path(__file__).resolve().is_relative_to(self.site)
         ):
             raise ValueError("deployment must start with its selected isolated interpreter")
+
+
+def generation_lock(root: Path, generation: str) -> Lock:
+    if not re.fullmatch("[a-f0-9]{32}", generation):
+        raise ValueError("invalid deployment generation")
+    path = root / "releases" / generation / "extensions/extensions.lock"
+    if path.resolve(strict=True) != path or not path.is_file():
+        raise ValueError("unsafe deployment lock")
+    lock = read_lock(path.read_bytes())
+    if lock.generation != generation:
+        raise ValueError("mismatched deployment generation")
+    return lock
+
+
+def selected(link: Path) -> Lock | None:
+    """Absence differs from an unreadable selection, dangling link or foreign directory."""
+    try:
+        current = os.readlink(link)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise ValueError("expected a deployment selection link") from None
+    match = re.fullmatch("releases/([a-f0-9]{32})/extensions", current)
+    if not match:
+        raise ValueError("invalid deployment selection target")
+    return generation_lock(link.parent, match[1])

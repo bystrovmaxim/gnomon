@@ -18,8 +18,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any, ClassVar
 
+from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
+from maxitor.core.extensions.selection import selected
 from maxitor.core.plugins.entities import (
     FrontendGenerationCoreEntity,
     OrganizationPluginCoreEntity,
@@ -31,7 +35,10 @@ from maxitor.core.plugins.entities import (
     PluginVersionCoreEntity,
 )
 from maxitor.core.storage.core_storage import VERSIONED, CoreStorage
+from maxitor.core.storage.deployment_guard import shared
+from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
+from aoa.action_machine.domain import AssociationOne
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 
@@ -43,6 +50,7 @@ PLUGIN_VERSIONED: Mapping[str, tuple[str, tuple[str, ...]]] = {
     **VERSIONED,
     "plugin": ("plugin_versions", ("id",)),
     "plugin_version": ("plugin_version_versions", ("id",)),
+    "plugin_extension_requirements": ("plugin_extension_requirement_versions", ("id",)),
     "plugin_dependency": ("plugin_dependency_versions", ("id",)),
     "plugin_node": ("plugin_node_versions", ("id",)),
     "organization_plugin": ("organization_plugin_versions", ("organization_id", "id")),
@@ -83,6 +91,8 @@ def like_pattern(query: str) -> str:
 @entities(
     PluginCoreEntity,
     PluginVersionCoreEntity,
+    PluginExtensionRequirementCoreEntity,
+    EnabledExtension,
     PluginDependencyCoreEntity,
     PluginNodeCoreEntity,
     OrganizationPluginCoreEntity,
@@ -235,6 +245,48 @@ class PluginsStorage(CoreStorage):
         )
         return None if row is None else dict(row)
 
+    def __init__(self, *, selection_link: Path | None = None, **connection: Any) -> None:
+        super().__init__(**connection)
+        self._selection_link = selection_link
+
+    async def deployment_guard(self) -> None:
+        """Acquire before every claim and organization or version lock in a lifecycle transaction."""
+        await shared(self._require_connection())
+
+    async def active_extensions(self) -> tuple[EnabledExtension, ...]:
+        """Both roles can read the same public projection in the plugins search path."""
+        rows = await self._fetch(
+            "SELECT extension_key, version FROM enabled_extensions_view ORDER BY extension_key", ()
+        )
+        return tuple(EnabledExtension.partial(**dict(row)) for row in rows)
+
+    def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
+        """Follow the stable selection only while holding the transaction guard."""
+        if self._selection_link is None:
+            return None
+        lock = selected(self._selection_link)
+        if lock is None:
+            return None
+        return tuple(ExtensionRelease(item.id, item.version) for item in lock.extensions)
+
+    async def extension_requirements(self, version_ids: list[str]) -> list[PluginExtensionRequirementCoreEntity]:
+        """Read all declared targets, even when no activated release exists."""
+        if not version_ids:
+            return []
+        rows = await self._fetch(
+            "SELECT plugin_version_id::text AS version_id, extension_key, version_range FROM plugin_extension_requirements"
+            " WHERE plugin_version_id = ANY($1::text[]::uuid[]) ORDER BY plugin_version_id, extension_key",
+            (version_ids,),
+        )
+        return [
+            PluginExtensionRequirementCoreEntity.partial(
+                plugin_version=AssociationOne[PluginVersionCoreEntity](id=row["version_id"]),
+                extension_key=row["extension_key"],
+                version_range=row["version_range"],
+            )
+            for row in rows
+        ]
+
     async def dependencies(self, version_ids: list[str]) -> list[dict[str, Any]]:
         """The dependencies of the versions ``version_ids``."""
         if not version_ids:
@@ -353,7 +405,7 @@ class PluginsStorage(CoreStorage):
     async def row(self, organization_id: str, row_id: str) -> dict[str, Any] | None:
         """One plugin of an organization with its version."""
         found = await self._fetchrow(
-            "SELECT op.id::text AS id, op.organization_id::text AS organization_id, op.state,"
+            "SELECT op.id::text AS id, op.organization_id::text AS organization_id, op.state, op.updated_at,"
             " op.plugin_id::text AS plugin_id, op.plugin_version_id::text AS version_id, p.passport_id, v.version,"
             " v.schema_name, v.database_user"
             " FROM organization_plugin op JOIN plugin p ON p.id = op.plugin_id"

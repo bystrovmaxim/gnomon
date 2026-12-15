@@ -60,6 +60,25 @@ The server becomes ready after all migrations and bindings succeed. The
 [core guide](maxitor-core/README.md#starting-core-extensions) describes the
 order, private resources and recovery after a failed start.
 
+## Checking plugin requirements
+
+A plugin can require a core extension with a version range in passport format 4.
+Format 3 still works. In **Settings → Plugins**, the card and details show the
+active release or explain which requirement is missing. Only a platform
+administrator can change the extension set through setup.
+
+Check a local project against the installed Maxitor build with a simulated
+inventory. The example assumes a project that needs `probe >=1.0,<2`.
+
+```bash
+maxitor plugin check ./my-plugin --core 4.22.0 --extension probe=1.1.0
+```
+
+Repeat `--extension` for each available release. To check a different Maxitor
+version, also supply its local wheel with `--core-wheel`. The
+[compatibility guide](../../docs/plugins/compatibility.md#requiring-a-core-extension)
+covers the passport, older builds and refusals.
+
 ## Get started
 
 ### The fastest way: one prompt to your coding agent

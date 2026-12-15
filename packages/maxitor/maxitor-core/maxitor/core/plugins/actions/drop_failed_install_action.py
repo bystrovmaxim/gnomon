@@ -9,7 +9,8 @@ DropFailedInstallAction — an administrator drops a failed install; nothing of 
 
 from __future__ import annotations
 
-from maxitor.core.plugins.actions.administrator import administered, administrator_verdict
+from maxitor.core.plugins.actions.administrator import administrator_verdict
+from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
 from maxitor.core.plugins.events import FailedInstallDroppedEvent
@@ -62,9 +63,9 @@ class DropFailedInstallAction(BaseAction[PluginParams, PluginStateResult]):
         """One change; the plugin returns to the marketplace."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
-        organization = await administered(connections, params.code, account_id)
-        row = await live_row(connections, organization["id"], params.passport_id, "failed")
-        await move(connections, organization["id"], row["row_id"], "removed", account_id, type(self).__name__)
+        async with lifecycle(connections, params.code, account_id) as (organization, changed):
+            row = await live_row(connections, organization["id"], params.passport_id, "failed")
+            await move(connections, organization["id"], row["row_id"], "removed", account_id, type(self).__name__, changed)
         await box.info(
             Channel.business,
             "Failed install of {%var.passport_id} dropped in {%var.organization_id}",

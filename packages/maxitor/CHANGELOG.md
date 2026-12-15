@@ -15,6 +15,10 @@ Administrators can prepare a complete release with `maxitor setup --profile` fro
 
 The serving core now starts the selected environment and checks every extension before loading the first one. Each extension runs its changes under its own database login. A failed migration leaves earlier changes in place so a compatible release can resume. The server waits for every binding to open and closes them in reverse order. The core extra includes the PostgreSQL parser used to check migration files.
 
+After every extension connects, Maxitor records the whole set in one transaction. Restarting the same release keeps the original identities and history. A missing deployment stops startup. Setup checks the exact plugin versions installed in every organization, including disabled plugins, before changing the selection.
+
+Plugin authors can declare required core extensions in passport format 4. `maxitor plugin check` reads the chosen core build and accepts simulated extension versions. The Plugins page in core web 1.21.0 shows the required range and the active release or absence. A queued install is checked again before it finishes. If an update makes the plugin incompatible, the organization sees why the request failed. Plugin runner 1.4.3 includes the new requirement relationship in its graph.
+
 ## 4.21.1 — 2026-12-14 17:41
 
 Follow waits on the last permitted page if a plugin returns an invalid protocol version. A valid reply lets the visit continue. The [two-tab example](../../docs/plugins/tutorial/12-presence-and-following.md) shows how the same edit succeeds in an independent tab while the following tab stays read-only. Core web 1.20.1 uses the same colour for a person’s pointer and header circle. Maxitor web 1.28.3 carries the updated service graph. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

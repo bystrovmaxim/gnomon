@@ -15,7 +15,9 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.21.1, `maxitor-plugin-sdk` 1.10.2 and `@maxitor/panel` 0.17.1. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.22.0, `maxitor-plugin-sdk` 1.11.0 and `@maxitor/panel` 0.17.1. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+
+The public core passport at `GET /api/v1/core/passport` advertises plugin passport formats 3 and 4 and SDK major 1. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 ## Notifications
 

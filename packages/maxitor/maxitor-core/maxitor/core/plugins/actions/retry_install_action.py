@@ -9,7 +9,8 @@ RetryInstallAction — an administrator retries a failed install; the installer 
 
 from __future__ import annotations
 
-from maxitor.core.plugins.actions.administrator import administered, administrator_verdict
+from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
+from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -58,7 +59,8 @@ class RetryInstallAction(BaseAction[PluginParams, PluginStateResult]):
         """The installer finds the row on its next round."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
-        organization = await administered(connections, params.code, account_id)
-        row = await live_row(connections, organization["id"], params.passport_id, "failed")
-        await move(connections, organization["id"], row["row_id"], "installing", account_id, type(self).__name__)
+        async with lifecycle(connections, params.code, account_id) as (organization, changed):
+            row = await live_row(connections, organization["id"], params.passport_id, "failed")
+            await admit(plugins(connections),row)
+            await move(connections, organization["id"], row["row_id"], "installing", account_id, type(self).__name__, changed)
         return PluginStateResult(state="installing")

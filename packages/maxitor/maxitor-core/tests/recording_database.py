@@ -19,6 +19,12 @@ class RecordingConnection:
         self.answer = answer
         self.statements: list[tuple[str, tuple[Any, ...]]] = []
 
+    def is_in_transaction(self) -> bool:
+        for sql in reversed(self.queries()):
+            if sql in {"BEGIN", "ROLLBACK", "COMMIT"}:
+                return sql == "BEGIN"
+        return False
+
     async def execute(self, query: str, *params: Any) -> str:
         self.statements.append((query, params))
         return "OK"

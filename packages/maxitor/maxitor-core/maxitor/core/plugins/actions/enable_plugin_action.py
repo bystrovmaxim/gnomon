@@ -10,7 +10,8 @@ EnablePluginAction — an administrator enables a disabled plugin; its sections 
 from __future__ import annotations
 
 from maxitor.core.errors import ConflictError
-from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
+from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
 from maxitor.core.plugins.events import PluginEnabledEvent
@@ -65,18 +66,19 @@ class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
         """Its dependencies must be enabled: a plugin never runs without what it needs."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
-        organization = await administered(connections, params.code, account_id)
-        row = await live_row(connections, organization["id"], params.passport_id, "disabled")
-        states = await plugins(connections).live_states(organization["id"])
-        needed = await plugins(connections).dependencies([row["version_id"]])
-        disabled = [d["passport_id"] for d in needed if states.get(d["passport_id"]) != "enabled"]
-        if disabled:
-            raise ConflictError("dependency_disabled", dependencies=disabled)
-        try:
-            await organization_tree(plugins(connections), organization["id"], row)
-        except TreeRefusedError as error:
-            raise ConflictError("navigation", detail=error.reason) from None
-        await move(connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__)
+        async with lifecycle(connections, params.code, account_id) as (organization, changed):
+            row = await live_row(connections, organization["id"], params.passport_id, "disabled")
+            await admit(plugins(connections),row)
+            states = await plugins(connections).live_states(organization["id"])
+            needed = await plugins(connections).dependencies([row["version_id"]])
+            disabled = [d["passport_id"] for d in needed if states.get(d["passport_id"]) != "enabled"]
+            if disabled:
+                raise ConflictError("dependency_disabled", dependencies=disabled)
+            try:
+                await organization_tree(plugins(connections), organization["id"], row)
+            except TreeRefusedError as error:
+                raise ConflictError("navigation", detail=error.reason) from None
+            await move(connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__, changed)
         await box.info(
             Channel.business,
             "{%var.passport_id} enabled in {%var.organization_id}",

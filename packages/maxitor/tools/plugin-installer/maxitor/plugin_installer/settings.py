@@ -22,7 +22,7 @@ class InstallerSettings:
     ROLE: What the installer's process is configured with.
     CONTRACT: ``from_environment`` reads MAXITOR_INSTALLER_DSN (required), MAXITOR_WHEEL_STORE,
         MAXITOR_PLUGIN_RUNTIME, MAXITOR_PLUGIN_BUILDS, MAXITOR_WHEEL_MAX_BYTES, MAXITOR_WHEEL_TIMEOUT_SECONDS
-        and MAXITOR_INSTALLER_PERIOD_SECONDS. Setup also reads MAXITOR_EXTENSIONS_DIR, MAXITOR_CORE_USER
+        and MAXITOR_INSTALLER_PERIOD_SECONDS. The worker follows MAXITOR_EXTENSIONS_DIR at admission. Setup also reads MAXITOR_CORE_USER
         and the physical schema names.
     INVARIANTS: The DSN is never in the ``repr``.
     AI-CORE-END
@@ -46,7 +46,9 @@ class InstallerSettings:
         env = os.environ
         return cls(
             dsn=env["MAXITOR_INSTALLER_DSN"],
-            extensions_dir=Path(env["MAXITOR_EXTENSIONS_DIR"]) if env.get("MAXITOR_EXTENSIONS_DIR") else None,
+            extensions_dir=Path(env["MAXITOR_EXTENSIONS_DIR"]).absolute()
+            if env.get("MAXITOR_EXTENSIONS_DIR")
+            else None,
             core_user=env.get("MAXITOR_CORE_USER"),
             schemas=CoreSchemas.from_environment(),
             wheel_store=Path(env.get("MAXITOR_WHEEL_STORE", ".core-stand/wheels")),

@@ -12,12 +12,13 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.extensions.compatibility import installed_conflicts
 from maxitor.core.extensions.registered_socket import RegisteredSocket, registered_sockets
 from maxitor.core.extensions.selection import Selection
 from maxitor.core.schemas import CoreSchemas
 from maxitor.core.storage.deployment_guard import dedicated
 from maxitor.core.storage.extension_migrations_storage import ExtensionMigrationsStorage
-from maxitor.core.storage.extension_storage import core_inventory
+from maxitor.core.storage.extension_storage import core_inventory, publish
 from maxitor_plugin_sdk.core_target import CoreTarget, select_core
 from maxitor_plugin_sdk.extensions.lock import Lock
 
@@ -96,8 +97,9 @@ class ExtensionRuntime:
                 await storage.close()
 
     async def compatibility(self, session: Any, lock: Lock) -> tuple[str, ...]:
-        """Phase 5 supplies installed plugin requirements on the guarded connection."""
-        return ()
+        """Reject installed plugin conflicts before importing or migrating the first extension."""
+        return await installed_conflicts(session, self._schemas, lock.extensions)
 
     async def record(self, session: Any, lock: Lock) -> None:
-        """Phase 5 supplies the versioned activation transaction after the final binding."""
+        """Commit the whole deployment on the session that holds the exclusive guard."""
+        await publish(session, self._schemas, lock)
