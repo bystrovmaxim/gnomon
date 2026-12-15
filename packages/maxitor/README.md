@@ -36,7 +36,7 @@ The check runs offline. It reads both packages without installing them or callin
 
 An extension imports its types from `maxitor.core.extension_api`. Its entry point `bind(binding)` returns an asynchronous context manager. The binding provides the extension’s declared settings, its own optional resource operation and a read-only map of approved connections. A saved operation expires when that binding closes, including when the same extension reconnects.
 
-On a test host that grants `probe-read.version`, `await binding.sockets["probe-read"].read_version()` returns only the running version. The call accepts no arguments. A second extension may share the socket with a connection-only approval and still cannot read the version. The core creates a fresh internal context for each read. User and service tokens cannot grant that role, and the private action has no HTTP route.
+On a test host that grants `probe-read.version`, `await binding.sockets["probe-read"].read_version()` returns only the running version. The call accepts no arguments. The stand admits only `probe`. In the two-consumer policy test a second identity has a connection without the right to read. The core creates a fresh internal context for each read. User and service tokens cannot grant that role, and the private action has no HTTP route.
 
 ## Preparing a deployment
 
@@ -78,6 +78,21 @@ Repeat `--extension` for each available release. To check a different Maxitor
 version, also supply its local wheel with `--core-wheel`. The
 [compatibility guide](../../docs/plugins/compatibility.md#requiring-a-core-extension)
 covers the passport, older builds and refusals.
+
+### Check the same project against two releases
+
+The [local extension stand](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) supplies historical test wheels. From the repository root with Maxitor 4.22.0 installed, compare the unchanged Notes template.
+
+```bash
+PROJECT=packages/maxitor-plugin-template
+maxitor plugin check "$PROJECT" --core 4.22.0
+maxitor plugin check "$PROJECT" --core 4.21.1 \
+  --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
+```
+
+Each prints `the plugin fits maxitor` followed by the requested version. For 4.21.1 without the wheel argument the checker exits 2 and asks for `--core-wheel`. A missing file or the wrong wheel exits 1. For example, using 4.7.0 gives `requested maxitor 4.21.1, found 4.7.0`. An explicit target takes precedence even at the installed version. This rule applies to both author checks. `maxitor plugin build` uses the installed core.
+
+To try the private read from an empty project, follow [Writing an extension](../../docs/extensions/tutorial/index.md).
 
 ## Get started
 

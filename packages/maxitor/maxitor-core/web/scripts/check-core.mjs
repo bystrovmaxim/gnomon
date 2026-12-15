@@ -31,6 +31,7 @@ import { checkScaleSelection, checkIntervalMove } from "./check-scale-selection.
 import { checkScaleGestureSequence } from "./check-scale-gestures.mjs";
 import { checkScaleLivePublication } from "./check-scale-live.mjs";
 import { checkRootTreeAlignment, checkEnteredTreePosition } from "./check-root-tree.mjs";
+import { checkExtensionCards } from "./check-extension-cards.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const BASE = process.env.MAXITOR_STAND_URL ?? "http://localhost:3000";
@@ -236,6 +237,10 @@ await scenario("Settings at the foot of the tree is entered and holds Organizati
   await admin.getByText("No plugin matches “nothing-like-it”").waitFor();
   await admin.getByRole("button", { name: "Clear the search" }).first().click();
   await admin.locator(".mcard").filter({ has: admin.locator(".ptitle", { hasText: /^Notes/ }) }).waitFor();
+});
+
+await scenario("Plugins shows missing and incompatible releases and keeps legacy offers installable", async () => {
+  await checkExtensionCards(page, admin);
 });
 
 await scenario("installing the template builds its version and its nodes join the tree", async () => {

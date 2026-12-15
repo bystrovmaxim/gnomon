@@ -10,6 +10,12 @@ How-to guides for Maxitor and its tools. Each package also has its own README: [
 - [The history of a page](plugins/history.md) — what a page gives the time scale, what its actions answer and what the core tells it back.
 - [Which version brings what](plugins/compatibility.md) — the core and `@maxitor/panel` versions that bring the time scale and each of its parts.
 
+## Core extensions
+
+- [Writing an extension](extensions/tutorial/index.md) — build a wheel from an empty directory, request one private read, test its limits and update the extension without losing data.
+- [Making a socket in the core](extensions/making-a-socket.md) — define a private operation, its callers, permissions, capacity and tests.
+- [Running an extension on the local stand](how-to/run-the-core-locally.md#run-a-core-extension) — prepare the exact core build, approve a profile, verify the selection and recover from an interrupted update.
+
 ## How-to guides
 
 - [Set up versions and graphs](how-to/graph-setup.md) — the setup wizard of `graph-builder`, for a project in any language.

@@ -74,13 +74,29 @@ navigation format 4 and Maxitor 4.21.1 still refuses plugin passport format 4.
 An incompatible target exits with 1. A missing required wheel argument or a
 duplicate extension argument exits with 2.
 
+### Check another build
+
+From the repository root use the unmodified format 3 Notes project. The [isolated stand](../how-to/run-the-core-locally.md#run-a-core-extension) prepares historical target wheels under `$RUN_DIR/targets`. For your own deployment use the exact wheel from that release.
+
+```bash
+PROJECT=packages/maxitor-plugin-template
+OLD="$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
+maxitor plugin check "$PROJECT" --core 4.22.0
+maxitor plugin check "$PROJECT" --core 4.21.1 --core-wheel "$OLD"
+```
+
+Expect `the plugin fits maxitor 4.22.0` and `the plugin fits maxitor 4.21.1`. Without the second command's wheel, expect `requested maxitor 4.21.1, installed 4.22.0, supply --core-wheel` and exit 2. An unreadable file or a 4.7.0 wheel for that request exits 1. Use the installed core for `maxitor plugin build`. The historical target supplies metadata for review only.
+
 ### Read the result in Settings
 
-A valid offer remains visible. Its card and details show the required range and
-the active version or absence. Install, retry and enable check the active release
-and any selected update. A conflict returns HTTP 409 before the change. The
-installer repeats the check when finishing a queued installation. If a release
-changed in the meantime and blocks installation, the row shows the failure.
-Ask the platform administrator to review the
-[deployment](../../packages/maxitor/tools/plugin-installer/README.md#protecting-installed-plugins)
-before retrying.
+A structurally valid offer stays visible. Its card and details report the required range and the active release. The organization can act on a plugin. Only a platform administrator can select extensions.
+
+| Stage | What happens when `probe >=1.0,<2` cannot be satisfied |
+| --- | --- |
+| No active release | The card shows `Requires probe >=1.0,<2, missing`. A selected update alone cannot satisfy the requirement. |
+| Active 2.0.0 | The card shows `Requires probe >=1.0,<2, installed 2.0.0`. Install stays disabled for either conflict. |
+| Install, retry or enable | The plugin must fit the active set **and** any pending selection. HTTP 409 with `extension_missing` or `extension_range` leaves the prior state intact. The response distinguishes `active` from `selected`. |
+| Install already queued | A successful request enters `installing`. If a later selection conflicts, the worker records `failed` with the reason before provisioning or enabling. Retry after the platform administrator restores compatibility. |
+| Platform setup or startup | Every organization's `enabled` and `disabled` versions must fit. An installed 1.0.0 plugin requiring this range blocks a move to 2.0.0 even when disabled. Queued, failed and removed versions do not block setup. |
+
+For multiple requirements supply every distinct ID. A compatible first release cannot compensate for a missing second one. Format 3 dependencies always name a plugin and its source. Format 4 permits both shapes together. It rejects duplicate extension IDs and an extension entry with a source. A plugin and an extension of the same name cannot satisfy one another's requirements. See the [installer checks](../../packages/maxitor/tools/plugin-installer/README.md#protecting-installed-plugins).

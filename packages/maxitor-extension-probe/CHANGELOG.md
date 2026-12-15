@@ -4,7 +4,7 @@
 
 ### Added
 
-New observations include the configured label. Rows recorded by 1.0 keep a null label.
+New observations include the configured label. Rows recorded by 1.0 keep their original ID and a null label. The [tutorial](../../docs/extensions/tutorial/index.md) shows how to verify both rows after the update. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
 
 ## 1.0.0 — 2026-12-15 20:43
 

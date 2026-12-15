@@ -83,11 +83,23 @@ uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core
 the plugin fits maxitor 4.22.0
 ```
 
-To check a different core, supply its wheel. For example, a local 3.29.0 wheel with a readable passport lets the checker identify a core range conflict and exit with 1. See [checking older builds](../compatibility.md#requiring-a-core-extension) for the distinction between the version and the file formats a build reads.
+To try another core offline, use a local Maxitor 4.21.1 wheel. This example uses the [stand's historical target](../../how-to/run-the-core-locally.md#run-a-core-extension). Run the commands at the repository root with `RUN_DIR` set to that stand. You may substitute a real release wheel.
 
-```text
-core_range: io.github.bystrovmaxim.notes 0.18.0 needs maxitor >=4.17,<5; this core is maxitor 3.29.0
+```bash
+OLD="$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template \
+  --core 4.21.1 --core-wheel "$OLD"
 ```
+
+The format 3 Notes template still fits. Expect `the plugin fits maxitor 4.21.1`. A plugin that needs a core extension uses [format 4](../compatibility.md#requiring-a-core-extension). That format is too new for 4.21.1.
+
+| Change to the second command | Expected result |
+| --- | --- |
+| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.22.0 and asks for the option. |
+| Pass a nonexistent path | Exit 1 with `cannot read core wheel`. |
+| Pass `$RUN_DIR/targets/maxitor-4.7.0-py3-none-any.whl` | Exit 1 with `requested maxitor 4.21.1, found 4.7.0`. |
+
+`--core-wheel` applies to review. Use the **installed** core for the frontend build.
 
 ## Build the frontend as Maxitor will
 

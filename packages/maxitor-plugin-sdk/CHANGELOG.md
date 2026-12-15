@@ -2,13 +2,15 @@
 
 ## 1.11.0 — 2026-12-14 23:11
 
-The SDK publishes the schema for `maxitor-extension.yaml` and checks the wheel’s metadata, migrations, Python imports and socket requests without executing its code. Authors can compare two builds of the same Maxitor version using each build’s own socket catalog. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
+### Added
 
-`decide_grants` checks a complete selection against the core catalog and each extension’s approvals. A connection with no read rights still counts toward capacity. If the selection exceeds the limit, the SDK refuses the group and names every claimant in stable order.
+Authors can validate `maxitor-extension.yaml`, migrations, imports and requested sockets against a chosen build without executing the extension. The SDK also validates the administrator profile, core manifest and selection lock. `decide_grants` counts connection-only requests toward capacity and keeps permissions separate for each caller. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
 
-The SDK now describes the administrator profile, pinned core manifest and deployment lock. Its lock reader checks each extension's identity and approvals. Setup can verify installed files against the reviewed wheel bytes without importing the extension.
+Plugin passport format 4 accepts extension IDs and version ranges. `decide` and `decide_change` take an optional `extensions` inventory. Missing and incompatible releases produce `extension_missing` and `extension_range`. Format 3 still works.
 
-Plugin passport format 4 lets an author require a core extension by name and version range. Format 3 projects continue to work. The SDK checks projects and wheels with the same rules. Both compatibility functions accept an optional extension inventory and report which release is missing or outside the requested range. Authors can check an older Maxitor build offline with its wheel.
+### Changed
+
+`core_target.select_core` reads the matching installation or an explicit wheel, including different builds with the same version. Plugin review accepts older targets without socket catalogs. Extension review requires the selected build's catalog.
 
 ## 1.10.2 — 2026-12-14 17:41
 

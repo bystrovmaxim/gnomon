@@ -7,17 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 4.22.0 — 2026-12-14 23:11
 
-Authors can run `maxitor extension check` with the `plugins` extra to review a wheel offline. The command reports the release fingerprint, required settings and requested permissions. Pass `--core-wheel` to check the exact build that will host the extension. The standard build offers no extension sockets. ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
+### Added
 
-A core build can now grant private reads to named extensions. Sharing a socket keeps each extension’s permissions separate. Closing a binding invalidates its operations. Private reads have no HTTP route, and user and service tokens cannot grant the internal role. Maxitor web 1.28.4 records the core’s access checks and refusal event in its service graph.
+Administrators can now select trusted extensions for the whole installation. `maxitor setup --profile` in plugin installer 1.6.0 checks the core manifest, wheel digests, dependencies and approved socket rights before switching releases. A failed preparation leaves the previous selection usable. Each extension gets a PostgreSQL login and private schema. On restart, the core applies pending SQL once and records activation only when all bindings open. A missing enabled extension blocks startup. See the [operator guide](../../docs/how-to/run-the-core-locally.md#run-a-core-extension). ([#127](https://github.com/bystrovmaxim/gnomon/issues/127))
 
-Administrators can prepare a complete release with `maxitor setup --profile` from the `plugin-installer` extra. Setup checks the exact core build, dependencies and approved rights, then builds a separate environment. Each extension receives a private PostgreSQL login, schema and empty migration ledger. The core account keeps its password across updates. If preparation fails, the previous deployment remains selected and the operator can retry. Plugin installer 1.6.0 records setup in its service graph.
+`maxitor extension check` reports the requested settings and permissions offline. The [author tutorial](../../docs/extensions/tutorial/index.md) uses a private version read on a separate test build. The ordinary build has no sockets. Each read needs a live binding, its own grant and an internal role unavailable to user and service tokens.
 
-The serving core now starts the selected environment and checks every extension before loading the first one. Each extension runs its changes under its own database login. A failed migration leaves earlier changes in place so a compatible release can resume. The server waits for every binding to open and closes them in reverse order. The core extra includes the PostgreSQL parser used to check migration files.
+Plugin passport format 4 can require an extension. Core web 1.21.0 shows the required range and active release or absence. Installed plugins, including disabled ones, block incompatible platform updates. A queued install reports a conflict if the selection changes before it finishes. Format 3 remains supported.
 
-After every extension connects, Maxitor records the whole set in one transaction. Restarting the same release keeps the original identities and history. A missing deployment stops startup. Setup checks the exact plugin versions installed in every organization, including disabled plugins, before changing the selection.
+### Changed
 
-Plugin authors can declare required core extensions in passport format 4. `maxitor plugin check` reads the chosen core build and accepts simulated extension versions. The Plugins page in core web 1.21.0 shows the required range and the active release or absence. A queued install is checked again before it finishes. If an update makes the plugin incompatible, the organization sees why the request failed. Plugin runner 1.4.3 includes the new requirement relationship in its graph.
+Both author checks use the exact target build. Supply `--core-wheel` for a different version. `maxitor plugin check` accepts `--extension` for offline checks. A plugin with no tables may omit the database declaration. A declared schema file is still required.
+
+The service graphs show private access checks and refusal events in Maxitor web 1.28.4, setup in plugin installer 1.6.0 and the plugin requirement relationship in plugin runner 1.4.3.
 
 ## 4.21.1 — 2026-12-14 17:41
 

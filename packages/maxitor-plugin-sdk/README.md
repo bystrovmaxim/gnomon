@@ -60,6 +60,19 @@ maxitor-plugin-check path/to/plugin
 
 It prints each problem and exits with 1, or prints nothing and exits with 0.
 
+### Select the core for a project check
+
+Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.22.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the format 3 template.
+
+```bash
+PROJECT=packages/maxitor-plugin-template
+maxitor plugin check "$PROJECT" --core 4.22.0
+maxitor plugin check "$PROJECT" --core 4.21.1 \
+  --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
+```
+
+The answers are `the plugin fits maxitor 4.22.0` and `the plugin fits maxitor 4.21.1`. Both plugin and extension checks require a wheel for any other version. Omitting it for 4.21.1 exits 2 and names the installed version. Passing a missing file or the 4.7.0 wheel exits 1. The latter reports `requested maxitor 4.21.1, found 4.7.0`. The SDK never substitutes the installed build for a bad target. `maxitor plugin build` still uses the installed core.
+
 ## Declaring extension requirements
 
 Passport format 4 adds an entry with exactly `extension` and `version` under

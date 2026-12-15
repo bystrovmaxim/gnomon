@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Acceptance outcomes](spec.md#measurable-outcomes)
 
-The [phase 6 results](phase-6.md) cover SC-001 through SC-005 and the graph comparison for SC-006. The author walkthrough belongs to phase 7. Use the repository root and one shell unless indicated. Keep the usual [local stand](../../docs/how-to/run-the-core-locally.md) and its data separate.
+The [phase 6 results](phase-6.md) cover SC-001 through SC-005 and the graph comparison for SC-006. The [phase 7 walkthrough](#observed-author-walkthrough) completes SC-006. Use the repository root and one shell unless indicated. Keep the usual [local stand](../../docs/how-to/run-the-core-locally.md) and its data separate.
 
 ## Prerequisites and baseline
 
@@ -240,3 +240,25 @@ uv run --extra dev python "$HOST" stop --root "$RUN_DIR"
 ```
 
 Stop only the fixture-owned services. Keep the stand data for inspection. The ordinary stand's reset command is never part of this check.
+
+## Observed author walkthrough
+
+On 2026-12-15 the [Core extensions index](../../docs/README.md#core-extensions) led to [Writing an extension](../../docs/extensions/tutorial/index.md). The shell blocks ran in order from a new project on a fresh PostgreSQL 16 stand. Both profiles pointed into `wheels/tutorial/`. The reference packages from `prepare` stayed separate. No prebuilt probe wheel or source file supplied the implementation.
+
+| Step | Observed result |
+| --- | --- |
+| Build and review 1.0.0 | Installed and explicit test builds accepted the same wheel. SHA-256 `d11621979614ca2e31042951da0ad46431cf71691de0b9c911ff5b33a9babe7c`. Both listed only `probe-read.version`. |
+| Change only the review target | The ordinary 4.22.0 build reported the missing socket. Requesting 4.21.1 without a wheel exited 2. A 4.22.0 wheel for 4.21.1 exited 1. The 4.21.1 target itself lacked the catalog. |
+| Prepare and start | The empty ledger preceded the observation table. The first successful `read_version()` returned `4.22.0`. The deliberate `read_version("extra")` raised `invalid_arguments: probe probe-read`. One migration and one observation committed. |
+| Review and select 1.1.0 | New wheel SHA-256 `b18262803803b903079b59f308e69314ee222aea0edd0566159bf8a06fc705e2`. Both releases pinned core manifest `a3aec9df937cdef02002cbca46c58e6cbc65d865daf9a5e184b00d5411b13ba8`. |
+| Restart and observe | Two ledger rows. The original `6d86f917-87c4-4004-ac96-0d7ae14d3b8f` still held `4.22.0` with a null label. The new row `5ec8b62e-8c7b-4fff-a314-6ec5311e6b12` held `4.22.0` and `updated`. PostgreSQL confirmed both values. The bad call was still refused. |
+
+The [socket list](../../docs/plugins/concept.md#socket-list), [diagram](../../docs/extensions/making-a-socket.md#7-publish-one-consistent-description), both built passports, both profiles and the selected lock agree. The sole consumer is `probe`, capacity is one and the only right is `version` on `probe-read`. Together with the [phase 6 graph comparison](phase-6.md#graphs-before-publication), this completes SC-006.
+
+A separate run of the [operator guide](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) verified the profile and selected core fingerprints after replacing the application container. It preserved `e2dbf143-2042-4aa0-bdd2-7f840dfdeb2b` across three observations with two completed migrations. Both stands were stopped.
+
+The unmodified Notes project passed against installed 4.22.0 and the explicit 4.21.1 target. The latter without a wheel exited 2. A missing file and a 4.7.0 wheel for that request each exited 1.
+
+### Release checks
+
+After an authorized push run `scripts/check_before_pr.sh` for the pushed commit alongside CI. The [core Chromium walkthrough](../../docs/how-to/run-the-core-locally.md#check-it-in-a-browser) also needs the separate ordinary web stand with a local outbox and isolated ports. Check the real Notes card before and after the two browser-only refusal fixtures. Record the actual results before marking T092 complete.

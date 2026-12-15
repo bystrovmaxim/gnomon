@@ -36,15 +36,52 @@ In short: a plugin is a Python package (pip or a ready wheel) that carries a pas
 
 ## 1. What a plugin is
 
-A plugin is an independent application with three parts:
+A plugin has a backend and a frontend. Declare its schema if it needs tables.
 
 - **backend** — an AOA service: actions and the resource of its database, guarded by the core's roles; runs in a Docker container of its own;
 - **frontend** — a Next.js site with its own `basePath`, whose pages are shown in the frame's right panel; runs in a Docker container of its own;
 - **database schema** — a PostgreSQL schema of its own per version in the core's shared database, built by the core from the plugin's `schema.yaml` by the rules of versioned storage; a plugin that keeps no state has none (section 5).
 
-A plugin depends on the core and possibly on other plugins. The core and the plugins it depends on know nothing of it. A plugin does not import another plugin's code and never reads another schema: it calls the other plugin's actions through the gateway. So plugins are installed, upgraded and removed one by one.
+A plugin depends on the core and may also require other plugins or core extensions. It calls other plugins through the gateway. It never imports their code or reads their schemas. So plugins are installed, upgraded and removed one by one.
 
 Separate containers are not a convenience but a condition of isolation. If all plugins lived in one Python process — or as processes of one operating-system user — any of them would read the database passwords of all the others, from memory or from their files, and separate database roles would mean nothing. Each version runs in containers of its own, as an unprivileged user, with its own network and only its own environment file.
+
+## Core extensions and sockets
+
+Choose a plugin for an organization feature. An audit log, for example, can store the organization's records and show them on a page. A shared file store can do the same for files. Only the platform administrator can add an extension to the installation. Its code runs in the core process, so review the code and its dependencies before approving a fingerprint. Private database roles and import checks help catch mistakes. They do not sandbox trusted Python code.
+
+| Decision | Plugin | Core extension |
+| --- | --- | --- |
+| Who selects it | An organization administrator chooses a marketplace or private version. | The platform administrator prepares one complete profile for every organization. |
+| Where it runs | Its own backend and frontend containers, reached through the gateway. | Inside the core for a short binding. A background socket requires a separate supervised process. |
+| Who owns the data | Maxitor builds the plugin version's schema from its declaration. | The extension applies its numbered SQL in `ext_<id>` under its own login. The core tracks migrations in that same schema. |
+| How it connects | Public APIs and authorized dependencies. | A named socket, limited by the core, requested by the passport and approved in the profile. |
+
+### Socket list
+
+The ordinary 4.22.0 core has **no production sockets**. These entries describe the example and the proposed next use.
+
+| Build | Socket | Consumer and scope |
+| --- | --- | --- |
+| Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
+| Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
+| Future [#95](https://github.com/bystrovmaxim/gnomon/issues/95) | `events-accept` | One `events` extension will receive events through core actions. |
+| Future #95 | `core-reads` | `events` will request `version-events` and `enabled-plugins`. |
+| Future #95 | `worker` | A separate supervised process will deliver events. |
+
+In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
+
+```mermaid
+flowchart LR
+    Admin["Platform administrator"] -->|"complete profile"| Setup["maxitor setup"]
+    Setup -->|"selects the deployment"| Core["Maxitor core"]
+    Plugin["Organization plugin"] -.->|"requires probe >=1.0,<2"| Check["Admission check"]
+    Check -->|"reads active and selected releases"| Core
+    Plugin --> Own[("Plugin version schema")]
+    Core -->|"probe-read · version · capacity 1"| Probe["probe.bind"]
+    Probe -->|"ext_probe login"| Data[("ext_probe.observations")]
+    Core -->|"applies probe SQL as ext_probe"| Ledger[("ext_probe.extension_migrations")]
+```
 
 ## 2. The passport
 
@@ -149,7 +186,7 @@ The [SDK](../../packages/maxitor-plugin-sdk/README.md#deciding-compatibility) ch
 
 An extension belongs to the installation. An organization's plugin can require a release of it. The requirement cannot add a route, grant a service token, request setup or prevent an unrelated plugin from being disabled.
 
-The Marketplace keeps a valid offer visible while an extension is absent. The organization sees the active version in Settings. The installer checks both active and selected releases before finishing an install. Setup evaluates every organization's installed version, including disabled plugins. A pending install reserves no version of an extension.
+The Marketplace keeps a valid offer visible while an extension is absent. The organization sees the active version in Settings. The installer checks both active and selected releases before finishing an install. Setup evaluates every organization's installed version, including disabled plugins. An immediate conflict returns HTTP 409 and leaves the organization unchanged. A queued install reserves no version. If the final check finds a conflict it records `failed` before provisioning. Only `enabled` and `disabled` versions block setup. See [admission and retry](compatibility.md#read-the-result-in-settings).
 
 For example, a plugin requiring `probe >=1.0,<2` can run with 1.1.0. A proposed 2.0.0 release conflicts with that plugin. The platform administrator can identify the affected organization and plugin version from the setup report.
 
@@ -1054,12 +1091,12 @@ Starts the core with an empty database, installs the plugin from its sources by 
 **8. Checking and building.**
 
 ```bash
-npm --prefix web run build
-uv build
 maxitor plugin check . --core 4.22.0
+maxitor plugin build . --core 4.22.0
+uv build --wheel
 ```
 
-Run the check from the project directory. It reads the plugin files and compares them with the selected Maxitor build. Supply a local wheel for a different core version and repeat `--extension` for each simulated release. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.22.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 
@@ -1073,7 +1110,7 @@ Run the check from the project directory. It reads the plugin files and compares
 4. Dependencies on plugins live in the passport only, with a version range and a source; a wheel needs a `sha256`; ranges follow PEP 440.
 5. The core is a node of the dependency graph with the `id` `maxitor`; an edge to it is checked the same way as an edge to a plugin.
 6. One function, `maxitor_plugin_sdk.compat`, checks compatibility — on building, installing, upgrading, removing a plugin and on upgrading the core.
-7. The SDKs move with the core: their major version equals the core's.
+7. The plugin's `sdk` must match the SDK major in the core passport. Maxitor 4.22.0 uses SDK major 1.
 8. Tables, tree nodes, actions and roles are a contract: a breaking change of them raises the major version.
 9. Without all its dependencies a plugin is not installed; the whole closure is installed whole or not at all.
 10. A dependency cycle is forbidden and is checked on building and on installing.
