@@ -1,0 +1,52 @@
+# Installation, operations and Event Log
+
+[Plan](../plan.md) · [Authority](authority.md) · [Delivery](delivery.md) · [Verification guide](../quickstart.md)
+
+## Operator settings
+
+Proposed initial values below are deterministic test inputs. Phase 9 measures capacity, tunes alarms and publishes the installation's actual values. Reject missing required settings, invalid decimals, negative retention, zero limits and a spool shared across identities. Keep private profile settings in the extension binding and process settings in typed startup configuration.
+
+| Setting | Owner | Stand example and meaning |
+| --- | --- | --- |
+| `MAXITOR_EVENTS_SPOOL_DIR` | Each active writer | A private persistent directory per writer deployment. Mount into the backend at `/var/lib/maxitor/events`. |
+| `MAXITOR_EVENTS_SEGMENT_BYTES` | Each active writer | `8388608` bytes. Rotate without splitting a record. Refuse unreasonable record sizes visibly. |
+| `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` | Plugin installer | `60` seconds on the stand. Positive limit for pausing and confirming [outgoing events](delivery.md#upgrading-a-writer) before an upgrade. |
+| `MAXITOR_EVENTS_MAX_BATCH` | Extension profile | `100` records per submission. |
+| `MAXITOR_EVENTS_MAX_PER_SECOND` | Extension profile | `1000` records per authenticated writer per second, aggregated across processes. |
+| `MAXITOR_EVENTS_KEEP_DELIVERED_DAYS` | Extension profile | `7` complete days minimum after resolution. One value for all subscribers. Cleanup also requires a closed and fully resolved partition. |
+| `MAXITOR_EVENTS_QUEUE_ALERT_DEPTH` | Extension profile | `1000` pending copies in a queue. |
+| `MAXITOR_EVENTS_QUEUE_ALERT_SECONDS` | Extension profile | `300` seconds since acceptance of the oldest unresolved event. |
+| `MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT` | Extension profile | `5` failed attempts at the same head. |
+| `MAXITOR_EVENTS_SPOOL_ALERT_BYTES` | Extension profile | `33554432` pending bytes for a process. |
+| `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` | Core web configuration | Explicit list of platform operator account UUIDs. Empty grants no access. Never infer a platform operator from an organization role. |
+
+Use separate protected installer, runner and worker key files with a verifier provisioned by the core operator. A failing writer reports local errors independently of acceptance. The authenticated `POST /api/v1/events/health` operation accepts counters, last report time, pending size, age and safe failure codes for the calling process only. No user-provided writer identity, paths or event fields. Persist the last report, mark stale reporting explicitly and clear an alarm only on a healthy observation. A write failure, permanent refusal or limit rejection raises an immediate alarm. Other alarms start at the configured threshold. Show the same counts, times and stable codes on Plugins and in operational logs.
+
+## Installation review
+
+Extend the existing `PluginDetailsAction` and `PluginsPage.tsx`. Before approval group the selected plugin version's incoming event names, channels and levels by verified writer. Mark sensitive channels, wildcard filters, their current matches and future access without another installation. Show a wildcard with zero matches explicitly. The graph and preview use the same decision. Cancellation changes nothing. A declaration or activation failure identifies the version and conflict without leaking fields or secrets.
+
+For Event Log show the requesting digest, organization, `events` version, all currently enabled sources, any capture gaps, future sources and the full channel and level set. Require separate, initially unchecked administrator consent for the [organization journal](organization-journal.md). Event Log can be installed without Notes. For Notes the incoming source is the core and the event is `InvitationAcceptedEvent`. The dependency on the extension cannot install it or confer socket rights.
+
+## Intervention
+
+| Surface | Authority | Observable behavior |
+| --- | --- | --- |
+| `GET /api/v1/organizations/{code}/plugins/events/status` | Current administrator of the addressed organization | For that organization only, show subscriber, depth, oldest pending age, blocked position, event name and identity, attempted count, next attempt, last safe failure and alarms. Include grant status and current coverage gaps for this organization. A healthy empty queue differs from unavailable delivery. |
+| `GET /api/v1/events/status` | Signed-in operator on the installation allowlist | Read-only Plugins diagnostics including cross-organization queues, core and plugin process backlogs and writer refusals. Exclude message bodies, titles and secrets. Restrict the operator view independently of organization administration. |
+| `POST /api/v1/plugins/events/journal/grant` | Addressed organization's current administrator in a writable tab | Require explicit confirmation of the preview, organization code, installation and exact release digest. Recheck the plan on activation. Cancel or refuse a stale plan without changing access. |
+| `POST /api/v1/plugins/events/journal/revoke` | Same organization and administrator checks | Identify the active grant generation. End the period, access and outstanding deliveries under the lifecycle guard. After commit, [notify the organization's tabs](organization-journal.md#revoking-access-in-open-tabs) through the existing presence mechanism. A stale target gives 409. |
+| `POST /api/v1/plugins/events/skip` | Current administrator of the addressed organization with a writable tab | Require `code`, `subscriber`, `position` and `event_id`. Confirm the displayed head, recheck authority and lock the same failing head. A stale or resolved target gives 409 with no movement. A valid request resolves exactly one position without a call to the subscriber. Success confirms that further attempts have stopped. The outcome of an earlier attempt may still be unknown. |
+
+Use the existing authenticated browser session and the organization's write coordinator, including the Follow restriction. A read-only operator has no skip right. A platform account that also administers an organization must act through that organization's authority. Display the organization, plugin, position and event id. Label the action “Skip further delivery attempts”. Before confirmation, show “The queue will continue. An attempt already sent may still finish. Changes already made will remain.” Provide Cancel. Cancelling sends no request. Return a sanitized outcome, refresh the visible queue and write one typed `Channel.compliance` event with actor, organization, subscriber, position and event id. Persist the skip fact atomically with progress. Keep this administrative evidence independent of the delivery path it diagnoses.
+
+Provide a separate operator entry within the core for accounts outside the organization's Plugins role. No client-side toggle, route parameter or plugin role unlocks it. The ordinary installation without delivery shows extension availability and existing plugin capabilities without calling a missing worker.
+
+## Event Log page
+
+- One root entry `Event Log` for `administrator`, using a production tree icon, one page at `/w/<code>/event_log/` and no editing actions. The plugin backend independently verifies the current grant, authenticated administrator and the addressed organization on every read, including history and direct links. Refusals disclose neither counts nor titles.
+- Fetch only saved entries via `GET /p/event_log/api/{organization}/entries`. Return `id`, `position`, `written_at`, `saved_at`, `writer`, `event`, `channel`, `level` and optional reviewed `detail`. Use a decreasing position and an earlier-page cursor bound to organization, grant and moment. Read intervals at `at` for history.
+- Show Time, Source, Event and Detail. For an unknown type show its name and metadata only. Render reviewed titles as plain text with an accessible old-to-new description on rename. Never render event markup or infer an actor.
+- Use the [standard scale and three history actions](organization-journal.md#one-native-history). Keep the list, bars, points and cards on the same authorized watermark. On access loss, close the panel in all affected views including Follow. Discard cached history and ignore late responses from the old view.
+- Use the shared page, canvas, loading, empty and error components. Show “Waiting for the first organization event” for an empty result. Identify uncovered writers even when the list is empty. A failed read offers Retry. Preserve the selected moment on retry. Use standard navigation, keyboard access, focus, narrow-screen behavior and the existing authorized Follow contract.
+- At Now reread after the subscriber's watermark advances. Measure the five-second target from the Event Log commit. A historical page stays fixed until the reader changes its moment. Reopening or going back to Now preserves original title values. No queue access, user configuration, search, export, replay or audit administration.

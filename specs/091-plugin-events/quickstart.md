@@ -1,0 +1,148 @@
+# Validate plugin event delivery
+
+[Plan](plan.md) · [Guide draft](events-guide.md) · [Success criteria](spec.md#measurable-outcomes)
+
+This is the acceptance runbook for implementation. Only the baseline inspection works on the planning branch. The `events_host` driver, `--event-catalog`, worker command, new wheels and sample catalog are delivery targets. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
+
+## Inspect the baseline
+
+From the repository root these commands only read tracked files.
+
+```sh
+git grep -n '@emits(Item' -- packages/maxitor-plugin-template/src/maxitor_notes/actions
+git grep -n 'InvitationAcceptedEvent(' -- packages/maxitor/maxitor-core/maxitor/core/actions
+git show a8c282dd:packages/maxitor/maxitor-core/maxitor/core/extension-sockets.yaml
+```
+
+At `a8c282dd` the first two queries locate the creation, rename and invitation acceptance sites. The third returns `format: 1` and `sockets: {}`. The ordinary core has no production socket at this baseline.
+
+## Prepare the isolated installation
+
+Use a disposable Linux test host with Docker, Python 3.12, uv, Node 22+, a checkout with the pinned submodule and the locked frontend dependencies. The driver will build digest-checked wheels, create stand-only credentials, provision PostgreSQL 16 and private volumes, prepare profiles and configure two synthetic organizations, Atlas and Birch. Its data root and credentials belong exclusively to that run. Reject external database addresses, shared volumes, an existing deployment or missing ownership markers before any destructive exercise. Never print secrets.
+
+```sh
+export RUN_DIR="$(mktemp -d)"
+export HOST=packages/maxitor/maxitor-core/tests/events_host/stand.py
+uv run --extra dev python "$HOST" prepare --root "$RUN_DIR"
+export CORE_VERSION="$(cat "$RUN_DIR/core-version")"
+export PATH="$RUN_DIR/host/bin:$PATH"
+maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.0.0-py3-none-any.whl" --core "$CORE_VERSION"
+maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.0.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.0.0 --event-catalog "$RUN_DIR/catalog.json"
+```
+
+Expect all three checks to accept the selected releases. The host wrapper runs commands in the isolated installation as the proper service account. The generated complete profile includes the actual manifest and wheel hashes. Setup prepares the selection. The driver starts the core and waits for activation before starting the supervised `maxitor-core worker events` process.
+
+```sh
+uv run --extra dev python "$HOST" run --root "$RUN_DIR" -- maxitor setup --profile "$RUN_DIR/events.yaml"
+uv run --extra dev python "$HOST" start --root "$RUN_DIR"
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group admission
+```
+
+The admission group uses separate fresh, baseline-upgrade and no-extension fixtures.
+
+- Offer both SDK majors to the resolver. Verify the original Maxitor 4.22.0 core and plugin tools select SDK 1.x. Prepare the baseline with those tools. Select a replacement core with [passport format 2](contracts/declarations.md#core-passport) for the upgrade. Compare `GET /api/v1/core/passport` against the installed file and verified wheel, including `events.sends` and the release version from package metadata. Repeat without delivery.
+- Exercise `maxitor plugin check` and `maxitor extension check` with matching installed targets and explicit `--core-wheel` inputs. Expect exit 1 for a format 1 target, including an explicit wheel beside a valid installed build. Confirm setup refuses a pinned format 1 wheel before provisioning and leaves the selected and running releases and data intact.
+- Check [plugin SDK compatibility](contracts/declarations.md#plugin-sdk-compatibility) on Maxitor 4.23.0. Expect `sdk: 2` and `plugin_sdk_majors: [1, 2]` in the file and API. Run the unchanged Notes 0.18.0 wheel with SDK 1.x and a distinct SDK 2.x subscriber together. Verify the actual SDK in each backend and the core. Reject mismatched wheel metadata, unsupported majors and format 5 with SDK 1.x. Verify format 5 with SDK 2.x and the required extension.
+
+Compare offline snapshot SQL, models, effective grants, ledgers and contracts. Verify plain Maxitor and the historical Notes version without delivery. Deny the new Notes release with a missing or incompatible extension. Repeat with a missing approved socket right and a forged receiver declaration. Ensure no partial deployment. Exercise release changes, wildcard warnings and overlapping subscriptions in both orders. Check that a disabled dependency, wrong audience, wrong organization, expired credential or exchanged delivery role cannot gain access.
+
+For the [history index](data-model.md#plugin-results), compare offline SQL and the PostgreSQL catalog. Inspect new Notes and Event Log schemas both on a fresh installation and after upgrading the baseline. In the fixture without delivery, provision the pinned pre-change Notes wheel with the new installer. Look for `<table>_versions_from` on each newly created history table. Verify a single non-unique B-tree on `(organization_id, valid_from_at)` in that order, with a comment and no predicate. Confirm the existing partial index on open versions remains. Verify that the declared `(organization_id, queue_position)` index belongs to `event_log_entries`. Mechanics tables receive no history index. Reuse the deployed version in a second organization and verify unchanged index counts, prior schema and saved history.
+
+## Inspect the organization journal
+
+Verify the core-only installation without Notes separately. Decline the journal grant in Birch.
+
+**Four events on Now.** In a fresh Atlas fixture, enable Notes and the task source, prepare a synthetic invitation and finish setup before granting Event Log access. Approve the reviewed journal release and check scope, coverage and the empty journal. Compare the entire journal against the four typed source ids. Any extra entry fails this fixture. Keep every entry visible.
+
+Run each step through the example driver, waiting for its saved result. Use an authenticated writable tab for item actions and a synthetic invitation. Retain the creator's `item_id` and `changed_at` for the rename. Save the second point's address before the third command.
+
+```sh
+uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas --accept-invitation
+uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas --add Payments
+uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas --rename-last Billing
+uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas --close-task
+```
+
+The item actions use `POST /p/notes/api/atlas/items` with `{"title":"Payments"}` and `PATCH` on that address with the returned item id, `title` set to Billing and `base_moment` set to the previous change time. The last command closes a task in the already enabled plugin. The event has no ordinary public offer. Event Log needs no new dependency. No direct database writes or new Notes buttons are needed.
+
+| Point, newest first | Source | Visible detail | Entries through this point |
+| --- | --- | --- | --- |
+| Task closed | Example plugin | Event metadata | 4 |
+| Item renamed | Notes | Payments → Billing | 3 |
+| Item added | Notes | Payments | 2 |
+| Invitation accepted | Core | Event metadata | 1 |
+
+Compare the four saved ids, milestone ids, cards and four additions across zoom widths. Open the second chronological point, reload its two-row view and return to four rows at Now. Measure five seconds from the **subscriber's commit** to visible rows and history. Record delivery latency separately. A no-op rename or repeated delivery adds no point. A separately emitted rejection, edit or reversal gets its own point. Check literal markup, loading, empty state, failure and Retry.
+
+**A plugin joins later.** The `journal` group also runs a separate fixture with Event Log already active. Install the task source or re-enable a disabled installation. Wait for the core's `PluginInstalledEvent` or `PluginEnabledEvent`, respectively. Close a task and verify that its event also appears under the original journal grant without changing dependencies. Match all eligible source ids to rows, points and cards exactly once. The number of entries depends on the events emitted during setup.
+
+```sh
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group examples
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group journal
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group operations
+```
+
+- **Journal.** Check core, every enabled plugin, a writer with no public offers, a storage-free writer, new types, multiple channels, near-coincident times and a range endpoint. Surface a coverage gap on an older writer. Verify denial in Birch, for ordinary subscribers and non-administrators and after revocation, including cached rows, tree, page, counts, points and cards. Test revocation during a pending delivery, reapproval without backfill, compatible handover and the absence of recursive telemetry.
+- **History.** Delay the rename as in the [worked example](events-guide.md#what-you-can-see-and-undo). At 14:03:24 expect two rows before and after the delayed delivery. A new rename back to Payments produces a fifth fact. Viewing an earlier moment changes neither Notes nor the delivery cursor.
+- **Examples.** In a separate fixture start `events` without a subscriber list. Send one core acceptance twice after a lost reply, then another distinct acceptance. Notes counts 1, 1, 2 in Atlas and 0 in Birch. The authorized journal saves two invitation metadata entries without invitee data. Verify three deliveries to a continuously enabled subscriber and two to the newly enabled one, including the exact start. In a separate check disable one and send a new event. Only the remaining ordinary subscriber qualifies. Verify the separate journal decision without restarting `events`. Test a database-free receiver with durable duplicate protection and no version schema, login or DSN.
+- **Shared receiver.** Use a separate observer fixture with exactly two subscriptions to Notes on business/info. Route `ItemRenamedEvent` and `events: any` to the same action. Reverse their order and repeat. Compare the original contract with a test writer release adding optional `revision: 7`. Expect `ReceivedAnyEvent` in both releases and all four public fields when supplied. With only the older named subscription, or with that subscription plus a wildcard limited to a different channel offered by the test writer, expect `ReceivedEvent[E]` with the three original fields. Drop a reply after commit. Match the original id, position, kind and fields on retry and verify one effect. Keep this fixture separate from the four-point journal.
+- **Operations.** Use the ordinary Notes observer fixture for two pending renames blocking a version that removes renames. Completing one is insufficient. Verify compatible incoming work alone does not delay a fix. Check an administrator's confirmed skip, a stale concurrent skip, a follower and an operator without organization authority. Expect one compliance fact per skip. A permanent middle refusal yields two ordered successes and one sanitized refusal. A temporary outage eventually delivers all three valid events.
+
+### Revoke access in open tabs
+
+Exercise [withdrawal](contracts/organization-journal.md#revoking-access-in-open-tabs) in the browser check on a pushed commit.
+
+1. In Atlas, open an Event Log card with a past interval already cached. Attach an authorized follower. In a second Atlas tab hold the list response and a card response from the original grant in the browser test. Keep a separate Birch session open.
+2. Withdraw the grant from a different writable administrator tab. Confirm fresh page, list and history reads are denied from commit, even with an old proof. On the permission notification, verify that every affected view closes the journal and drops rows, counts, points, bars and cards without reloading the whole tab. Birch stays unchanged.
+3. Release a delayed response. Check Back, a saved link and a reconnect after missing the notification. No protected data may reappear. Reapprove, hold the fresh reads and release the remaining old response. Only fresh authorized reads may restore the saved entries. Verify no backfill for the withdrawn period.
+
+## Failure exercises
+
+```sh
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group failures
+```
+
+Use deterministic interruption points and test-only clock controls. Run each row once under its owner and reuse that evidence across stories. Compare event identities and ordered effects with the predeclared expected set. No retries may produce a duplicate effect. In loss cases report the precise guarantee boundary.
+
+| #95 §1.5 | Fault to cause | Evidence after recovery |
+| --- | --- | --- |
+| 1 | Writer fails after its line | Original and declared reversal arrive in order. A subscriber selecting only the original sees one. |
+| 2 | Writer dies after durable recording | Restart drains the saved record once. |
+| 3 | Death mid-record | An incomplete tail is reported and dropped. Earlier records survive. |
+| 4 | Death between business commit and event | The change exists without a delivery. Record the gap explicitly. |
+| 5 | Backend container replaced | A new process of the same release takes the old unlocked segments on the retained volume. |
+| 6 | Unwritable or full spool | Use a quota-limited test volume. See local and platform alarms without filling a host disk. |
+| 7 | One writer exceeds a limit | Refused work stays pending and resumes in order. Other writers progress. |
+| 8 | Core, gateway or database unavailable | Interrupt each dependency separately. Confirm pending work and eventual recovery. |
+| 9 | Acceptance committed, reply lost | Repeat after restart and after cleanup. No new positions appear. |
+| 10 | Worker terminates during delivery | Another worker takes the same head. |
+| 11 | Subscriber unavailable, slow or failing | Check the 30-second deadline, increasing delays, one-hour cap and independent queues. |
+| 12 | Receiver dies after committing | A repeated id confirms the saved result without a second change. |
+| 13 | Successful effect unconfirmed for weeks | Advance the fixture clock past a week. The unacknowledged receipt survives cleanup. |
+| 14 | One event always fails | Show alarm and blocked head. Exercise a fix and an explicit skip on independent fixtures. For a timed-out first call, confirm the skip without a receiver reply. Run both [late arrival cases](spec.md#measurable-outcomes). Check for no further attempts at that position, no second advance from a late reply and one compliance record. |
+| 15 | Two delivery processes | Only one progresses each head. The next position cannot overtake it. |
+| 16 | Version switch with pending work | Verify the [writer upgrade](#verify-a-writer-upgrade) and subscriber handover separately. Preserve effects, original positions and receipts. Reject an incompatible target. |
+| 17 | Restore the disposable database backup | Compare restored ids, surviving writer records and subscriber state. Report gaps where no surviving copy exists. |
+| 18 | Extension worker crashes | The web process stays responsive, supervision restarts delivery and the pending queue resumes. |
+
+Also prove that an unresolved position keeps its day, a zero-day setting keeps today's data, resolved partitions expire together and the subscriber's own log remains available.
+
+### Verify a writer upgrade
+
+As part of failure 16, run the [controlled switch](data-model.md#changing-the-active-version) with Notes serving Atlas and Birch. Use the fixture clock for the configured installer deadline.
+
+1. Interrupt intake for Atlas. Rename an item, confirm its local flush and request a prepared Notes replacement for Atlas. Race one last write against the pause. Include the final in-flight write in the confirmation check. Keep Birch writable. Verify the old sender retains its volume and identity.
+2. Expire the deadline. Confirm the update is deferred, the old installation accepts writes again and the pending ids and order survive. Retry the switch, pause the delivery worker and restore intake. Drop one core reply after acceptance. Let the old sender retry with the same id while the switch is waiting.
+3. For each record require one accepted id and one position per eligible subscriber. Switch only after the core confirms all affected records, with subscriber work still pending. Verify no access to the old volume from the replacement. Restart delivery and verify the original ids, order and single effects. Repeat the success case when Atlas is the last organization using the old release.
+
+## Capacity and closing evidence
+
+```sh
+uv run --extra dev python "$HOST" measure --root "$RUN_DIR" --output "$RUN_DIR/capacity.json"
+uv run --extra dev python "$HOST" stop --root "$RUN_DIR"
+```
+
+Use identical synthetic changes with delivery disabled, ordinary subscriptions enabled, then the organization journal enabled. Measure list, bar, point and card reads alongside delivery. Keep release hashes, machine limits, subscriber count, payload sizes, worker count, storage, sampling window and configured caps in the report. Warm up, run equal fixed-duration windows, increase load until backlog grows, then verify drain after reducing input. Record accepted events/s, completed deliveries/s, pending depth and age, local write wait and action time distributions, end-to-end latency and alert transitions. State the highest measured sustained input with no growing backlog. Distinguish a configured refusal limit from measured capacity. Publish the result and thresholds in the extension README.
+
+The driver owns teardown of its labeled resources only. Preserve sanitized reports and screenshots outside disposable data. Browser checks run via `bash scripts/check_before_pr.sh` on a pushed commit alongside CI. Include the administrator walkthrough, denial cases, the four-point journal, a two-row past moment, cards, a separate plugin activation, coverage and grant withdrawal, a narrow screen and failure recovery. The normal closing run belongs to CI. Do not invoke either closing run during planning.
