@@ -8821,159 +8821,6 @@
       "type": "field"
     },
     {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary|@emits|maxitor.core.plugins.events.DeployFailedEvent",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "target_id": "maxitor.core.plugins.events.DeployFailedEvent",
-      "type": "@emits"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary|@emits|maxitor.core.plugins.events.DeploySkippedEvent",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "target_id": "maxitor.core.plugins.events.DeploySkippedEvent",
-      "type": "@emits"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary|@emits|maxitor.core.plugins.events.PluginInstalledEvent",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "target_id": "maxitor.core.plugins.events.PluginInstalledEvent",
-      "type": "@emits"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary|@emits|maxitor.core.plugins.events.VersionDeployedEvent",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "target_id": "maxitor.core.plugins.events.VersionDeployedEvent",
-      "type": "@emits"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
-      "type": "@check_roles"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@connection|maxitor.core.plugins.storage.deploy_storage.DeployStorage",
-      "is_dag": true,
-      "properties": {
-        "description": "The schema plugins, as maxitor_installer",
-        "key": "deploy"
-      },
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage",
-      "type": "@connection"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@connection|maxitor.core.plugins.storage.plugin_runtime_storage.PluginRuntimeStorage",
-      "is_dag": true,
-      "properties": {
-        "description": "The environment files of deployed versions",
-        "key": "runtime"
-      },
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.storage.plugin_runtime_storage.PluginRuntimeStorage",
-      "type": "@connection"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@connection|maxitor.core.plugins.storage.wheel_storage.WheelStorage",
-      "is_dag": true,
-      "properties": {
-        "description": "The wheels Maxitor keeps, by SHA-256",
-        "key": "wheels"
-      },
-      "relationship": "Association",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.storage.wheel_storage.WheelStorage",
-      "type": "@connection"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@summary_aspect|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "type": "@summary_aspect"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
-      "is_dag": true,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
-      "type": "domain"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|generic:params|maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
-      "type": "generic:params"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|generic:result|maxitor.core.plugins.actions.deploy_and_install_action.DeployResult",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult",
-      "type": "generic:result"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams|field|maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:organization_id",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:organization_id",
-      "type": "field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams|field|maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:row_id",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:row_id",
-      "type": "field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams|field|maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:version_id",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:version_id",
-      "type": "field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult|field|maxitor.core.plugins.actions.deploy_and_install_action.DeployResult:state",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult",
-      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult:state",
-      "type": "field"
-    },
-    {
       "id": "maxitor.core.plugins.actions.disable_plugin_action.DisablePluginAction:administrator_access_decide|@required_context|maxitor.core.plugins.actions.disable_plugin_action.DisablePluginAction:administrator_access_decide:reqctx:user.user_id",
       "is_dag": false,
       "properties": {
@@ -12920,15 +12767,6 @@
       "type": "field"
     },
     {
-      "id": "maxitor.core.plugins.installer_role.InstallerRole|application|aoa.action_machine.application.application.Application",
-      "is_dag": true,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor.core.plugins.installer_role.InstallerRole",
-      "target_id": "aoa.action_machine.application.application.Application",
-      "type": "application"
-    },
-    {
       "id": "maxitor.core.plugins.plugins_domain.PluginsDomain|application|aoa.action_machine.application.application.Application",
       "is_dag": true,
       "properties": {},
@@ -13179,24 +13017,6 @@
       "source_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
       "target_id": "maxitor.core.plugins.events.VersionRejectedEvent",
       "type": "domain_event"
-    },
-    {
-      "id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
-      "is_dag": true,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage",
-      "target_id": "maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
-      "type": "resource_entity"
-    },
-    {
-      "id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
-      "is_dag": true,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage",
-      "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
-      "type": "resource_entity"
     },
     {
       "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
@@ -20587,6 +20407,10 @@
       "type": "application"
     }
   ],
+  "event_source": {
+    "capture": false,
+    "writer": "core"
+  },
   "nodes": [
     {
       "id": "aoa.action_machine.application.application.Application",
@@ -24969,7 +24793,45 @@
     {
       "id": "maxitor.core.events.AccountCreatedEvent",
       "label": "AccountCreatedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A new person accepted the privacy policy and their account was created (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account created",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "country": {
+              "description": "The country of the request's IP, ISO 3166-1 alpha-2",
+              "title": "Country",
+              "type": "string"
+            },
+            "policy_version": {
+              "description": "The version of the privacy policy accepted",
+              "title": "Policy Version",
+              "type": "integer"
+            },
+            "provider": {
+              "description": "The way in it was created by: email, yandex, mailru, google, github, facebook",
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "provider",
+            "country",
+            "policy_version"
+          ],
+          "title": "AccountCreatedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:AccountCreatedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25019,7 +24881,33 @@
     {
       "id": "maxitor.core.events.AddressCodeLostRaceEvent",
       "label": "AddressCodeLostRaceEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "Two registrations asked for one free code at once; this one lost (warning).",
+          "properties": {
+            "account_id": {
+              "description": "The account that lost the race",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "code": {
+              "description": "The address code taken a moment before",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "account_id"
+          ],
+          "title": "AddressCodeLostRaceEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:AddressCodeLostRaceEvent"
+      },
       "type": "Event"
     },
     {
@@ -25047,7 +24935,45 @@
     {
       "id": "maxitor.core.events.AdministratorChangedEvent",
       "label": "AdministratorChangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator appointed or dismissed an administrator (info).",
+          "properties": {
+            "by_user_id": {
+              "description": "The administrator who changed it",
+              "title": "By User Id",
+              "type": "string"
+            },
+            "is_admin": {
+              "description": "The new mark",
+              "title": "Is Admin",
+              "type": "boolean"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The user whose mark changed",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "user_id",
+            "is_admin",
+            "by_user_id"
+          ],
+          "title": "AdministratorChangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:AdministratorChangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25097,7 +25023,39 @@
     {
       "id": "maxitor.core.events.CodeLimitReachedEvent",
       "label": "CodeLimitReachedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An address or an IP asked for more codes than allowed (warning).",
+          "properties": {
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "email_masked": {
+              "description": "The address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Which limit: address per minute, address per hour, IP per hour",
+              "title": "Limit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked",
+            "country",
+            "limit"
+          ],
+          "title": "CodeLimitReachedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:CodeLimitReachedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25136,7 +25094,33 @@
     {
       "id": "maxitor.core.events.CodeSentEvent",
       "label": "CodeSentEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A one-time code was handed to the mail (info).",
+          "properties": {
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "email_masked": {
+              "description": "The address, masked: a***@yandex.ru",
+              "title": "Email Masked",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked",
+            "country"
+          ],
+          "title": "CodeSentEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:CodeSentEvent"
+      },
       "type": "Event"
     },
     {
@@ -25164,7 +25148,27 @@
     {
       "id": "maxitor.core.events.CodeTriesUsedUpEvent",
       "label": "CodeTriesUsedUpEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A code was wrong five times and was deleted (warning).",
+          "properties": {
+            "email_masked": {
+              "description": "The address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked"
+          ],
+          "title": "CodeTriesUsedUpEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:CodeTriesUsedUpEvent"
+      },
       "type": "Event"
     },
     {
@@ -25181,7 +25185,33 @@
     {
       "id": "maxitor.core.events.ForeignOrganizationRefusedEvent",
       "label": "ForeignOrganizationRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An account asked for an organization it has no active user in (warning).",
+          "properties": {
+            "account_id": {
+              "description": "The account that asked",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "code": {
+              "description": "The address code asked for",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "account_id"
+          ],
+          "title": "ForeignOrganizationRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ForeignOrganizationRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25209,7 +25239,51 @@
     {
       "id": "maxitor.core.events.InvitationAcceptedEvent",
       "label": "InvitationAcceptedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An account accepted an invitation and became a user of the organization (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account that accepted",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "invitation_id": {
+              "description": "The invitation",
+              "title": "Invitation Id",
+              "type": "string"
+            },
+            "is_admin": {
+              "description": "Whether the user is an administrator",
+              "title": "Is Admin",
+              "type": "boolean"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The user it made",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "invitation_id",
+            "account_id",
+            "user_id",
+            "is_admin"
+          ],
+          "title": "InvitationAcceptedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationAcceptedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25270,7 +25344,39 @@
     {
       "id": "maxitor.core.events.InvitationDeclinedEvent",
       "label": "InvitationDeclinedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An account declined an invitation (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account that declined",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "invitation_id": {
+              "description": "The invitation",
+              "title": "Invitation Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "invitation_id",
+            "account_id"
+          ],
+          "title": "InvitationDeclinedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationDeclinedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25309,7 +25415,33 @@
     {
       "id": "maxitor.core.events.InvitationExpiredEvent",
       "label": "InvitationExpiredEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An invitation passed its time and was written expired (info).",
+          "properties": {
+            "invitation_id": {
+              "description": "The invitation",
+              "title": "Invitation Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "invitation_id"
+          ],
+          "title": "InvitationExpiredEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationExpiredEvent"
+      },
       "type": "Event"
     },
     {
@@ -25337,7 +25469,45 @@
     {
       "id": "maxitor.core.events.InvitationLetterSentAgainEvent",
       "label": "InvitationLetterSentAgainEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The letter of an invitation still sent went to the mail again (info).",
+          "properties": {
+            "email_masked": {
+              "description": "The invited address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "invitation_id": {
+              "description": "The invitation",
+              "title": "Invitation Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The user who sent it again",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "invitation_id",
+            "user_id",
+            "email_masked"
+          ],
+          "title": "InvitationLetterSentAgainEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationLetterSentAgainEvent"
+      },
       "type": "Event"
     },
     {
@@ -25387,7 +25557,45 @@
     {
       "id": "maxitor.core.events.InvitationLimitReachedEvent",
       "label": "InvitationLimitReachedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An address, an inviter or an organization reached a limit of invitations or their letters (warning).",
+          "properties": {
+            "email_masked": {
+              "description": "The invited address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Which limit: address per minute, address per hour, inviter per hour, organization per day",
+              "title": "Limit",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The user who tried",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "user_id",
+            "email_masked",
+            "limit"
+          ],
+          "title": "InvitationLimitReachedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationLimitReachedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25437,7 +25645,45 @@
     {
       "id": "maxitor.core.events.InvitationRefusedEvent",
       "label": "InvitationRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An invitation was refused: by the setting, the mark, a user already there or an invitation still sent (warning).",
+          "properties": {
+            "email_masked": {
+              "description": "The invited address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "administrators_only, administrator_mark, already_user or already_invited",
+              "title": "Reason",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The user who tried",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "user_id",
+            "email_masked",
+            "reason"
+          ],
+          "title": "InvitationRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25487,7 +25733,51 @@
     {
       "id": "maxitor.core.events.InvitationSentEvent",
       "label": "InvitationSentEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A user invited an email into the organization and the letter went to the mail (info).",
+          "properties": {
+            "email_masked": {
+              "description": "The invited address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "invitation_id": {
+              "description": "The invitation",
+              "title": "Invitation Id",
+              "type": "string"
+            },
+            "is_admin": {
+              "description": "Whether accepting makes an administrator",
+              "title": "Is Admin",
+              "type": "boolean"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The inviter's user",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "invitation_id",
+            "user_id",
+            "email_masked",
+            "is_admin"
+          ],
+          "title": "InvitationSentEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationSentEvent"
+      },
       "type": "Event"
     },
     {
@@ -25548,7 +25838,45 @@
     {
       "id": "maxitor.core.events.InvitationWithdrawnEvent",
       "label": "InvitationWithdrawnEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator withdrew an invitation, or the setting Who may invite did (info).",
+          "properties": {
+            "by_setting": {
+              "description": "Whether the setting withdrew it",
+              "title": "By Setting",
+              "type": "boolean"
+            },
+            "invitation_id": {
+              "description": "The invitation",
+              "title": "Invitation Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The administrator who withdrew it or switched the setting",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "invitation_id",
+            "user_id",
+            "by_setting"
+          ],
+          "title": "InvitationWithdrawnEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InvitationWithdrawnEvent"
+      },
       "type": "Event"
     },
     {
@@ -25598,7 +25926,39 @@
     {
       "id": "maxitor.core.events.LastAdministratorKeptEvent",
       "label": "LastAdministratorKeptEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A change that would leave the organization without an active administrator was refused (warning).",
+          "properties": {
+            "by_user_id": {
+              "description": "The user who asked",
+              "title": "By User Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The last active administrator the change aimed at",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "user_id",
+            "by_user_id"
+          ],
+          "title": "LastAdministratorKeptEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:LastAdministratorKeptEvent"
+      },
       "type": "Event"
     },
     {
@@ -25637,7 +25997,33 @@
     {
       "id": "maxitor.core.events.LetterNotSentEvent",
       "label": "LetterNotSentEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The mail gateway could not send a letter: a code or a password changed (critical).",
+          "properties": {
+            "email_masked": {
+              "description": "The address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "reason": {
+              "description": "What the mail service answered, or that it did not answer",
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked",
+            "reason"
+          ],
+          "title": "LetterNotSentEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:LetterNotSentEvent"
+      },
       "type": "Event"
     },
     {
@@ -25665,7 +26051,33 @@
     {
       "id": "maxitor.core.events.LinkRefusedEvent",
       "label": "LinkRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A way in could not be linked: it already signs in another account (warning).",
+          "properties": {
+            "account_id": {
+              "description": "The account that tried to link it",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "provider": {
+              "description": "The way in refused",
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "provider"
+          ],
+          "title": "LinkRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:LinkRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25693,7 +26105,39 @@
     {
       "id": "maxitor.core.events.OrganizationRegisteredEvent",
       "label": "OrganizationRegisteredEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An organization and its first user, its administrator, were created (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account that registered it",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "code": {
+              "description": "Its address code",
+              "title": "Code",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "code",
+            "account_id"
+          ],
+          "title": "OrganizationRegisteredEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:OrganizationRegisteredEvent"
+      },
       "type": "Event"
     },
     {
@@ -25732,7 +26176,33 @@
     {
       "id": "maxitor.core.events.PasswordChangedEvent",
       "label": "PasswordChangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An account's password was replaced by a reset (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account whose password changed",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "country"
+          ],
+          "title": "PasswordChangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PasswordChangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25760,7 +26230,39 @@
     {
       "id": "maxitor.core.events.PasswordLimitReachedEvent",
       "label": "PasswordLimitReachedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An address or an IP entered more wrong passwords than allowed (warning).",
+          "properties": {
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "email_masked": {
+              "description": "The address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Which limit: address per fifteen minutes or IP per fifteen minutes",
+              "title": "Limit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked",
+            "country",
+            "limit"
+          ],
+          "title": "PasswordLimitReachedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PasswordLimitReachedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25799,7 +26301,33 @@
     {
       "id": "maxitor.core.events.PasswordResetRequestedEvent",
       "label": "PasswordResetRequestedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A reset code was asked for an address that has a password (info).",
+          "properties": {
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "email_masked": {
+              "description": "The address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked",
+            "country"
+          ],
+          "title": "PasswordResetRequestedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PasswordResetRequestedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25827,7 +26355,33 @@
     {
       "id": "maxitor.core.events.PolicyAcceptedAgainEvent",
       "label": "PolicyAcceptedAgainEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An existing account accepted a new version of the privacy policy at sign-in (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "policy_version": {
+              "description": "The version accepted",
+              "title": "Policy Version",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "account_id",
+            "policy_version"
+          ],
+          "title": "PolicyAcceptedAgainEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PolicyAcceptedAgainEvent"
+      },
       "type": "Event"
     },
     {
@@ -25855,7 +26409,39 @@
     {
       "id": "maxitor.core.events.ProviderAnswerRejectedEvent",
       "label": "ProviderAnswerRejectedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A provider's answer did not check: its state, code or PKCE verifier (warning).",
+          "properties": {
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "provider": {
+              "description": "The provider whose answer was rejected",
+              "title": "Provider",
+              "type": "string"
+            },
+            "reason": {
+              "description": "What did not check: state, code or verifier",
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "country",
+            "reason"
+          ],
+          "title": "ProviderAnswerRejectedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ProviderAnswerRejectedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25894,7 +26480,46 @@
     {
       "id": "maxitor.core.events.ProviderRefusedForRegionEvent",
       "label": "ProviderRefusedForRegionEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A provider not allowed in the request's region was started or answered (warning).",
+          "properties": {
+            "account_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The account the sign-in belongs to, when there is one",
+              "title": "Account Id"
+            },
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "provider": {
+              "description": "The provider refused",
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "country"
+          ],
+          "title": "ProviderRefusedForRegionEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ProviderRefusedForRegionEvent"
+      },
       "type": "Event"
     },
     {
@@ -25933,7 +26558,39 @@
     {
       "id": "maxitor.core.events.SignInLinkedEvent",
       "label": "SignInLinkedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A signed-in account added a way in (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "provider": {
+              "description": "The way in added",
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "provider",
+            "country"
+          ],
+          "title": "SignInLinkedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SignInLinkedEvent"
+      },
       "type": "Event"
     },
     {
@@ -25972,7 +26629,33 @@
     {
       "id": "maxitor.core.events.SignInUnlinkedEvent",
       "label": "SignInUnlinkedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A signed-in account removed a way in (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "provider": {
+              "description": "The way in removed",
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "provider"
+          ],
+          "title": "SignInUnlinkedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SignInUnlinkedEvent"
+      },
       "type": "Event"
     },
     {
@@ -26000,7 +26683,39 @@
     {
       "id": "maxitor.core.events.SignedInEvent",
       "label": "SignedInEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An account's session began (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account signed in",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "provider": {
+              "description": "The way in used",
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "provider",
+            "country"
+          ],
+          "title": "SignedInEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SignedInEvent"
+      },
       "type": "Event"
     },
     {
@@ -26039,7 +26754,27 @@
     {
       "id": "maxitor.core.events.SignedOutEvent",
       "label": "SignedOutEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An account's session ended by signing out (info).",
+          "properties": {
+            "account_id": {
+              "description": "The account signed out",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id"
+          ],
+          "title": "SignedOutEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SignedOutEvent"
+      },
       "type": "Event"
     },
     {
@@ -26056,7 +26791,45 @@
     {
       "id": "maxitor.core.events.UserStateChangedEvent",
       "label": "UserStateChangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator blocked or unblocked a user (info).",
+          "properties": {
+            "by_user_id": {
+              "description": "The administrator who changed it",
+              "title": "By User Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "status": {
+              "description": "The new state: active or blocked",
+              "title": "Status",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The user changed",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "user_id",
+            "status",
+            "by_user_id"
+          ],
+          "title": "UserStateChangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:UserStateChangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -26106,7 +26879,45 @@
     {
       "id": "maxitor.core.events.WhoMayInviteChangedEvent",
       "label": "WhoMayInviteChangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator changed who may invite (info).",
+          "properties": {
+            "by_user_id": {
+              "description": "The administrator who changed it",
+              "title": "By User Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "who_may_invite": {
+              "description": "The new value: any_user or administrators",
+              "title": "Who May Invite",
+              "type": "string"
+            },
+            "withdrawn": {
+              "description": "How many invitations the switch withdrew",
+              "title": "Withdrawn",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "organization_id",
+            "who_may_invite",
+            "by_user_id",
+            "withdrawn"
+          ],
+          "title": "WhoMayInviteChangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:WhoMayInviteChangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -26156,7 +26967,33 @@
     {
       "id": "maxitor.core.events.WrongCodeEvent",
       "label": "WrongCodeEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A wrong one-time code was entered (warning).",
+          "properties": {
+            "email_masked": {
+              "description": "The address, masked",
+              "title": "Email Masked",
+              "type": "string"
+            },
+            "tries_left": {
+              "description": "How many tries the code has left",
+              "title": "Tries Left",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "email_masked",
+            "tries_left"
+          ],
+          "title": "WrongCodeEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:WrongCodeEvent"
+      },
       "type": "Event"
     },
     {
@@ -26184,7 +27021,33 @@
     {
       "id": "maxitor.core.events.WrongPasswordEvent",
       "label": "WrongPasswordEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A wrong email or password was entered (warning).",
+          "properties": {
+            "country": {
+              "description": "The country of the request's IP",
+              "title": "Country",
+              "type": "string"
+            },
+            "email_masked": {
+              "description": "The address entered, masked",
+              "title": "Email Masked",
+              "type": "string"
+            }
+          },
+          "required": [
+            "email_masked",
+            "country"
+          ],
+          "title": "WrongPasswordEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:WrongPasswordEvent"
+      },
       "type": "Event"
     },
     {
@@ -26231,7 +27094,45 @@
     {
       "id": "maxitor.core.extensions.extension_refused_event.ExtensionRefusedEvent",
       "label": "ExtensionRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The host refused a connection or call. Input and output values never enter the event.",
+          "properties": {
+            "extension_id": {
+              "description": "The extension claiming access",
+              "title": "Extension Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "A stable refusal code",
+              "title": "Reason",
+              "type": "string"
+            },
+            "socket": {
+              "description": "The named socket, or an empty string for the binding itself",
+              "title": "Socket",
+              "type": "string"
+            },
+            "stage": {
+              "description": "The stage at which the core refused access",
+              "title": "Stage",
+              "type": "string"
+            }
+          },
+          "required": [
+            "stage",
+            "extension_id",
+            "socket",
+            "reason"
+          ],
+          "title": "ExtensionRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ExtensionRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -26592,78 +27493,6 @@
       "label": "signing_keys",
       "properties": {
         "description": "The core's signing keys, public halves",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
-      "label": "DeployAndInstallAction",
-      "properties": {
-        "description": "Deploy an install's version if it is not deployed yet, and enable the plugin"
-      },
-      "type": "Action"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
-      "label": "deploy_summary",
-      "properties": {
-        "description": "Claim the row, build the version if needed, enable the plugin — or record why not"
-      },
-      "type": "SummaryAspect"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",
-      "label": "DeployParams",
-      "properties": {},
-      "type": "Params"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:organization_id",
-      "label": "organization_id",
-      "properties": {
-        "description": "The organization",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:row_id",
-      "label": "row_id",
-      "properties": {
-        "description": "The organization's plugin row, in installing",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams:version_id",
-      "label": "version_id",
-      "properties": {
-        "description": "Version taken from the queue before the frontend build",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": false
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult",
-      "label": "DeployResult",
-      "properties": {},
-      "type": "Result"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployResult:state",
-      "label": "state",
-      "properties": {
-        "description": "enabled; failed with the reason kept in the row; busy when another installer holds the row; gone when the row is no longer installing",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
@@ -28795,7 +29624,33 @@
     {
       "id": "maxitor.core.plugins.events.BuilderImageBuiltEvent",
       "label": "BuilderImageBuiltEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The builder image of the running core version was built on the host (info).",
+          "properties": {
+            "core_version": {
+              "description": "The core version the image builds for",
+              "title": "Core Version",
+              "type": "string"
+            },
+            "seconds": {
+              "description": "How long building it took",
+              "title": "Seconds",
+              "type": "number"
+            }
+          },
+          "required": [
+            "core_version",
+            "seconds"
+          ],
+          "title": "BuilderImageBuiltEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:BuilderImageBuiltEvent"
+      },
       "type": "Event"
     },
     {
@@ -28823,7 +29678,45 @@
     {
       "id": "maxitor.core.plugins.events.DeployFailedEvent",
       "label": "DeployFailedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "Deploying a version failed; the database holds nothing of it (critical).",
+          "properties": {
+            "organization_id": {
+              "description": "The organization whose install asked for it",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "What the database answered, without any password",
+              "title": "Reason",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "version",
+            "reason"
+          ],
+          "title": "DeployFailedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:DeployFailedEvent"
+      },
       "type": "Event"
     },
     {
@@ -28873,7 +29766,39 @@
     {
       "id": "maxitor.core.plugins.events.DeploySkippedEvent",
       "label": "DeploySkippedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An install found its version already deployed and built nothing (info).",
+          "properties": {
+            "organization_id": {
+              "description": "The organization installing it",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "schema_name": {
+              "description": "The schema already there",
+              "title": "Schema Name",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "schema_name"
+          ],
+          "title": "DeploySkippedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:DeploySkippedEvent"
+      },
       "type": "Event"
     },
     {
@@ -28912,7 +29837,48 @@
     {
       "id": "maxitor.core.plugins.events.DisableRefusedEvent",
       "label": "DisableRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A disable was refused: enabled plugins depend on this one (warning).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "dependents": {
+              "description": "The passport ids of the enabled plugins that need it",
+              "items": {
+                "type": "string"
+              },
+              "title": "Dependents",
+              "type": "array"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin asked for",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "account_id",
+            "dependents"
+          ],
+          "title": "DisableRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:DisableRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -28962,7 +29928,39 @@
     {
       "id": "maxitor.core.plugins.events.DownloadTimedOutEvent",
       "label": "DownloadTimedOutEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A wheel did not download in time or could not be reached; the version stays draft (warning).",
+          "properties": {
+            "purl": {
+              "description": "The version's source",
+              "title": "Purl",
+              "type": "string"
+            },
+            "reason": {
+              "description": "timeout, unreachable or redirect",
+              "title": "Reason",
+              "type": "string"
+            },
+            "version_id": {
+              "description": "The version",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "version_id",
+            "purl",
+            "reason"
+          ],
+          "title": "DownloadTimedOutEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:DownloadTimedOutEvent"
+      },
       "type": "Event"
     },
     {
@@ -29001,7 +29999,39 @@
     {
       "id": "maxitor.core.plugins.events.EnvironmentFailedEvent",
       "label": "EnvironmentFailedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version's images could not be built from its wheel; its containers wait (critical).",
+          "properties": {
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "The last line Docker answered, without any secret",
+              "title": "Reason",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version",
+            "reason"
+          ],
+          "title": "EnvironmentFailedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:EnvironmentFailedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29040,7 +30070,39 @@
     {
       "id": "maxitor.core.plugins.events.FailedInstallDroppedEvent",
       "label": "FailedInstallDroppedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator dropped a failed install; nothing of the organization had been written (info).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "account_id"
+          ],
+          "title": "FailedInstallDroppedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:FailedInstallDroppedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29079,7 +30141,45 @@
     {
       "id": "maxitor.core.plugins.events.FrontendBuildFailedEvent",
       "label": "FrontendBuildFailedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A plugin version's frontend could not be built; it is not deployed (critical).",
+          "properties": {
+            "core_version": {
+              "description": "The core version it was built for",
+              "title": "Core Version",
+              "type": "string"
+            },
+            "error": {
+              "description": "The first error of the step that failed",
+              "title": "Error",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version",
+            "core_version",
+            "error"
+          ],
+          "title": "FrontendBuildFailedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:FrontendBuildFailedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29129,7 +30229,51 @@
     {
       "id": "maxitor.core.plugins.events.FrontendBuiltEvent",
       "label": "FrontendBuiltEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A plugin version's frontend was built with the core's own @maxitor packages (info).",
+          "properties": {
+            "core_version": {
+              "description": "The core version it was built for",
+              "title": "Core Version",
+              "type": "string"
+            },
+            "image": {
+              "description": "The frontend's image",
+              "title": "Image",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "seconds": {
+              "description": "How long the build took",
+              "title": "Seconds",
+              "type": "number"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version",
+            "core_version",
+            "image",
+            "seconds"
+          ],
+          "title": "FrontendBuiltEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:FrontendBuiltEvent"
+      },
       "type": "Event"
     },
     {
@@ -29190,7 +30334,39 @@
     {
       "id": "maxitor.core.plugins.events.FrontendGenerationMovedEvent",
       "label": "FrontendGenerationMovedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The site moved to the frontend builds of a new core version, every enabled version at once (info).",
+          "properties": {
+            "moved_from": {
+              "description": "The core version whose builds were served",
+              "title": "Moved From",
+              "type": "string"
+            },
+            "moved_to": {
+              "description": "The core version whose builds are served now",
+              "title": "Moved To",
+              "type": "string"
+            },
+            "versions": {
+              "description": "How many enabled versions moved",
+              "title": "Versions",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "moved_from",
+            "moved_to",
+            "versions"
+          ],
+          "title": "FrontendGenerationMovedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:FrontendGenerationMovedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29229,7 +30405,45 @@
     {
       "id": "maxitor.core.plugins.events.InstallRefusedEvent",
       "label": "InstallRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An install was refused before anything was written (warning).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin asked for",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "core_range, missing_dependency, already_installed or not_installable",
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "account_id",
+            "reason"
+          ],
+          "title": "InstallRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InstallRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29279,7 +30493,27 @@
     {
       "id": "maxitor.core.plugins.events.InstallerConnectionRefusedEvent",
       "label": "InstallerConnectionRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The database refused the installer's connection; nothing was taken up (critical).",
+          "properties": {
+            "reason": {
+              "description": "What the database answered, without the connection string",
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "title": "InstallerConnectionRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InstallerConnectionRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29296,7 +30530,33 @@
     {
       "id": "maxitor.core.plugins.events.InstallerStartedEvent",
       "label": "InstallerStartedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The installer started and found the rows waiting for it (info).",
+          "properties": {
+            "pending_installs": {
+              "description": "Installs in installing",
+              "title": "Pending Installs",
+              "type": "integer"
+            },
+            "pending_versions": {
+              "description": "Versions in draft",
+              "title": "Pending Versions",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "pending_versions",
+            "pending_installs"
+          ],
+          "title": "InstallerStartedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:InstallerStartedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29324,7 +30584,39 @@
     {
       "id": "maxitor.core.plugins.events.PluginDisabledEvent",
       "label": "PluginDisabledEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator disabled a plugin; its data stays (info).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "account_id"
+          ],
+          "title": "PluginDisabledEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PluginDisabledEvent"
+      },
       "type": "Event"
     },
     {
@@ -29363,7 +30655,39 @@
     {
       "id": "maxitor.core.plugins.events.PluginEnabledEvent",
       "label": "PluginEnabledEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator enabled a disabled plugin again (info).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "account_id"
+          ],
+          "title": "PluginEnabledEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PluginEnabledEvent"
+      },
       "type": "Event"
     },
     {
@@ -29402,7 +30726,39 @@
     {
       "id": "maxitor.core.plugins.events.PluginInstalledEvent",
       "label": "PluginInstalledEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A plugin was installed in an organization and is enabled (info).",
+          "properties": {
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version installed",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "passport_id",
+            "version"
+          ],
+          "title": "PluginInstalledEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PluginInstalledEvent"
+      },
       "type": "Event"
     },
     {
@@ -29441,7 +30797,57 @@
     {
       "id": "maxitor.core.plugins.events.PrivatePluginAddedEvent",
       "label": "PrivatePluginAddedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator added a private plugin's version, by a release's address or by uploading it (info).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator who added it",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization that owns the plugin",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "purl": {
+              "description": "The version's source as a Package URL",
+              "title": "Purl",
+              "type": "string"
+            },
+            "sha256": {
+              "description": "The wheel's hash, given or computed",
+              "title": "Sha256",
+              "type": "string"
+            },
+            "uploaded": {
+              "description": "True when the wheel was uploaded, false when it comes from a release",
+              "title": "Uploaded",
+              "type": "boolean"
+            },
+            "version_id": {
+              "description": "The version row added",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "account_id",
+            "version_id",
+            "purl",
+            "sha256",
+            "uploaded"
+          ],
+          "title": "PrivatePluginAddedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PrivatePluginAddedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29513,7 +30919,39 @@
     {
       "id": "maxitor.core.plugins.events.PrivatePluginRefusedEvent",
       "label": "PrivatePluginRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A private plugin's address, hash or file was refused by the dialog (warning).",
+          "properties": {
+            "account_id": {
+              "description": "The administrator",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "The organization",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "pypi_is_public, no_file, not_a_purl, sha256_form, too_large or not_a_wheel",
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "account_id",
+            "reason"
+          ],
+          "title": "PrivatePluginRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PrivatePluginRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29552,7 +30990,51 @@
     {
       "id": "maxitor.core.plugins.events.ProcessExitedEvent",
       "label": "ProcessExitedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version's process exited or never came up; it is started again after a pause (warning).",
+          "properties": {
+            "failures": {
+              "description": "Failures in a row, this one included",
+              "title": "Failures",
+              "type": "integer"
+            },
+            "kind": {
+              "description": "backend or frontend",
+              "title": "Kind",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "exited, not_listening or not_started, with the exit code when there is one",
+              "title": "Reason",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version",
+            "kind",
+            "reason",
+            "failures"
+          ],
+          "title": "ProcessExitedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ProcessExitedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29613,7 +31095,45 @@
     {
       "id": "maxitor.core.plugins.events.ProcessStartedEvent",
       "label": "ProcessStartedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version's backend or frontend accepts on its inner address (info).",
+          "properties": {
+            "address": {
+              "description": "The inner address, http://127.0.0.1:<port>",
+              "title": "Address",
+              "type": "string"
+            },
+            "kind": {
+              "description": "backend or frontend",
+              "title": "Kind",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version",
+            "kind",
+            "address"
+          ],
+          "title": "ProcessStartedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ProcessStartedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29663,7 +31183,33 @@
     {
       "id": "maxitor.core.plugins.events.ProcessStoppedEvent",
       "label": "ProcessStoppedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version enabled in no organization any more had its processes stopped (info).",
+          "properties": {
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version"
+          ],
+          "title": "ProcessStoppedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ProcessStoppedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29691,7 +31237,33 @@
     {
       "id": "maxitor.core.plugins.events.RowTakenUpEvent",
       "label": "RowTakenUpEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The installer took up a row another run had left (info).",
+          "properties": {
+            "kind": {
+              "description": "version or install",
+              "title": "Kind",
+              "type": "string"
+            },
+            "row_id": {
+              "description": "The row's id",
+              "title": "Row Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "row_id"
+          ],
+          "title": "RowTakenUpEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RowTakenUpEvent"
+      },
       "type": "Event"
     },
     {
@@ -29719,7 +31291,27 @@
     {
       "id": "maxitor.core.plugins.events.RunnerStartedEvent",
       "label": "RunnerStartedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The runner started, forgot the processes a stopped runner left, and found the versions to run (info).",
+          "properties": {
+            "versions": {
+              "description": "Deployed versions enabled in at least one organization",
+              "title": "Versions",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "versions"
+          ],
+          "title": "RunnerStartedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RunnerStartedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29736,7 +31328,39 @@
     {
       "id": "maxitor.core.plugins.events.VersionActivatedEvent",
       "label": "VersionActivatedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version passed its check and can be installed (info).",
+          "properties": {
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            },
+            "version_id": {
+              "description": "The version checked",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "version_id",
+            "passport_id",
+            "version"
+          ],
+          "title": "VersionActivatedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:VersionActivatedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29775,7 +31399,39 @@
     {
       "id": "maxitor.core.plugins.events.VersionAddedEvent",
       "label": "VersionAddedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An operator added a public plugin's version to the marketplace, waiting for its check (info).",
+          "properties": {
+            "purl": {
+              "description": "The version's source as a Package URL",
+              "title": "Purl",
+              "type": "string"
+            },
+            "sha256": {
+              "description": "The wheel's hash the operator gave",
+              "title": "Sha256",
+              "type": "string"
+            },
+            "version_id": {
+              "description": "The version row added",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "version_id",
+            "purl",
+            "sha256"
+          ],
+          "title": "VersionAddedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:VersionAddedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29814,7 +31470,39 @@
     {
       "id": "maxitor.core.plugins.events.VersionDeployedEvent",
       "label": "VersionDeployedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version's schema, database user, tables and rights were built (info).",
+          "properties": {
+            "passport_id": {
+              "description": "The plugin's id from its passport",
+              "title": "Passport Id",
+              "type": "string"
+            },
+            "schema_name": {
+              "description": "The schema built",
+              "title": "Schema Name",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version, x.y.z",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "version",
+            "schema_name"
+          ],
+          "title": "VersionDeployedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:VersionDeployedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29853,7 +31541,39 @@
     {
       "id": "maxitor.core.plugins.events.VersionRejectedEvent",
       "label": "VersionRejectedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A version failed its check and cannot be installed (warning).",
+          "properties": {
+            "purl": {
+              "description": "The version's source",
+              "title": "Purl",
+              "type": "string"
+            },
+            "reason": {
+              "description": "hash, passport, schema, navigation, foreign_keys, core_range, id_taken, name_taken, closed_repository, too_large, not_a_wheel or unsafe_path",
+              "title": "Reason",
+              "type": "string"
+            },
+            "version_id": {
+              "description": "The version checked",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "version_id",
+            "purl",
+            "reason"
+          ],
+          "title": "VersionRejectedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:VersionRejectedEvent"
+      },
       "type": "Event"
     },
     {
@@ -29898,15 +31618,6 @@
       "type": "Resource"
     },
     {
-      "id": "maxitor.core.plugins.installer_role.InstallerRole",
-      "label": "InstallerRole",
-      "properties": {
-        "description": "The process maxitor-plugin-installer, which checks and deploys plugin versions",
-        "role_mode": "alive"
-      },
-      "type": "Role"
-    },
-    {
       "id": "maxitor.core.plugins.plugin_processes.PluginProcessesController",
       "label": "PluginProcessesController",
       "properties": {
@@ -29931,14 +31642,6 @@
         "typed_events": true
       },
       "type": "Domain"
-    },
-    {
-      "id": "maxitor.core.plugins.storage.deploy_storage.DeployStorage",
-      "label": "DeployStorage",
-      "properties": {
-        "description": "The installer's connection: the schema plugins, and building a plugin version as maxitor_installer"
-      },
-      "type": "Resource"
     },
     {
       "id": "maxitor.core.plugins.storage.plugin_runtime_storage.PluginRuntimeStorage",
@@ -31970,7 +33673,33 @@
     {
       "id": "maxitor.web.model.core.events.HeldKeyRevokedEvent",
       "label": "HeldKeyRevokedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A port no longer accepts a key Maxitor held.",
+          "properties": {
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "port": {
+              "description": "The line's port",
+              "title": "Port",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "port"
+          ],
+          "title": "HeldKeyRevokedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HeldKeyRevokedEvent"
+      },
       "type": "Event"
     },
     {
@@ -31998,7 +33727,39 @@
     {
       "id": "maxitor.web.model.core.events.HistoryChangedEvent",
       "label": "HistoryChangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A checked history had changed.",
+          "properties": {
+            "count": {
+              "description": "The line's count",
+              "title": "Count",
+              "type": "integer"
+            },
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "live": {
+              "description": "The line's live",
+              "title": "Live",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "count",
+            "live"
+          ],
+          "title": "HistoryChangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryChangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -32037,7 +33798,39 @@
     {
       "id": "maxitor.web.model.core.events.HistoryKeyRefusedEvent",
       "label": "HistoryKeyRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A history's port refused the key a client gave.",
+          "properties": {
+            "client": {
+              "description": "The line's client",
+              "title": "Client",
+              "type": "string"
+            },
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "port": {
+              "description": "The line's port",
+              "title": "Port",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "port",
+            "client"
+          ],
+          "title": "HistoryKeyRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryKeyRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -32076,7 +33869,33 @@
     {
       "id": "maxitor.web.model.core.events.HistoryNotCheckedEvent",
       "label": "HistoryNotCheckedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A history was not checked because its port cannot be read now.",
+          "properties": {
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "port": {
+              "description": "The line's port",
+              "title": "Port",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "port"
+          ],
+          "title": "HistoryNotCheckedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryNotCheckedEvent"
+      },
       "type": "Event"
     },
     {
@@ -32104,7 +33923,39 @@
     {
       "id": "maxitor.web.model.core.events.HistoryOpenedEvent",
       "label": "HistoryOpenedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A history was opened.",
+          "properties": {
+            "count": {
+              "description": "The line's count",
+              "title": "Count",
+              "type": "string"
+            },
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "live": {
+              "description": "The line's live",
+              "title": "Live",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "count",
+            "live"
+          ],
+          "title": "HistoryOpenedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryOpenedEvent"
+      },
       "type": "Event"
     },
     {
@@ -32143,7 +33994,39 @@
     {
       "id": "maxitor.web.model.core.events.HistoryPortBlockedMaxitorEvent",
       "label": "HistoryPortBlockedMaxitorEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A history's port blocked Maxitor for too many wrong keys.",
+          "properties": {
+            "client": {
+              "description": "The line's client",
+              "title": "Client",
+              "type": "string"
+            },
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "port": {
+              "description": "The line's port",
+              "title": "Port",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "port",
+            "client"
+          ],
+          "title": "HistoryPortBlockedMaxitorEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryPortBlockedMaxitorEvent"
+      },
       "type": "Event"
     },
     {
@@ -32182,7 +34065,27 @@
     {
       "id": "maxitor.web.model.core.events.HistoryUnchangedEvent",
       "label": "HistoryUnchangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A checked history had not changed.",
+          "properties": {
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history"
+          ],
+          "title": "HistoryUnchangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryUnchangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -32199,7 +34102,39 @@
     {
       "id": "maxitor.web.model.core.events.HistoryUnreadableEvent",
       "label": "HistoryUnreadableEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A history's port could not be read now.",
+          "properties": {
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "port": {
+              "description": "The line's port",
+              "title": "Port",
+              "type": "string"
+            },
+            "reason": {
+              "description": "The line's reason",
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "history",
+            "port",
+            "reason"
+          ],
+          "title": "HistoryUnreadableEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:HistoryUnreadableEvent"
+      },
       "type": "Event"
     },
     {
@@ -32238,7 +34173,33 @@
     {
       "id": "maxitor.web.model.core.events.SourceNotRebuiltEvent",
       "label": "SourceNotRebuiltEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A changed graph source could not be rebuilt.",
+          "properties": {
+            "reason": {
+              "description": "The line's reason",
+              "title": "Reason",
+              "type": "string"
+            },
+            "source": {
+              "description": "The line's source",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "reason"
+          ],
+          "title": "SourceNotRebuiltEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SourceNotRebuiltEvent"
+      },
       "type": "Event"
     },
     {
@@ -32266,7 +34227,27 @@
     {
       "id": "maxitor.web.model.core.events.SourceRebuiltEvent",
       "label": "SourceRebuiltEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A graph source was rebuilt.",
+          "properties": {
+            "source": {
+              "description": "The line's source",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "title": "SourceRebuiltEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SourceRebuiltEvent"
+      },
       "type": "Event"
     },
     {
@@ -32283,7 +34264,27 @@
     {
       "id": "maxitor.web.model.core.events.SourceUnchangedEvent",
       "label": "SourceUnchangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A graph source had not changed.",
+          "properties": {
+            "source": {
+              "description": "The line's source",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "title": "SourceUnchangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SourceUnchangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -32300,7 +34301,33 @@
     {
       "id": "maxitor.web.model.core.events.SourceUnreachableEvent",
       "label": "SourceUnreachableEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A graph source could not be reached.",
+          "properties": {
+            "reason": {
+              "description": "The line's reason",
+              "title": "Reason",
+              "type": "string"
+            },
+            "source": {
+              "description": "The line's source",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "reason"
+          ],
+          "title": "SourceUnreachableEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SourceUnreachableEvent"
+      },
       "type": "Event"
     },
     {
@@ -34544,7 +36571,39 @@
     {
       "id": "maxitor.web.model.diagrams.events.ComparisonComputedEvent",
       "label": "ComparisonComputedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A comparison of two graph versions was computed.",
+          "properties": {
+            "edges": {
+              "description": "The line's edges",
+              "title": "Edges",
+              "type": "string"
+            },
+            "ms": {
+              "description": "The line's ms",
+              "title": "Ms",
+              "type": "number"
+            },
+            "nodes": {
+              "description": "The line's nodes",
+              "title": "Nodes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ms",
+            "nodes",
+            "edges"
+          ],
+          "title": "ComparisonComputedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ComparisonComputedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35284,7 +37343,39 @@
     {
       "id": "maxitor.web.model.rooms.events.FollowRefusedEvent",
       "label": "FollowRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant was refused following another.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            },
+            "target": {
+              "description": "The line's target",
+              "title": "Target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room",
+            "participant",
+            "target"
+          ],
+          "title": "FollowRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:FollowRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35323,7 +37414,39 @@
     {
       "id": "maxitor.web.model.rooms.events.FollowStartedEvent",
       "label": "FollowStartedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant started following another.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            },
+            "target": {
+              "description": "The line's target",
+              "title": "Target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "target",
+            "room"
+          ],
+          "title": "FollowStartedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:FollowStartedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35362,7 +37485,27 @@
     {
       "id": "maxitor.web.model.rooms.events.JoinRefusedEndedEvent",
       "label": "JoinRefusedEndedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room join was refused because the room has ended.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room"
+          ],
+          "title": "JoinRefusedEndedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:JoinRefusedEndedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35379,7 +37522,27 @@
     {
       "id": "maxitor.web.model.rooms.events.JoinRefusedForeignOriginEvent",
       "label": "JoinRefusedForeignOriginEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room join came from a foreign origin.",
+          "properties": {
+            "origin": {
+              "description": "The line's origin",
+              "title": "Origin",
+              "type": "string"
+            }
+          },
+          "required": [
+            "origin"
+          ],
+          "title": "JoinRefusedForeignOriginEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:JoinRefusedForeignOriginEvent"
+      },
       "type": "Event"
     },
     {
@@ -35396,7 +37559,27 @@
     {
       "id": "maxitor.web.model.rooms.events.JoinRefusedFullEvent",
       "label": "JoinRefusedFullEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room join was refused because the room is full.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room"
+          ],
+          "title": "JoinRefusedFullEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:JoinRefusedFullEvent"
+      },
       "type": "Event"
     },
     {
@@ -35413,7 +37596,27 @@
     {
       "id": "maxitor.web.model.rooms.events.JoinRefusedInvalidNameEvent",
       "label": "JoinRefusedInvalidNameEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room join gave an invalid name.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room"
+          ],
+          "title": "JoinRefusedInvalidNameEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:JoinRefusedInvalidNameEvent"
+      },
       "type": "Event"
     },
     {
@@ -35430,13 +37633,50 @@
     {
       "id": "maxitor.web.model.rooms.events.JoinRefusedNoTicketEvent",
       "label": "JoinRefusedNoTicketEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room join on a private history came with no valid ticket.",
+          "properties": {},
+          "title": "JoinRefusedNoTicketEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:JoinRefusedNoTicketEvent"
+      },
       "type": "Event"
     },
     {
       "id": "maxitor.web.model.rooms.events.PageSettingChangedEvent",
       "label": "PageSettingChangedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A page setting changed in a room.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            },
+            "setting": {
+              "description": "The line's setting",
+              "title": "Setting",
+              "type": "string"
+            }
+          },
+          "required": [
+            "setting",
+            "room"
+          ],
+          "title": "PageSettingChangedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PageSettingChangedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35464,7 +37704,33 @@
     {
       "id": "maxitor.web.model.rooms.events.ParticipantDisconnectedEvent",
       "label": "ParticipantDisconnectedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant lost the connection to a room.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "room"
+          ],
+          "title": "ParticipantDisconnectedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ParticipantDisconnectedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35492,7 +37758,33 @@
     {
       "id": "maxitor.web.model.rooms.events.ParticipantExpiredEvent",
       "label": "ParticipantExpiredEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant left a room after losing the connection.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "room"
+          ],
+          "title": "ParticipantExpiredEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ParticipantExpiredEvent"
+      },
       "type": "Event"
     },
     {
@@ -35520,7 +37812,33 @@
     {
       "id": "maxitor.web.model.rooms.events.ParticipantJoinedEvent",
       "label": "ParticipantJoinedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant joined a room.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "room"
+          ],
+          "title": "ParticipantJoinedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ParticipantJoinedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35548,7 +37866,33 @@
     {
       "id": "maxitor.web.model.rooms.events.ParticipantLeftEvent",
       "label": "ParticipantLeftEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant left a room.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "room"
+          ],
+          "title": "ParticipantLeftEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ParticipantLeftEvent"
+      },
       "type": "Event"
     },
     {
@@ -35576,7 +37920,33 @@
     {
       "id": "maxitor.web.model.rooms.events.ParticipantRenamedEvent",
       "label": "ParticipantRenamedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant was renamed in a room.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "room"
+          ],
+          "title": "ParticipantRenamedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ParticipantRenamedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35604,7 +37974,33 @@
     {
       "id": "maxitor.web.model.rooms.events.ParticipantReturnedEvent",
       "label": "ParticipantReturnedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant returned to a room.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "room"
+          ],
+          "title": "ParticipantReturnedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:ParticipantReturnedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35632,7 +38028,33 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomCreatedForSourceEvent",
       "label": "RoomCreatedForSourceEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room was created for a graph source.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            },
+            "source": {
+              "description": "The line's source",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room",
+            "source"
+          ],
+          "title": "RoomCreatedForSourceEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomCreatedForSourceEvent"
+      },
       "type": "Event"
     },
     {
@@ -35660,7 +38082,33 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomCreatedOnHistoryEvent",
       "label": "RoomCreatedOnHistoryEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room was created on a graph history.",
+          "properties": {
+            "history": {
+              "description": "The line's history",
+              "title": "History",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room",
+            "history"
+          ],
+          "title": "RoomCreatedOnHistoryEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomCreatedOnHistoryEvent"
+      },
       "type": "Event"
     },
     {
@@ -35688,7 +38136,27 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomCreationRefusedEvent",
       "label": "RoomCreationRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room was not created because the limit of open rooms is reached.",
+          "properties": {
+            "limit": {
+              "description": "The line's limit",
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "limit"
+          ],
+          "title": "RoomCreationRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomCreationRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35705,7 +38173,27 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomEndedEvent",
       "label": "RoomEndedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room ended.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room"
+          ],
+          "title": "RoomEndedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomEndedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35722,7 +38210,33 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomSeededEvent",
       "label": "RoomSeededEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room was seeded with a page's settings.",
+          "properties": {
+            "count": {
+              "description": "The line's count",
+              "title": "Count",
+              "type": "integer"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room",
+            "count"
+          ],
+          "title": "RoomSeededEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomSeededEvent"
+      },
       "type": "Event"
     },
     {
@@ -35750,7 +38264,39 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomSourceReloadedEvent",
       "label": "RoomSourceReloadedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant reloaded a room's source.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            },
+            "source": {
+              "description": "The line's source",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "participant",
+            "source",
+            "room"
+          ],
+          "title": "RoomSourceReloadedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomSourceReloadedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35789,7 +38335,33 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomVersionMovedEvent",
       "label": "RoomVersionMovedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room moved to another version.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            },
+            "version": {
+              "description": "The line's version",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room",
+            "version"
+          ],
+          "title": "RoomVersionMovedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomVersionMovedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35817,7 +38389,27 @@
     {
       "id": "maxitor.web.model.rooms.events.RoomVersionRefusedEvent",
       "label": "RoomVersionRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A room refused a version change.",
+          "properties": {
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room"
+          ],
+          "title": "RoomVersionRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:RoomVersionRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35834,7 +38426,33 @@
     {
       "id": "maxitor.web.model.rooms.events.SeedRefusedEvent",
       "label": "SeedRefusedEvent",
-      "properties": {},
+      "properties": {
+        "organization": null,
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A participant who did not open a room tried to seed it.",
+          "properties": {
+            "participant": {
+              "description": "The line's participant",
+              "title": "Participant",
+              "type": "string"
+            },
+            "room": {
+              "description": "The line's room",
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          "required": [
+            "room",
+            "participant"
+          ],
+          "title": "SeedRefusedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:SeedRefusedEvent"
+      },
       "type": "Event"
     },
     {
@@ -35905,5 +38523,5 @@
       "type": "Role"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "2.1"
 }

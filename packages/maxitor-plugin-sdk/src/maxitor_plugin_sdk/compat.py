@@ -21,6 +21,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from maxitor_plugin_sdk.checks import find_cycle
+from maxitor_plugin_sdk.events.contract_changes import contract_changes
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
 
@@ -28,7 +29,7 @@ from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRe
 FILE_KINDS = ("plugin-passport", "plugin-schema", "navigation", "foreign-keys")
 
 Kind = Literal[
-    "format", "core_range", "two_versions", "cycle", "sdk_major", "dependency", "extension_missing", "extension_range"
+    "format", "core_range", "two_versions", "cycle", "sdk_major", "dependency", "event_contract", "extension_missing", "extension_range"
 ]
 
 
@@ -117,6 +118,19 @@ def inventory(extensions: Iterable[ExtensionRelease]) -> dict[str, ExtensionRele
             raise ValueError(f"duplicate extension {item.id}")
         result[item.id] = item
     return result
+
+
+def event_refusals(older: Mapping[str, Any], newer: Mapping[str, Any]) -> tuple[Refusal, ...]:
+    """Apply the major release rule to a pair of saved public contracts."""
+    changes = contract_changes(older, newer)
+    if Version(newer["version"]).major > Version(older["version"]).major:
+        return ()
+    writer = older["producer"]
+    sides = (f"{writer} {older['version']}", f"{writer} {newer['version']}")
+    return tuple(
+        Refusal("event_contract", sides, f"{sides[0]} to {sides[1]} requires a major release: {change}")
+        for change in changes
+    )
 
 
 def extension_refusals(

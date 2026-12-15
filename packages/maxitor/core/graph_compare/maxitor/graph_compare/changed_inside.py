@@ -109,10 +109,20 @@ def _walked(
                 goes_on = edge.get("relationship") == COMPOSITION or edge.get("type") in through
                 group = inherited or (_first_group(node, edge, through) if goes_on else LINKS)
                 yield from _edge_part(edge_id, edge, node, group, comparison, goes_on)
+                # Reveal a changed contract without traversing into a foreign writer or claiming ownership.
+                if not goes_on and _event_contract(edge, node):
+                    yield from _node_part(target, node, group, comparison)
                 if goes_on and target not in seen:
                     seen.add(target)
                     yield from _node_part(target, node, group, comparison)
                     queue.append((target, group))
+
+
+def _event_contract(edge: Mapping[str, Any], node: Mapping[str, Any]) -> bool:
+    """Older graphs have no qualified payload and retain their original traversal."""
+    if edge.get("type") == "subscribes":
+        return node.get("type") == "EventReference"
+    return edge.get("type") in ("domain_event", "@emits") and node.get("type") == "Event" and "qualified_name" in node.get("properties", {})
 
 
 def _first_group(node: Mapping[str, Any], edge: Mapping[str, Any], through: Collection[str]) -> str:

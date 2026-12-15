@@ -3825,6 +3825,10 @@
       "type": "application"
     }
   ],
+  "event_source": {
+    "capture": false,
+    "writer": "io.github.bystrovmaxim.notes"
+  },
   "nodes": [
     {
       "id": "aoa.action_machine.application.application.Application",
@@ -6608,7 +6612,33 @@
     {
       "id": "maxitor_notes.events.ItemAddedEvent",
       "label": "ItemAddedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member added an item.",
+          "properties": {
+            "item_id": {
+              "description": "The item added",
+              "title": "Item Id",
+              "type": "string"
+            },
+            "title": {
+              "description": "Its title",
+              "title": "Title",
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "title"
+          ],
+          "title": "ItemAddedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:ItemAddedEvent"
+      },
       "type": "Event"
     },
     {
@@ -6636,7 +6666,39 @@
     {
       "id": "maxitor_notes.events.ItemRenamedEvent",
       "label": "ItemRenamedEvent",
-      "properties": {},
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member gave an item a new title.",
+          "properties": {
+            "item_id": {
+              "description": "The item renamed",
+              "title": "Item Id",
+              "type": "string"
+            },
+            "new_title": {
+              "description": "The title it has now",
+              "title": "New Title",
+              "type": "string"
+            },
+            "old_title": {
+              "description": "The title it had",
+              "title": "Old Title",
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "old_title",
+            "new_title"
+          ],
+          "title": "ItemRenamedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:ItemRenamedEvent"
+      },
       "type": "Event"
     },
     {
@@ -6942,5 +7004,5 @@
       "type": "Role"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "2.1"
 }

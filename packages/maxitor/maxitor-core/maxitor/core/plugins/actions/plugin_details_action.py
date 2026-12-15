@@ -18,11 +18,11 @@ from typing import cast
 from maxitor.core.errors import OrganizationNotFoundError
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, plugins
 from maxitor.core.plugins.actions.admit_requirements import display_requirements
-from maxitor.core.plugins.actions.deploy_and_install_action import schema_name_of
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
 from maxitor.core.plugins.actions.list_plugins_action import DependencySchema
 from maxitor.core.plugins.actions.request_install_action import PluginParams
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel

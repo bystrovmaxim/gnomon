@@ -1,5 +1,11 @@
 # Changelog — maxitor-plugin-sdk
 
+## 1.12.0 — 2026-12-16 01:28
+
+### Added
+
+Authors can compare two saved `event-contract.json` files with `event_refusals`. Removing a public field or an allowed channel and level pair now identifies both releases and the exact incompatible entry. The SDK validates the complete payload, then selects the fields an older typed receiver understands. A subscriber to all event names retains the full validated payload. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.11.0 — 2026-12-14 23:11
 
 ### Added

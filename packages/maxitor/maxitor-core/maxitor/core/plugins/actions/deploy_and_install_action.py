@@ -32,6 +32,7 @@ from maxitor.core.plugins.events import (
 from maxitor.core.plugins.frontend_builder import core_version
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.scram import scram_verifier
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
@@ -83,11 +84,6 @@ class DeployResult(BaseResult):
         description="enabled; failed with the reason kept in the row; busy when another installer holds the row;"
         " gone when the row is no longer installing",
     )
-
-
-def schema_name_of(name: str, version: str) -> str:
-    """The schema of a version: the plugin's name and its numbers, ``notes_1_2_0``."""
-    return f"{name}_{version.replace('.', '_')}"
 
 
 @meta(description="Deploy an install's version if it is not deployed yet, and enable the plugin", domain=PluginsDomain)

@@ -5,6 +5,12 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.18.1 — 2026-12-16 01:28
+
+### Added
+
+The Notes wheel now includes `maxitor_notes/event-contract.json`. A reviewer can see the typed fields of `ItemAddedEvent` and `ItemRenamedEvent` and verify the digest against the plugin graph without starting Notes. Both events remain local. The wheel contains frontend sources and excludes local `_web` output. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 0.18.0 — 2026-12-12 21:28
 
 Notes can recover unsent edits after another person takes the lead. Returning to the original item restores the private note, publication or rollback form. Notes web is 0.12.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

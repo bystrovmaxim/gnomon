@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from maxitor.graph_compare import Change, Counts, Difference, GraphNotComparableError, Status, compare
+from maxitor.graph_compare import Change, Counts, Difference, GraphNotComparableError, Status, changed_inside, compare
 
 
 def _graph(nodes: list[dict[str, Any]], edges: list[dict[str, Any]], version: str = "1.1") -> dict[str, Any]:
@@ -227,3 +227,35 @@ def test_two_2_0_graphs_compare_and_an_entity_kept_by_a_second_resource_is_added
     result = compare(older, newer)
     assert result.edges["a.ArchiveStorage|resource_entity|a.Order"].status is Status.ADDED
     assert result.edge_counts == Counts(added=1)
+
+
+def test_event_contract_and_subscription_history() -> None:
+    event = {**_node("notes.Added", payload={"properties": {"title": {"type": "string"}}}), "type": "Event"}
+    action = {**_node("Receive"), "type": "Action"}
+    ref = {**_node("event:org.notes:Added", writer="org.notes", event="Added"), "type": "EventReference"}
+    link = _with_id(_edge("Receive", "subscribes", ref["id"], selectors=[{"levels": "any"}]), "Receive|subscribes|event:org.notes:Added")
+    old = _graph([event, action, ref], [link], "2.1")
+    assert compare(old, old).node_counts == Counts()
+    assert compare(old, old).edge_counts == Counts()
+    newer = _graph([
+        {**event, "properties": {"payload": {"properties": {"title": {"type": "integer"}}}}},
+        action, {**ref, "label": "Added by Notes"},
+    ], [{**link, "properties": {"selectors": [{"levels": ["info"]}]}}], "2.1")
+    diff = compare(old, newer)
+    assert diff.nodes["notes.Added"].differences[0].path == ("properties", "payload", "properties", "title", "type")
+    parts = changed_inside(old, newer, diff, root_type="Action", drawn_types={"Action"}, through=set())
+    assert {part.type for part in parts["Receive"]} == {"subscribes", "EventReference"}
+    historical = _graph([action], [], "2.0")
+    assert compare(historical, old).edges[link["id"]].status is Status.ADDED
+    assert compare(old, historical).nodes[ref["id"]].status is Status.REMOVED
+
+
+def test_hidden_typed_event_changes_are_visible_from_the_emitter() -> None:
+    domain = {**_node("notes"), "type": "Domain"}
+    event = {**_node("Added", qualified_name="org.notes:Added", pairs=[]), "type": "Event"}
+    link = _with_id(_edge("notes", "domain_event", "Added"), "notes|domain_event|Added")
+    old = _graph([domain, event], [link], "2.1")
+    current = {**event, "properties": {**event["properties"], "pairs": [{"channel": "business", "level": "info"}]}}
+    new = _graph([domain, current], [link], "2.1")
+    parts = changed_inside(old, new, compare(old, new), root_type="Domain", drawn_types={"Domain"}, through=set())
+    assert [part.id for part in parts["notes"]] == ["Added"]

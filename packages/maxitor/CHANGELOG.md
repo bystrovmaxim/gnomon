@@ -5,6 +5,12 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.22.1 — 2026-12-16 01:28
+
+### Added
+
+The Maxitor wheel now includes `maxitor/core/event-contract.json` with the core's organization event catalog and graph digest. `graph-builder` reads protocol 2.1 with the base installation. The installer and runner each export a separate typed graph. Only the installer graph lists the deployment action. Public delivery remains disabled. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 4.22.0 — 2026-12-14 23:11
 
 ### Added

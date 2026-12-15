@@ -7,10 +7,40 @@ File formats and compatibility checks for Maxitor, plugins and core extensions.
 | `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (formats 3 and 4 carry frontend sources, and 4 adds core extension requirements), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
 | `maxitor_plugin_sdk.extensions` | The [extension passport schema](src/maxitor_plugin_sdk/schemas/extension-passport-1.schema.json), wheel inspection and checks of socket requests against the selected core. |
 | `maxitor_plugin_sdk.core_target` | Selects the installed Maxitor distribution or an explicit local wheel and reads its version, passport and optional socket catalog. |
+| `maxitor_plugin_sdk.events` | Export and compare typed event contracts from [graph 2.1](../open-gnomon-protocol/README.md). |
 | `maxitor_plugin_sdk.checks` | One plugin's files against their schemas, and the rules across fields a schema cannot express. |
 | `maxitor_plugin_sdk.compat` | Compatibility of plugins with the core, other plugins and extension releases. |
 | `maxitor_plugin_sdk.follow_guard.FollowGuard` | After checking the signed token and its route organization, call `await guard.refusal(bearer, organization)` before a user mutation. Construct the guard with the trusted core JWKS URL and the plugin audience. A return value of `None` admits the tab to the action’s ordinary access checks. |
 | `maxitor_plugin_sdk.roles` | The core's roles a plugin's actions check: `MemberRole`, `AdministratorRole`, `ServiceRole`, and `CORE_ROLES` for a token coordinator's registry. A plugin declares no roles of its own; the check refuses a passport with `roles` and a node asking for anything but `member` or `administrator`. |
+
+## Comparing event contracts
+
+A wheel's `event-contract.json` records `producer`, `version`, `graph_version` and `graph_sha256`. The digest covers the full graph serialized as UTF-8 JSON with sorted object keys, no extra whitespace and no terminal newline. `catalog` describes typed organization events. `capture` records the release's support for recording them. Only entries in `events` expose a public payload for specific channel and level pairs. `receivers` records the local actions, roles, envelopes and selectors that the adapter exposes.
+
+Read two contracts from the same writer as data. For example, from the root of a checkout with two Notes wheels in the current directory, run the following in Python.
+
+```python
+import json
+from zipfile import ZipFile
+
+from maxitor_plugin_sdk.compat import event_refusals
+from maxitor_plugin_sdk.events.contract_changes import contract_changes
+
+
+def read_contract(path):
+    with ZipFile(path) as wheel:
+        return json.loads(wheel.read("maxitor_notes/event-contract.json"))
+
+
+old = read_contract("older.whl")
+new = read_contract("newer.whl")
+print(contract_changes(old, new))
+print(event_refusals(old, new))
+```
+
+`contract_changes` reports the affected name and field or channel/level pair even across a major release. `event_refusals` returns an empty tuple for compatible additions and for a major increase. Removing a public field, changing its wire type or making it mandatory requires a major increase.
+
+`project_payload(payload, source_schema, receiver_schema)` validates every source field, selects the fields understood by an older typed receiver and validates its closed input. Pass `None` as the receiver schema only for an event-name wildcard. A wildcard for channels or levels alone keeps the named input.
 
 ## Authorizing an edit during Follow
 

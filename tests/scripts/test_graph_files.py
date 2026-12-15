@@ -27,3 +27,16 @@ def test_a_saved_graph_holds_only_its_own_service(name: str) -> None:
     foreign = [node["id"] for node in document["nodes"] if node["id"].startswith(FOREIGN[name])]
     assert foreign == [], f"{name}: {len(foreign)} node(s) of another service, e.g. {foreign[:3]}"
     assert any(node["id"].startswith(OWN[name]) for node in document["nodes"])
+
+
+@pytest.mark.parametrize("name", ["maxitor", "maxitor-plugin-template", "plugin-installer", "plugin-runner"])
+def test_saved_event_contract_is_current(name: str) -> None:
+    """The release projection is reproducible from the reviewed, checked-in graph."""
+    from maxitor.graph_builder.writer import build
+    from maxitor_plugin_sdk.events.projection import project
+
+    graph, = [item for item in read_config(REPO_ROOT / "graph-builder.toml") if item.name == name]
+    saved = json.loads(graph.file.read_bytes())
+    check_graph(saved)
+    assert saved["schema_version"] == "2.1"
+    assert project(saved, "0.0.0") == project(build(graph), "0.0.0")

@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Guide draft](events-guide.md) · [Success criteria](spec.md#measurable-outcomes)
 
-This is the acceptance runbook for implementation. Only the baseline inspection works on the planning branch. The `events_host` driver, `--event-catalog`, worker command, new wheels and sample catalog are delivery targets. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
+This is the acceptance runbook for implementation. The baseline inspection and offline event comparison are available in phase 1. The `events_host` driver, `--event-catalog`, worker command, new wheels and sample catalog are delivery targets. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
 
 ## Inspect the baseline
 
@@ -15,6 +15,22 @@ git show a8c282dd:packages/maxitor/maxitor-core/maxitor/core/extension-sockets.y
 ```
 
 At `a8c282dd` the first two queries locate the creation, rename and invitation acceptance sites. The third returns `format: 1` and `sockets: {}`. The ordinary core has no production socket at this baseline.
+
+## Check the public contract offline
+
+The [SDK comparison tests](../../packages/maxitor-plugin-sdk/tests/test_event_compatibility.py) use example releases of the core and a plugin. The [packaging checks](../../tests/packaging/test_event_contracts.py) start each exporter twice in separate processes, inspect real wheels built from source archives and validate a graph in a base installation without the SDK.
+
+```sh
+uv run --extra dev pytest --import-mode=importlib -q \
+  tests/scripts/test_schema_copies.py tests/scripts/test_graph_files.py \
+  packages/maxitor-plugin-sdk/tests/test_event_compatibility.py \
+  packages/maxitor/core/graph_compare/tests/test_graph_compare.py \
+  tests/packaging/test_event_contracts.py
+```
+
+The phase 1 run compared the serialized Notes `ItemRenamedEvent` in two test releases. Adding the optional integer `revision` to 1.1.0 yielded `event_refusals(...) == ()`. A named 1.0.0 receiver saw `item_id`, `old_title` and `new_title`. Selecting `events: any` also preserved `revision: 7`. Removing `old_title` from 1.1.0 produced `event_contract` and named the field and both versions. The example leaves the actual Notes model unchanged.
+
+The 4.22.1 core wheel lists 23 organization event types and the 0.18.1 Notes wheel lists two. Both report `capture: false` and zero public offers. Five isolated defects exercised lost field detection, validation before narrowing, reference comparison, invalid subscription sources and loss of an offered pair. Each affected only its corresponding test cases. The acceptance exercises below depend on later phases.
 
 ## Prepare the isolated installation
 

@@ -133,6 +133,7 @@ def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
     adapter.get(f"{prefix}/history/list_published_notes", ListPublishedNotesAction, connections=connections)
     adapter.get(f"{prefix}/history/list_note_draft", ListNoteDraftAction, connections=connections)
     app = adapter.build(lifespan=lifespan)
+    app.state.action_adapter = adapter
 
     @app.exception_handler(NotesRefusalError)
     async def refused(_request: Request, error: NotesRefusalError) -> JSONResponse:

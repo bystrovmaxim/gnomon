@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maxitor"
-version = "4.22.0"
+version = "4.22.1"
 description = "Maxitor: its web part and its tools, one package with extras."
 readme = "README.md"
 license = "Apache-2.0"
@@ -46,7 +46,7 @@ core = [
     "botocore>=1.34,<2",
     "geoip2>=4.8,<6",
     "httpx>=0.28,<1.0",
-    "maxitor-plugin-sdk>=1.11,<2",
+    "maxitor-plugin-sdk>=1.12,<2",
     "packageurl-python>=0.16,<1",
     "packaging>=24",
     "pglast>=7,<8",
@@ -68,7 +68,7 @@ plugin-runner = [
 # ``all`` once maxitor-plugin-sdk is published, so that installing ``all`` never asks for what an index lacks.
 plugins = [
     "aoa-action-machine>=1.0.1a0",
-    "maxitor-plugin-sdk>=1.11,<2",
+    "maxitor-plugin-sdk>=1.12,<2",
     "PyYAML>=6.0,<7",
 ]
 all = ["maxitor[web]", "maxitor[repo-graph-port]", "maxitor[core]", "maxitor[plugin-installer]", "maxitor[plugin-runner]"]
@@ -119,6 +119,12 @@ dev-mode-dirs = ["maxitor-core", "maxitor-web", "tools/repo-graph-port", "tools/
 
 [tool.hatch.build.targets.sdist]
 exclude = [
+  "maxitor-core/web/node_modules",
+  "maxitor-core/web/.next",
+  "maxitor-core/web/maxitor",
+  "maxitor-core/web/next-env.d.ts",
+  "maxitor-core/web/tsconfig.tsbuildinfo",
+  "maxitor-core/web/.npmrc",
   "maxitor-web/client/node_modules",
   "maxitor-web/client/node_modules/**",
   "maxitor-web/client/.vite",

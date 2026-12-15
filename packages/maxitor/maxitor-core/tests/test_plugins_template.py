@@ -7,9 +7,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from maxitor.core.plugins.actions.deploy_and_install_action import schema_name_of
 from maxitor.core.plugins.core_keys import core_keys
 from maxitor.core.plugins.ddl import build_statements
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor_plugin_sdk.plugin_schema import read_plugin_schema
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "maxitor-plugin-template" / "src" / "maxitor_notes"

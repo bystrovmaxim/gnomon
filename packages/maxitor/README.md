@@ -3,7 +3,7 @@
   <a href="https://pypi.org/project/maxitor/"><img src="https://img.shields.io/pypi/v/maxitor?label=PyPI" alt="PyPI"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"></a>
   <a href="https://github.com/bystrovmaxim/gnomon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="Apache-2.0"></a>
-  <a href="https://github.com/bystrovmaxim/gnomon/blob/main/packages/open-gnomon-protocol/README.md"><img src="https://img.shields.io/badge/Open_Gnomon_Protocol-1.1-informational" alt="Open Gnomon Protocol 1.1"></a>
+  <a href="https://github.com/bystrovmaxim/gnomon/blob/main/packages/open-gnomon-protocol/README.md"><img src="https://img.shields.io/badge/Open_Gnomon_Protocol-2.1-informational" alt="Open Gnomon Protocol 2.1"></a>
 </p>
 
 # maxitor
@@ -25,6 +25,12 @@ Maxitor is one package with parts you choose at install time:
 | **skills** | `aoa-graph-builder-setup`, the skill a coding agent follows to connect a project | comes with every install |
 
 `pip install "maxitor[all]"` includes the core and its SDK dependency. Use `pip install "maxitor[plugins]"` for the author commands alone. The base install brings only `jsonschema` and `jsonschema-rs` for graph checks. A command whose dependencies are missing names the extra to install.
+
+## Checking an event contract
+
+The web and core share one [graph](maxitor-web/graph.json). The installer and runner export their own graphs. Each exporter walks the service in a fresh process, including actions with no HTTP route. Run `graph-builder validate packages/maxitor/maxitor-web/graph.json` from the repository root to check the [2.1 format](../open-gnomon-protocol/README.md). The base installation can read this format without the plugin SDK.
+
+The Maxitor wheel carries `maxitor/core/event-contract.json`. It identifies the release, the digest of the combined graph and which organization events have typed fields. In 4.22.1 the core declares no public offers and recording is disabled. The [SDK guide](../maxitor-plugin-sdk/README.md#comparing-event-contracts) explains how to compare releases.
 
 ## Reviewing a core extension
 

@@ -1330,7 +1330,7 @@ wheels = [
 
 [[package]]
 name = "maxitor"
-version = "4.22.0"
+version = "4.22.1"
 source = { editable = "packages/maxitor" }
 dependencies = [
     { name = "jsonschema" },
@@ -1481,7 +1481,7 @@ dev = [
 
 [[package]]
 name = "maxitor-plugin-sdk"
-version = "1.11.0"
+version = "1.12.0"
 source = { editable = "packages/maxitor-plugin-sdk" }
 dependencies = [
     { name = "aoa-action-machine" },
@@ -1502,7 +1502,7 @@ requires-dist = [
 
 [[package]]
 name = "maxitor-plugin-template"
-version = "0.18.0"
+version = "0.18.1"
 source = { editable = "packages/maxitor-plugin-template" }
 dependencies = [
     { name = "aoa-action-machine", extra = ["jwt", "postgres"] },
