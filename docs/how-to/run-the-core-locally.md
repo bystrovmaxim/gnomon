@@ -61,7 +61,7 @@ MAXITOR_STAND_DSN=postgresql://maxitor_core:core-local@127.0.0.1:55432/maxitor M
 
 ## Run a core extension
 
-For extension work use the isolated driver below. The ordinary web stand above ships with an empty socket catalog and no default profile. The driver creates its own PostgreSQL 16 container, application container, deployment volume, random loopback port and two OS accounts. It exercises the backend. For an empty project, follow [Writing an extension](../extensions/tutorial/index.md) instead of using the reference wheels below.
+For extension work use the isolated driver below. The ordinary web stand above declares [event intake](../extensions/events/index.md) and has no default extension profile. The driver creates its own PostgreSQL 16 container, application container, deployment volume, random loopback port and two OS accounts. It exercises the backend. For an empty project, follow [Writing an extension](../extensions/tutorial/index.md) instead of using the reference wheels below.
 
 ### Build the target bundle
 

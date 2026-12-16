@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from maxitor_plugin_sdk.events.event_record import organization_scope
 from maxitor_plugin_sdk.moments import MOMENT_PATTERN
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field, field_validator
@@ -96,9 +97,10 @@ class RenameItemAction(BaseAction[RenameItemParams, RenameItemResult]):
             operation=type(self).__name__,
         )
         if changed:
-            await box.info(
-                Channel.business,
-                "Item {%var.item_id} renamed from {%var.old_title} to {%var.new_title}",
-                ItemRenamedEvent(item_id=params.item_id, old_title=old_title, new_title=params.title),
-            )
+            with organization_scope(organization_id):
+                await box.info(
+                    Channel.business,
+                    "Item {%var.item_id} renamed from {%var.old_title} to {%var.new_title}",
+                    ItemRenamedEvent(item_id=params.item_id, old_title=old_title, new_title=params.title),
+                )
         return RenameItemResult(changed_at=changed_at)

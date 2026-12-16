@@ -6,6 +6,10 @@
 
 The SDK 2 tools require a format 2 core passport and verify its event offers against the graph. Keep SDK 1.x with an older core. On Maxitor 4.23.0, existing format 3 and 4 plugins can retain SDK 1.x in their backends. To declare events, use plugin format 5, SDK 2 and an `events` extension requirement. The SDK checks the receiver role, route and typed input for every matching writer release. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
+### Added
+
+The optional `EventMachine` writer submits typed organization events through the core API. After one second the logger stops waiting for a receipt. The SDK retries the original id while the process lives. A crash before the PostgreSQL commit can lose a notification. Plugin authors provision no event storage. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.12.0 — 2026-12-16 01:28
 
 ### Added

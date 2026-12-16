@@ -36,7 +36,7 @@ The Maxitor wheel carries `maxitor/core/event-contract.json`. It identifies the 
 
 Run `maxitor extension check probe.whl --core 4.23.0` to check a local wheel against the installed Maxitor 4.23.0. Add `--core-wheel test-core.whl` to select a particular build, even at the same version. Its own passport and socket catalog determine the result. If the installed version differs, supply a matching local wheel.
 
-The check runs offline. It reads both packages without installing them or calling the extension. A successful review prints the distribution, extension ID, version, SHA-256, setting names with secret flags and each requested socket and right. The standard 4.23.0 build has an empty socket catalog. A package requesting `probe-read.version` therefore needs a test build that offers that read.
+The check runs offline. It reads both packages without installing them or calling the extension. A successful review prints the distribution, extension ID, version, SHA-256, setting names with secret flags and each requested socket and right. The standard 4.23.0 build declares only [event intake](../../docs/extensions/events/index.md). A package requesting `probe-read.version` therefore needs a test build that offers that read.
 
 ### Using a private socket
 

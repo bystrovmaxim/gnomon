@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
+type Document = dict[str, Any]
+
 
 def canonical(value: object) -> bytes:
     """Hash and ship the same UTF-8 representation, independent of indentation or object key order."""

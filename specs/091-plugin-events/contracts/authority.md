@@ -4,7 +4,7 @@
 
 ## Installation and startup
 
-The following fragment belongs in the `events` extension passport and in the administrator's approved profile entry. Each line expresses the complete requested rights for that socket. The build owns the eligible identities and capacity.
+Phase 3 registers `events-accept: [accept]` only. The approved binding supplies `maxitor.core.extension_api.events.IntakeParams` and `IntakeResult` to a single private action. The complete target profile below adds permissions as their handlers become available. Each line expresses the full requested rights for that socket. The build owns the eligible identities and capacity.
 
 ```yaml
 sockets:
@@ -23,7 +23,7 @@ Use the [#127 profile and lock](../../090-core-extensions/contracts/files.md), e
 
 Extend the public `maxitor.core.extension_api` with typed operations. Preserve the old `Socket.read_version` and single-resource binding. For the new binding, declare a finite set of extension resource actions, each with its own immutable request/result and one extension-owned storage. The core validates each declaration and creates the corresponding scoped callable. No input can choose a class, arbitrary address, query or connection. Keep `events` imports within the public core surface.
 
-In `server.py`, register fixed authenticated façades with application-local resources. Connect the verified handlers only after successful activation and migrations. Withdraw them before closing the binding. The container has no global mutable dispatch state. An unselected installation exposes no working delivery operations, creates no spool or worker and keeps existing plugins operational. A selected release that fails verification prevents readiness as in #127.
+In `server.py`, register fixed authenticated façades with application-local resources. Connect the verified handlers only after successful activation and migrations. Withdraw them before closing the binding. The container has no global mutable dispatch state. An unselected installation exposes no working delivery operations, starts no event sender or delivery worker and keeps existing plugins operational. A selected release that fails verification prevents readiness as in #127.
 
 ## Core reads
 
@@ -53,7 +53,7 @@ Keep the existing browser session and organization-scoped service flow. Register
 | Path and caller | Request and decision | Result |
 | --- | --- | --- |
 | `POST /api/v1/gateway/service-token` from a plugin | Preserve the existing organization request. A distinct request with `aud=maxitor` and a version service key selects a writer identity. Reject ambiguous combinations. | `sub` is the verified plugin id with a signed release identity, `roles=[service]`, `aud=maxitor`, no organization. Each submitted record supplies its own organization. |
-| Same issuer from installer, runner or events worker | Each service has a separate key in its protected process settings. Match its verifier in `platform`. Web may sign its own core writer credential. | `sub=core`, verified source process, `roles=[service]`, `aud=maxitor`, no organization. No process may claim another's identity. |
+| Same issuer from installer, runner or events worker | Each service has a separate key in its protected process settings. During phase 3 web reads protected SHA-256 verifiers from startup configuration. Phase 4 moves managed verifiers into `platform`. Web verifies its own process key. | `sub=core`, verified source process, `roles=[service]`, `aud=maxitor`, no organization. No process may claim another's identity. |
 | `POST /api/v1/events/delivery-token` from worker | Verify the worker key specifically, recipient installation, exact active version and organization. Revalidate eligibility on dispatch. | `sub=core:events`, `aud=<subscriber id>`, signed recipient version, `org=<address code>`, immutable organization id and `roles=[events]`. Cache only within the exact subject, recipient, generation and organization until expiry. |
 | Internal receiver of a plugin | Validate issuer, audience, exact recipient version, expiry, subject, authenticated `EventsRole`, organization code in the path and organization identity. Use `@check_roles` and the SDK access decision. | A single delivery with no user lookup, human identity, tab or membership check. Reject account, member, ordinary service, wrong-organization and wrong-version requests. |
 

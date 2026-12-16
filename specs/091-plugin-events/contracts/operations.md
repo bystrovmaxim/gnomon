@@ -4,12 +4,14 @@
 
 ## Operator settings
 
-Proposed initial values below are deterministic test inputs. Phase 9 measures capacity, tunes alarms and publishes the installation's actual values. Reject missing required settings, invalid decimals, negative retention, zero limits and a spool shared across identities. Keep private profile settings in the extension binding and process settings in typed startup configuration.
+Proposed initial values below are deterministic test inputs. Phase 9 measures capacity, tunes alarms and publishes the installation's actual values. Reject missing required settings, invalid decimals, negative retention, zero limits and reused process credentials. Keep private profile settings in the extension binding and process settings in typed startup configuration.
 
 | Setting | Owner | Stand example and meaning |
 | --- | --- | --- |
-| `MAXITOR_EVENTS_SPOOL_DIR` | Each active writer | A private persistent directory per writer deployment. Mount into the backend at `/var/lib/maxitor/events`. |
-| `MAXITOR_EVENTS_SEGMENT_BYTES` | Each active writer | `8388608` bytes. Rotate without splitting a record. Refuse unreasonable record sizes visibly. |
+| `MAXITOR_EVENTS_INSTALLER_KEY_SHA256`, `MAXITOR_EVENTS_RUNNER_KEY_SHA256`, `MAXITOR_EVENTS_WORKER_KEY_SHA256` | Core web | Phase 3 verifiers for configured core services. Supply a distinct lower-case SHA-256 hex digest of each service key, excluding the file's trailing newline. |
+| `MAXITOR_EVENTS_CORE_URL` | Core writer processes | Internal origin for service tokens, submissions and health reports. The local default is `http://127.0.0.1:8020`. Plugins use the runner's gateway URL. |
+| `MAXITOR_EVENTS_WEB_KEY_FILE`, `MAXITOR_EVENTS_INSTALLER_KEY_FILE`, `MAXITOR_EVENTS_RUNNER_KEY_FILE`, `MAXITOR_EVENTS_WORKER_KEY_FILE` | Corresponding core process | Supply only its own private service key file. The runner passes only the plugin version's own service key to the backend. |
+| `MAXITOR_EVENTS_DEPLOYMENT` | Plugin runner | The runner supplies a release-specific deployment fingerprint only to an active SDK 2.x writer. The SDK uses the existing service key and gateway URL. |
 | `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` | Plugin installer | `60` seconds on the stand. Positive limit for pausing and confirming [outgoing events](delivery.md#upgrading-a-writer) before an upgrade. |
 | `MAXITOR_EVENTS_MAX_BATCH` | Extension profile | `100` records per submission. |
 | `MAXITOR_EVENTS_MAX_PER_SECOND` | Extension profile | `1000` records per authenticated writer per second, aggregated across processes. |
@@ -17,10 +19,12 @@ Proposed initial values below are deterministic test inputs. Phase 9 measures ca
 | `MAXITOR_EVENTS_QUEUE_ALERT_DEPTH` | Extension profile | `1000` pending copies in a queue. |
 | `MAXITOR_EVENTS_QUEUE_ALERT_SECONDS` | Extension profile | `300` seconds since acceptance of the oldest unresolved event. |
 | `MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT` | Extension profile | `5` failed attempts at the same head. |
-| `MAXITOR_EVENTS_SPOOL_ALERT_BYTES` | Extension profile | `33554432` pending bytes for a process. |
+| `MAXITOR_EVENTS_PENDING_ALERT_BYTES` | Extension profile | `4194304` outstanding bytes for a process. Set the threshold below the SDK memory limit. |
 | `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` | Core web configuration | Explicit list of platform operator account UUIDs. Empty grants no access. Never infer a platform operator from an organization role. |
 
-Use separate protected installer, runner and worker key files with a verifier provisioned by the core operator. A failing writer reports local errors independently of acceptance. The authenticated `POST /api/v1/events/health` operation accepts counters, last report time, pending size, age and safe failure codes for the calling process only. No user-provided writer identity, paths or event fields. Persist the last report, mark stale reporting explicitly and clear an alarm only on a healthy observation. A write failure, permanent refusal or limit rejection raises an immediate alarm. Other alarms start at the configured threshold. Show the same counts, times and stable codes on Plugins and in operational logs.
+The SDK bounds the transient buffer at 1,024 entries and 8 MiB of canonical JSON, with at most 1 MiB per record. PostgreSQL owns the only durable queue. A stop or full buffer before commit can lose a fact. Phase 3 logs independent failure codes and ids. Rate, retention, threshold and operator settings above describe the planned operational controls.
+
+Use separate protected installer, runner and worker key files with a verifier provisioned by the core operator. A failing writer reports local errors independently of acceptance. In phase 6 the authenticated `POST /api/v1/events/health` operation accepts counters, last report time, pending size, age and safe failure codes for the calling process only. No user-provided writer identity, paths or event fields. Persist the last report, mark stale reporting explicitly and clear an alarm only on a healthy observation. A write failure, permanent refusal or limit rejection raises an immediate alarm. Other alarms start at the configured threshold. Show the same counts, times and stable codes on Plugins and in operational logs.
 
 ## Installation review
 

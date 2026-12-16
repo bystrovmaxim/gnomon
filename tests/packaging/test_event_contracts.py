@@ -95,7 +95,7 @@ def test_writers_keep_local_links_and_unoffered_types(exports: dict[str, dict[st
     assert {"field", "domain_event", "@emits"} <= {edge["type"] for edge in notes["edges"]}
     release = project(notes, "0.1.0")
     assert release["producer"] == NOTES
-    assert not release["capture"] and not release["events"]
+    assert release["capture"] and not release["events"]
     event = release["catalog"][f"{NOTES}:ItemRenamedEvent"]
     assert event["organization"] == "address"
     assert set(event["payload"]["required"]) == {"item_id", "old_title", "new_title"}

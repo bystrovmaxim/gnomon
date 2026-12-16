@@ -59,13 +59,13 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-The ordinary 4.23.0 core has **no production sockets**. These entries describe the example and the proposed next use.
+Maxitor 4.23.0 includes the event intake socket. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Future [#95](https://github.com/bystrovmaxim/gnomon/issues/95) | `events-accept` | One `events` extension will receive events through core actions. |
+| Maxitor 4.23.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. |
 | Future #95 | `core-reads` | `events` will request `version-events` and `enabled-plugins`. |
 | Future #95 | `worker` | A separate supervised process will deliver events. |
 

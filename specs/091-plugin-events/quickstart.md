@@ -44,11 +44,30 @@ python packages/maxitor/maxitor-core/tests/event_registry_postgres.py
 
 The first command prints `the plugin fits maxitor 4.23.0`. The author and installer tests use a [separate writer and observer fixture](../../packages/maxitor/maxitor-core/tests/test_event_admission.py) with ordinary `business/info` delivery declarations. The [catalog guide](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) shows the same inputs. The observer passes with `events=1.0.0` and reports `extension_range` with `events=2.0.0`. An indirect writer, an unknown event, a stale digest and an action with the wrong input all fail review. The PostgreSQL fixture checks both installation paths, privileges, rollback and the single open journal approval.
 
-The built core wheel contains 23 organization event types and one public `InvitationAcceptedEvent` offer. Notes 0.19.0 retains format 3 and two unoffered types. The original Notes 0.18.0 wheel passes as a legacy release without capture. A 4.22.0 core wheel exits 1 with `passport must be format 2`. Both packages still report `capture: false`. Recording and runtime checks belong to phase 3. Approval controls and the Event Log page follow the delivery work.
+The built core wheel contains 23 organization event types and one public `InvitationAcceptedEvent` offer. Notes 0.19.0 retains format 3 and two unoffered types. The original Notes 0.18.0 wheel passes as a legacy release without capture. A 4.22.0 core wheel exits 1 with `passport must be format 2`. At the end of phase 2 both packages reported `capture: false`. Phase 3 enables the recording capability. Approval controls and the Event Log page follow the delivery work.
+
+## Phase 3 writer recovery
+
+Run these commands from the repository root. Use separate interpreters to isolate the AOA graphs. The extension tests build its wheel and start a disposable PostgreSQL 16 container with a random loopback port and credentials, then remove it. They use no existing database.
+
+```bash
+python -m pytest -c pyproject.toml -q packages/maxitor-plugin-sdk/tests/test_event_{logger,sender}.py
+python -m pytest -c pyproject.toml -q packages/maxitor/maxitor-core/tests/test_event_{processes,intake}.py
+python -m pytest -c pyproject.toml -q packages/maxitor-extension-events/tests
+python -m pytest -c pyproject.toml -q packages/maxitor-plugin-template/tests/test_event_recording.py
+```
+
+The [Notes exercise](../../packages/maxitor-plugin-template/tests/test_event_recording.py) uses a test HTTP service. Create Payments, rename it to Billing, repeat Billing and restore Payments. Expect `ItemAddedEvent` followed by two distinct `ItemRenamedEvent` submissions. The repeated title produces no event. These Notes submissions contain metadata only. The core offers the reviewed fields of `InvitationAcceptedEvent`.
+
+**Before confirmation.** [Notes storage](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage.py) commits the item before the [action](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/rename_item_action.py) calls `await box.info`. Interrupting that call before submission leaves the item with no recoverable event. The [SDK exercises](../../packages/maxitor-plugin-sdk/tests/test_event_sender.py) withhold replies. After one second by default, the logger signals uncertainty and releases the action. Only the live process can retry a request that has yet to reach PostgreSQL. A completed business change is independent of that result.
+
+**After commit.** The [PostgreSQL exercise](../../packages/maxitor-extension-events/tests/test_postgres_intake.py) submits three records to the actual core API. Expect `accepted`, `refused` with `unknown_organization`, then `accepted`. The middle row has no body. After service restart and concurrent retries the same three decisions remain. Four concurrent first attempts with the same new id store a single row. A deferred error at commit returns HTTP 503, leaves no receipt and permits a later retry.
+
+A writer can confirm Atlas while later Birch requests remain. The proof requires the same live process generation, writer, organization and switch attempt. A lost request prevents certification. Routing follows in phase 4, installer handover in phase 5 and health reporting in phase 6.
 
 ## Prepare the isolated installation
 
-Use a disposable Linux test host with Docker, Python 3.12, uv, Node 22+, a checkout with the pinned submodule and the locked frontend dependencies. The driver will build digest-checked wheels, create stand-only credentials, provision PostgreSQL 16 and private volumes, prepare profiles and configure two synthetic organizations, Atlas and Birch. Its data root and credentials belong exclusively to that run. Reject external database addresses, shared volumes, an existing deployment or missing ownership markers before any destructive exercise. Never print secrets.
+Use a disposable Linux test host with Docker, Python 3.12, uv, Node 22+, a checkout with the pinned submodule and the locked frontend dependencies. The driver will build digest-checked wheels, create stand-only credentials, provision PostgreSQL 16 with private schemas, prepare profiles and configure two synthetic organizations, Atlas and Birch. Its data root and credentials belong exclusively to that run. Reject external database addresses, shared volumes, an existing deployment or missing ownership markers before any destructive exercise. Never print secrets.
 
 ```sh
 export RUN_DIR="$(mktemp -d)"
@@ -138,13 +157,13 @@ Use deterministic interruption points and test-only clock controls. Run each row
 | #95 §1.5 | Fault to cause | Evidence after recovery |
 | --- | --- | --- |
 | 1 | Writer fails after its line | Original and declared reversal arrive in order. A subscriber selecting only the original sees one. |
-| 2 | Writer dies after durable recording | Restart drains the saved record once. |
-| 3 | Death mid-record | An incomplete tail is reported and dropped. Earlier records survive. |
+| 2 | Writer dies after a confirmed submission | The saved event remains once in PostgreSQL. |
+| 3 | Interrupted intake transaction | Roll back the incomplete write. Retry with the original id while the writer lives. Verify the possible loss if the writer also dies. |
 | 4 | Death between business commit and event | The change exists without a delivery. Record the gap explicitly. |
-| 5 | Backend container replaced | A new process of the same release takes the old unlocked segments on the retained volume. |
-| 6 | Unwritable or full spool | Use a quota-limited test volume. See local and platform alarms without filling a host disk. |
+| 5 | Backend container replaced | The new process requires no mount. Earlier committed events remain available. |
+| 6 | Commit failure or memory limit | Trigger a deferred failure on the disposable database. Withhold replies until the bounded sender reports overload. No false acknowledgement. |
 | 7 | One writer exceeds a limit | Refused work stays pending and resumes in order. Other writers progress. |
-| 8 | Core, gateway or database unavailable | Interrupt each dependency separately. Confirm pending work and eventual recovery. |
+| 8 | Core, gateway or database unavailable | Interrupt each dependency separately. Confirm bounded waiting, retry while alive and retention of committed decisions. |
 | 9 | Acceptance committed, reply lost | Repeat after restart and after cleanup. No new positions appear. |
 | 10 | Worker terminates during delivery | Another worker takes the same head. |
 | 11 | Subscriber unavailable, slow or failing | Check the 30-second deadline, increasing delays, one-hour cap and independent queues. |
@@ -162,9 +181,9 @@ Also prove that an unresolved position keeps its day, a zero-day setting keeps t
 
 As part of failure 16, run the [controlled switch](data-model.md#changing-the-active-version) with Notes serving Atlas and Birch. Use the fixture clock for the configured installer deadline.
 
-1. Interrupt intake for Atlas. Rename an item, confirm its local flush and request a prepared Notes replacement for Atlas. Race one last write against the pause. Include the final in-flight write in the confirmation check. Keep Birch writable. Verify the old sender retains its volume and identity.
+1. Interrupt intake for Atlas. Rename an item, observe its pending request and request a prepared Notes replacement for Atlas. Race one last write against the pause. Include the final in-flight write in the confirmation check. Keep Birch writable. Verify the old sender retains its in-memory request and identity.
 2. Expire the deadline. Confirm the update is deferred, the old installation accepts writes again and the pending ids and order survive. Retry the switch, pause the delivery worker and restore intake. Drop one core reply after acceptance. Let the old sender retry with the same id while the switch is waiting.
-3. For each record require one accepted id and one position per eligible subscriber. Switch only after the core confirms all affected records, with subscriber work still pending. Verify no access to the old volume from the replacement. Restart delivery and verify the original ids, order and single effects. Repeat the success case when Atlas is the last organization using the old release.
+3. For each record require one accepted id and one position per eligible subscriber. Switch only after the core confirms all affected records, with subscriber work still pending. Check that the replacement needs no local event state. Restart delivery and verify the original ids, order and single effects. Repeat the success case when Atlas is the last organization using the old release.
 
 ## Capacity and closing evidence
 
@@ -173,6 +192,6 @@ uv run --extra dev python "$HOST" measure --root "$RUN_DIR" --output "$RUN_DIR/c
 uv run --extra dev python "$HOST" stop --root "$RUN_DIR"
 ```
 
-Use identical synthetic changes with delivery disabled, ordinary subscriptions enabled, then the organization journal enabled. Measure list, bar, point and card reads alongside delivery. Keep release hashes, machine limits, subscriber count, payload sizes, worker count, storage, sampling window and configured caps in the report. Warm up, run equal fixed-duration windows, increase load until backlog grows, then verify drain after reducing input. Record accepted events/s, completed deliveries/s, pending depth and age, local write wait and action time distributions, end-to-end latency and alert transitions. State the highest measured sustained input with no growing backlog. Distinguish a configured refusal limit from measured capacity. Publish the result and thresholds in the extension README.
+Use identical synthetic changes with delivery disabled, ordinary subscriptions enabled, then the organization journal enabled. Measure list, bar, point and card reads alongside delivery. Keep release hashes, machine limits, subscriber count, payload sizes, worker count, storage, sampling window and configured caps in the report. Warm up, run equal fixed-duration windows, increase load until backlog grows, then verify drain after reducing input. Record accepted events/s, completed deliveries/s, pending depth and age, time waiting for PostgreSQL confirmation and action time distributions, end-to-end latency and alert transitions. State the highest measured sustained input with no growing backlog. Distinguish a configured refusal limit from measured capacity. Publish the result and thresholds in the extension README.
 
 The driver owns teardown of its labeled resources only. Preserve sanitized reports and screenshots outside disposable data. Browser checks run via `bash scripts/check_before_pr.sh` on a pushed commit alongside CI. Include the administrator walkthrough, denial cases, the four-point journal, a two-row past moment, cards, a separate plugin activation, coverage and grant withdrawal, a narrow screen and failure recovery. The normal closing run belongs to CI. Do not invoke either closing run during planning.

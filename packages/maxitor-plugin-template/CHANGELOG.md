@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Notes now declares `sdk: 2` and uses `maxitor-plugin-sdk>=2.0,<3` in its backend. Use a core that lists SDK 2 in `plugin_sdk_majors`. The format 3 passport still publishes no events. For a core limited to SDK 1.x, keep Notes 0.18.0. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
+### Added
+
+Notes checks its event catalog and routes against the packaged contract. With recording enabled, creation and a real rename submit metadata for the verified organization through the SDK. Saving the current title again produces no event. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 0.18.1 — 2026-12-16 01:28
 
 ### Added

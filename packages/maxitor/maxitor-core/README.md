@@ -104,9 +104,13 @@ The frame shares panel windows through the existing presence socket. A server ad
 
 ## The core's passport
 
-`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passports 3 and 4, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
+`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passports 3, 4 and 5, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
 Both `maxitor plugin check` and `maxitor extension check` use the installed build when its version matches `--core`. An explicit `--core-wheel` wins even at that same version. To target another version, supply its wheel. Without the argument a different version exits 2. A missing or mismatched file exits 1. For example, the [format 3 Notes check](../../../docs/plugins/compatibility.md#check-another-build) passes against the 4.21.1 wheel, while that build refuses plugin format 4. The older build needs no socket catalog for reviewing plugins. Use the installed version for `maxitor plugin build`.
+
+## Organization event intake
+
+The optional [events extension](../../maxitor-extension-events/README.md) connects through `events-accept.accept`. When the approved package is active, the SDK exchanges a service key for a writer credential and submits typed events to `POST /api/v1/events/accept`. The core checks the release and organization. The extension records the decision in its private PostgreSQL schema. The [recording guide](../../../docs/extensions/events/index.md) explains retries, visibility and failure before commit.
 
 ## Extension deployment records
 

@@ -31,3 +31,8 @@ file = "packages/maxitor/tools/plugin-runner/graph.json"
 name = "maxitor-extension-probe"
 build = "PYTHONPATH=packages/maxitor-extension-probe/src uv run --extra dev python -m maxitor_probe.build_graph"
 file = "packages/maxitor-extension-probe/graph.json"
+
+[[graph]]
+name = "maxitor-extension-events"
+build = "PYTHONPATH=packages/maxitor-extension-events/src uv run --extra dev python -m maxitor_events.build_graph"
+file = "packages/maxitor-extension-events/graph.json"

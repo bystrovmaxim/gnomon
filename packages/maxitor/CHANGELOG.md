@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 `maxitor plugin check --event-catalog` checks subscriptions against local writer wheels. The installer saves each reviewed release with its declarations and rejects an incompatible writer update. A journal request requires separate approval for the organization and wheel digest. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
+### Added
+
+The optional `events-accept` socket connects `POST /api/v1/events/accept` to the approved `events` extension. A writer requests a short-lived credential at `POST /api/v1/gateway/service-token` with `aud=maxitor`. Configure a protected key file for each active core writer. Plugin backends reuse their own service key. The runner verifies the installed SDK major and the installer reads `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS`. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 4.22.1 — 2026-12-16 01:28
 
 ### Added

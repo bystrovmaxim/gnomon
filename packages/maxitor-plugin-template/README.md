@@ -50,6 +50,8 @@ Notes 0.19.0 uses SDK 2 in its own backend and keeps plugin passport format 3. M
 
 The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.19.0, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both have empty public offer lists. Packaging this information grants no access and starts no delivery.
 
+The backend checks its installed SDK, registered receivers and typed catalog against the packaged evidence at startup. With recording enabled, [creation](src/maxitor_notes/actions/add_item_action.py) and [rename](src/maxitor_notes/actions/rename_item_action.py) bind the UUID returned by the membership check. The writer keeps metadata only. Saving the current title again adds no entry. The shared SDK submits the event to the core API. The item transaction can commit before the [central PostgreSQL queue](../../docs/extensions/events/index.md) records the event. See the [recovery exercise](../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery).
+
 From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.19.0` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
 
 ### Following a colleague

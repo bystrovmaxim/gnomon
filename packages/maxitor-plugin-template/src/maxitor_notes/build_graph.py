@@ -15,6 +15,7 @@ def main() -> None:
     write_export(export_graph(
         adapter.machine.graph_coordinator,
         writer=passport["id"],
+        capture=True,
         events=passport.get("events", {}),
         adapter=adapter,
         prefix=f"/p/{passport['name']}/api/{{organization}}",

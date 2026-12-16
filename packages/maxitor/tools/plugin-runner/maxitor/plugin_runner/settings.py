@@ -12,6 +12,9 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from maxitor.core.plugins.event_process import process_writer
+from maxitor_plugin_sdk.events.writer_settings import WriterSettings
+
 
 @dataclass(frozen=True)
 class RunnerSettings:
@@ -38,12 +41,15 @@ class RunnerSettings:
     period_seconds: float = 10.0
     name: str = "maxitor"
 
+    writer: WriterSettings | None = None
+
     @classmethod
     def from_environment(cls) -> RunnerSettings:
         """The settings the environment gives."""
         env = os.environ
         links = env.get("MAXITOR_PLUGIN_FIND_LINKS")
         return cls(
+            writer=process_writer("runner"),
             dsn=env["MAXITOR_CORE_DSN"],
             gateway_url=env.get("MAXITOR_PLUGIN_GATEWAY_URL", "http://host.docker.internal:3000").rstrip("/"),
             db_address=env.get("MAXITOR_PLUGIN_DB_ADDRESS") or None,

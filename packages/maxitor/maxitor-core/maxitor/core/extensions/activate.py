@@ -9,17 +9,19 @@ from pathlib import Path
 from typing import Any, cast
 
 from maxitor.core.extension_api import Bind
+from maxitor.core.extension_api.events import IntakeParams, IntakeResult
 from maxitor.core.extensions.dispatch import Dispatch
+from maxitor.core.extensions.event_intake import EventIntakeController
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.extensions.migrate import apply_pending
 from maxitor.core.extensions.preflight import Plan, Prepared, preflight
 from maxitor.core.extensions.selection import Selection
+from maxitor_plugin_sdk.events.machine import EventMachine
 from pydantic import SecretStr
 
 from aoa.action_machine.context.context import Context
 from aoa.action_machine.context.env_decorator import env
 from aoa.action_machine.context.user_info import UserInfo
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.intents.action_schema.action_schema_intent_resolver import ActionSchemaIntentResolver
 from aoa.action_machine.model import BaseAction
 from aoa.action_machine.resources import BaseResource, PerCallConnection
@@ -93,6 +95,8 @@ def _operation(
     context = _context(item)
     params = ActionSchemaIntentResolver.resolve_params_type(action)
     result = ActionSchemaIntentResolver.resolve_result_type(action)
+    if item.entry.id == "events" and (params is not IntakeParams or result is not IntakeResult):
+        raise ValueError("events requires the fixed intake contract")
 
     async def close(storage: BaseResource) -> None:
         await cast(PostgresStorage, storage).close()
@@ -112,10 +116,12 @@ def _operation(
     return run
 
 
-async def _bind(plan: Plan, stack: AsyncExitStack) -> None:
+async def _bind(
+    plan: Plan, stack: AsyncExitStack, machines: EventMachine | None, intake: EventIntakeController | None,
+) -> None:
     bindings = _load(plan)
     try:
-        machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
+        machine = machines.new_machine() if machines is not None else EventMachine().machine
         dispatch = Dispatch(
             machine,
             plan.target,
@@ -133,17 +139,25 @@ async def _bind(plan: Plan, stack: AsyncExitStack) -> None:
             handle = dispatch.connect(item.entry.id, settings=item.candidate.settings, resource=operation)
             binding = await stack.enter_async_context(handle)
             await stack.enter_async_context(bind(binding))
+            if item.entry.id == "events":
+                rights = item.entry.sockets.get("events-accept", ())
+                if intake is None or "accept" not in rights or binding.resource is None:
+                    raise ValueError("approved event intake required")
+                stack.enter_context(intake.connected(binding.resource))
         except Exception:
             raise ValueError(f"{item.entry.id}: binding failed") from None
 
 
-async def _start(selection: Selection | None, host: ExtensionRuntime, stack: AsyncExitStack) -> None:
+async def _start(
+    selection: Selection | None, host: ExtensionRuntime, stack: AsyncExitStack, machines: EventMachine | None,
+    intake: EventIntakeController | None,
+) -> None:
     async with host.guard() as session:
         plan = await preflight(selection, host, session, stack)
         if plan is None:
             return
         if plan.items:
-            await _bind(plan, stack)
+            await _bind(plan, stack, machines, intake)
         try:
             await host.record(session, plan.lock)
         except Exception:
@@ -151,7 +165,10 @@ async def _start(selection: Selection | None, host: ExtensionRuntime, stack: Asy
 
 
 @asynccontextmanager
-async def startup(selection: Selection | None, host: ExtensionRuntime | None) -> AsyncIterator[None]:
+async def startup(
+    selection: Selection | None, host: ExtensionRuntime | None, *, machines: EventMachine | None = None,
+    intake: EventIntakeController | None = None,
+) -> AsyncIterator[None]:
     """Release the guard before serving. Retire bindings before their private pools."""
     if host is None:
         if selection is not None:
@@ -160,7 +177,7 @@ async def startup(selection: Selection | None, host: ExtensionRuntime | None) ->
         return
     stack = AsyncExitStack()
     try:
-        await _start(selection, host, stack)
+        await _start(selection, host, stack, machines, intake)
         yield
     finally:
         try:

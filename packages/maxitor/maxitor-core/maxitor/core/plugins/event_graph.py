@@ -14,4 +14,4 @@ def write_core_graph() -> None:
     """Read only the passport data to avoid loading a web action into an installer or runner."""
     passport = read_yaml(files("maxitor.core").joinpath("maxitor-core.yaml").read_bytes(), "maxitor-core.yaml")
     core = CorePassport.of({**passport, "version": version("maxitor")})
-    write_export(export_graph(create_node_graph_coordinator(), writer="core", events={"sends": list(core.sends)}))
+    write_export(export_graph(create_node_graph_coordinator(), writer="core", capture=True, events={"sends": list(core.sends)}))

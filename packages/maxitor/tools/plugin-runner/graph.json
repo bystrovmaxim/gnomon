@@ -7203,6 +7203,15 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.entities.OrganizationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "target_id": "maxitor.core.entities.OrganizationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.plugins.entities.FrontendGenerationCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -7402,7 +7411,7 @@
     }
   ],
   "event_source": {
-    "capture": false,
+    "capture": true,
     "writer": "core"
   },
   "nodes": [

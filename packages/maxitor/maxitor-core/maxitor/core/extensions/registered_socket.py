@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from maxitor.core.actions.submit_events_action import SubmitEventsAction
 from maxitor.core.extensions.private_action import Action, private_target
 from maxitor_plugin_sdk.core_target import CoreTarget
 from maxitor_plugin_sdk.extensions.catalog import read_catalog
@@ -25,8 +26,10 @@ class RegisteredSocket:
 
 
 def registered_sockets() -> Mapping[str, RegisteredSocket]:
-    """The ordinary build offers no sockets. A host that adds one supplies its own handlers."""
-    return MappingProxyType({})
+    """The public web facade can enter only the verified, application-local events binding."""
+    contract = SocketContract("Submit organization events", frozenset({"events"}), 1, frozenset({"accept"}))
+    intake = RegisteredSocket(contract, {"accept": SubmitEventsAction})
+    return MappingProxyType({"events-accept": intake})
 
 
 def _check_operation(right: str, dispatcher: Action) -> None:
@@ -59,6 +62,10 @@ def check_registry(target: CoreTarget, registry: Mapping[str, RegisteredSocket])
             raise ValueError(f"{name}: registered operations differ from the core catalog")
         for right, dispatcher in operations.items():
             try:
-                _check_operation(right, dispatcher)
+                if name == "events-accept" and right == "accept":
+                    if dispatcher is not SubmitEventsAction:
+                        raise ValueError("expected the fixed events facade")
+                else:
+                    _check_operation(right, dispatcher)
             except ValueError as error:
                 raise ValueError(f"{name}.{right}: {error}") from None

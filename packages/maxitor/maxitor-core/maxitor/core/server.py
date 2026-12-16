@@ -49,6 +49,7 @@ from maxitor.core.actions.password_reset import RequestPasswordResetAction, Rese
 from maxitor.core.actions.provider_sign_in import FinishSignInAction, StartSignInAction
 from maxitor.core.actions.region import SignInOptionsAction
 from maxitor.core.actions.sign_ins import LinkEmailAction, LinkSignInAction, ListSignInsAction, UnlinkSignInAction
+from maxitor.core.actions.submit_events_action import SubmitEventsAction
 from maxitor.core.actions.users import (
     BlockUserAction,
     ListUsersAction,
@@ -58,7 +59,9 @@ from maxitor.core.actions.users import (
 )
 from maxitor.core.auth_coordinator import CoreAuthCoordinator
 from maxitor.core.errors import CoreRefusalError
+from maxitor.core.event_writer_auth import EventWriterAuthCoordinator
 from maxitor.core.extensions.activate import startup
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, process_hashes
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
 from maxitor.core.gateways.mail import MAIL_CONNECTION_KEY, MailGateway, OutboxMailGateway, YandexCloudPostboxGateway
@@ -76,6 +79,7 @@ from maxitor.core.plugins.actions.request_install_action import RequestInstallAc
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
 from maxitor.core.plugins.actions.service_token_action import ServiceTokenAction
 from maxitor.core.plugins.actions.upload_private_plugin_action import UploadPrivatePluginAction
+from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
@@ -102,7 +106,6 @@ from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
 
 from aoa.action_machine.exceptions import AuthorizationError
 from aoa.action_machine.exceptions.access_denied import AccessDenied
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.intents.access_control import Gate
 from aoa.action_machine.model import BaseAction
 from aoa.action_machine.resources import BaseResource, PerCallConnection
@@ -202,6 +205,7 @@ def create_app(
     core_nodes()
     pools: dict[str, PostgresPool] = {}
     given = dict(resources or {})
+    writer = core_machine(settings.writer, machine=machine)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -214,7 +218,7 @@ def create_app(
             runtime = extensions
             if runtime is None and settings.dsn is not None:
                 runtime = ExtensionRuntime(settings.dsn, CoreSchemas.from_environment())
-            async with startup(settings.selection, runtime):
+            async with startup(settings.selection, runtime, machines=writer, intake=shared[INTAKE]), writer:
                 yield
 
     def open_storage() -> BaseResource:
@@ -228,6 +232,7 @@ def create_app(
         return PluginsStorage(pool=pools["core"], selection_link=settings.selection.link if settings.selection else None)
 
     shared: dict[str, Any] = {
+        INTAKE: EventIntakeController(process_hashes(settings.writer)),
         CORE_CONNECTION_KEY: PerCallConnection(factory=open_storage, finalize=close_storage),
         PLUGINS_CONNECTION_KEY: PerCallConnection(factory=open_plugins, finalize=close_storage),
         WHEELS_CONNECTION_KEY: WheelStorage(settings.wheel_store, settings.wheel_max_bytes),
@@ -260,7 +265,7 @@ def create_app(
     presence.pointers.authorize = authorize_pointer
 
     adapter = FastApiAdapter(
-        machine=machine or ActionProductMachine(graph_coordinator=create_node_graph_coordinator()),
+        machine=writer.machine,
         auth_coordinator=CoreAuthCoordinator(settings.session_secret),
         title="Maxitor core",
         version=version("maxitor"),
@@ -276,6 +281,12 @@ def create_app(
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
         register(path, action, connections=connections or None, auth_coordinator=write_auth if action in organization_writes else None)
+    adapter.post(
+        "/api/v1/events/accept",
+        SubmitEventsAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(SubmitEventsAction)},
+    )
     adapter.post(
         "/api/v1/presence/bind",
         IssueTabBindingAction,

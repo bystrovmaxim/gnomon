@@ -56,7 +56,7 @@ The `maxitor[plugins]` extra provides the command. Set `--core` to the intended 
 maxitor extension check probe.whl --core 4.23.0 --core-wheel test-core.whl
 ```
 
-The SDK reads `maxitor-extension.yaml` from the package that owns the `maxitor.extensions` entry. For a socket named `probe-read`, `[version]` requests the version read and `{}` requests only the connection. Both require the core to list the extension as a consumer. The standard catalog has no sockets.
+The SDK reads `maxitor-extension.yaml` from the package that owns the `maxitor.extensions` entry. For a socket named `probe-read`, `[version]` requests the version read and `{}` requests only the connection. Both require the core to list the extension as a consumer. The standard 4.23.0 catalog declares `events-accept` for the `events` extension.
 
 Compare the printed SHA-256 and requested access with the release you intend to approve. The checker reads Python sources without importing them. Only `maxitor.core.extension_api` and its descendants are public to extensions. Static review cannot guarantee isolation once trusted code runs in the core.
 
@@ -102,6 +102,21 @@ maxitor plugin check "$PROJECT" --core 4.21.1 \
 ```
 
 Expect `the plugin fits maxitor 4.23.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
+
+## Recording an organization event
+
+The [machine factory](src/maxitor_plugin_sdk/events/machine.py) keeps the ordinary console and configured AOA loggers. Enter its async context once for the process lifetime. A disabled writer opens no files. For an active plugin, check the packaged contract against the loaded adapter before serving. Bind the organization UUID from the verified address and call the usual AOA logger once.
+
+```python
+from maxitor_plugin_sdk.events.event_record import organization_scope
+
+with organization_scope(organization_id):
+    await box.info(Channel.business, "Item added", ItemAddedEvent(item_id=item_id, title=title))
+```
+
+The SDK looks up the concrete event and its channel and level. Public pairs carry the declared fields with email addresses masked. Other catalog entries carry metadata only. A missing organization produces no delivery record. Do not submit the rendered message, request parameters or state.
+
+The SDK sends the event to the core API with the plugin's own service identity. The [events extension](../../docs/extensions/events/index.md) commits the record in PostgreSQL. The logger waits up to one second for a reply. While the process is alive, the SDK retries unconfirmed ids within a bounded memory buffer. A business change can survive a crash before the queue commits. After commit a retry returns the original decision. See the [writer exercise](../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery) and [operator settings](../../specs/091-plugin-events/contracts/operations.md#operator-settings).
 
 ## Checking event subscriptions
 

@@ -19,7 +19,7 @@ import base64
 import hashlib
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -115,3 +115,31 @@ class PluginTokensController(BaseController):
     def jwks(self) -> dict[str, list[dict[str, str]]]:
         """The public key as a JSON Web Key Set."""
         return {"keys": [{"kty": "OKP", "crv": "Ed25519", "x": self._x, "kid": self.kid, "use": "sig", "alg": "EdDSA"}]}
+
+    def issue_writer(self, subject: str, release: str, process: str, tag: str) -> str:
+        """Sign an organization-independent writer credential for exactly one release."""
+        issued = int(datetime.now(UTC).timestamp())
+        claims = {
+            "iss": ISSUER, "aud": "maxitor", "sub": subject, "roles": ["service"], "sid": str(uuid.uuid4()),
+            "iat": issued, "exp": issued + 60, "release": release, "process": process, "credential_tag": tag,
+        }
+        return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
+
+    def read_writer(self, token: str) -> dict[str, Any] | None:
+        required = ["iss", "aud", "sub", "roles", "sid", "iat", "exp", "release", "process", "credential_tag"]
+        try:
+            claims: dict[str, Any] = jwt.decode(
+                token, self._private.public_key(), algorithms=["EdDSA"], issuer=ISSUER, audience="maxitor",
+                options={"strict_aud": True, "require": required},
+            )
+        except (jwt.InvalidTokenError, TypeError, ValueError):
+            return None
+        if set(claims) != set(required) or claims["roles"] != ["service"]:
+            return None
+        if not all(isinstance(claims[k], str) and claims[k] for k in ("sub", "sid", "release", "process", "credential_tag")):
+            return None
+        if any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("exp", "iat")):
+            return None
+        if not 0 < claims["exp"] - claims["iat"] <= 60:
+            return None
+        return claims

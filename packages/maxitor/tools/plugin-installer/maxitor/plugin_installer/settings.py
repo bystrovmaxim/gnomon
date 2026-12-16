@@ -12,7 +12,9 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from maxitor.core.plugins.event_process import process_writer
 from maxitor.core.schemas import CoreSchemas
+from maxitor_plugin_sdk.events.writer_settings import WriterSettings, positive
 
 
 @dataclass(frozen=True)
@@ -40,11 +42,16 @@ class InstallerSettings:
     core_user: str | None = None
     schemas: CoreSchemas = field(default_factory=CoreSchemas)
 
+    writer: WriterSettings | None = None
+    drain_timeout_seconds: int = 60
+
     @classmethod
     def from_environment(cls) -> InstallerSettings:
         """The settings the environment gives."""
         env = os.environ
         return cls(
+            writer=process_writer("installer"),
+            drain_timeout_seconds=positive("MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS", 60),
             dsn=env["MAXITOR_INSTALLER_DSN"],
             extensions_dir=Path(env["MAXITOR_EXTENSIONS_DIR"]).absolute()
             if env.get("MAXITOR_EXTENSIONS_DIR")

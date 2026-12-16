@@ -3826,7 +3826,7 @@
     }
   ],
   "event_source": {
-    "capture": false,
+    "capture": true,
     "writer": "io.github.bystrovmaxim.notes"
   },
   "nodes": [

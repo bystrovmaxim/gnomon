@@ -7,15 +7,15 @@
 ```mermaid
 sequenceDiagram
     participant N as Notes
-    participant J as Notes journal
+    participant J as Shared SDK
     participant C as Core and events
     participant W as Delivery worker
     participant L as Event Log
-    N->>J: Add Payments, then rename to Billing
-    J-->>N: Confirm each local flush
-    J->>C: Submit two records with writer identity
-    C->>C: Validate and commit each id with its eligible copies
-    C-->>J: Two accepted ids
+    N->>J: Log item creation and rename through AOA
+    J->>C: Submit with verified writer identity
+    C->>C: Validate and commit in private PostgreSQL
+    C-->>J: Confirm each committed id
+    J-->>N: Finish logging
     W->>L: Position 1, mark 1, item added
     L->>L: Save receipt and Payments together
     L--xW: Reply lost
@@ -27,29 +27,29 @@ sequenceDiagram
 
 This example isolates two Notes events in an approved journal. Event Log receives a safe summary of each. The full [organization walkthrough](../quickstart.md#inspect-the-organization-journal) includes other sources.
 
-The two local flushes are the writer's wait. The diagram shows one possible batch. Arrivals from separate writer processes follow acceptance order. The queue sequence is authoritative even when writing clocks differ.
+The diagram shows successful submission and later subscriber delivery. The logger waits for the core for up to one second per fact. Separate writers can submit concurrently. The subscriber queue sequence is authoritative even when writing clocks differ.
 
 ## Recording in the SDK
 
 Use a common passport-driven machine factory for the template, core web including extension actions, installer, plugin runner and events worker. Preserve injected test machines. Share one lifecycle-owned writer per process. Every process retains AOA's ordinary `LogCoordinator` and configured sinks. When the extension is active, attach `MaxitorEventLogger` as a `BaseLogger` to all managed writers, including plugins with no public sends. Subscribe to the full supported channel and level set and filter typed organization facts using the verified catalog. Exclude transport and rendering telemetry. Report incomplete capture on legacy releases. Disabled installations keep ordinary logging.
 
 1. The author declares a typed domain event and `@emits`, then writes it once through `box.info`, `box.warning` or `box.critical`. Filter the concrete event, channel and level together inside the logger after broad AOA filtering. Require one actual channel and level for a published fact. Do not multiply a multi-bit subscription mask into duplicate deliveries.
-2. Read the verified organization from the action context. The Notes address contains a code. Bind the stable organization id with the verified address context during admission to the action, before logging, without a network lookup in the logger. For a core action outside an organization address use only its declared organization field. Omit an unscoped record. Use only the declared event fields and system metadata for an ordinary offer. For an eligible combination outside public offers, keep the identity and routing metadata only. A fact matching both paths uses one source id and one local record. Keep action context, state, parameters, rendered templates, tokens, codes, secrets and unmasked email out of delivery. Reject a schema or value violating the publication contract.
-3. Assign the UUIDv7 and `written_at` once. Append a length-delimited, checksummed record in a locked private segment, in recording order. Group writes for a few milliseconds and perform writes and syncs off the event loop. Resolve each waiting call only after its group reaches disk or a reported write failure. Emit the failure locally through an independent sink, publish the alarm separately and avoid recursive event logging.
-4. Require `MAXITOR_EVENTS_SPOOL_DIR` for an active sender. Use private 0700 directories and 0600 files on a persistent volume unique to a deployment and writer release. Mount it only into the corresponding backend, writable by its runtime user. Sync the directory on creation of a segment. Rotate at `MAXITOR_EVENTS_SEGMENT_BYTES` and on orderly stop. Never recycle the container's temporary directory as a spool.
-5. One sender advances contiguous confirmed offsets in segment order for each process stream. Drain abandoned segments under exclusive ownership, never a live peer's segment. Only ship synced records. On recovery truncate and report a torn final record. Preserve earlier complete records. Isolate suspected interior corruption and alarm instead of stepping past unknown bytes. Persist a confirmed prefix safely or replay from an earlier offset. Delete only closed, entirely confirmed segments. Replay preserves the event id, fields, timestamp and source identity.
+2. Read the verified organization from the action context. The Notes address contains a code. Bind the stable organization id with the verified address context during admission to the action, before logging, without a network lookup in the logger. For a core action outside an organization address use only its declared organization field. Omit an unscoped record. Use only the declared event fields and system metadata for an ordinary offer. For an eligible combination outside public offers, keep the identity and routing metadata only. A fact matching both paths uses one source id and one submission. Keep action context, state, parameters, rendered templates, tokens, codes, secrets and unmasked email out of delivery. Reject a schema or value violating the publication contract.
+3. Assign the UUIDv7 and UTC `written_at` once. A single SDK sender posts to the authenticated service in process order. Hold at most 1,024 unconfirmed requests and 8 MiB of canonical JSON per process. Reject any one record above 1 MiB. Report overload and possible loss through an independent sink. Keep ordinary AOA logging enabled.
+4. Wait up to one second for the core's reply. On timeout signal uncertainty and leave the request with the live sender. Use an ordered batch of up to 100 records, retire only a contiguous prefix of matching decisions, renew credentials and retry transient failures with backoff. Preserve ids, timestamps, content and release identity. A process exit discards uncommitted work still in memory.
+5. The core verifies the caller and each record, then invokes the approved `events-accept` binding. Only the extension's PostgreSQL resource can modify `ext_events.event_submissions`. Its transaction commits a sanitized fact or a refusal with no body. A duplicate sees the original decision. A failed commit is retryable. The SDK has no file queue, per-plugin outbox or database connection for submissions.
 
-The durable boundary leaves two explicit failure windows. A writer that commits and then dies before its line can lose the notification. A line before a failed transaction can survive the transaction. A declared reversal is an independent fact, ordered with other writes of that process. The platform never synthesizes or pairs it. State this timing for every offered example.
+An event becomes durable when PostgreSQL commits the intake transaction. Business storage commits independently. A writer that dies between saving a change and reaching this boundary can lose the notification. Logging before a business rollback can leave a committed event. A declared reversal is an independent fact, ordered with other writes of that process. State this timing for every offered example.
 
 ## Upgrading a writer
 
-For an active writer, prepare the target and have the installer request a pause for one organization on the old release. Keep that release enabled and its sender authenticated throughout the wait. Block new work that can emit events for the affected installation, including background work and incoming receiver calls. Finish in-flight operations and flush their records. The pause must cover the last possible append and remain in force until the switch succeeds or aborts.
+For an active writer, prepare the target and have the installer request a pause for one organization on the old release. Keep that release enabled and its sender authenticated throughout the wait. Block new work that can emit events for the affected installation, including background work and incoming receiver calls. Finish in-flight operations and submit their records. The pause must cover the last possible submission and remain in force until the switch succeeds or aborts.
 
-The SDK checks every writer stream for this release and organization, including recovered segments. Capture the final offsets after flushing. Keep sending in order with the original writer identity, ids and times. Renew credentials as usual. Require a confirmed `accepted` or terminal `refused` outcome for each affected record through those offsets. A terminal refusal retains the diagnostic and notification required by FR-009. Missing replies and temporary failures stay pending. An accepted duplicate satisfies the same record. Subscriber processing can continue later.
+The SDK checks pending requests for this release and organization. Keep submitting in order with the original writer identity, ids and times. Require a confirmed `accepted` or terminal `refused` outcome for each affected record. A terminal refusal retains the diagnostic and notification required by FR-009. Missing replies and temporary failures stay pending. A detected loss prevents certification. Subscriber processing can continue later.
 
-Use a private, authenticated completion check scoped to the organization, source release and current switch attempt. Reject stale replies and changes of sender generation. Return status without exposing spool contents or granting the installer access to the files. A health sample or zero queue depth cannot prove completion. Keep other organizations writable and preserve the normal contiguous retirement rule for mixed segments. Do not require the entire shared process to become idle.
+Use a private authenticated completion check scoped to the organization, source release and current switch attempt. Reject stale replies and changes of sender generation. A health sample or zero queue depth cannot prove completion. Keep other organizations writable and preserve contiguous confirmation of mixed batches. Other organizations can still have outstanding events.
 
-Follow the [handover lock order](../data-model.md#changing-the-active-version). If the [installer deadline](operations.md#operator-settings) expires or completion cannot be verified, cancel the switch and resume the original installation with retries intact. Never transfer a spool to a different release. Replacement of a container running the same release still uses normal recovery.
+Follow the [handover lock order](../data-model.md#changing-the-active-version). If the [installer deadline](operations.md#operator-settings) expires or completion cannot be verified, cancel the switch and resume the original installation with retries intact. The replacement has no local queue to inherit. Previously committed facts remain in PostgreSQL.
 
 ## Submission
 
@@ -88,12 +88,12 @@ The same reply covers an authenticated retry of an accepted identity. The caller
 | Batch too large or rate exceeded, `429` | Raise a limit alarm. Reduce the batch size or respect the retry delay. Keep unsent positions in order. No partial acceptance under a rejected limit decision. |
 | Expired credentials, unusable request framing, timeout, lost connection, unavailable registry or missing results | Retain unconfirmed work. Refresh credentials or repair framing as appropriate and alert on persistent failure. Never infer final refusal from an absent reply. |
 
-Serialize competing submissions of an identity. Query an existing decision before reassessing mutable eligibility. Validate the authenticated writer release and the record's organization, type, channel, level and fields. For a new event keep the shared lifecycle guard through acceptance.
+Phase 3 confirms the durable submission. The remaining steps describe the phase 4 routing transaction. Serialize competing submissions of an identity. Return an existing committed decision before reassessing mutable eligibility. Validate the authenticated writer release and the record's organization, type, channel, level and fields. For a new event keep the shared lifecycle guard through acceptance.
 
 1. Call [`enabled-plugins`](authority.md#core-reads) with the verified organization and writer. The core returns ordinary candidates and an independent journal decision. Retry an unavailable read without committing an empty acceptance.
 2. Use `version-events` for the verified writer and candidate releases. The `events` extension matches ordinary subscriptions against offered combinations by name, channel and level. Check the original writing time against each subscriber's current period and collect all matches for a shared receiver. Apply the [input selection rule](declarations.md#compatibility-decisions) once per ordinary subscriber. Store the selected envelope kind and its fields together at the original queue position. Reuse both on retries.
 3. Evaluate the [journal grant](organization-journal.md) even without ordinary matches. Require the writer, journal installation and grant periods to cover the writing time. Derive approved Notes details only from a validated offered record. Keep private fields out of the single journal summary.
-4. Allocate sequence numbers in stable queue-key order and commit one event id and all eligible copies in one extension transaction. No matching subscriber means zero stored payload copies. A later subscription cannot resurrect an accepted id.
+4. Allocate sequence numbers in stable queue-key order and commit the submission, permanent event identity and all eligible copies in one extension transaction. Clear staged content in that transaction. No matching subscriber means zero stored payload copies. A later subscription cannot resurrect an accepted id.
 
 ## Receiver and retries
 

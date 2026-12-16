@@ -307,6 +307,7 @@ STEPS: tuple[Step, ...] = (
             "maxitor/core/graph_map",
             "maxitor-plugin-sdk",
             "maxitor-plugin-template",
+            "maxitor-extension-events",
         )
     ),
     Step(

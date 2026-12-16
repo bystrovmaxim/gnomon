@@ -48,14 +48,14 @@ extensions:
       MAXITOR_EVENTS_QUEUE_ALERT_DEPTH: "1000"
       MAXITOR_EVENTS_QUEUE_ALERT_SECONDS: "300"
       MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT: "5"
-      MAXITOR_EVENTS_SPOOL_ALERT_BYTES: "33554432"
+      MAXITOR_EVENTS_PENDING_ALERT_BYTES: "4194304"
 ```
 
 The three sockets let the core accept and inspect work, answer narrowly scoped registry questions and supervise background delivery. Review the [rights and refusal cases](contracts/authority.md) and [settings table](contracts/operations.md#operator-settings). Try the review profile with `enabled-plugins` missing. Setup must identify the denied request and leave the selected deployment unchanged. Restore the approved profile before continuing.
 
 ### 2. Prepare writers and start delivery
 
-Give each sending service its own private persistent location and segment size. A writable temporary directory can disappear on container replacement. Keep the process credentials in protected configuration files. The web service holds signing authority. The delivery worker has its own service identity.
+Select the independent `maxitor-extension-events` wheel. For phase 3 grant only `events-accept: [accept]` and use `settings: []` in the passport. The full profile above describes the later delivery and monitoring phases. The installer prepares the private `ext_events` schema in the existing PostgreSQL database. Keep core process credentials in protected configuration files. Web holds signing authority. The runner already supplies the plugin's own service key and gateway address. Plugin authors need no event tables, database access, persistent mounts or sender process.
 
 Run `maxitor extension check` against the selected core, then `maxitor setup --profile` with the complete profile. Restart the core on the selected generation. After activation, start `maxitor-core worker events` under the service supervisor. The [stand commands](quickstart.md#prepare-the-isolated-installation) exercise these steps under separate accounts. Check Plugins for worker availability, current writer reports, an empty queue and no unresolved permission alarms.
 
@@ -131,11 +131,11 @@ A reversal needs an authorized operation in the source plugin. For example, [rol
 | --- | --- |
 | The installer refuses the plugin | Compare extension version, direct dependencies, declared filters, receiver role and accepted types with the version inventory. Resolve the reported mismatch and retry. |
 | No matching rows | Check the grant, writer coverage and enabled periods. For a Notes rename verify the title actually changed. Earlier events are never imported. Check Now versus the selected past moment. |
-| The writer reports a backlog | Check the core, network, limits and free space. Preserve the spool. Pending records resume after recovery. A failed local append may have lost the event and requires investigation. |
+| The writer reports a backlog | Check the core, network, limits and PostgreSQL. Keep the sender alive until outstanding ids are confirmed. Committed facts survive replacement. |
 | A writer upgrade is deferred | The old version resumes serving the organization. Restore intake, check the original sender's confirmations and retry the upgrade. Leave its storage attached to that release. The installer waits up to `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` for the core's answer. Subscribers can finish later. |
 | One event is rejected at intake | Read the identity and reason in platform diagnostics. Correct the writer. Valid neighboring records proceed. A temporary limit refusal remains pending. |
 | One subscriber is stuck | Inspect the oldest pending position, retry count and sanitized reason in Plugins. Restore the subscriber or deploy a compatible fix. Other subscribers and organizations can continue. |
 | A version cannot activate | Check pending types against the replacement receiver. Process them on the old version or explicitly skip individual blocked heads. Recheck before switching. |
 | The administrator decides to skip | Check the organization, plugin, position and event id. “Skip further delivery attempts” lets the queue continue even when the plugin is offline. A request already sent may still finish. The action cannot undo a completed effect. Check the compliance record and next head. |
 
-Delivery starts with a successful durable local recording. A process that dies between saving the business change and recording its event can leave a gap. A writer reporting a change before it commits can issue a separate reversal. The core does not invent one. See [all failure cases](quickstart.md#failure-exercises) and [retention](data-model.md#ordering-and-cleanup). A plugin's saved business records have a separate lifetime from the delivery queue.
+Delivery starts at the PostgreSQL intake commit. A process that dies after saving the business change and before this commit can lose the event. The logger waits up to one second. If the result is still unknown the live SDK retries from bounded memory. A declared reversal creates a separate fact. See [failure exercises](quickstart.md#failure-exercises) and [retention](data-model.md#ordering-and-cleanup). A plugin's business records have a separate lifetime from the delivery queue.

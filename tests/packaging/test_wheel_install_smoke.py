@@ -70,7 +70,9 @@ def test_wheel_contains_only_its_own_tree(dist_key: str) -> None:
 def test_packaged_extension_data() -> None:
     with ZipFile(_latest_wheel("maxitor")) as archive:
         assert b"CREATE TABLE extension_migrations" in archive.read("maxitor/plugin_installer/extensions/extension_migrations.sql")
-        assert archive.read("maxitor/core/extension-sockets.yaml") == b"format: 1\nsockets: {}\n"
+        catalog = archive.read("maxitor/core/extension-sockets.yaml")
+        assert b"events-accept:" in catalog and b"probe-read" not in catalog
+        assert not any(name.startswith("maxitor_events/") for name in archive.namelist())
     with ZipFile(_latest_wheel("maxitor-plugin-sdk")) as archive:
         for schema in ("extension-passport", "extension-profile", "core-manifest", "extensions-lock"):
             assert archive.read(f"maxitor_plugin_sdk/schemas/{schema}-1.schema.json")

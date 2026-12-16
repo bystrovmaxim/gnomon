@@ -1,2 +1,7 @@
 format: 1
-sockets: {}
+sockets:
+  events-accept:
+    purpose: Submit organization events
+    consumers: [events]
+    capacity: 1
+    rights: [accept]
