@@ -4472,6 +4472,105 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.health_params.HealthParams|field|maxitor.core.extension_api.health_params.HealthParams:error",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.health_params.HealthParams",
+      "target_id": "maxitor.core.extension_api.health_params.HealthParams:error",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams|field|maxitor.core.extension_api.health_params.HealthParams:failures",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.health_params.HealthParams",
+      "target_id": "maxitor.core.extension_api.health_params.HealthParams:failures",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams|field|maxitor.core.extension_api.health_params.HealthParams:limit_refusals",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.health_params.HealthParams",
+      "target_id": "maxitor.core.extension_api.health_params.HealthParams:limit_refusals",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams|field|maxitor.core.extension_api.health_params.HealthParams:oldest_pending_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.health_params.HealthParams",
+      "target_id": "maxitor.core.extension_api.health_params.HealthParams:oldest_pending_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams|field|maxitor.core.extension_api.health_params.HealthParams:pending_bytes",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.health_params.HealthParams",
+      "target_id": "maxitor.core.extension_api.health_params.HealthParams:pending_bytes",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams|field|maxitor.core.extension_api.health_params.HealthParams:refusals",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.health_params.HealthParams",
+      "target_id": "maxitor.core.extension_api.health_params.HealthParams:refusals",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_params.InspectStatusParams|field|maxitor.core.extension_api.inspect_status_params.InspectStatusParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_params.InspectStatusParams",
+      "target_id": "maxitor.core.extension_api.inspect_status_params.InspectStatusParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:queues",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "target_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:queues",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:refusals",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "target_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:refusals",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "target_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "target_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:writers",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:grant",
       "is_dag": false,
       "properties": {},
@@ -4541,6 +4640,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
       "target_id": "maxitor.core.extension_api.skip_params.SkipParams:actor",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:allow_repeat",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:allow_repeat",
       "type": "field"
     },
     {
@@ -4640,6 +4748,87 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.target_result.TargetResult",
       "target_id": "maxitor.core.extension_api.target_result.TargetResult:token",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:error",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:error",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:failures",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:failures",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:limit_refusals",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:limit_refusals",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:oldest_pending_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:oldest_pending_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:pending_bytes",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:pending_bytes",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:process",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:process",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:refusals",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:refusals",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams|field|maxitor.core.extension_api.writer_report_params.WriterReportParams:writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "target_id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_result.WriterReportResult|field|maxitor.core.extension_api.writer_report_result.WriterReportResult:recorded",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.writer_report_result.WriterReportResult",
+      "target_id": "maxitor.core.extension_api.writer_report_result.WriterReportResult:recorded",
       "type": "field"
     },
     {
@@ -13872,6 +14061,145 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.health_params.HealthParams",
+      "label": "HealthParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams:error",
+      "label": "error",
+      "properties": {
+        "description": "Safe reporting code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams:failures",
+      "label": "failures",
+      "properties": {
+        "description": "Write and transport failures",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams:limit_refusals",
+      "label": "limit_refusals",
+      "properties": {
+        "description": "Rate or capacity refusals",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams:oldest_pending_at",
+      "label": "oldest_pending_at",
+      "properties": {
+        "description": "First pending instant",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams:pending_bytes",
+      "label": "pending_bytes",
+      "properties": {
+        "description": "Unconfirmed canonical bytes",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.health_params.HealthParams:refusals",
+      "label": "refusals",
+      "properties": {
+        "description": "Final refused submissions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_params.InspectStatusParams",
+      "label": "InspectStatusParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_params.InspectStatusParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "One organization or operator scope",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "label": "InspectStatusResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:queues",
+      "label": "queues",
+      "properties": {
+        "description": "Nonempty subscriber queues",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:refusals",
+      "label": "refusals",
+      "properties": {
+        "description": "Recent final refusals without content",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
+      "label": "thresholds",
+      "properties": {
+        "description": "Configured inclusive alarm thresholds",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:writers",
+      "label": "writers",
+      "properties": {
+        "description": "Process signals for operators",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_params.PendingParams",
       "label": "PendingParams",
       "properties": {},
@@ -13974,6 +14302,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:allow_repeat",
+      "label": "allow_repeat",
+      "properties": {
+        "description": "Permit the private recovery of a committed decision after a lost reply",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -14107,6 +14446,117 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams",
+      "label": "WriterReportParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:error",
+      "label": "error",
+      "properties": {
+        "description": "Safe reporting code",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:failures",
+      "label": "failures",
+      "properties": {
+        "description": "Write and transport failures",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:limit_refusals",
+      "label": "limit_refusals",
+      "properties": {
+        "description": "Rate or capacity refusals",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:oldest_pending_at",
+      "label": "oldest_pending_at",
+      "properties": {
+        "description": "First pending instant",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:pending_bytes",
+      "label": "pending_bytes",
+      "properties": {
+        "description": "Unconfirmed canonical bytes",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:process",
+      "label": "process",
+      "properties": {
+        "description": "Bound process or release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:refusals",
+      "label": "refusals",
+      "properties": {
+        "description": "Final refused submissions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_params.WriterReportParams:writer",
+      "label": "writer",
+      "properties": {
+        "description": "Verified writer passport",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_result.WriterReportResult",
+      "label": "WriterReportResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.writer_report_result.WriterReportResult:recorded",
+      "label": "recorded",
+      "properties": {
+        "description": "The observation is durable",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
       },
       "type": "Field"
     },

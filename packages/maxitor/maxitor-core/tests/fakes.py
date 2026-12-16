@@ -136,13 +136,24 @@ class World:
                 serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
             )
         )
+        from maxitor.core.extensions.event_intake import EventIntakeController
+
+        self.intake = EventIntakeController({})
         app = create_app(
             CoreSettings(
-                session_secret=SECRET, wheel_store=self.wheels, wheel_max_bytes=wheel_max_bytes, gateway_key_file=key_file
+                session_secret=SECRET,
+                wheel_store=self.wheels,
+                wheel_max_bytes=wheel_max_bytes,
+                gateway_key_file=key_file,
             ),
             resources={
-                "core": self.storage, "plugins": self.plugins, "geoip": self.geo, "mail": self.mail,
-                PRESENCE_CONNECTION_KEY: self.presence, **self.providers,
+                "event_intake": self.intake,
+                "core": self.storage,
+                "plugins": self.plugins,
+                "geoip": self.geo,
+                "mail": self.mail,
+                PRESENCE_CONNECTION_KEY: self.presence,
+                **self.providers,
             },
             machine=machine,
         )

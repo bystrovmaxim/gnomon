@@ -317,6 +317,110 @@ class PluginsStorage(CoreStorage):
         await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
         return [dict(row) for row in await self._fetch(inventory_sql(), ())]
 
+    async def event_sources(self, organization: str) -> list[PluginVersionCoreEntity]:
+        rows = await self._fetch(
+            """SELECT v.id::text AS release, v.version,p.id::text AS owner,p.passport_id,c.id AS capture
+            FROM organization_plugin op JOIN plugin_version v ON v.id=op.plugin_version_id
+            JOIN plugin p ON p.id=v.plugin_id
+            LEFT JOIN plugin_event_captures c ON c.plugin_version_id=v.id
+            WHERE op.organization_id=$1::text::uuid AND op.state='enabled' ORDER BY p.passport_id""",
+            (organization,),
+        )
+        result = []
+        for row in rows:
+            plugin = PluginCoreEntity.partial(id=row["owner"], passport_id=row["passport_id"])
+            result.append(
+                PluginVersionCoreEntity.partial(
+                    id=row["release"],
+                    version=row["version"],
+                    plugin=AssociationOne(id=plugin.id, entity=plugin),
+                    event_captures=CompositeMany(ids=(row["capture"],) if row["capture"] else ()),
+                )
+            )
+        return result
+
+    async def public_offers(self, release: str) -> list[PluginEventOfferCoreEntity]:
+        rows = await self._fetch(
+            """SELECT o.id,o.channel_code,o.level_code,t.id AS type_id,t.name FROM plugin_event_types t
+               JOIN plugin_event_offers o ON o.plugin_event_type_id=t.id WHERE t.plugin_version_id=$1::text::uuid""",
+            (release,),
+        )
+        return [
+            PluginEventOfferCoreEntity.partial(
+                id=row["id"],
+                channel=AssociationOne(id=row["channel_code"]),
+                level=AssociationOne(id=row["level_code"]),
+                plugin_event_type=AssociationOne(
+                    id=row["type_id"], entity=PluginEventTypeCoreEntity.partial(id=row["type_id"], name=row["name"])
+                ),
+            )
+            for row in rows
+        ]
+
+    async def last_journal_grant(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        row = await self._fetchrow(
+            """SELECT id,organization_id,organization_plugin_id::text AS installation,
+                plugin_version_id::text AS release,generation,started_at,ended_at,wheel_digest
+            FROM organization_journal_grants WHERE organization_id=$1::text::uuid
+            ORDER BY started_at DESC,ended_at DESC NULLS FIRST LIMIT 1""",
+            (organization,),
+        )
+        if not row:
+            return None
+        return OrganizationJournalGrantCoreEntity.partial(
+            id=row["id"],
+            organization_id=row["organization_id"],
+            organization_plugin=AssociationOne(id=row["installation"]),
+            plugin_version=AssociationOne(id=row["release"]),
+            generation=row["generation"],
+            started_at=row["started_at"],
+            ended_at=row["ended_at"],
+            wheel_digest=row["wheel_digest"],
+        )
+
+    async def journal_access(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        grant = await self.last_journal_grant(organization)
+        if not grant or grant.ended_at is not None:
+            return None
+        active = await self.journal_generation(
+            organization, str(grant.organization_plugin.id), str(grant.plugin_version.id), grant.wheel_digest
+        )
+        return grant if active == str(grant.generation) else None
+
+    async def save_journal_grant(self, grant: OrganizationJournalGrantCoreEntity, account: str) -> None:
+        await self.insert(
+            "organization_journal_grants",
+            {
+                "id": str(grant.id),
+                "organization_id": str(grant.organization_id),
+                "organization_plugin_id": str(grant.organization_plugin.id),
+                "plugin_version_id": str(grant.plugin_version.id),
+                "approved_by": str(grant.approved_by),
+                "ended_by": None,
+                "wheel_digest": grant.wheel_digest,
+                "generation": str(grant.generation),
+                "started_at": grant.started_at,
+                "ended_at": None,
+                "created_at": grant.created_at,
+                "updated_at": None,
+            },
+            grant.started_at,
+            account,
+            "GrantJournalAction",
+        )
+
+    async def end_journal_grant(
+        self, grant: OrganizationJournalGrantCoreEntity, user: str, account: str, when: datetime
+    ) -> None:
+        await self.update(
+            "organization_journal_grants",
+            {"id": str(grant.id)},
+            {"ended_by": user, "ended_at": when, "updated_at": when},
+            when,
+            account,
+            "RevokeJournalAction",
+        )
+
     async def journal_generation(self, organization: str, installation: str, version: str, digest: str) -> str | None:
         """Resolve an enabled installation under the core role. No wheel can supply this fact."""
         row = await self._fetchrow(

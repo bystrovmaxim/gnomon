@@ -63,11 +63,11 @@ The [Notes exercise](../../packages/maxitor-plugin-template/tests/test_event_rec
 
 **After commit.** The [PostgreSQL exercise](../../packages/maxitor-extension-events/tests/test_postgres_intake.py) submits three records to the actual core API. Expect `accepted`, `refused` with `unknown_organization`, then `accepted`. The middle row has no body. After service restart and concurrent retries the same three decisions remain. Four concurrent first attempts with the same new id store a single row. A deferred error at commit returns HTTP 503, leaves no receipt and permits a later retry.
 
-A writer can confirm Atlas while later Birch requests remain. The proof requires the same live process generation, writer, organization and switch attempt. A lost request prevents certification. The controlled handover exercise below covers the installer. Health reporting follows in phase 6.
+A writer can confirm Atlas while later Birch requests remain. The proof requires the same live process generation, writer, organization and switch attempt. A lost request prevents certification. The controlled handover exercise below covers the installer. Check [writer health](#phase-6-access-and-diagnostics) even when submissions fail.
 
 ## Phase 4 routing and recovery
 
-Use the [wheel review](../../packages/maxitor-extension-events/README.md) and [operator example](../../docs/extensions/events/index.md#approve-the-extension) for version 1.2.0. The extension test command above also runs the phase 4 scenarios. Run the core authority checks in a separate interpreter.
+Use the [wheel review](../../packages/maxitor-extension-events/README.md) and [operator example](../../docs/extensions/events/index.md#approve-the-extension) for version 1.3.0. The extension test command above also runs the phase 4 scenarios. Run the core authority checks in a separate interpreter.
 
 ```bash
 python -m pytest -c pyproject.toml -q packages/maxitor/maxitor-core/tests/test_{events_binding,events_schema,event_writer_access}.py
@@ -91,6 +91,25 @@ python -m pytest -c pyproject.toml -q packages/maxitor-extension-events/tests/te
 3. In the [handover exercise](../../packages/maxitor/maxitor-core/tests/test_event_handover.py) a release dropping renames is refused with two outstanding renames, then with one. A compatible fix preserves the remaining work and subscriber receipts. A confirmation timeout resumes the original installation. A confirmed writer may switch while the subscriber is offline.
 4. The [skip exercise](../../packages/maxitor-extension-events/tests/test_skip_event.py) repeats an exact administrative request after losing its reply. Check for one decision and one journal fact with the same id. A changed target and a late reply leave the next position untouched. The [retention exercise](../../packages/maxitor-extension-events/tests/test_event_retention.py) keeps days with outstanding positions, including at zero retention.
 
+## Phase 6 access and diagnostics
+
+Run these checks from the repository root with the development environment active. PostgreSQL exercises use disposable instances. The web tests simulate the real presence messages in Node.
+
+```sh
+core=packages/maxitor/maxitor-core
+python -m pytest -c pyproject.toml -q "$core/tests/test_event_preview.py" "$core/tests/test_journal_grants.py" "$core/tests/test_event_operations.py"
+python "$core/tests/event_registry_postgres.py"
+python -m pytest -c pyproject.toml -q packages/maxitor-plugin-sdk/tests/test_event_health.py
+python -m pytest -c pyproject.toml -q packages/maxitor/core/graph_map/tests/test_event_references.py
+python -m pytest -c pyproject.toml -q packages/maxitor/maxitor-web/tests/test_duckdb_event_references.py
+(cd "$core/web" && node --experimental-strip-types --test tests/event-access.test.ts tests/event-status.test.ts tests/presence-tabs.test.ts)
+```
+
+1. Compare an administrator's [queue status](../../docs/extensions/events/index.md#resolve-one-failed-delivery) with the read-only account menu entry for an explicitly allowed operator. A disabled extension answers `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}` on the organization route. An unlisted account receives HTTP 404 on the installation route.
+2. Fail the first of two deliveries and restore its receiver. Verify that position 2 becomes the head and the warning clears. In another run cancel the decision, then confirm position 1. Repeat the same browser request and expect 409. Check for one compliance fact.
+3. Submit an invalid record between two valid ones. Only the operator should see the rejected id and reason. Stop the sender reports and check the stale warning after 45 seconds. Resume healthy reports.
+4. Review and cancel a journal grant. Try a different tab, installation and digest before approving the current plan. After withdrawal test an old proof, reconnect a follower and check that a late card from the previous view disappears. Repeat after a failed withdrawal and verify that no invalidation was sent.
+
 The following installation walkthrough is for the later end-to-end stand.
 
 ## Prepare the isolated installation
@@ -103,9 +122,9 @@ export HOST=packages/maxitor/maxitor-core/tests/events_host/stand.py
 uv run --extra dev python "$HOST" prepare --root "$RUN_DIR"
 export CORE_VERSION="$(cat "$RUN_DIR/core-version")"
 export PATH="$RUN_DIR/host/bin:$PATH"
-maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.2.0-py3-none-any.whl" --core "$CORE_VERSION"
-maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.2.0 --event-catalog "$RUN_DIR/catalog.json"
-maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.2.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.3.0-py3-none-any.whl" --core "$CORE_VERSION"
+maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.3.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.3.0 --event-catalog "$RUN_DIR/catalog.json"
 ```
 
 Expect all three checks to accept the selected releases. The host wrapper runs commands in the isolated installation as the proper service account. The generated complete profile includes the actual manifest and wheel hashes. Setup prepares the selection. The driver starts the core and waits for activation before starting the supervised `maxitor-core worker events` process.

@@ -6,14 +6,17 @@ Look up each call in the [Core API reference](core-api.md). Follow the [tutorial
 
 ## When a plugin requires an extension
 
-The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
+The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4 or 5. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
 
 The platform administrator alone reviews the wheel, approves socket rights and runs setup. Setup writes the deployment directory and lock. A rebuild can reuse a complete prepared deployment. Do not assemble one by hand. A plugin owns its data and must use the [public API](core-api.md#installation-and-compatibility). Requiring an extension gives it no access to the extension's private schema, settings or core actions.
+
+For event declarations, use format 5 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only the affected organization can approve Event Log or stop attempts for one failed position.
 
 ## Who owns each decision
 
 | Concern | The core must | The plugin must | The core must leave to the plugin | The plugin must leave to the core |
 |---|---|---|---|---|
+| Organization events | Verify the writer, resolve subscriptions and require separate consent for the journal. | Declare filters, bind a receiver and handle repeats safely. | The subscriber's own effect, saved results and history. | Queue storage, retry timing, authorization and process diagnostics. |
 | Installation | Check the passport, versions, declared dependencies and schema. Build the frontend with the supplied panel. | Ship compatible sources, a lockfile, formats, navigation, actions and tables. | Domain schema design and the meaning of a record. | Provisioning, database roles, deployment and routing. Never install a second shell. |
 | Identity and access | Authenticate the person, resolve organization membership and issue a scoped token. Check access before sending a shared destination. | Verify the token, audience, organization, roles and permission to read or change the specific object on every request. | Resource-level rules and the decision to withhold a record. | Sessions, identity, membership and token issuance. Never trust a role from the address. |
 | Writes | Bind the tab, enforce its current revision and reject forbidden operations through the gateway and write check. | Send current tab headers, check the SDK guard before mutation, validate inputs and perform an authorized transaction. Refuse a failed check. | Conflict resolution, business invariants and the content of the write. | Ownership of the tab’s read-only state. Never switch to a service identity to bypass it. |

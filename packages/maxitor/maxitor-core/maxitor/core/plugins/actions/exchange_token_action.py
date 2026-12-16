@@ -27,6 +27,7 @@ from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, Plu
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from pydantic import Field
 
 from aoa.action_machine.auth import GuestRole
@@ -83,7 +84,7 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
             raise SignInRefusedError("unauthorized")
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
         target = await store.exchange_target(params.organization, str(claims["aud"]), params.plugin, params.kind)
-        if target is None:
+        if target is None or target["passport_id"] == JOURNAL_ID:
             raise OrganizationNotFoundError("not_found")
         if not target["address"]:
             raise PluginNotRunningError("not_running")

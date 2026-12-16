@@ -18,6 +18,7 @@ def test_queue_schema_and_entity(packaged, monkeypatch):
     assert {col.name for col in table.c if col.nullable} == {"record", "reason", "updated_at"}
     assert (packaged / "migrations/0001_event_submissions.sql").read_text() == build["compile_schema"]()
     assert (packaged / "migrations/0002_events.sql").read_text() == build["routing_schema"]()
+    assert (packaged / "migrations/0003_writer_health.sql").read_text() == build["health_schema"]()
     for dictionary, codes in build["DICTIONARIES"].items():
         name = dictionary.name.removesuffix("_codes")
         module = import_module("maxitor_events.datamodel.events." + name + "_enum_entity")

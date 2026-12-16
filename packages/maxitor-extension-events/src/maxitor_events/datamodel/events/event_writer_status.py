@@ -22,5 +22,7 @@ class EventWriterStatusCoreEntity(BaseCoreEntity):
     reported_at: datetime = Field(description="Time of the sample.")
     failures: int = Field(description="Total failed writes.")
     limit_refusals: int = Field(description="Total limit refusals.")
+    refusals: int = Field(description="Total final refusals.")
+    error: str | None = Field(description="Active safe transport error. NULL after recovery.")
     created_at: datetime = Field(description="Creation time of this record.")
     updated_at: datetime | None = Field(description="Last change time. NULL until the first update.")

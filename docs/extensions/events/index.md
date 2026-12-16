@@ -117,7 +117,7 @@ In a local exercise the reader committed position 1, then lost its HTTP reply. T
 
 The reader had one result. The queue advanced to position 2. A timeout, an unavailable plugin or a malformed response leaves the current position pending. The call deadline is 30 seconds. Delays start at one second and double up to one hour. Retries continue indefinitely while eligible. Other subscribers and organizations can progress independently.
 
-The private skip operation targets one failed position and id. It records the actor and an immutable decision, advances the queue and adds one summary to an eligible journal. Retrying the same decision returns its original id. A request already sent may still finish, so skipping cannot undo its effect. A late reply cannot advance the next position. Operator controls follow in phase 6.
+The private skip operation targets one failed position and id. It records the actor and an immutable decision, advances the queue and adds one summary to an eligible journal. Retrying the same decision returns its original id. A request already sent may still finish, so skipping cannot undo its effect. A late reply cannot advance the next position. The [administrator control](#resolve-one-failed-delivery) requires a fresh, writable tab.
 
 ### Changing the installation
 
@@ -127,7 +127,7 @@ The [controlled upgrade exercise](../../../packages/maxitor/maxitor-core/tests/t
 
 ## Approve the extension
 
-Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.2.0`. The numbers below are examples for a test installation.
+Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.3.0`. The numbers below are examples for a test installation.
 
 ```yaml
 sockets:
@@ -144,7 +144,7 @@ settings:
   MAXITOR_EVENTS_PENDING_ALERT_BYTES: "4194304"
 ```
 
-The host checks the full grant set. This release runs acceptance, inspection, private reads, worker delivery and the private skip operation. The profile reserves `report` and alarm settings for health reporting.
+The host checks the full grant set. This release runs acceptance, inspection, private reads, worker delivery and the private skip operation. The private `report` operation accepts process health independently of event submission.
 
 All seven settings are decimal strings. The batch limit is at most 100. Retention can be zero. Other limits must be positive, with the pending alert strictly below 8 MiB. The rate applies across processes sharing a writer. HTTP 429 means that the request did not receive a new decision. Retry with the original ids. A registry outage or missing current partition returns HTTP 503. Already confirmed ids remain safe to retry.
 
@@ -162,6 +162,40 @@ maxitor-core worker events
 
 The [launcher](../../../packages/maxitor/maxitor-core/maxitor/core/extensions/event_worker.py) checks the selected wheel, migration ledger and web generation before delivery. It performs no setup. The supervisor must restart the worker after a selection change. The worker prepares tomorrow's UTC partition and removes only closed days whose last resolution has passed the configured retention period. One unresolved position protects the entire day. Permanent decisions and plugin results survive cleanup.
 
+## Review incoming access
+
+Open **Settings → Plugins** and choose **Details** or **Install**. Under **Incoming events**, read each source, receiver, event name, channel and level together. Expand **Current matches** to see the combinations the selected source actually offers. For example, a writer offering `Login/security/warning` and `Edit/business/info` has no match for `any/security/info`. A new `Login/security/info` offer would start matching automatically. Check the warning even when the current list is empty. The [graph projection](../../../packages/maxitor/core/graph_map/maxitor/graph_map/assemble.py) resolves selected offers on a display copy. A protected journal reference stays separate.
+
+**Event Log** requests a distinct organization permission. Verify the organization, extension version, wheel version and SHA-256 digest. Review the list of enabled writers and coverage gaps. A writer without capture cannot contribute events. Approval covers the core, all enabled plugins, future writers and every level and channel, including debug and security. Only the organization's administrators can open the journal.
+
+The checkbox starts clear. **Cancel** leaves the installation untouched. Select the checkbox and **Approve and install** in the same writable tab. A changed release or review requires reopening the plan. PostgreSQL checks the approval again when enabling the installation. The controlled upgrade also checks pending inputs before a switch.
+
+Open the installed plugin's details and choose **Withdraw journal access**, then **Confirm withdrawal**. Once the transaction commits the old approval stops working, including for direct links and previously issued credentials. Open tabs, including followers, close their views and check access again. Reapproval starts a fresh period. A gap is never filled in later. The Event Log plugin and its history page are part of phase 7.
+
+## Resolve one failed delivery
+
+In **Settings → Plugins → Event delivery**, **Delivery unavailable** means the core cannot supply delivery status. **No pending deliveries** means the extension responded and found no outstanding positions. Each queue shows its subscriber, depth, oldest age, current event name, id, position, failed attempts, safe error and next retry. Status refreshes every 15 seconds. Choose **Refresh status** to check immediately.
+
+1. Check the blocked subscriber first. Repairing it lets the next successful attempt move the queue forward automatically.
+2. If the organization chooses to give up on this event, review the organization, subscriber, position and event id in a writable administrator tab. Choose **Skip further delivery attempts**.
+3. Read the warning. “The queue will continue. An attempt already sent may still finish. Changes already made will remain.” **Cancel** sends no request. Confirming saves one compliance decision for the exact position. HTTP 409 means that position changed or was already resolved. Refresh before acting again.
+
+## Diagnose a writer
+
+Configure `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` on the core web process as a comma-separated list of distinct account UUIDs. The empty default grants no access. An organization administrator needs a separate entry for installation diagnostics. Open **Event delivery** from the account menu or visit `/events` directly. The read-only page shows queues across organizations, unconfirmed bytes, oldest pending time, report time, failed writes, limit refusals and final refusals. The latest 50 final refusals show only the writer, id, time and reason. For example, `unknown_organization` identifies a rejected submission that never entered a subscriber queue.
+
+The [SDK sender](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/sender.py) reports independently of normal submissions, about every 15 seconds and on failures. The server timestamps each report. After 45 seconds without a new report the operator sees **Report overdue**. Treat missing reports as unknown. The worker logs the same alarm categories and records recovery. Logs and status responses omit event bodies, private addresses and credentials.
+
+| Signal | First check |
+| --- | --- |
+| Failed write or rising unconfirmed bytes | Inspect the writer's connection to the core and PostgreSQL availability. Keep the process alive for retry. |
+| Limit refusal | Check batch size, sender capacity and the aggregate rate across processes using the same writer. |
+| Final refusal | Match the event id to the writer's log and fix the recorded reason. Other valid events continue. |
+| Pending queue with failed attempts | Check the receiver's availability and response. Other subscribers can still progress. |
+| Overdue report | Check the process, its credential and the health route before trusting its last counters. |
+
+The configured depth, age, attempt and byte thresholds are inclusive. Write failures, final refusals and limit refusals raise alarms immediately. Recovery needs fresh evidence. A successful health request alone cannot remove an outstanding delivery.
+
 ## Verify locally
 
-Follow the [package review](../../../packages/maxitor-extension-events/README.md#review-the-wheel), [writer exercise](../../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery) and [delivery exercise](../../../specs/091-plugin-events/quickstart.md#phase-5-delivery-and-recovery). The PostgreSQL tests use an isolated temporary database and run the package's own migration. They require Docker and do not use an existing organization.
+Follow the [package review](../../../packages/maxitor-extension-events/README.md#review-the-wheel), [writer exercise](../../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery) and [delivery exercise](../../../specs/091-plugin-events/quickstart.md#phase-5-delivery-and-recovery). The [operations exercise](../../../specs/091-plugin-events/quickstart.md#phase-6-access-and-diagnostics) covers scope and recovery. The PostgreSQL tests use an isolated temporary database and run the package's own migration. They require Docker and do not use an existing organization.

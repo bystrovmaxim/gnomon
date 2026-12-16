@@ -4,6 +4,7 @@ A plugin says the cores it runs with in `requires.maxitor` of its passport and i
 
 | Part | Brought by | What a plugin writes |
 |---|---|---|
+| [Delivery diagnostics and journal approval](../extensions/events/index.md#review-incoming-access) | Maxitor 4.23.0, `events` 1.3.0 | Use the SDK 2 writer for health reporting. A journal receiver also needs explicit approval for each wheel. |
 | [Plugin passport format 5](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) | Maxitor 4.23.0, `maxitor-plugin-sdk` 2.0.0 | Use `sdk: 2`. Any `events` section requires the `events` extension. |
 | [Plugin passport format 4](#requiring-a-core-extension) | Maxitor 4.22.0, `maxitor-plugin-sdk` 1.11.0 | Use `passport: 4` and a core range starting at 4.22 when a plugin needs a core extension. |
 | [Notes 0.18.0](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) | Maxitor 4.17.0 | Keep the template’s `requires.maxitor: ">=4.17,<5"` when adding page pills. See the [core API](core-api.md) for shared services. |

@@ -10,7 +10,7 @@ from importlib.metadata import version
 from typing import Any
 from uuid import UUID
 
-from maxitor.core.errors import CoreRefusalError
+from maxitor.core.errors import CoreRefusalError, SignInRefusedError
 from maxitor.core.extension_api import Socket
 from maxitor.core.extension_api.delivery import (
     EndPeriodParams,
@@ -29,6 +29,10 @@ from maxitor.core.extension_api.events import (
     IntakeParams,
     IntakeResult,
 )
+from maxitor.core.extension_api.inspect_status_params import InspectStatusParams
+from maxitor.core.extension_api.inspect_status_result import InspectStatusResult
+from maxitor.core.extension_api.writer_report_params import WriterReportParams
+from maxitor.core.extension_api.writer_report_result import WriterReportResult
 from maxitor.core.extensions.event_read_scope import approved_reads
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor_plugin_sdk.core_target import select_core
@@ -61,7 +65,8 @@ def process_hashes(writer: WriterSettings | None) -> dict[str, str]:
 
 @meta(description="The one live, approved events intake of this web process")
 class EventIntakeController(BaseController):
-    def __init__(self, verifiers: Mapping[str, str]) -> None:
+    def __init__(self, verifiers: Mapping[str, str], operators: frozenset[str] = frozenset()) -> None:
+        self.operators = operators
         self._operations: dict[str, Callable[[Any], Awaitable[Any]]] = {}
         self.generation = ""
         self._recheck: Callable[[], None] | None = None
@@ -139,6 +144,33 @@ class EventIntakeController(BaseController):
                 raise IntakeUnavailableError("events_unavailable") from None
         raise IntakeUnavailableError("events_unavailable")
 
+    async def require_writer(self, store: PluginsStorage, writer: str, release: str, process: str, tag: str) -> None:
+        self.require_live()
+        if writer == "core":
+            digest = self.process_digest(process)
+            if process != "web":
+                verifier = await store.event_process_key(process)
+                if not verifier or verifier.revoked_at is not None or verifier.key_hash != digest:
+                    raise SignInRefusedError("unauthorized")
+            if not digest or release != version("maxitor") or hashlib.sha256(digest.encode()).hexdigest() != tag:
+                raise SignInRefusedError("unauthorized")
+        else:
+            source = await store.event_writer(None, release)
+            if process != "plugin" or source is None or source.plugin.entity is None:
+                raise SignInRefusedError("unauthorized")
+            if (
+                source.plugin.entity.passport_id != writer
+                or not source.service_key_hash
+                or hashlib.sha256(source.service_key_hash.encode()).hexdigest() != tag
+            ):
+                raise SignInRefusedError("unauthorized")
+
+    async def status(self, organization: UUID | None) -> InspectStatusResult:
+        return await self._call("status", InspectStatusParams(organization=organization), InspectStatusResult)
+
+    async def report(self, request: WriterReportParams) -> WriterReportResult:
+        return await self._call("report", request, WriterReportResult)
+
     async def incompatible(
         self,
         organization: UUID,
@@ -163,6 +195,20 @@ class EventIntakeController(BaseController):
 
     async def reconcile(self, params: EndPeriodParams) -> EndPeriodResult:
         return await self._call("reconcile", params, EndPeriodResult)
+
+    async def skip_failed(
+        self, store: PluginsStorage, *, organization: UUID, subscriber: str, actor: UUID, event_id: UUID, position: int
+    ) -> SkipResult:
+        """Build the private request from the administrator's reviewed position."""
+        target = SkipParams(
+            organization=organization,
+            subscriber=subscriber,
+            actor=actor,
+            event_id=event_id,
+            position=position,
+            allow_repeat=False,
+        )
+        return await self.skip(target, store)
 
     async def skip(self, params: SkipParams, store: PluginsStorage) -> SkipResult:
         """The caller holds the lifecycle guard and has authorized the administrator."""

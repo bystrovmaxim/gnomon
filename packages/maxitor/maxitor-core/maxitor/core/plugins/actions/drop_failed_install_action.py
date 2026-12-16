@@ -9,7 +9,7 @@ DropFailedInstallAction — an administrator drops a failed install; nothing of 
 
 from __future__ import annotations
 
-from maxitor.core.plugins.actions.administrator import administrator_verdict
+from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
@@ -17,6 +17,7 @@ from maxitor.core.plugins.events import FailedInstallDroppedEvent
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.roles import AccountRole
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 
 from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
@@ -65,6 +66,12 @@ class DropFailedInstallAction(BaseAction[PluginParams, PluginStateResult]):
         account_id = str(ctx.get(Ctx.User.user_id))
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
             row = await live_row(connections, organization["id"], params.passport_id, "failed")
+            if params.passport_id == JOURNAL_ID:
+                grant_to_end = await plugins(connections).last_journal_grant(organization["id"])
+                if grant_to_end and not grant_to_end.ended_at:
+                    await plugins(connections).end_journal_grant(
+                        grant_to_end, organization["user_id"], account_id, changed
+                    )
             await move(connections, organization["id"], row["row_id"], "removed", account_id, type(self).__name__, changed)
         await box.info(
             Channel.business,

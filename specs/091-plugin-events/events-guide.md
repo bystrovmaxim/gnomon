@@ -125,6 +125,10 @@ To implement this behavior in another plugin, store its result and receipt in th
 
 A reversal needs an authorized operation in the source plugin. For example, [rolling back a Notes publication](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/rollback_publication_action.py) creates a new revision. An independently recorded organization event for that operation gets a new point. Neither earlier entries nor their titles change.
 
+## Check the delivery path
+
+In **Settings → Plugins**, open [Event delivery](../../docs/extensions/events/index.md#resolve-one-failed-delivery) to compare the affected queue with other subscribers. For writer reports, open the account menu's [Event delivery](../../docs/extensions/events/index.md#diagnose-a-writer) entry at `/events` with an account listed in `MAXITOR_EVENTS_OPERATOR_ACCOUNTS`. The operator can see the latest 50 refusal ids and reasons across the installation. A stale report indicates 45 seconds without fresh data. A green queue alone cannot confirm that a writer is reporting.
+
 ## When a row is missing
 
 | Observation | Check and recovery |

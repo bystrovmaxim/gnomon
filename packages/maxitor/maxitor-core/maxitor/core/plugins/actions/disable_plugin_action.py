@@ -24,6 +24,7 @@ from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 
 from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
@@ -98,6 +99,12 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
                     if str(item.id) == row["row_id"]:
                         grant = item.grant.entity if item.grant else None
                         ended = (org, params.passport_id, item.since, grant.generation if grant else None)
+            if params.passport_id == JOURNAL_ID:
+                grant_to_end = await plugins(connections).last_journal_grant(organization["id"])
+                if grant_to_end and not grant_to_end.ended_at:
+                    await plugins(connections).end_journal_grant(
+                        grant_to_end, organization["user_id"], account_id, changed
+                    )
             await move(
                 connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__, changed
             )

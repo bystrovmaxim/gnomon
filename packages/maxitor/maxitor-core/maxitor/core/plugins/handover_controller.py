@@ -50,7 +50,7 @@ class HandoverController(BaseController):
             return None
         if (
             row.organization_id == params.organization
-            and row.organization_plugin.id == params.installation
+            and str(row.organization_plugin.id) == str(params.installation)
             and str(row.plugin_version.id) == str(params.target)
             and row.wheel_digest == params.digest
         ):

@@ -118,6 +118,8 @@ The SDK looks up the concrete event and its channel and level. Public pairs carr
 
 The SDK sends the event to the core API with the plugin's own service identity. The [events extension](../../docs/extensions/events/index.md) commits the record in PostgreSQL. The logger waits up to one second for a reply. While the process is alive, the SDK retries unconfirmed ids within a bounded memory buffer. A business change can survive a crash before the queue commits. After commit a retry returns the original decision. See the [writer exercise](../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery) and [operator settings](../../specs/091-plugin-events/contracts/operations.md#operator-settings).
 
+The sender also reports [writer health](../../docs/extensions/events/index.md#diagnose-a-writer) to `POST /api/v1/events/health` through the existing process credential. The SDK sends counts and pending volume independently of the event submission loop. A failed health call leaves the outstanding events and the latest alarm intact. Plugin authors need no reporting task or queue schema.
+
 ## Checking event subscriptions
 
 Maxitor 4.23.0 uses SDK 2. Its format 2 core passport lists `plugin_sdk_majors: [1, 2]`. A format 3 or 4 plugin can use either SDK in its own backend. An SDK 1.x plugin without `event-contract.json` remains usable with ordinary logging. The journal cannot recover events for that release. An SDK 2.x wheel includes the projection even when its public offer set is empty.

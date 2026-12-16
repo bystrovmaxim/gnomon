@@ -14,7 +14,7 @@ The installer owns the private schema `ext_events` and its migration ledger. The
 | [event_queue_heads](event_queue_heads.py) | The first unresolved position. A worker can claim this head independently of appends. |
 | [event_deliveries](event_deliveries.py) | One immutable projection per authorized queue, plus status and scheduling fields. A journal delivery also carries the approval generation. |
 | [event_skips](event_skips.py) | Permanent decision, actor and event identity for an explicit skip of one failed position. |
-| [event_writer_statuses](event_writer_statuses.py) | Latest process health observations, reserved for reporting. |
+| [event_writer_statuses](event_writer_statuses.py) | Latest authenticated report per writer process, including pending bytes, oldest pending time, failure counters and the current error code. |
 
 An id lock serializes competing attempts. An acceptance and its copies share one synchronous commit. Stable subscriber ordering prevents lock inversions. An empty match leaves no stored event body. A rollback removes all new positions for the failed decision. A retry returns the saved decision when the original writer and release match.
 
@@ -29,5 +29,7 @@ A closed period ends its outstanding deliveries. A [manual skip](../../src/maxit
 ## Upgrade and verify
 
 Keep [0001](../../src/maxitor_events/migrations/0001_event_submissions.sql) byte for byte. [0002](../../src/maxitor_events/migrations/0002_events.sql) adds routing, dictionaries and the existing final refusals. Before readiness the core processes committed records in intake order. The transaction that finalizes each record also clears its staged body. Restarting repeats only unfinished work.
+
+[0003](../../src/maxitor_events/migrations/0003_writer_health.sql) adds the final refusal counter and active error code to the existing writer rows. The installer preserves the first two migration digests. The status projection reads the head and aggregate depth without loading any delivery body. Recent refusal identities come from `event_refusals`.
 
 The [snapshot compiler](../build.py) produces SQL offline. The [parity check](../../tests/test_schema.py) compares the packaged migrations, dictionary values and [entities](../../src/maxitor_events/datamodel/events/). The [upgrade test](../../tests/test_event_upgrade.py) uses a disposable PostgreSQL instance with a ledger from version 1.0.0.

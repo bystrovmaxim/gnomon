@@ -3,6 +3,7 @@
 import asyncio
 from collections import deque
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from itertools import islice
 from uuid import uuid4
 
@@ -53,6 +54,7 @@ class _Pending:
     record: Document
     size: int
     done: asyncio.Future[None]
+    queued_at: datetime
 
 
 class Sender:
@@ -98,7 +100,7 @@ class Sender:
                 self._lost_scope = True
             raise BufferError("writer capacity exceeded")
         ticket = asyncio.get_running_loop().create_future()
-        self._pending.append(_Pending(row, size, ticket))
+        self._pending.append(_Pending(row, size, ticket, datetime.now(UTC)))
         self._bytes += size
         self.idle.clear()
         self._ready.set()
@@ -142,6 +144,9 @@ class Sender:
             self._bytes -= item.size
             if not item.done.done():
                 item.done.set_result(None)
+        if count and self.health.last_code and self.health.reported == self.health.revision:
+            self.health.last_code = None
+            self.health.changed.set()
         if not self._pending:
             self._ready.clear()
             self.idle.set()
@@ -168,6 +173,44 @@ class Sender:
             return self._retry("incomplete_reply")
         self._delay = 0.25
         return 0.0
+
+    async def report(self) -> None:
+        """Keep an unsent alarm until the core confirms the sample, even if delivery recovers first."""
+        counts = self.health.counts
+        limits = counts["limit"] + counts["overloaded"]
+        revision = self.health.revision
+        sample = {
+            "pending_bytes": self._bytes,
+            "oldest_pending_at": self._pending[0].queued_at.isoformat() if self._pending else None,
+            "failures": sum(counts.values()) - limits - counts["refused"],
+            "limit_refusals": limits,
+            "refusals": counts["refused"],
+            "error": self.health.last_code,
+        }
+        try:
+            response = await self.client.health(sample)
+            if (
+                response.status_code == 200
+                and response.json() == {"recorded": True}
+                and self.health.revision == revision
+            ):
+                self.health.reported = revision
+                if not self._pending:
+                    self.health.last_code = None
+        except (ValueError, OSError, httpx.HTTPError):
+            return
+
+    async def reporting(self) -> None:
+        """Report even with no successful submissions. Coalesce bursts of identical failures."""
+        self.health.changed.set()
+        while True:
+            try:
+                await asyncio.wait_for(self.health.changed.wait(), timeout=14)
+            except TimeoutError:
+                pass
+            self.health.changed.clear()
+            await self.report()
+            await asyncio.sleep(1)
 
     async def run(self) -> None:
         while True:

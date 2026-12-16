@@ -312,3 +312,67 @@ def _changed_links(graph: GraphAreas, marks: Marks) -> dict[tuple[str, str], dic
                 by_status = counted.setdefault(pair, {})
                 by_status[marks.edges[edge.id]] = by_status.get(marks.edges[edge.id], 0) + 1
     return counted
+
+
+def matching_offers(selector: Mapping[str, Any], offers: Sequence[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    """Filter actual offered triples. A channel and level must belong to the same offer."""
+    return sorted(
+        {
+            row
+            for row in offers
+            if all(
+                selector[key] == "any" or value in selector[key]
+                for key, value in zip(("events", "channels", "levels"), row, strict=True)
+            )
+        }
+    )
+
+
+def resolve_event_references(
+    document: Mapping[str, Any], offers: Mapping[str, Sequence[tuple[str, str, str]]]
+) -> dict[str, Any]:
+    """Expand selected writer references on a display copy. Retain wildcard and protected journal vertices."""
+    nodes = list(document.get("nodes", ()))
+    edges = list(document.get("edges", ()))
+    refs = {n["id"]: n["properties"] for n in nodes if n["type"] == "EventReference"}
+    existing = {n["id"] for n in nodes}
+    links = {(e["source_id"], e["target_id"]) for e in edges if e["type"] == "subscribes"}
+    expanded: dict[tuple[str, str], list[dict[str, list[str]]]] = {}
+    for edge in tuple(edges):
+        ref = refs.get(edge["target_id"])
+        if edge["type"] != "subscribes" or not ref or "scope" in ref:
+            continue
+        writer = ref["writer"]
+        names = ref["event"]
+        for selector in edge["properties"]["selectors"]:
+            rule = {**selector, "events": "any" if names == "any" else [names]}
+            for name, channel, level in matching_offers(rule, offers.get(writer, ())):
+                label = f"{writer}:{name}"
+                target = f"event:{label}"
+                if target not in existing:
+                    nodes.append(
+                        {
+                            "id": target,
+                            "label": label,
+                            "type": "EventReference",
+                            "properties": {"writer": writer, "event": name},
+                        }
+                    )
+                    existing.add(target)
+                pair = (edge["source_id"], target)
+                if pair in links:
+                    continue
+                if pair not in expanded:
+                    expanded[pair] = []
+                    edges.append(
+                        {
+                            **edge,
+                            "target_id": target,
+                            "id": f"{pair[0]}|subscribes|{target}",
+                            "properties": {"selectors": expanded[pair]},
+                        }
+                    )
+                selected = {"channels": [channel], "levels": [level]}
+                if selected not in expanded[pair]:
+                    expanded[pair].append(selected)
+    return {**document, "nodes": nodes, "edges": edges}

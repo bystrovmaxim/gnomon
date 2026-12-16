@@ -17,6 +17,7 @@ from maxitor_events.datamodel.events.event_skip import EventSkipCoreEntity
 from maxitor_events.datamodel.events.event_submission import EventSubmissionCoreEntity
 from maxitor_events.datamodel.events.event_writer_status import EventWriterStatusCoreEntity
 from maxitor_events.datamodel.events.level_enum_entity import LevelEnumEntity
+from maxitor_events.datamodel.events.queue_observation_core_entity import QueueObservationCoreEntity
 from maxitor_events.datamodel.events.reason_enum_entity import ReasonEnumEntity
 from maxitor_events.datamodel.events.resolution_enum_entity import ResolutionEnumEntity
 
@@ -41,6 +42,7 @@ from aoa.action_machine.resources.postgres import PostgresStorage
     EventDeliveryCoreEntity,
     EventSkipCoreEntity,
     EventWriterStatusCoreEntity,
+    QueueObservationCoreEntity,
 )
 class EventsStorage(PostgresStorage):
     """Keep the append lock independent of the worker's acknowledgement lock."""
@@ -353,3 +355,94 @@ class EventsStorage(PostgresStorage):
                 await self._execute(f"DROP TABLE {table}")
                 removed += 1
         return removed
+
+    async def record_health(self, sample: EventWriterStatusCoreEntity) -> None:
+        await self._execute(
+            """INSERT INTO event_writer_statuses
+               (id,writer_key,process_id,pending_bytes,oldest_pending_at,write_error_at,limit_refused_at,
+                reported_at,failures,limit_refusals,refusals,error,created_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$8)
+               ON CONFLICT (writer_key,process_id) DO UPDATE SET
+               pending_bytes=excluded.pending_bytes,oldest_pending_at=excluded.oldest_pending_at,
+               write_error_at=coalesce(excluded.write_error_at,event_writer_statuses.write_error_at),
+               limit_refused_at=coalesce(excluded.limit_refused_at,event_writer_statuses.limit_refused_at),
+               reported_at=excluded.reported_at,failures=excluded.failures,limit_refusals=excluded.limit_refusals,
+               refusals=excluded.refusals,error=excluded.error,updated_at=excluded.reported_at
+               WHERE excluded.reported_at>=event_writer_statuses.reported_at""",
+            (
+                sample.id,
+                sample.writer_key,
+                sample.process_id,
+                sample.pending_bytes,
+                sample.oldest_pending_at,
+                sample.write_error_at,
+                sample.limit_refused_at,
+                sample.reported_at,
+                sample.failures,
+                sample.limit_refusals,
+                sample.refusals,
+                sample.error,
+            ),
+        )
+
+    async def recent_refusals(self) -> list[EventRefusalCoreEntity]:
+        """The operator sees only the latest fifty identities and stable codes."""
+        rows = await self._fetch(
+            "SELECT id, writer_key, event_id, reason_code, created_at FROM event_refusals "
+            "ORDER BY created_at DESC, id DESC LIMIT 50",
+            (),
+        )
+        return [
+            EventRefusalCoreEntity.partial(
+                id=row["id"],
+                writer_key=row["writer_key"],
+                event_id=row["event_id"],
+                reason=AssociationOne(id=row["reason_code"]),
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+    async def process_observations(self) -> list[EventWriterStatusCoreEntity]:
+        rows = await self._fetch(
+            """SELECT id,writer_key,process_id,pending_bytes,oldest_pending_at,write_error_at,
+               limit_refused_at,reported_at,failures,limit_refusals,refusals,error,created_at,updated_at
+               FROM event_writer_statuses ORDER BY writer_key,process_id""",
+            (),
+        )
+        return [EventWriterStatusCoreEntity(**row) for row in rows]
+
+    async def queue_observations(self, organization: UUID | None) -> list[QueueObservationCoreEntity]:
+        rows = await self._fetch(
+            """SELECT q.id,q.organization_id,q.subscriber_key,d.id AS head_id,d.event_acceptance_id,
+                d.position,d.event_name,d.attempts,d.next_attempt_at,d.last_error_code,d.created_at,
+                (SELECT count(*) FROM event_deliveries n
+                 WHERE n.event_queue_id=q.id AND n.resolved_at IS NULL) AS depth
+            FROM event_queues q JOIN event_queue_heads h ON h.event_queue_id=q.id
+            JOIN event_deliveries d ON d.event_queue_id=q.id AND d.position=h.acknowledged_mark
+            WHERE d.resolved_at IS NULL AND ($1::uuid IS NULL OR q.organization_id=$1)
+            ORDER BY q.organization_id,q.subscriber_key""",
+            (organization,),
+        )
+        result = []
+        for row in rows:
+            queue = EventQueueCoreEntity.partial(
+                id=row["id"], organization_id=row["organization_id"], subscriber_key=row["subscriber_key"]
+            )
+            delivery = EventDeliveryCoreEntity.partial(
+                id=row["head_id"],
+                position=row["position"],
+                event_queue=AssociationOne(id=queue.id, entity=queue),
+                event_acceptance=AssociationOne(id=row["event_acceptance_id"]),
+                event_name=row["event_name"],
+                attempts=row["attempts"],
+                next_attempt_at=row["next_attempt_at"],
+                last_error_code=row["last_error_code"],
+                created_at=row["created_at"],
+            )
+            result.append(
+                QueueObservationCoreEntity(
+                    id=queue.id, depth=row["depth"], head=AssociationOne(id=delivery.id, entity=delivery)
+                )
+            )
+        return result

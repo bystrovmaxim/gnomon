@@ -17,6 +17,9 @@ def test_snapshot_parity_and_rights():
 
     ddl = compile_schema()["event_registry"]
     assert ddl == (migrate.MIGRATIONS / "plugins/0011_event_registry.sql").read_text()
+    assert (
+        compile_schema()["journal_approval"] == (migrate.MIGRATIONS / "plugins/0012_journal_approval.sql").read_text()
+    )
     assert "ON DELETE CASCADE" not in ddl
     for table, history in zip(TABLES, HISTORIES, strict=True):
         assert table.c.id.default is None

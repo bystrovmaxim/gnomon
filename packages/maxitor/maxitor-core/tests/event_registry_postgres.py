@@ -102,6 +102,43 @@ def _run(upgrade: bool) -> str:
         # Exercise the real release query with both roles, including the legacy row.
         projection = f"SELECT count(*) FROM ({inventory_sql('plugins')}) reviewed;"
         assert sql(projection, "maxitor_installer") == sql(projection) == str(int(upgrade))
+        # Run the deployed trigger against an isolated release and an installation.
+        # No privileges on grants are required by an activation writer.
+        sql("""
+            CREATE TEMP TABLE plugin (id int, passport_id text);
+            CREATE TEMP TABLE plugin_version (id int, plugin_id int, sha256 text);
+            CREATE TEMP TABLE plugin_event_journals (plugin_version_id int, scope text);
+            CREATE TEMP TABLE organization_plugin (id int, organization_id int, plugin_id int, plugin_version_id int, state text);
+            CREATE TEMP TABLE organization_journal_grants (
+                organization_id int, organization_plugin_id int, plugin_version_id int, wheel_digest text,
+                started_at timestamptz, ended_at timestamptz);
+            CREATE TRIGGER approval BEFORE INSERT OR UPDATE OF state, plugin_version_id ON organization_plugin
+                FOR EACH ROW WHEN (NEW.state='enabled') EXECUTE FUNCTION plugins.require_journal_approval();
+            INSERT INTO plugin VALUES (1, 'io.github.bystrovmaxim.event-log'), (2, 'test.other');
+            INSERT INTO plugin_version VALUES (3,1,'first'),(4,1,'next'),(5,2,'ordinary');
+            INSERT INTO plugin_event_journals VALUES (3,'organization'),(4,'organization');
+            INSERT INTO organization_plugin VALUES (6,7,1,3,'installing'),(9,7,2,5,'enabled');
+            DO $test$ BEGIN
+                UPDATE organization_plugin SET state='enabled' WHERE id=6;
+                RAISE EXCEPTION 'missing grant admitted';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END $test$;
+            INSERT INTO organization_journal_grants VALUES (7,6,3,'first',now(),NULL);
+            UPDATE organization_plugin SET state='enabled' WHERE id=6;
+            DO $test$ BEGIN
+                UPDATE organization_plugin SET plugin_version_id=4 WHERE id=6;
+                RAISE EXCEPTION 'old approval applied to a replacement';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END $test$;
+            UPDATE organization_journal_grants SET plugin_version_id=4,wheel_digest='next';
+            UPDATE organization_plugin SET plugin_version_id=4 WHERE id=6;
+            UPDATE organization_journal_grants SET ended_at=now();
+            DO $test$ BEGIN
+                UPDATE organization_plugin SET state='enabled' WHERE id=6;
+                RAISE EXCEPTION 'closed approval admitted';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END $test$;
+        """)
         # Copy constraints and indexes without needing unrelated account records as FK targets.
         sql("""
             CREATE TEMP TABLE grants_test (LIKE organization_journal_grants INCLUDING ALL);

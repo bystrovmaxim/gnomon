@@ -11,6 +11,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import UUID
 
 from maxitor.core.extensions.selection import Selection
 from maxitor.core.plugins.event_process import writer_settings
@@ -60,6 +61,20 @@ class CoreSettings:
     presence_connections: int = 2048
     selection: Selection | None = None
     writer: WriterSettings | None = None
+    event_operators: frozenset[str] = frozenset()
+
+    @staticmethod
+    def operator_accounts(raw: str) -> frozenset[str]:
+        if not raw.strip():
+            return frozenset()
+        items = raw.split(",")
+        try:
+            accounts = frozenset(str(UUID(item.strip())) for item in items)
+            if len(accounts) != len(items):
+                raise ValueError
+        except ValueError:
+            raise ValueError("invalid MAXITOR_EVENTS_OPERATOR_ACCOUNTS") from None
+        return accounts
 
     @classmethod
     def from_environment(cls, *, selection: Selection | None = None) -> CoreSettings:
@@ -82,6 +97,7 @@ class CoreSettings:
             session_secret=env["MAXITOR_SESSION_SECRET"],
             selection=selection,
             writer=writer_settings(selection, "web"),
+            event_operators=cls.operator_accounts(env.get("MAXITOR_EVENTS_OPERATOR_ACCOUNTS", "")),
             presence_connections=int(env.get("MAXITOR_PRESENCE_CONNECTIONS", "2048")),
             public_url=env.get("MAXITOR_PUBLIC_URL", "http://localhost:3000").rstrip("/"),
             policy_version=int(env.get("MAXITOR_POLICY_VERSION", "1")),

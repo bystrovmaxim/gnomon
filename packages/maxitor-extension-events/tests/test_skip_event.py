@@ -94,6 +94,15 @@ async def test_late_reply_after_an_offline_skip_cannot_advance_the_next_head(dat
                     answer = await resources["intake"].skip(target, store)
                     assert answer.skipped
                     assert (await resources["intake"].skip(target, store)) == answer
+                    repeated = await resources["intake"].skip_failed(
+                        store,
+                        organization=target.organization,
+                        subscriber=target.subscriber,
+                        actor=target.actor,
+                        event_id=target.event_id,
+                        position=target.position,
+                    )
+                    assert not repeated.skipped and not repeated.fact_id
             finally:
                 await store.close()
             facts = await db.fetch("SELECT body FROM event_deliveries WHERE channel_code='compliance'")

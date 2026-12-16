@@ -1,13 +1,11 @@
 """Accept only scoped typed facts from a release verified by the service issuer."""
 
-import hashlib
 import json
 from datetime import UTC, datetime, timedelta
-from importlib.metadata import version
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from maxitor.core.errors import CoreRefusalError, LimitReachedError, SignInRefusedError
+from maxitor.core.errors import CoreRefusalError, LimitReachedError
 from maxitor.core.extension_api.events import InspectParams, IntakeParams, IntakeResult
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
 from maxitor.core.extensions.event_read_scope import approved_reads
@@ -79,22 +77,7 @@ class SubmitEventsAction(BaseAction[SubmitParams, SubmitResult]):
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
         writer, release = str(ctx.get(Ctx.User.user_id)), str(ctx.get("user.release"))
         process, tag = ctx.get("user.process"), ctx.get("user.credential_tag")
-        intake.require_live()
-        if writer == "core":
-            digest = intake.process_digest(process)
-            if process != "web":
-                verifier = await store.event_process_key(process)
-                if not verifier or verifier.revoked_at is not None or verifier.key_hash != digest:
-                    raise SignInRefusedError("unauthorized")
-            if not digest or release != version("maxitor") or hashlib.sha256(digest.encode()).hexdigest() != tag:
-                raise SignInRefusedError("unauthorized")
-        else:
-            source = await store.event_writer(None, release)
-            if process != "plugin" or source is None or source.plugin.entity is None:
-                raise SignInRefusedError("unauthorized")
-            if (source.plugin.entity.passport_id != writer or not source.service_key_hash
-                    or hashlib.sha256(source.service_key_hash.encode()).hexdigest() != tag):
-                raise SignInRefusedError("unauthorized")
+        await intake.require_writer(store, writer, release, process, tag)
         return {"writer": writer, "release": release}
 
     @result_instance("writer", str, required=True)  # type: ignore[untyped-decorator]

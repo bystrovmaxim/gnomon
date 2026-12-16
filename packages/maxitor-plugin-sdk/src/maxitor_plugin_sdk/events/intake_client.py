@@ -52,5 +52,8 @@ class IntakeClient:
     async def delivery(self, generation: str, target: Document | None = None) -> httpx.Response:
         return await self._post("/api/v1/events/delivery-token", {"generation":generation,"target":target})
 
+    async def health(self, sample: Document) -> httpx.Response:
+        return await self._post("/api/v1/events/health", sample)
+
     async def submit(self, records: list[Document]) -> httpx.Response:
         return await self._post("/api/v1/events/accept", {"records": records})

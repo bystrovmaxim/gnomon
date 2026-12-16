@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-16 15:33
+
+### Added
+
+The [delivery diagnostics](../../docs/extensions/events/index.md#diagnose-a-writer) distinguish a blocked subscriber from a writer that cannot submit its events. An administrator can review one organization's queue and stop retries for one failed position. Installation operators can see late reports, pending bytes and the id and reason for a refused event. The extension stores these signals separately from event content. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.2.0 — 2026-12-16 14:47
 
 ### Added

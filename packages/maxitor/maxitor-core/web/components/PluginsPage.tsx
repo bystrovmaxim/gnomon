@@ -7,6 +7,9 @@
 import { passiveInput } from "@maxitor/panel/windows";
 import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button, useSharedDialog, useSharedDialogInputs } from "@maxitor/panel";
+import { EventAccess } from "./JournalAccess";
+import { EventStatus } from "./EventStatus";
+import { journalId } from "@/lib/eventAccess";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useNotify, usePanelQuery, usePanelRouter } from "@maxitor/panel";
@@ -246,7 +249,22 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     if (answer.ok) setPanel(answer.data);
   }
 
+  const onChanged = (message: string) => {
+    setDialog(null);
+    setPanel(null);
+    setTab("installed");
+    notify(message);
+    void reload();
+    router.refresh();
+  };
+
   const rowActions = (row: Installed) => {
+    if (row.passport_id === journalId && (row.state === "disabled" || row.state === "failed")) {
+      return <>
+        <Button type="button" variant="primary" disabled={following} onClick={() => void openDetails(row.passport_id)}>Review access</Button>
+        {row.state === "failed" ? <Button type="button" variant="danger" disabled={following} onClick={() => void change(row, "drop", "Failed installation dropped.")}>Drop</Button> : null}
+      </>;
+    }
     switch (row.state) {
       case "enabled":
         return <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
@@ -389,11 +407,14 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           {query ? <Button type="button" variant="icon" className="clr" aria-label="Clear the search" onClick={() => setQuery("")}><Icon.x /></Button> : null}
         </label>
         {failure ? <div className="alert bad"><Icon.alert /><div>{failure}</div></div> : null}
+        <EventStatus key={code} code={code} following={following} />
         <div id="plugin-list">{body}</div>
       </div>
-      {panel ? <DetailsPanel details={panel} orgName={orgName} onClose={() => setPanel(null)} onInstall={() => setDialog({ kind: "install", passportId: panel.passport_id })} /> : null}
+      {panel ? <DetailsPanel code={code} onChanged={onChanged} details={panel} orgName={orgName} onClose={() => setPanel(null)} onInstall={() => setDialog({ kind: "install", passportId: panel.passport_id })} /> : null}
       {dialog?.kind === "install" ? (
         <InstallDialog
+          key={code + ":" + dialog.passportId}
+          onChanged={onChanged}
           code={code}
           orgName={orgName}
           passportId={dialog.passportId}
@@ -456,7 +477,7 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
   );
 }
 
-function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: Details; orgName: string; onClose: () => void; onInstall: () => void }) {
+function DetailsPanel({ details: d, orgName, code, onChanged, onClose, onInstall }: { code: string; onChanged: (message: string) => void; details: Details; orgName: string; onClose: () => void; onInstall: () => void }) {
   const locked = useTabReadOnly();
   return (
     <AdminDialog title={d.title} onClose={onClose}>
@@ -481,6 +502,7 @@ function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: De
             ) : null}
             <dt>Owner</dt><dd>{d.private ? `${orgName} — private` : "Maxitor marketplace — public"}</dd>
           </dl>
+          <EventAccess details={d} code={code} onClose={onClose} onChanged={d.state && d.state !== "removed" ? onChanged : undefined} />
           <div className="dsec">Its wheel</div>
           <dl className="kv">
             <dt>Source</dt><dd className="mono">{d.purl}</dd>
@@ -511,7 +533,9 @@ function InstallDialog({
   onClose,
   onInstall,
   onFirst,
+  onChanged,
 }: {
+  onChanged: (message: string) => void;
   code: string;
   orgName: string;
   passportId: string;
@@ -522,7 +546,11 @@ function InstallDialog({
   const [details, setDetails] = useState<Details | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => {
-    void pluginDetails(code, passportId).then((answer) => (answer.ok ? setDetails(answer.data) : setRefused(refusalText(answer.refusal))));
+    let active = true;
+    void pluginDetails(code, passportId).then(answer => {
+      if (active) answer.ok ? setDetails(answer.data) : setRefused(refusalText(answer.refusal));
+    });
+    return () => { active = false; };
   }, [code, passportId]);
   const missing = useMemo(() => details?.dependencies.filter((d) => !d.installed) ?? [], [details]);
   if (!details) {
@@ -539,6 +567,8 @@ function InstallDialog({
       {details.dependencies.map((d) => (
         <div key={d.passport_id} className={`chk ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}<div>Needs {d.passport_id}<div className="d">{d.installed ? `Installed in ${orgName}.` : `Not installed in ${orgName}. Install it first; then come back.`}</div></div></div>
       ))}
+      <EventAccess details={details} code={code} onClose={onClose} onChanged={onChanged} />
+      {details.event_access?.journal ? null : <>
       {missing.length === 0 && fitsExtensions(details.extension_requirements) ? (
         <>
           <div className="dsec">What happens</div>
@@ -561,6 +591,7 @@ function InstallDialog({
           <Button type="button" variant="primary" disabled={!details.fits_core || !fitsExtensions(details.extension_requirements)} onClick={() => onInstall(details)}>Install {details.title}</Button>
         )}
       </div>
+      </>}
     </Sheet>
   );
 }

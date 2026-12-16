@@ -80,13 +80,28 @@ class PluginTokensController(BaseController):
         """No wrapper: a nested action uses the same key."""
         return None
 
+    def review_proof(self, plan: list[Any]) -> str:
+        """Confirm the exact review without storing a pending decision."""
+        data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(self._private.sign(b"journal-review/" + data)).hexdigest()
+
     def issue(
-        self, audience: str, subject: str, session_id: str | None, organization: str, roles: list[str], now: datetime,
-        *, tab: str | None = None, tab_revision: int = 0,
+        self,
+        audience: str,
+        subject: str,
+        session_id: str | None,
+        organization: str,
+        roles: list[str],
+        now: datetime,
+        *,
+        tab: str | None = None,
+        tab_revision: int = 0,
+        journal: dict[str, str] | None = None,
     ) -> str:
         """A token for the plugin ``audience``: the person or service, the organization and the roles, for 60 s."""
         claims = {
             **({"tab": tab, "tab_revision": tab_revision} if tab else {}),
+            **({"journal": journal} if journal else {}),
             "iss": ISSUER,
             "aud": audience,
             "sub": subject,

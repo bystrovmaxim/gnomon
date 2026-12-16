@@ -1,0 +1,219 @@
+"""Administrative and operator access are independent even when delivery is unavailable."""
+
+from uuid import uuid4
+
+import pytest
+from maxitor.core.settings import CoreSettings
+from maxitor_plugin_sdk.events.identity import identity
+
+from tests.events_host.fixtures import database as database
+from tests.events_host.fixtures import observer, service
+from tests.events_host.fixtures import packaged as packaged
+from tests.test_plugins_page import CODE
+from tests.test_plugins_page import world as world
+
+STATUS = f"/api/v1/organizations/{CODE}/plugins/events/status"
+
+
+def test_status_scopes_and_unauthorized_intervention(world):
+    answer = world.client.get(STATUS)
+    assert answer.status_code == 200 and answer.json()["available"] is False
+    assert world.client.get(STATUS.replace(CODE, "elsewhere")).status_code == 404
+    assert world.client.get("/api/v1/events/status").status_code in (403, 404)
+    assert world.client.post("/api/v1/events/health", json={}).status_code in (401, 403, 422)
+    assert (
+        world.client.post(
+            "/api/v1/plugins/events/skip",
+            json={"code": CODE, "subscriber": "io.test.reader", "position": 1, "event_id": identity()[0]},
+            headers={"x-maxitor-tab": "expired", "x-maxitor-tab-revision": "0"},
+        ).status_code
+        == 403
+    )
+
+
+def test_operator_settings_reject_a_malformed_or_duplicate_identity(monkeypatch):
+    monkeypatch.setenv("MAXITOR_GATEWAY_KEY_FILE", "test.pem")
+    account = str(uuid4())
+    monkeypatch.setenv("MAXITOR_SESSION_SECRET", "secret")
+    monkeypatch.setenv("MAXITOR_EVENTS_OPERATOR_ACCOUNTS", account)
+    assert CoreSettings.from_environment().event_operators == frozenset({account})
+    for invalid in ("administrator", account + "," + account, ","):
+        monkeypatch.setenv("MAXITOR_EVENTS_OPERATOR_ACCOUNTS", invalid)
+        with pytest.raises(ValueError, match="OPERATOR"):
+            CoreSettings.from_environment()
+
+
+async def test_writer_samples_are_authenticated_independent_and_recover(database):
+    db = await observer(database)
+    resources = {}
+    try:
+        async with service(database, resources=resources, MAXITOR_EVENTS_PENDING_ALERT_BYTES=32) as client:
+            intake = resources["intake"]
+            sample = {
+                "pending_bytes": 32,
+                "oldest_pending_at": "2026-01-01T00:00:00Z",
+                "failures": 1,
+                "limit_refusals": 1,
+                "refusals": 1,
+                "error": "refused",
+            }
+            response = await client.health(sample)
+            assert response.status_code == 200
+            assert (await client.health({**sample, "writer": "other"})).status_code == 422
+            assert (await client.health({**sample, "error": "private value"})).status_code == 422
+            status = await intake.status(None)
+            assert len(status.writers) == 1 and "pending_bytes" in status.writers[0].alarms
+            assert status.writers[0].refusals == 1
+            await db.execute("UPDATE event_writer_statuses SET reported_at=now()-interval '2 minutes'")
+            assert "stale" in (await intake.status(None)).writers[0].alarms
+            assert (
+                await client.health({**sample, "pending_bytes": 0, "error": None, "oldest_pending_at": None})
+            ).is_success
+            assert not (await intake.status(None)).writers[0].alarms
+            assert not (await intake.status(uuid4())).writers
+            from tests.events_host.fixtures import offered
+
+            bad = {**offered("SecretEvent"), "writer": "core"}
+            assert (await client.submit([bad])).json()["results"][0]["status"] == "refused"
+            rejected = (await intake.status(None)).refusals
+            assert len(rejected) == 1 and str(rejected[0].event_id) == str(bad["id"])
+            assert rejected[0].reason == "invalid_record" and "Coffee" not in rejected[0].model_dump_json()
+            assert not (await intake.status(uuid4())).refusals
+    finally:
+        await db.close()
+
+
+async def test_real_queue_alarms_at_equality_and_recovery_are_organization_scoped(database):
+    import json
+    from datetime import UTC, datetime, timedelta
+    from uuid import UUID
+
+    import httpx
+
+    from tests.events_host.fixtures import BIRCH, ORG, Worker, queued
+
+    db = await observer(database)
+    resources = {}
+
+    async def fail(request):
+        raise httpx.ReadError("private http://writer/password")
+
+    async def receive(request):
+        return httpx.Response(200, json={"received": True, "id": json.loads(request.content)["id"]})
+
+    try:
+        rows = await queued(database, db, "FailedEvent", count=2)
+        now = datetime.now(UTC) + timedelta(seconds=5)
+        assert (await Worker(database, fail).step(now)).status == "retry"
+        async with service(
+            database, resources=resources, MAXITOR_EVENTS_QUEUE_ALERT_DEPTH=2, MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT=1
+        ):
+            intake = resources["intake"]
+            assert not (await intake.status(UUID(str(BIRCH)))).queues
+            snapshot = await intake.status(UUID(str(ORG)))
+            assert len(snapshot.queues) == 1 and not snapshot.writers
+            head = snapshot.queues[0]
+            assert head.depth == 2 and head.attempts == 1 and str(head.event_id) == str(rows[0]["id"])
+            assert {"attempts", "depth"} <= set(head.alarms)
+            assert (await intake.status(None)).queues[0].event_id == head.event_id
+            assert all(
+                s not in snapshot.model_dump_json() for s in ("Coffee", "title", "private", "password", "http://")
+            )
+            worker = Worker(database, receive)
+            assert (await worker.step(now + timedelta(seconds=10))).status == "delivered"
+            next_head = (await intake.status(UUID(str(ORG)))).queues[0]
+            assert next_head.attempts == 0 and not next_head.alarms and next_head.position == head.position + 1
+    finally:
+        await db.close()
+
+
+def test_live_scopes_follow_and_stale_administrator_confirmation(world, monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    from maxitor.core.extension_api.inspect_status_result import InspectStatusResult
+    from maxitor.core.extension_api.queue_status_schema import QueueStatusSchema
+    from maxitor.core.extension_api.skip_result import SkipResult
+
+    from tests.test_journal_grants import _bind
+    from tests.test_plugins_page import org_id
+
+    me = world.client.get("/api/v1/me").json()
+    account = me["account_id"]
+    assert me["event_operator"] is False
+    org = org_id(world)
+    tab = _bind(world)
+    other = uuid4()
+    head = QueueStatusSchema(
+        organization=UUID(org),
+        subscriber="io.test.reader",
+        depth=2,
+        age=9,
+        position=1,
+        event_id=identity()[0],
+        event="CreatedEvent",
+        attempts=1,
+        next_retry=datetime.now(UTC),
+        error="offline",
+        alarms=["attempts"],
+    )
+    calls = []
+
+    async def status(params):
+        calls.append(params.organization)
+        return InspectStatusResult(
+            queues=[head, head.model_copy(update={"organization": other})],
+            writers=[],
+            thresholds={"depth": 2, "age": 3, "attempts": 1, "pending_bytes": 4, "stale": 45},
+        )
+
+    async def enabled(params):
+        return SimpleNamespace(journal=None)
+
+    def skip_body(position=1):
+        return {"code": CODE, "subscriber": head.subscriber, "event_id": str(head.event_id), "position": position}
+
+    decisions = []
+    fact = uuid4()
+
+    async def skip(params):
+        assert params.organization == UUID(org) and params.subscriber == head.subscriber
+        assert params.event_id == head.event_id
+        if params.position != head.position or decisions:
+            return SkipResult(skipped=False)
+        decisions.append(params)
+        return SkipResult(skipped=True, fact_id=fact)
+
+    with world.intake.connected(
+        status, reads=SimpleNamespace(enabled_plugins=enabled), operations={"status": status, "skip": skip}
+    ):
+        local = world.client.get(STATUS)
+        assert local.status_code == 200, local.text
+        summary = local.json()
+        assert (
+            len(summary["queues"]) == 1
+            and "refusals" not in summary
+            and "writers" not in summary
+            and "pending_bytes" not in summary["thresholds"]
+        )
+        assert calls == [UUID(org)] and not summary["journal"]
+        operator = "/api/v1/events/status"
+        assert world.client.get(operator).status_code in (403, 404)
+        monkeypatch.setattr(world.intake, "operators", frozenset({account}))
+        assert world.client.get("/api/v1/me").json()["event_operator"] is True
+        all_queues = world.client.get(operator)
+        assert all_queues.status_code == 200, all_queues.text
+        assert calls[-1] is None and len(all_queues.json()["queues"]) == 2
+        assert "journal" not in all_queues.json() and "sources" not in all_queues.json()
+        path = "/api/v1/plugins/events/skip"
+        forest = SimpleNamespace(links={account: SimpleNamespace(binding=tab["x-maxitor-tab"])})
+        with monkeypatch.context() as m:
+            m.setitem(world.presence.forests, org, forest)
+            assert world.client.post(path, headers=tab, json=skip_body()).status_code == 403
+        assert world.client.post(path, headers=tab, json=skip_body(2)).status_code == 409
+        assert not decisions
+        result = world.client.post(path, headers=tab, json=skip_body())
+        assert result.status_code == 200 and result.json() == {"stopped": True, "fact_id": str(fact)}
+        assert world.client.post(path, headers=tab, json=skip_body()).status_code == 409
+        assert len(decisions) == 1

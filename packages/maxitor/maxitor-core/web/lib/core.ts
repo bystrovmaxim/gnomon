@@ -82,6 +82,7 @@ export function ownPath(next: string | null | undefined): string | null {
 export type Options = { region: "russia" | "abroad"; email: boolean; providers: string[] };
 
 export type Me = {
+  event_operator: boolean;
   account_id: string;
   name: string;
   email: string;

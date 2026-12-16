@@ -135,7 +135,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             if version is None:
                 return "gone"
             try:
-                await admit(store, {**version, "version_id": version["id"]})
+                await admit(store, {**version, "version_id": version["id"]}, journal_transition=True)
             except ConflictError as conflict:
                 reason = f"{conflict.reason}: {conflict.details['detail']}"
                 await _mark_failed(store, params, reason, operation)

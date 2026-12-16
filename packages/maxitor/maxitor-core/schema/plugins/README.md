@@ -45,4 +45,6 @@ together. No plugin login receives access.
 
 Every declaration and grant has a separate half-open version history. The installer can read the dictionaries and read and insert release declarations and their histories. The core alone owns grant records. An extension or plugin has no direct access. Activation rechecks installed subscribers against the proposed core, and admitting a new writer rechecks its dependents. A compatible replacement still needs explicit approval to preserve a continuous grant.
 
+The [activation trigger](../../maxitor/core/migrations/plugins/0012_journal_approval.sql) checks the active release against the current grant when enabling Event Log or changing its selected version. The installer retains its original privileges. A missing, closed or mismatched approval aborts the activation.
+
 Run `python packages/maxitor/maxitor-core/tests/event_registry_postgres.py` from the repository root in the development environment to compare a fresh database with an upgrade. The test uses two disposable PostgreSQL 16 containers with no network or persistent volumes.

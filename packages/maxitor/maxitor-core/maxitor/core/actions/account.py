@@ -16,6 +16,7 @@ from maxitor.core.actions.common import client_ip, country_word, now, region_of,
 from maxitor.core.domains import PlatformDomain
 from maxitor.core.errors import ConflictError, CoreRefusalError, SignInRefusedError
 from maxitor.core.events import AccountCreatedEvent, PolicyAcceptedAgainEvent, SignedOutEvent
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
@@ -309,6 +310,8 @@ class OrganizationEntryResult(BaseResult):
 class MeResult(BaseResult):
     """The signed-in account and its organizations."""
 
+    event_operator: bool = Field(description="Offer the installation's read-only delivery diagnostics")
+
     account_id: str = Field(description="The account")
     name: str = Field(description="The person's name")
     email: str = Field(description="The account's email")
@@ -324,6 +327,7 @@ class MeResult(BaseResult):
 @check_roles(AccountRole)
 @connection(CoreStorage, key=CORE_CONNECTION_KEY, description="The core's database")
 @connection(SessionTokensController, key=TOKENS_CONNECTION_KEY, description="The current policy version")
+@connection(EventIntakeController, key=INTAKE, description="Installation operator allowlist")
 class CurrentUserAction(BaseAction[EmptyParams, MeResult]):
     """
     AI-CORE-BEGIN
@@ -349,6 +353,7 @@ class CurrentUserAction(BaseAction[EmptyParams, MeResult]):
         from maxitor.core.actions.invitation_choice import waiting_for  # pylint: disable=import-outside-toplevel
 
         return MeResult(
+            event_operator=account_id in cast(EventIntakeController, connections[INTAKE]).operators,
             account_id=account_id,
             name=account["name"],
             email=account["email"],

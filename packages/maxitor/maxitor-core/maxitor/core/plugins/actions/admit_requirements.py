@@ -64,7 +64,7 @@ async def display_requirements(
     return result
 
 
-async def admit(store: PluginsStorage, version: dict[str, Any]) -> None:
+async def admit(store: PluginsStorage, version: dict[str, Any], *, journal_transition: bool = False) -> None:
     """Check only the requested version. The caller already holds the deployment guard."""
     key = version["version_id"]
     needed = (await _requirements(store, [key])).get(key, [])
@@ -104,6 +104,10 @@ async def admit(store: PluginsStorage, version: dict[str, Any]) -> None:
             detail=first.message if first.actual else f"{source}: {first.message}",
         )
 
+    if version["passport_id"] == JOURNAL_ID and (
+        not journal_transition or not any(item.extension == "events" for item in needed)
+    ):
+        raise ConflictError("journal_approval", detail=f"{label}: separate journal approval required")
     if any(item.extension == "events" for item in needed):
         try:
             rows = await store.event_inventory()
@@ -111,7 +115,7 @@ async def admit(store: PluginsStorage, version: dict[str, Any]) -> None:
             reviewed = next(row for row in rows if row["version_id"] == key)
             if reviewed["sha256"] != version.get("sha256", reviewed["sha256"]):
                 raise ValueError(f"{label}: reviewed wheel digest changed")
-            if reviewed["passport_id"] == JOURNAL_ID:
+            if reviewed["passport_id"] == JOURNAL_ID and not json.loads(reviewed["declarations"]).get("journal"):
                 raise ConflictError("journal_approval", detail=f"{label}: separate journal approval required")
         except (ValueError, LookupError) as error:
             raise ConflictError("event_contract", detail=str(error)) from None

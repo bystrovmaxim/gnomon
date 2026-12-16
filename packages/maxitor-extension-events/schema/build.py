@@ -12,7 +12,7 @@ from events.event_rate_windows import event_rate_windows
 from events.event_refusals import event_refusals
 from events.event_skips import event_skips
 from events.event_submissions import event_submissions
-from events.event_writer_statuses import event_writer_statuses
+from events.event_writer_statuses import event_writer_statuses, writer_statuses
 from events.level_codes import CODES as LEVELS
 from events.level_codes import level_codes
 from events.reason_codes import CODES as REASONS
@@ -63,7 +63,8 @@ def routing_schema() -> str:
         parts.append(
             f"INSERT INTO {table.name} (code, display_name, is_obsolete, created_at, updated_at) VALUES\n{values};\n"
         )
-    parts.extend(compile_schema(table) for table in TABLES)
+    historical = writer_statuses(original=True)
+    parts.extend(compile_schema(historical if table is event_writer_statuses else table) for table in TABLES)
     parts.append(
         "INSERT INTO event_refusals (id, writer_key, event_id, reason_code, created_at)\n"
         "SELECT gen_random_uuid(), writer_key, id, reason, created_at FROM event_submissions WHERE reason IS NOT NULL;\n"
@@ -71,8 +72,20 @@ def routing_schema() -> str:
     return "\n".join(parts)
 
 
+def health_schema() -> str:
+    table = event_writer_statuses
+    return (
+        "ALTER TABLE event_writer_statuses ADD COLUMN refusals BIGINT NOT NULL DEFAULT 0, ADD COLUMN error TEXT NULL;\n"
+        "ALTER TABLE event_writer_statuses ALTER COLUMN refusals DROP DEFAULT;\n"
+        f"COMMENT ON COLUMN event_writer_statuses.refusals IS '{table.c.refusals.comment}';\n"
+        f"COMMENT ON COLUMN event_writer_statuses.error IS '{table.c.error.comment}';\n"
+    )
+
+
 if __name__ == "__main__":
     path = Path(__file__).resolve().parents[1] / "src/maxitor_events/migrations/0001_event_submissions.sql"
     if not path.exists():
         path.write_text(compile_schema(), encoding="utf-8")
-    path.with_name("0002_events.sql").write_text(routing_schema(), encoding="utf-8")
+    if not path.with_name("0002_events.sql").exists():
+        path.with_name("0002_events.sql").write_text(routing_schema(), encoding="utf-8")
+    path.with_name("0003_writer_health.sql").write_text(health_schema(), encoding="utf-8")

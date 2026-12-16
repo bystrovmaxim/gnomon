@@ -21,11 +21,13 @@ from datetime import UTC, datetime
 from typing import Literal, cast
 
 from maxitor.core.errors import NotAllowedError, PluginNotRunningError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from pydantic import Field
 
 from aoa.action_machine.context.context_view import ContextView
@@ -76,6 +78,7 @@ def roles_of(is_admin: bool) -> list[str]:
 
 @meta(description="Decide whether a request may pass to a plugin and give its token and inner address", domain=PluginsDomain)
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="The selected events deployment")
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
 @connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab write mode")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="The core's signing key")
@@ -112,6 +115,28 @@ class PassRequestAction(BaseAction[PassParams, PassResult]):
         target = await store.pass_target(params.organization, account_id, params.plugin, params.kind)
         if target is None:
             raise AccessDenied(FORBIDDEN_OBJECT)
+        journal = None
+        if target["passport_id"] == JOURNAL_ID:
+            if not cast(EventIntakeController, connections[INTAKE]).delivery_active:
+                raise AccessDenied(FORBIDDEN_OBJECT)
+            org = target["organization_id"]
+            async with store.event_period(org):
+                member = await store.organization_for(params.organization, account_id)
+                grant = await store.journal_access(org)
+                if (
+                    not member
+                    or not member["is_admin"]
+                    or member["id"] != org
+                    or not grant
+                    or str(grant.plugin_version.id) != target["version_id"]
+                ):
+                    raise AccessDenied(FORBIDDEN_OBJECT)
+                journal = {
+                    "grant": str(grant.generation),
+                    "installation": str(grant.organization_plugin.id),
+                    "release": str(grant.plugin_version.id),
+                    "organization": org,
+                }
         if not target["address"]:
             raise PluginNotRunningError("not_running")
         roles = roles_of(bool(target["is_admin"]))
@@ -129,8 +154,15 @@ class PassRequestAction(BaseAction[PassParams, PassResult]):
             elif not registry.matches(params.tab or "", member["id"], account_id, str(session)):
                 raise NotAllowedError("tab_binding_required")
         token = tokens.issue(
-            str(target["passport_id"]), account_id, str(session) if session else None, params.organization, roles,
-            datetime.now(UTC), tab=params.tab, tab_revision=params.tab_revision or 0,
+            str(target["passport_id"]),
+            account_id,
+            str(session) if session else None,
+            params.organization,
+            roles,
+            datetime.now(UTC),
+            tab=params.tab,
+            tab_revision=params.tab_revision or 0,
+            journal=journal,
         )
         return PassResult(
             token=token,

@@ -50,7 +50,12 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                 return refused
             head = await store.lock_head(queue)
             previous = await store.skipped(queue.id, params.position)
-            if previous and previous.event_id == params.event_id and previous.actor_id == params.actor:
+            if (
+                params.allow_repeat
+                and previous
+                and previous.event_id == params.event_id
+                and previous.actor_id == params.actor
+            ):
                 return {"decision": SkipResult(skipped=True, fact_id=previous.id), "created": False}
             if not head or head.acknowledged_mark != params.position:
                 return refused

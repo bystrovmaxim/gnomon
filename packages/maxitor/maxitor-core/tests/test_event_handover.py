@@ -220,7 +220,7 @@ async def test_controlled_renewal_requires_exact_org_installation_and_digest():
     params = HandoverParams(organization=uuid4(), installation=uuid4(), source=uuid4(), target=uuid4(), digest="a" * 64)
     approval = OrganizationJournalGrantCoreEntity.partial(
         organization_id=params.organization,
-        organization_plugin=AssociationOne(id=params.installation),
+        organization_plugin=AssociationOne(id=str(params.installation)),
         plugin_version=AssociationOne(id=str(params.target)),
         generation=uuid4(),
         wheel_digest=params.digest,

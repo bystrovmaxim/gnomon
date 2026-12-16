@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from maxitor.core.roles import ROLE_REGISTRY
+from maxitor.core.tab_account import TabAccount
 from maxitor.core.tokens import SESSION_COOKIE
 
 from aoa.action_machine.auth.auth_coordinator import AuthCoordinator
@@ -47,4 +48,11 @@ class CoreAuthCoordinator(AuthCoordinator):
         request = RequestInfo(**await self.assembler.assemble(request_data))
         credentials = await self.extractor.extract(request_data)
         user = await self.authenticator.authenticate(credentials) if credentials else None
+        if user:
+            user = TabAccount(
+                user_id=user.user_id,
+                session_id=user.session_id,
+                roles=user.roles,
+                review_tab=request_data.headers.get("x-maxitor-tab", ""),
+            )
         return Context(user=user or UserInfo(), request=request)

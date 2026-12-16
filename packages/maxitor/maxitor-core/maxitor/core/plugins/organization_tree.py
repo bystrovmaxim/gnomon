@@ -12,6 +12,7 @@ from typing import Any
 
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.plugins.tree_builder import Node, PluginFile, build_tree, core_nodes
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 
 
 def node_from_row(owner: str, row: Mapping[str, Any]) -> Node:
@@ -47,6 +48,23 @@ def dependency_order(plugins: Sequence[Mapping[str, Any]], needs: Mapping[str, s
     return placed
 
 
+async def admitted_plugins(
+    store: PluginsStorage, organization_id: str, adding: Mapping[str, Any] | None
+) -> list[Mapping[str, Any]]:
+    """Only the current approved journal has a place in live navigation."""
+    enabled: list[Mapping[str, Any]] = list(await store.enabled_plugins(organization_id))
+    if adding is None and any(p["passport_id"] == JOURNAL_ID for p in enabled):
+        grant = await store.journal_access(organization_id)
+        enabled = [
+            p
+            for p in enabled
+            if p["passport_id"] != JOURNAL_ID or (grant and str(grant.plugin_version.id) == str(p["version_id"]))
+        ]
+    if adding is not None and all(p["passport_id"] != adding["passport_id"] for p in enabled):
+        enabled.append(adding)
+    return enabled
+
+
 async def organization_tree(
     store: PluginsStorage, organization_id: str, adding: Mapping[str, Any] | None = None
 ) -> tuple[list[Node], list[PluginFile]]:
@@ -57,9 +75,7 @@ async def organization_tree(
     ``adding`` is a plugin about to be installed or enabled (``passport_id``, ``name``, ``version_id``): the tree is
     built with it, so a plugin that would break the tree is refused before anyone sees it.
     """
-    enabled: list[Mapping[str, Any]] = list(await store.enabled_plugins(organization_id))
-    if adding is not None and all(p["passport_id"] != adding["passport_id"] for p in enabled):
-        enabled.append(adding)
+    enabled = await admitted_plugins(store, organization_id, adding)
     versions = [str(p["version_id"]) for p in enabled]
     name_of = {str(p["passport_id"]): str(p["name"]) for p in enabled}
     owner_of = {str(p["version_id"]): str(p["name"]) for p in enabled}
@@ -70,6 +86,8 @@ async def organization_tree(
     rows: dict[str, list[Node]] = {}
     for row in await store.nodes(versions):
         version = str(row["version_id"])
+        if passport_of[version] == JOURNAL_ID:
+            row = {**row, "roles": ["administrator"]}
         rows.setdefault(version, []).append(node_from_row(owner_of[version], row))
     ordered = dependency_order(enabled, needs)
     files = [

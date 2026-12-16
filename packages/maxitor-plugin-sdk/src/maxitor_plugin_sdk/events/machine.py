@@ -66,7 +66,7 @@ class EventMachine:
                 self._coordinator.add_logger(self._logger)
             else:
                 self._logger.health = self.sender.health
-            tasks = [asyncio.create_task(self.sender.run())]
+            tasks = [asyncio.create_task(self.sender.run()), asyncio.create_task(self.sender.reporting())]
             stack.push_async_callback(_stop, tasks)
             stack.push_async_callback(self.sender.close)
             self._stack = stack.pop_all()

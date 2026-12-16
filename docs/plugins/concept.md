@@ -65,7 +65,7 @@ Maxitor 4.23.0 declares three sockets reserved for the events extension. An admi
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.23.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right is reserved for health reporting. |
+| Maxitor 4.23.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
 | Maxitor 4.23.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
 | Maxitor 4.23.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
 
@@ -897,6 +897,10 @@ installing ──▶ enabled ⇄ disabled
 ```
 
 Installing is refused unless the version fits the core and every plugin it needs is installed — enabled or disabled — in the organization; the refusal names what is missing. Otherwise the row waits in `installing`; the installer deploys the version if no organization has (section 5.1) and enables it, or leaves it `failed` with the reason, with nothing built and nothing of the organization changed. An organization has at most one row not `removed` per plugin.
+
+### Reviewing event subscriptions
+
+[Review incoming access](../extensions/events/index.md#review-incoming-access) before installing a subscriber. A wildcard includes future matching events from the named source. An ordinary subscription cannot grant access to the organization journal. Event Log needs separate approval for its exact wheel. Withdrawing approval closes access in connected views and requires a fresh review before the journal can reopen.
 
 ### Disabling and enabling
 

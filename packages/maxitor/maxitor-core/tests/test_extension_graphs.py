@@ -10,8 +10,29 @@ from tests.extension_host.build_probe import ROOT
 
 EXPECTED = {
     "maxitor": {"ExtensionStorage", "ExtensionMigrationsStorage", "ReportExtensionRefusalAction", "CoreExtensionRole"},
-    "plugin-installer": {"ExtensionStorage", "SetupAction", "SetupController", "InstallerRole", "ControlledHandoverAction", "HandoverController"},
-    "maxitor-extension-events": {"EventsStorage", "AcceptEventsAction", "InspectEventsAction", "ProjectJournalEventAction", "RouteEventAction", "DeliverEventsAction", "MaintainPartitionsAction", "SkipEventAction", "ReconcileEligibilityAction", "InspectPendingAction", "ReceiverGateway"},
+    "plugin-installer": {
+        "ExtensionStorage",
+        "SetupAction",
+        "SetupController",
+        "InstallerRole",
+        "ControlledHandoverAction",
+        "HandoverController",
+    },
+    "maxitor-extension-events": {
+        "EventsStorage",
+        "AcceptEventsAction",
+        "InspectEventsAction",
+        "ProjectJournalEventAction",
+        "RouteEventAction",
+        "DeliverEventsAction",
+        "MaintainPartitionsAction",
+        "SkipEventAction",
+        "ReconcileEligibilityAction",
+        "InspectPendingAction",
+        "InspectDeliveryStatusAction",
+        "ReportWriterStatusAction",
+        "ReceiverGateway",
+    },
     "maxitor-extension-probe": {"ObservationStorage", "RecordObservationAction"},
 }
 

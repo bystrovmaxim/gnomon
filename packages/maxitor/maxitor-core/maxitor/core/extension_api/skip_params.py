@@ -14,6 +14,9 @@ class SkipParams(BaseParams):
     actor: UUID = Field(description="Verified administrator")
     position: int = Field(ge=1, le=2**63 - 1, description="Displayed failing position")
     event_id: UUID7 = Field(description="Original event")
+    allow_repeat: bool = Field(
+        default=True, description="Permit the private recovery of a committed decision after a lost reply"
+    )
     journal: Installation | None = Field(
         default=None, description="Current journal approval resolved by the private host"
     )
