@@ -4,7 +4,7 @@ CorePassportAction — the core's identity: its version and the formats of a plu
 
 ::
 
-    GET /api/v1/core/passport   {passport, id, version, reads, sdk}
+    GET /api/v1/core/passport   {passport, id, version, reads, sdk, plugin_sdk_majors, events}
 
 The file ``maxitor-core.yaml`` beside the package names the formats; the version is the installed ``maxitor``
 package's, so the two never disagree.
@@ -17,8 +17,9 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-import yaml
 from maxitor.core.domains import PlatformDomain
+from maxitor_plugin_sdk.compat import CorePassport
+from maxitor_plugin_sdk.extensions.files import read_yaml
 from pydantic import Field
 
 from aoa.action_machine.auth import GuestRole
@@ -36,8 +37,9 @@ PASSPORT_FILE = Path(__file__).resolve().parent.parent / "maxitor-core.yaml"
 @cache
 def core_passport() -> dict[str, Any]:
     """The passport as the file names it, with the package's version."""
-    document = yaml.safe_load(PASSPORT_FILE.read_text(encoding="utf-8"))
-    return {**document, "version": version("maxitor")}
+    document = {**read_yaml(PASSPORT_FILE.read_bytes(), PASSPORT_FILE.name), "version": version("maxitor")}
+    CorePassport.of(document)
+    return document
 
 
 class PassportParams(BaseParams):
@@ -51,6 +53,8 @@ class CorePassportResult(BaseResult):
     id: str = Field(description="The core's identity: maxitor")
     version: str = Field(description="The core's version: the version of the maxitor package")
     reads: dict[str, list[int]] = Field(description="Each kind of a plugin's file and the formats of it the core reads")
+    plugin_sdk_majors: list[int] = Field(description="Plugin SDK majors accepted by this core")
+    events: dict[str, list[dict[str, Any]]] = Field(description="Public event offers of the core release")
     sdk: int = Field(description="The major version of maxitor-plugin-sdk the core is built with")
 
 

@@ -41,7 +41,8 @@ def test_project_accepts_disjoint_dependencies(tmp_path, edges):
         [EXT | {"extra": 1}],
         [{"id": PLUGIN["id"], "version": ">=1"}],
         [EXT, EXT | {"version": ">=2"}],
-        [PLUGIN, PLUGIN | {"version": "==2"}],
+        # Distinct source objects keep the YAML dumper from emitting an alias before duplicate-id validation.
+        [PLUGIN, PLUGIN | {"version": "==2", "source": dict(PLUGIN["source"])}],
         [PLUGIN | {"extra": 1}],
         *[[EXT | {"extension": key}] for key in ("", "Bad", "a.b", "maxitor", "x" * 60, "a\n")],
         *[[EXT | {"version": spec}] for spec in ("", "newest", "~=1", ">=1,")],

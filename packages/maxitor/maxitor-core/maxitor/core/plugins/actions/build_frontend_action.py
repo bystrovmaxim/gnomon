@@ -137,7 +137,7 @@ class BuildFrontendAction(BaseAction[BuildParams, BuildResult]):
         data = wheels.read(version["sha256"])
         if data is None:
             raise EnvironmentInstallError(f"the wheel {version['sha256']} is not in the wheel store")
-        source = (read_wheel(data).passport.get("frontend") or {}).get("source")
+        source = (read_wheel(data, expected_sha256=version["sha256"]).passport.get("frontend") or {}).get("source")
         if not isinstance(source, str):
             raise EnvironmentInstallError("the passport names no frontend.source")
         schema = schema_name_of(version["name"], version["version"])

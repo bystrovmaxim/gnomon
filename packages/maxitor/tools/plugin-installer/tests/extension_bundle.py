@@ -25,12 +25,13 @@ def pin(folder: Path, name: str, version: str, raw: bytes) -> dict[str, str]:
 class Bundle:
     """Two core pins exercise extras, markers and a transitive requirement."""
 
-    def __init__(self, path: Path, version: str = "1.0.0", rights: str = "version") -> None:
+    def __init__(self, path: Path, version: str = "1.0.0", rights: str = "version", *, passport: bytes = wheels.CORE_V2) -> None:
         self.path = path / "setup.yaml"
         self.folder = path / "bundle"
         self.folder.mkdir(exist_ok=True)
         catalog = wheels.CATALOG.replace(b"[version]", b"[version, sdk]")
         core = wheels.core(
+            passport=passport,
             catalog=catalog,
             changes={
                 "maxitor-4.22.0.dist-info/METADATA": (

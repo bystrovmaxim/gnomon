@@ -13,7 +13,7 @@ from maxitor.core.actions.passport import PASSPORT_FILE
 
 from tests.fakes import World
 
-SCHEMA = Path(PASSPORT_FILE).parent / "schemas" / "core-passport-1.schema.json"
+SCHEMA = Path(PASSPORT_FILE).parent / "schemas" / "core-passport-2.schema.json"
 
 
 def test_the_passport_file_keeps_its_schema() -> None:
@@ -26,9 +26,11 @@ def test_the_action_answers_the_package_version_to_anyone() -> None:
     answer = World().client.get("/api/v1/core/passport")
     assert answer.status_code == 200
     assert answer.json() == {
-        "passport": 1,
+        "passport": 2,
         "id": "maxitor",
         "version": version("maxitor"),
-        "reads": {"plugin-passport": [3, 4], "plugin-schema": [1], "navigation": [3, 4], "foreign-keys": [1]},
-        "sdk": 1,
+        "reads": {"plugin-passport": [3, 4, 5], "plugin-schema": [1], "navigation": [3, 4], "foreign-keys": [1]},
+        "sdk": 2,
+        "plugin_sdk_majors": [1, 2],
+        "events": {"sends": [{"event": "InvitationAcceptedEvent", "channels": ["business"], "levels": ["info"], "organization_field": "organization_id"}]},
     }

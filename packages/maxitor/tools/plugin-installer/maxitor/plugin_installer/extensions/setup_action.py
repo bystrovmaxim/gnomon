@@ -95,7 +95,7 @@ def _select(link: Path, candidate: Path, lock: Lock) -> Outcome:
 
 async def _check_installed(connection: Any, host: Host, release: Release) -> None:
     entries = tuple(item.entry for item in release.extensions)
-    conflicts = await installed_conflicts(connection, host.schemas, entries)
+    conflicts = await installed_conflicts(connection, host.schemas, entries, release.target)
     if conflicts:
         raise ValueError(f"incompatible installed plugins: {', '.join(sorted(conflicts))}")
 

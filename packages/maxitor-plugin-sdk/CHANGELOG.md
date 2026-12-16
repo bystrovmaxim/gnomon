@@ -1,5 +1,11 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.0.0 — 2026-12-16 02:06
+
+### Breaking
+
+The SDK 2 tools require a format 2 core passport and verify its event offers against the graph. Keep SDK 1.x with an older core. On Maxitor 4.23.0, existing format 3 and 4 plugins can retain SDK 1.x in their backends. To declare events, use plugin format 5, SDK 2 and an `events` extension requirement. The SDK checks the receiver role, route and typed input for every matching writer release. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.12.0 — 2026-12-16 01:28
 
 ### Added

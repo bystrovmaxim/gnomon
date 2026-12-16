@@ -40,15 +40,17 @@ Published rereads its content on a watermark update whenever its selected moment
 ## Building a release
 
 ```bash
-uv run --all-extras maxitor plugin build . --core 4.22.1
+uv run --all-extras maxitor plugin build . --core 4.23.0
 uv build
 ```
 
 The first command builds the frontend the way Maxitor's installer will — in the core's builder image, with the core's `@maxitor/panel`, through its npm list, without a network — and prints the image or the first error; the second builds the wheel, which carries `web/` as sources. Maxitor builds them again when it installs the version, and again for every core it is upgraded to.
 
-The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.18.1, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both have empty public offer lists. Packaging this information grants no access and starts no delivery.
+Notes 0.19.0 uses SDK 2 in its own backend and keeps plugin passport format 3. Maxitor 4.23.0 also accepts the original Notes 0.18.0 on SDK 1. The [format 5 guide](../maxitor-plugin-sdk/README.md#checking-event-subscriptions) explains how an author can declare an offer or receiver.
 
-From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.18.1` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
+The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.19.0, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both have empty public offer lists. Packaging this information grants no access and starts no delivery.
+
+From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.19.0` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
 
 ### Following a colleague
 

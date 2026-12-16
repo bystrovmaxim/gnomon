@@ -59,7 +59,7 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-The ordinary 4.22.0 core has **no production sockets**. These entries describe the example and the proposed next use.
+The ordinary 4.23.0 core has **no production sockets**. These entries describe the example and the proposed next use.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
@@ -139,24 +139,31 @@ Why both `id` and `name`. `id` is unique in the world and stands in other plugin
 
 Version ranges are written as pip writes them (`>=2.1,<3`, `~=2.1`), and what "breaking" means is defined the same for the core and for plugins (section 3.4).
 
-The SDK chooses `plugin-passport-3.schema.json` or `plugin-passport-4.schema.json` by the declared format. Both reject unknown fields. Formats 1 and 2 are retired. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension).
+Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Formats 1 and 2 of the plugin passport are retired.
 
 ## 3. The core, dependencies and compatibility
 
 ### 3.1. The core is a node of the graph too
 
-The core has the identifier `maxitor`. Its passport in `maxitor-core.yaml` describes the formats it reads and the SDK major it expects. The public response at `GET /api/v1/core/passport` includes the distribution version.
+The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.yaml` declares the formats it reads, the SDK it uses, the SDK majors its plugins may use and its public event offers. The public response at `GET /api/v1/core/passport` includes the distribution version.
 
 ```yaml
-passport: 1
+passport: 2
 id: maxitor
-version: 4.22.0
+version: 4.23.0
 reads:
-  plugin-passport: [3, 4]
+  plugin-passport: [3, 4, 5]
   plugin-schema: [1]
   navigation: [3, 4]
   foreign-keys: [1]
-sdk: 1
+sdk: 2
+plugin_sdk_majors: [1, 2]
+events:
+  sends:
+    - event: InvitationAcceptedEvent
+      channels: [business]
+      levels: [info]
+      organization_field: organization_id
 ```
 
 The core is always present. A plugin declares its compatible range in `requires.maxitor`. An extension declares its own range in `core`. A plugin and an extension have separate identities even if their names coincide.
@@ -171,14 +178,14 @@ Every edge of the graph is **an identifier and a version range**, as a pip requi
 |---|---|---|
 | plugin → core | `requires.maxitor` | the core's version |
 | plugin → plugin | `dependencies[].version` | the version of the installed or incoming plugin |
-| plugin → extension | `dependencies[].extension` and `version` in format 4 | the active release and any selected update |
-| plugin → Python SDK | `maxitor-plugin-sdk>=1.11,<2` in `pyproject.toml` | the SDK version in the plugin's environment |
+| plugin → extension | `dependencies[].extension` and `version` in format 4 or 5 | the active release and any selected update |
+| plugin → Python SDK | `maxitor-plugin-sdk>=2.0,<3` for an SDK 2 backend | the SDK version in the plugin's environment |
 | plugin → frontend SDK | `@maxitor/panel` in `package.json` | none: the core builds every frontend with its own copy, so the page reports the core's library in `panel.ready` whatever `package.json` names |
 | plugin → Node | `requires.node` | the Node version on the server |
 
 A range is read by the rules of PEP 440 by one library — `packaging.specifiers`, the one pip uses. Nothing parses ranges by hand.
 
-**The core passport names the Python SDK major.** Maxitor 4.22.0 reads SDK major 1. The plugin's `requires.maxitor` should include only cores that provide the formats and features it needs.
+**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Format 5 requires SDK 2. The plugin must also satisfy `requires.maxitor` and every file format check.
 
 ### 3.3. One compatibility check
 
@@ -1091,12 +1098,12 @@ Starts the core with an empty database, installs the plugin from its sources by 
 **8. Checking and building.**
 
 ```bash
-maxitor plugin check . --core 4.22.0
-maxitor plugin build . --core 4.22.0
+maxitor plugin check . --core 4.23.0
+maxitor plugin build . --core 4.23.0
 uv build --wheel
 ```
 
-Run these commands from the project root with Maxitor 4.22.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.23.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 
@@ -1110,7 +1117,7 @@ Run these commands from the project root with Maxitor 4.22.0 installed. The chec
 4. Dependencies on plugins live in the passport only, with a version range and a source; a wheel needs a `sha256`; ranges follow PEP 440.
 5. The core is a node of the dependency graph with the `id` `maxitor`; an edge to it is checked the same way as an edge to a plugin.
 6. One function, `maxitor_plugin_sdk.compat`, checks compatibility — on building, installing, upgrading, removing a plugin and on upgrading the core.
-7. The plugin's `sdk` must match the SDK major in the core passport. Maxitor 4.22.0 uses SDK major 1.
+7. The plugin's `sdk` must appear in `plugin_sdk_majors`. An event declaration requires plugin format 5, SDK 2 and a compatible events extension.
 8. Tables, tree nodes, actions and roles are a contract: a breaking change of them raises the major version.
 9. Without all its dependencies a plugin is not installed; the whole closure is installed whole or not at all.
 10. A dependency cycle is forbidden and is checked on building and on installing.

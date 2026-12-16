@@ -3,13 +3,19 @@
 
 import json
 from dataclasses import dataclass
+from hashlib import sha256
 from importlib import metadata
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from packaging.version import InvalidVersion, Version
 
-from maxitor_plugin_sdk.compat import FILE_KINDS, CorePassport
+from maxitor_plugin_sdk.compat import CorePassport
+from maxitor_plugin_sdk.events.catalog import MAX_CONTRACT_BYTES, member, read_json
+from maxitor_plugin_sdk.events.evidence import MEMBER, validate_contract
+from maxitor_plugin_sdk.events.projection import project
+from maxitor_plugin_sdk.events.release import Release
 from maxitor_plugin_sdk.extensions.files import MAX_YAML_BYTES, distribution, open_wheel, read_yaml
 
 _ROOT = "maxitor/core"
@@ -19,34 +25,17 @@ CATALOG = "extension-sockets.yaml"
 
 @dataclass(frozen=True)
 class CoreTarget:
-    """An older build can describe plugin compatibility without publishing a socket catalog."""
+    """The selected core carries event evidence independently of its optional private socket catalog."""
 
     passport: CorePassport
     catalog: bytes | None
-
-
-def _positive(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
-
-
-def _formats(values: object) -> bool:
-    return (
-        isinstance(values, list)
-        and bool(values)
-        and all(_positive(value) for value in values)
-        and len(set(values)) == len(values)
-    )
+    writer: Release | None = None
 
 
 def _passport(raw: bytes, version: str) -> CorePassport:
     document = read_yaml(raw, _PASSPORT)
-    if set(document) != {"id", "passport", "reads", "sdk"} or document["id"] != "maxitor":
-        raise ValueError(f"{_PASSPORT}: expected the maxitor core passport")
-    if not _positive(document["passport"]) or document["passport"] != 1 or not _positive(document["sdk"]):
-        raise ValueError(f"{_PASSPORT}: expected format 1 and a positive SDK major")
-    reads = document["reads"]
-    if not isinstance(reads, dict) or set(reads) != set(FILE_KINDS) or not all(map(_formats, reads.values())):
-        raise ValueError(f"{_PASSPORT}: invalid reads")
+    if "version" in document:
+        raise ValueError(f"maxitor {version}: unexpected version in {_PASSPORT}, expected format 2")
     return CorePassport.of({**document, "version": version})
 
 
@@ -66,12 +55,16 @@ def core_from_bytes(data: bytes, requested: Version) -> CoreTarget:
             raise ValueError(f"expected maxitor, found {name}")
         if Version(version) != requested:
             raise ValueError(f"requested maxitor {requested}, found {version}")
-        try:
-            passport = _passport(archive.read(f"{_ROOT}/{_PASSPORT}"), version)
-        except KeyError:
-            raise ValueError(f"missing {_PASSPORT}") from None
+        passport = _passport(member(archive, f"{_ROOT}/{_PASSPORT}", MAX_YAML_BYTES) or b"", version)
+        contract = read_json(member(archive, f"{_ROOT}/{MEMBER}", MAX_CONTRACT_BYTES) or b"")
+        writer = _writer(passport, contract, sha256(data).hexdigest())
         catalog = f"{_ROOT}/{CATALOG}"
-        return CoreTarget(passport, archive.read(catalog) if catalog in archive.namelist() else None)
+        return CoreTarget(passport, archive.read(catalog) if catalog in archive.namelist() else None, writer)
+
+
+def _writer(passport: CorePassport, contract: dict[str, Any], digest: str) -> Release:
+    validate_contract(contract, "core", passport.version, passport.sends)
+    return Release.of(contract, digest)
 
 
 def _installed_root(build: metadata.Distribution) -> Path:
@@ -85,10 +78,10 @@ def _installed_root(build: metadata.Distribution) -> Path:
     return Path(str(build.locate_file(_ROOT)))
 
 
-def _read(path: Path) -> bytes:
+def _read(path: Path, limit: int = MAX_YAML_BYTES) -> bytes:
     try:
         with path.open("rb") as stream:
-            return stream.read(MAX_YAML_BYTES + 1)
+            return stream.read(limit + 1)
     except OSError:
         raise ValueError(f"cannot read installed {path.name}") from None
 
@@ -110,4 +103,9 @@ def select_core(version: str, core_wheel: Path | None = None) -> CoreTarget:
     root = _installed_root(installed)
     passport = _passport(_read(root / _PASSPORT), installed.version)
     catalog = root / CATALOG
-    return CoreTarget(passport, _read(catalog) if catalog.is_file() else None)
+    if root.parents[1].name == "maxitor-core":
+        graph = root.parents[2] / "maxitor-web" / "graph.json"
+        contract = project(json.loads(_read(graph, 64 * 1024 * 1024)), installed.version)
+    else:
+        contract = read_json(_read(root / MEMBER, MAX_CONTRACT_BYTES))
+    return CoreTarget(passport, _read(catalog) if catalog.is_file() else None, _writer(passport, contract, ""))

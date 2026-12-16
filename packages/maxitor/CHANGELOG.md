@@ -5,6 +5,14 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.23.0 — 2026-12-16 02:06
+
+### Changed
+
+`GET /api/v1/core/passport` now reports format 2, supported plugin SDK majors 1 and 2 and the `InvitationAcceptedEvent` offer on `business/info`. Use the original tools for a format 1 installation. Review its replacement with the new tools before setup.
+
+`maxitor plugin check --event-catalog` checks subscriptions against local writer wheels. The installer saves each reviewed release with its declarations and rejects an incompatible writer update. A journal request requires separate approval for the organization and wheel digest. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 4.22.1 — 2026-12-16 01:28
 
 ### Added

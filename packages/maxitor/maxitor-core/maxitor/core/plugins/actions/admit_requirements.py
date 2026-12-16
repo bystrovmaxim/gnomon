@@ -4,13 +4,17 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from importlib.metadata import version as package_version
 from typing import Any, Literal
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
 from maxitor.core.plugins.actions.administrator import administered, plugins
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
+from maxitor.core.plugins.event_inventory import review_inventory
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor_plugin_sdk.compat import extension_refusals, inventory
+from maxitor_plugin_sdk.core_target import select_core
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
 
@@ -96,6 +100,18 @@ async def admit(store: PluginsStorage, version: dict[str, Any]) -> None:
             retryable=source == "selected",
             detail=first.message if first.actual else f"{source}: {first.message}",
         )
+
+    if any(item.extension == "events" for item in needed):
+        try:
+            rows = await store.event_inventory()
+            review_inventory(rows, select_core(package_version("maxitor")), version_id=key)
+            reviewed = next(row for row in rows if row["version_id"] == key)
+            if reviewed["sha256"] != version.get("sha256", reviewed["sha256"]):
+                raise ValueError(f"{label}: reviewed wheel digest changed")
+            if reviewed["passport_id"] == JOURNAL_ID:
+                raise ConflictError("journal_approval", detail=f"{label}: separate journal approval required")
+        except (ValueError, LookupError) as error:
+            raise ConflictError("event_contract", detail=str(error)) from None
 
 
 @asynccontextmanager

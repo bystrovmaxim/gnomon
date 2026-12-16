@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Guide draft](events-guide.md) · [Success criteria](spec.md#measurable-outcomes)
 
-This is the acceptance runbook for implementation. The baseline inspection and offline event comparison are available in phase 1. The `events_host` driver, `--event-catalog`, worker command, new wheels and sample catalog are delivery targets. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
+This is the acceptance runbook for implementation. The baseline inspection and offline event comparison are available in phase 1. Phase 2 adds the format 2 core, SDK 2 and `--event-catalog`. The `events_host` driver, worker, example releases and stand catalog follow in later phases. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
 
 ## Inspect the baseline
 
@@ -31,6 +31,20 @@ uv run --extra dev pytest --import-mode=importlib -q \
 The phase 1 run compared the serialized Notes `ItemRenamedEvent` in two test releases. Adding the optional integer `revision` to 1.1.0 yielded `event_refusals(...) == ()`. A named 1.0.0 receiver saw `item_id`, `old_title` and `new_title`. Selecting `events: any` also preserved `revision: 7`. Removing `old_title` from 1.1.0 produced `event_contract` and named the field and both versions. The example leaves the actual Notes model unchanged.
 
 The 4.22.1 core wheel lists 23 organization event types and the 0.18.1 Notes wheel lists two. Both report `capture: false` and zero public offers. Five isolated defects exercised lost field detection, validation before narrowing, reference comparison, invalid subscription sources and loss of an offered pair. Each affected only its corresponding test cases. The acceptance exercises below depend on later phases.
+
+## Phase 2 offline review
+
+With Maxitor 4.23.0 and SDK 2.0.0 installed, run the following from the repository root.
+
+```bash
+maxitor plugin check packages/maxitor-plugin-template --core 4.23.0
+python -m pytest -q packages/maxitor/maxitor-core/tests/test_event_admission.py
+python packages/maxitor/maxitor-core/tests/event_registry_postgres.py
+```
+
+The first command prints `the plugin fits maxitor 4.23.0`. The author and installer tests use a [separate writer and observer fixture](../../packages/maxitor/maxitor-core/tests/test_event_admission.py) with ordinary `business/info` delivery declarations. The [catalog guide](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) shows the same inputs. The observer passes with `events=1.0.0` and reports `extension_range` with `events=2.0.0`. An indirect writer, an unknown event, a stale digest and an action with the wrong input all fail review. The PostgreSQL fixture checks both installation paths, privileges, rollback and the single open journal approval.
+
+The built core wheel contains 23 organization event types and one public `InvitationAcceptedEvent` offer. Notes 0.19.0 retains format 3 and two unoffered types. The original Notes 0.18.0 wheel passes as a legacy release without capture. A 4.22.0 core wheel exits 1 with `passport must be format 2`. Both packages still report `capture: false`. Recording and runtime checks belong to phase 3. Approval controls and the Event Log page follow the delivery work.
 
 ## Prepare the isolated installation
 

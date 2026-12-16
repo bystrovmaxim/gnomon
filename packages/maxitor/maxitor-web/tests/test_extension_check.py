@@ -107,8 +107,10 @@ def test_pre_socket_builds_have_their_own_passport(
 ) -> None:
     wheel = Path("target.whl")
     wheel.write_bytes(wheels.core(release, passport=getattr(wheels, key), catalog=None))
-    target = select_core(release, wheel)
-    assert target.passport.version == release and target.passport.reads["navigation"] == navigation
+    with pytest.raises(ValueError, match="format 2"):
+        select_core(release, wheel)
+    wheel.write_bytes(wheels.core(release, passport=wheels.CORE_V2.replace(b"navigation: [3, 4]", f"navigation: {navigation}".encode())))
+    assert select_core(release, wheel).passport.reads["navigation"] == navigation
 
 
 @pytest.mark.parametrize(
@@ -146,10 +148,10 @@ def test_no_fallback_to_installed(
     ("old", "new"),
     [
         (b"id: maxitor", b"id: other"),
-        (b"passport: 1", b"passport: 2"),
-        (b"passport: 1", b"passport: true"),
-        (b"sdk: 1", b"sdk: false"),
-        (b"sdk: 1", b"sdk: 0"),
+        (b"passport: 2", b"passport: 1"),
+        (b"passport: 2", b"passport: true"),
+        (b"sdk: 2", b"sdk: false"),
+        (b"sdk: 2", b"sdk: 0"),
         (b"reads:", b"unknown:"),
         (b"navigation: [3, 4]", b"navigation: []"),
         (b"navigation: [3, 4]", b"navigation: [true]"),
@@ -160,7 +162,7 @@ def test_no_fallback_to_installed(
 def test_invalid_target_passport(
     wheels: ModuleType, capsys: pytest.CaptureFixture[str], old: bytes, new: bytes
 ) -> None:
-    Path("target.whl").write_bytes(wheels.core(INSTALLED, passport=wheels.CORE_4211.replace(old, new)))
+    Path("target.whl").write_bytes(wheels.core(INSTALLED, passport=wheels.CORE_V2.replace(old, new)))
     assert "maxitor-core.yaml" in run(capsys, "probe.whl", "--core", INSTALLED, "--core-wheel", "target.whl")
 
 

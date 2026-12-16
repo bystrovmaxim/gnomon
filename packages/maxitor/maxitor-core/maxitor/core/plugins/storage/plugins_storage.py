@@ -22,6 +22,15 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.plugins.channel_enum_entity import ChannelEnumEntity
+from maxitor.core.datamodel.plugins.level_enum_entity import LevelEnumEntity
+from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.extensions.selection import selected
 from maxitor.core.plugins.entities import (
@@ -34,8 +43,10 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
+from maxitor.core.plugins.event_inventory import inventory_sql
 from maxitor.core.storage.core_storage import VERSIONED, CoreStorage
 from maxitor.core.storage.deployment_guard import shared
+from maxitor_plugin_sdk.events.journal_policy import approved
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
 from aoa.action_machine.domain import AssociationOne
@@ -51,6 +62,15 @@ PLUGIN_VERSIONED: Mapping[str, tuple[str, tuple[str, ...]]] = {
     "plugin": ("plugin_versions", ("id",)),
     "plugin_version": ("plugin_version_versions", ("id",)),
     "plugin_extension_requirements": ("plugin_extension_requirement_versions", ("id",)),
+    "plugin_event_types": ("plugin_event_type_versions", ("id",)),
+    "plugin_event_offers": ("plugin_event_offer_versions", ("id",)),
+    "plugin_event_subscriptions": ("plugin_event_subscription_versions", ("id",)),
+    "plugin_event_names": ("plugin_event_name_versions", ("id",)),
+    "plugin_event_channels": ("plugin_event_channel_versions", ("id",)),
+    "plugin_event_levels": ("plugin_event_level_versions", ("id",)),
+    "plugin_event_captures": ("plugin_event_capture_versions", ("id",)),
+    "plugin_event_journals": ("plugin_event_journal_versions", ("id",)),
+    "organization_journal_grants": ("organization_journal_grant_versions", ("id",)),
     "plugin_dependency": ("plugin_dependency_versions", ("id",)),
     "plugin_node": ("plugin_node_versions", ("id",)),
     "organization_plugin": ("organization_plugin_versions", ("organization_id", "id")),
@@ -89,6 +109,15 @@ def like_pattern(query: str) -> str:
 
 @meta(description="The schema plugins: the marketplace and the plugins of each organization")
 @entities(
+    PluginEventTypeCoreEntity,
+    PluginEventOfferCoreEntity,
+    PluginEventSubscriptionCoreEntity,
+    PluginEventNameCoreEntity,
+    PluginEventCaptureCoreEntity,
+    PluginEventJournalCoreEntity,
+    OrganizationJournalGrantCoreEntity,
+    ChannelEnumEntity,
+    LevelEnumEntity,
     PluginCoreEntity,
     PluginVersionCoreEntity,
     PluginExtensionRequirementCoreEntity,
@@ -252,6 +281,27 @@ class PluginsStorage(CoreStorage):
     async def deployment_guard(self) -> None:
         """Acquire before every claim and organization or version lock in a lifecycle transaction."""
         await shared(self._require_connection())
+
+    async def event_inventory(self, *, writing: bool = False) -> list[dict[str, Any]]:
+        """Serialize release changes with final admission and re-read all affected versions."""
+        lock = "pg_advisory_xact_lock" if writing else "pg_advisory_xact_lock_shared"
+        await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
+        return [dict(row) for row in await self._fetch(inventory_sql(), ())]
+
+    async def journal_generation(self, organization: str, installation: str, version: str, digest: str) -> str | None:
+        """Resolve an enabled installation under the core role. No wheel can supply this fact."""
+        row = await self._fetchrow(
+            "SELECT g.organization_id, g.organization_plugin_id, g.plugin_version_id, g.wheel_digest, g.generation, g.ended_at"
+            " FROM organization_journal_grants g JOIN organization_plugin op"
+            " ON (op.organization_id,op.id,op.plugin_version_id) = (g.organization_id,g.organization_plugin_id,g.plugin_version_id)"
+            " JOIN plugin_version v ON v.id=g.plugin_version_id AND v.sha256=g.wheel_digest"
+            " JOIN plugin_event_journals j ON j.plugin_version_id=v.id"
+            " WHERE g.organization_id=$1::text::uuid AND g.started_at<=now() AND g.ended_at IS NULL AND op.state='enabled'",
+            (organization,),
+        )
+        if row and approved(row, organization=organization, installation=installation, version=version, digest=digest):
+            return str(row["generation"])
+        return None
 
     async def active_extensions(self) -> tuple[EnabledExtension, ...]:
         """Both roles can read the same public projection in the plugins search path."""

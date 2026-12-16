@@ -25,6 +25,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
+from maxitor_plugin_sdk.extensions.files import read_yaml
 from maxitor_plugin_sdk.frontend import frontend_problems
 from maxitor_plugin_sdk.history import HISTORY_FOLDER
 from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_schema
@@ -325,7 +326,13 @@ def _read(path: Path, schema: str, problems: list[str]) -> dict[str, Any] | None
         problems.append(f"{name}: larger than {MAX_YAML_BYTES} bytes")
         return None
     try:
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if schema == "plugin-passport":
+            document = read_yaml(path.read_bytes(), name)
+        else:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        problems.append(str(error))
+        return None
     except yaml.YAMLError as unreadable:
         problems.append(f"{name}: not YAML ({unreadable.__class__.__name__})")
         return None
@@ -393,8 +400,8 @@ def passport_problems(document: object) -> list[str]:
     if refusal:
         return [refusal]
     number = document.get("passport")
-    if isinstance(number, bool) or not isinstance(number, int) or number not in (3, 4):
-        return [f"passport format {number} is not read, expected 3 or 4"]
+    if isinstance(number, bool) or not isinstance(number, int) or number not in (3, 4, 5):
+        return [f"passport format {number} is not read, expected 3, 4 or 5"]
     schema = json.loads((SCHEMAS / f"plugin-passport-{number}.schema.json").read_bytes())
     problems = []
     for error in Draft202012Validator(schema).iter_errors(document):
@@ -410,7 +417,9 @@ def passport_problems(document: object) -> list[str]:
             problems.append(f"dependencies: duplicate {kind} {edge[kind]}")
         seen.add(key)
         try:
-            SpecifierSet(edge["version"])
+            interval = SpecifierSet(edge["version"])
+            if number == 5 and interval.is_unsatisfiable():
+                problems.append(f"dependencies: empty version range for {edge[kind]}")
         except InvalidSpecifier:
             problems.append(f"dependencies: invalid version range for {edge[kind]}")
     return problems

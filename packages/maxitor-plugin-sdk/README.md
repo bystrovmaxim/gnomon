@@ -4,7 +4,7 @@ File formats and compatibility checks for Maxitor, plugins and core extensions.
 
 | Module | What it holds |
 |---|---|
-| `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (formats 3 and 4 carry frontend sources, and 4 adds core extension requirements), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
+| `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3 carries frontend sources, 4 adds core extension requirements and 5 adds event declarations), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
 | `maxitor_plugin_sdk.extensions` | The [extension passport schema](src/maxitor_plugin_sdk/schemas/extension-passport-1.schema.json), wheel inspection and checks of socket requests against the selected core. |
 | `maxitor_plugin_sdk.core_target` | Selects the installed Maxitor distribution or an explicit local wheel and reads its version, passport and optional socket catalog. |
 | `maxitor_plugin_sdk.events` | Export and compare typed event contracts from [graph 2.1](../open-gnomon-protocol/README.md). |
@@ -53,7 +53,7 @@ A plugin advertises its write protection through `follow-contract`. Use `follow-
 The `maxitor[plugins]` extra provides the command. Set `--core` to the intended release. An explicit `--core-wheel` takes precedence over the installed distribution and must match that release.
 
 ```sh
-maxitor extension check probe.whl --core 4.22.0 --core-wheel test-core.whl
+maxitor extension check probe.whl --core 4.23.0 --core-wheel test-core.whl
 ```
 
 The SDK reads `maxitor-extension.yaml` from the package that owns the `maxitor.extensions` entry. For a socket named `probe-read`, `[version]` requests the version read and `{}` requests only the connection. Both require the core to list the extension as a consumer. The standard catalog has no sockets.
@@ -92,16 +92,64 @@ It prints each problem and exits with 1, or prints nothing and exits with 0.
 
 ### Select the core for a project check
 
-Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.22.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the format 3 template.
+Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.23.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the format 3 template.
 
 ```bash
 PROJECT=packages/maxitor-plugin-template
-maxitor plugin check "$PROJECT" --core 4.22.0
+maxitor plugin check "$PROJECT" --core 4.23.0
 maxitor plugin check "$PROJECT" --core 4.21.1 \
   --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
 ```
 
-The answers are `the plugin fits maxitor 4.22.0` and `the plugin fits maxitor 4.21.1`. Both plugin and extension checks require a wheel for any other version. Omitting it for 4.21.1 exits 2 and names the installed version. Passing a missing file or the 4.7.0 wheel exits 1. The latter reports `requested maxitor 4.21.1, found 4.7.0`. The SDK never substitutes the installed build for a bad target. `maxitor plugin build` still uses the installed core.
+Expect `the plugin fits maxitor 4.23.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
+
+## Checking event subscriptions
+
+Maxitor 4.23.0 uses SDK 2. Its format 2 core passport lists `plugin_sdk_majors: [1, 2]`. A format 3 or 4 plugin can use either SDK in its own backend. An SDK 1.x plugin without `event-contract.json` remains usable with ordinary logging. The journal cannot recover events for that release. An SDK 2.x wheel includes the projection even when its public offer set is empty.
+
+Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) to declare events. Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
+
+```yaml
+dependencies:
+  - extension: events
+    version: ">=1,<2"
+  - id: run.aoa.maxitor.notes
+    version: ">=0.4,<2"
+    source: {pip: maxitor-notes}
+events:
+  receives:
+    - from: run.aoa.maxitor.notes
+      events: [ItemAddedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/created
+```
+
+The example uses the [test writer and observer](../maxitor/maxitor-core/tests/test_event_admission.py). The current Notes template has no public offers. For your project use its own `graph.json` or the exported `event-contract.json` beside the passport. Name each writer wheel relative to the catalog. Generate the digest from the bytes under review.
+
+```bash
+python - <<'PY'
+import hashlib
+import json
+from pathlib import Path
+
+wheel = Path("notes.whl")
+record = {
+    "id": "run.aoa.maxitor.notes",
+    "version": "0.4.0",
+    "wheel": wheel.name,
+    "sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
+}
+Path("catalog.json").write_text(json.dumps({"releases": [record]}))
+PY
+maxitor plugin check ./observer --core 4.23.0 --extension events=1.0.0 --event-catalog catalog.json
+```
+
+Repeat `--event-catalog <path>` to add releases. Use `id: core` and a Maxitor wheel for each additional core target. You can supply `"active": {"events": "1.0.0"}` in a catalog in place of `--extension events=1.0.0`. With `"selected": {"events": "2.0.0"}` the example fails with `extension_range` because the planned update falls outside `>=1,<2`.
+
+Every explicit event, channel and level combination must occur together in every known writer release in range. A wildcard accepts future values. Declare a POST action at `/p/observer/api/{organization}/events/created` for `EventsRole` alone. A named event uses `ReceivedEvent[E]` with a local closed payload model. An event-name wildcard uses `ReceivedAnyEvent`. Overlaps on a single action require every declared input. When both match, `envelope_kind: any` preserves all validated fields. Distinct actions on an overlap fail review in either order.
+
+Only the reviewed `maxitor-plugin-event-log` package can request `events.journal` for organization scope. Its `JournalEvent` carries a restricted summary. Approval belongs to one installation and wheel digest. Offline review cannot approve a journal, deliver an event or write to the Now scale.
 
 ## Declaring extension requirements
 
@@ -125,7 +173,7 @@ from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.extensions.release import Release
 from maxitor_plugin_sdk.extensions.requirement import Requirement
 
-core = select_core("4.22.0").passport
+core = select_core("4.23.0").passport
 plugin = PluginPassport("org.example.tags", "1.4.0", ">=4.22,<5", 1,
                         {"plugin-passport": 4},
                         extension_requirements=(Requirement("probe", ">=1.0,<2"),))
@@ -146,7 +194,7 @@ The two functions return all refusals. An empty list means every requirement fit
 | `extension_range` | The extension exists and its version falls outside the declared range. |
 | `two_versions` | Two versions of one plugin in one installation. |
 | `cycle` | Plugins depend on each other in a circle. |
-| `sdk_major` | The plugin is built with another major version of this SDK than the core. |
+| `sdk_major` | The core does not list the plugin SDK major, or the passport format requires a different major. |
 | `dependency` | A plugin needs another that is missing or of a version outside its range; after an upgrade or a removal the refusal also names the change. |
 
 A core describes itself with its passport, `GET /api/v1/core/passport`; a plugin with `maxitor-plugin.yaml`. `maxitor plugin check <path> --core <version>` puts both together.

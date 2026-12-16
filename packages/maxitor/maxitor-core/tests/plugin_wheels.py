@@ -60,7 +60,7 @@ LOCK = '{"lockfileVersion": 3, "packages": {"": {"name": "maxitor-notes-web", "d
 def wheel(files: dict[str, str | None] | None = None) -> bytes:
     """The template's wheel; a file mapped to ``None`` is left out."""
     contents: dict[str, str | None] = {
-        "maxitor_notes-0.4.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: maxitor-notes\nVersion: 0.4.0\n",
+        "maxitor_notes-0.4.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: maxitor-notes\nVersion: 0.4.0\nRequires-Dist: maxitor-plugin-sdk>=1,<2\n",
         "maxitor_notes/maxitor-plugin.yaml": PASSPORT,
         "maxitor_notes/schema.yaml": SCHEMA,
         "maxitor_notes/foreign-keys.yaml": KEYS,

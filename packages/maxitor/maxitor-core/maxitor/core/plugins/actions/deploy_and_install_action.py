@@ -149,7 +149,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                 wheel = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).read(version["sha256"])
                 if wheel is None:
                     raise ValueError(f"the wheel {version['sha256']} is not in the store")
-                contents = read_wheel(wheel)
+                contents = read_wheel(wheel, expected_sha256=version["sha256"])
                 database = contents.passport.get("database") or {}
                 plugin_schema = contents.plugin_schema()
                 keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)

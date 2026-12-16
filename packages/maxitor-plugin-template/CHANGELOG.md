@@ -5,6 +5,12 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.19.0 — 2026-12-16 02:06
+
+### Changed
+
+Notes now declares `sdk: 2` and uses `maxitor-plugin-sdk>=2.0,<3` in its backend. Use a core that lists SDK 2 in `plugin_sdk_majors`. The format 3 passport still publishes no events. For a core limited to SDK 1.x, keep Notes 0.18.0. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 0.18.1 — 2026-12-16 01:28
 
 ### Added

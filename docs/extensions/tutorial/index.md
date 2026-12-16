@@ -264,7 +264,7 @@ expect_refusal 1 --core 4.21.1 --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3
 | Ordinary build, same version | Its catalog lacks `probe-read`. |
 | 4.21.1 with no wheel | The installed release differs. Supply `--core-wheel`. |
 | 4.21.1 with the current wheel | The wheel reports the current version. |
-| Historical 4.21.1 target supplied by the stand | This release predates the extension socket catalog. |
+| Historical 4.21.1 target supplied by the stand | SDK 2 rejects its format 1 core passport before socket checks. |
 
 Use a local wheel you trust for a different deployment. A bad target never falls back to the installed build.
 
@@ -324,7 +324,7 @@ Look for `empty ledger, observations absent` during setup. After startup, `obser
 ```text
 probe 1.0.0 observations 1 first <uuid> label None migrations 1 lock unchanged
 Probe refused invalid_arguments: probe probe-read
-Probe saved <uuid> version 4.22.0
+Probe saved <uuid> version 4.23.0
 ```
 
 The two UUIDs must agree. The trusted driver can inspect this stand's container. An extension never needs Docker access.

@@ -55,11 +55,10 @@ def author_checks():
         with changed(path, yaml.safe_dump(data).encode()):
             offline("dependent", "maxitor-plugin.yaml", extension="1.1.0")
     offline("targets/notes", "fits", code=0)
-    offline("targets/notes", "navigation in format 4", "reads navigation in format 3", version="4.7.0", wheel="4.7.0")
+    offline("targets/notes", "format 2", version="4.7.0", wheel="4.7.0")
     offline(
         "dependent",
-        "plugin-passport in format 4",
-        "reads plugin-passport in format 3",
+        "format 2",
         version="4.21.1",
         wheel="4.21.1",
         extension="1.1.0",

@@ -36,6 +36,11 @@ def _schema_changes(before: Contract, after: Contract, path: str) -> Iterator[st
             yield from _schema_changes(definition, after["$defs"][key], f"{path}.$defs.{key}")
 
 
+def compatible_payload(receiver: Contract, source: Contract) -> bool:
+    """A named input may omit later optional fields, never a required field or constraint."""
+    return not any(_schema_changes(receiver, source, "fields")) and set(receiver.get("required", ())) == set(source.get("required", ()))
+
+
 def _pairs(event: Contract) -> set[tuple[str, str]]:
     return {(pair["channel"], pair["level"]) for pair in event["pairs"]}
 

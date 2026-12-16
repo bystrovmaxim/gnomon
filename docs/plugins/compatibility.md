@@ -4,6 +4,7 @@ A plugin says the cores it runs with in `requires.maxitor` of its passport and i
 
 | Part | Brought by | What a plugin writes |
 |---|---|---|
+| [Plugin passport format 5](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) | Maxitor 4.23.0, `maxitor-plugin-sdk` 2.0.0 | Use `sdk: 2`. Any `events` section requires the `events` extension. |
 | [Plugin passport format 4](#requiring-a-core-extension) | Maxitor 4.22.0, `maxitor-plugin-sdk` 1.11.0 | Use `passport: 4` and a core range starting at 4.22 when a plugin needs a core extension. |
 | [Notes 0.18.0](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) | Maxitor 4.17.0 | Keep the template’s `requires.maxitor: ">=4.17,<5"` when adding page pills. See the [core API](core-api.md) for shared services. |
 | Page-view pills with a custom query parameter, accessible label and optional icons | Maxitor 4.12.1, `@maxitor/panel` 0.8.0 | `PanelPage.layers` with `param`, `label`, `default` and `options`; `requires.maxitor: ">=4.12.1,<5"`; the shell keeps the pills outside the canvas transform ([tutorial example](tutorial/08-the-page.md#create-page-pills-through-the-core-api)) |
@@ -52,7 +53,7 @@ For a project whose only dependency is the `probe` entry above, run the
 following from the project directory with `maxitor[plugins]` installed.
 
 ```bash
-maxitor plugin check . --core 4.22.0 --extension probe=1.1.0
+maxitor plugin check . --core 4.23.0 --extension probe=1.1.0
 ```
 
 | Supplied release | Result |
@@ -61,18 +62,9 @@ maxitor plugin check . --core 4.22.0 --extension probe=1.1.0
 | `probe=1.0.0` or `probe=1.1.0` | Accepted |
 | `probe=2.0.0` | `extension_range` with the observed version 2.0.0 |
 
-Repeat the option for distinct extensions. The command uses only those releases.
-For a plugin that also needs another plugin, the offline check still reports
-an absent plugin dependency. The [SDK](../../packages/maxitor-plugin-sdk/README.md#deciding-compatibility)
-can evaluate a complete set of plugin passports together.
+Repeat the option for distinct extensions. Supply direct plugin dependencies through [`--event-catalog`](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). A missing writer, a digest mismatch or an incompatible release prevents acceptance. A declaration can enter the marketplace before the host activates the extension. Installation checks the active and selected extension versions again.
 
-Use `--core-wheel <path>` when checking a different version of Maxitor. An
-explicit wheel supplies the version, supported formats and SDK major even when
-its version matches the installed build. An older wheel needs no socket catalog
-for this check. With a sufficiently wide core range, Maxitor 4.7.0 still refuses
-navigation format 4 and Maxitor 4.21.1 still refuses plugin passport format 4.
-An incompatible target exits with 1. A missing required wheel argument or a
-duplicate extension argument exits with 2.
+Use `--core-wheel <path>` when checking a different release. The wheel supplies its own version, file formats, supported plugin SDK majors and event contract. The SDK 2 tools require core passport format 2 and use the specified wheel even when the installed version matches. Review a replacement core with the new tools before provisioning. Keep the original tools for an older installation.
 
 ### Check another build
 
@@ -81,11 +73,11 @@ From the repository root use the unmodified format 3 Notes project. The [isolate
 ```bash
 PROJECT=packages/maxitor-plugin-template
 OLD="$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
-maxitor plugin check "$PROJECT" --core 4.22.0
+maxitor plugin check "$PROJECT" --core 4.23.0
 maxitor plugin check "$PROJECT" --core 4.21.1 --core-wheel "$OLD"
 ```
 
-Expect `the plugin fits maxitor 4.22.0` and `the plugin fits maxitor 4.21.1`. Without the second command's wheel, expect `requested maxitor 4.21.1, installed 4.22.0, supply --core-wheel` and exit 2. An unreadable file or a 4.7.0 wheel for that request exits 1. Use the installed core for `maxitor plugin build`. The historical target supplies metadata for review only.
+Expect `the plugin fits maxitor 4.23.0` followed by a refusal for 4.21.1 with `passport must be format 2`. A rejected wheel or invalid contract exits 1. Omitting the required wheel exits 2.
 
 ### Read the result in Settings
 

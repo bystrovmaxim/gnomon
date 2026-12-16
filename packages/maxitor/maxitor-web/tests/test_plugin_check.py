@@ -36,7 +36,7 @@ def offline(monkeypatch):
 def target(folder, number, passport=None):
     wheels = importlib.import_module("extension_wheels")
     path = folder / f"maxitor-{number}-py3-none-any.whl"
-    path.write_bytes(wheels.core(number, passport=passport or wheels.CORE_4211, catalog=None))
+    path.write_bytes(wheels.core(number, passport=passport or wheels.CORE_V2, catalog=None))
     return path
 
 
@@ -76,9 +76,9 @@ def test_a_format_the_core_does_not_read_is_refused(plugin: Path) -> None:
 
 
 def test_a_foreign_sdk_major_is_refused(plugin: Path) -> None:
-    edit(plugin, "maxitor-plugin.yaml", "sdk", 2)
+    edit(plugin, "maxitor-plugin.yaml", "sdk", 3)
     assert check(plugin, "4.17.0", core_wheel=target(plugin, "4.17.0")) == [
-        f"sdk_major: io.github.bystrovmaxim.notes {VERSION} is built with SDK 2; maxitor 4.17.0 is built with SDK 1"
+        f"sdk_major: io.github.bystrovmaxim.notes {VERSION} is built with SDK 3; maxitor 4.17.0 is built with SDK 2"
     ]
 
 
@@ -154,7 +154,10 @@ def test_target_wheel_without_catalog_and_explicit_precedence(plugin, offline, c
     edit(plugin, "maxitor-plugin.yaml", "requires", {"maxitor": ">=4,<5"})
     assert not check(plugin, INSTALLED)
     old = target(plugin, "4.7.0", offline.CORE_470)
-    (refusal,) = check(plugin, "4.7.0", core_wheel=old)
+    with pytest.raises(ValueError, match="format 2"):
+        check(plugin, "4.7.0", core_wheel=old)
+    limited = target(plugin, "4.7.0", offline.CORE_V2.replace(b"navigation: [3, 4]", b"navigation: [3]"))
+    (refusal,) = check(plugin, "4.7.0", core_wheel=limited)
     assert "navigation in format 4" in refusal and "4.7.0" in refusal
     assert main([str(plugin), "--core", "4.7.0"]) == 2
     err = capsys.readouterr().err
@@ -169,7 +172,7 @@ def test_target_wheel_without_catalog_and_explicit_precedence(plugin, offline, c
                     "--core",
                     number,
                     "--core-wheel",
-                    str(target(plugin, number)),
+                    str(target(plugin, number, offline.CORE_V2.replace(b"[3, 4, 5]", b"[3]"))),
                     "--extension",
                     "probe=1.1.0",
                 ]

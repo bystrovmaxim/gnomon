@@ -41,6 +41,7 @@ PASSPORT = """passport: 3
 id: run.aoa.maxitor.notes
 name: notes
 title: Notes
+sdk: 1
 version: 0.4.0
 database:
   schema: maxitor_notes/schema.yaml
@@ -66,7 +67,7 @@ KEYS = """foreign_keys:
 def wheel(files: dict[str, str] | None = None) -> bytes:
     """A plugin wheel of the template's shape, as bytes."""
     contents = {
-        "maxitor_notes-0.4.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: maxitor-notes\nVersion: 0.4.0\n",
+        "maxitor_notes-0.4.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: maxitor-notes\nVersion: 0.4.0\nRequires-Dist: maxitor-plugin-sdk>=1,<2\n",
         "maxitor_notes/maxitor-plugin.yaml": PASSPORT,
         "maxitor_notes/schema.yaml": SCHEMA,
         "maxitor_notes/foreign-keys.yaml": KEYS,

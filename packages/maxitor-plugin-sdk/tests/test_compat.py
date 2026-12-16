@@ -194,3 +194,15 @@ def test_only_plugin_edges_make_cycles_and_names_do_not_alias():
     assert [r.kind for r in decide(CORE, [mixed, loop], extensions=[release])] == ["cycle"]
     legacy = PluginPassport("notes", "1.0", ">=4", 1, {"plugin-passport": 3}, ())
     assert not decide_change(CorePassport("4.22",{"plugin-passport":[3]},1),[], Change("install",legacy))
+
+
+def test_versioned_sdk_and_file_matrix():
+    target = CorePassport("4.23.0", {"plugin-passport": [3, 4, 5]}, 2, (1, 2))
+    for number in (3, 4, 5):
+        for major in (1, 2, 3):
+            build = replace(plugin(sdk=major), formats={"plugin-passport": number})
+            problems = [item.kind for item in decide(target, [build])]
+            assert problems == ([] if major == 2 or (major == 1 and number < 5) else ["sdk_major"])
+    assert [item.kind for item in decide(replace(target, reads={"plugin-passport": [3, 4]}),
+                                            [replace(build, sdk=2)])] == ["format"]
+    assert [item.kind for item in decide(target, [replace(build, sdk=2, maxitor=">=5")])] == ["core_range"]

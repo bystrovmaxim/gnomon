@@ -15,11 +15,21 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.plugins.channel_enum_entity import ChannelEnumEntity
+from maxitor.core.datamodel.plugins.level_enum_entity import LevelEnumEntity
+from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.plugins.ddl import build_statements, literal
+from maxitor.core.plugins.event_registry import declaration_rows
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
@@ -50,7 +60,7 @@ class CoreKey:
 
 
 @meta(description="The installer's connection: the schema plugins, and building a plugin version as maxitor_installer")
-@entities(PluginExtensionRequirementCoreEntity, EnabledExtension)
+@entities(PluginExtensionRequirementCoreEntity, EnabledExtension, PluginEventTypeCoreEntity, PluginEventOfferCoreEntity, PluginEventSubscriptionCoreEntity, PluginEventNameCoreEntity, PluginEventCaptureCoreEntity, PluginEventJournalCoreEntity, ChannelEnumEntity, LevelEnumEntity)
 class DeployStorage(PluginsStorage):
     """
     AI-CORE-BEGIN
@@ -64,6 +74,13 @@ class DeployStorage(PluginsStorage):
     def __init__(self, *, schemas: CoreSchemas | None = None, **connection: Any) -> None:
         super().__init__(**connection)
         self._schemas = schemas or CoreSchemas()
+
+    async def register_events(
+        self, version_id: str, passport: dict[str, Any], contract: dict[str, Any] | None, at: datetime, operation: str
+    ) -> None:
+        """Write declarations with their history in the existing review transaction."""
+        for table, row in declaration_rows(version_id, passport, contract, at):
+            await self.insert(table, row, at, None, operation)
 
     async def build_version(
         self,

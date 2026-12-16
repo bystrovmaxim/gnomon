@@ -32,9 +32,9 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.18.0
-# The major version of maxitor-plugin-sdk the plugin is built with; Maxitor must be built with the same.
-sdk: 1
+version: 0.19.0
+# The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
+sdk: 2
 ```
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml -->
@@ -76,11 +76,11 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.22.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.23.0
 ```
 
 ```text
-the plugin fits maxitor 4.22.0
+the plugin fits maxitor 4.23.0
 ```
 
 To try another core offline, use a local Maxitor 4.21.1 wheel. This example uses the [stand's historical target](../../how-to/run-the-core-locally.md#run-a-core-extension). Run the commands at the repository root with `RUN_DIR` set to that stand. You may substitute a real release wheel.
@@ -91,11 +91,11 @@ uv run --all-extras maxitor plugin check packages/maxitor-plugin-template \
   --core 4.21.1 --core-wheel "$OLD"
 ```
 
-The format 3 Notes template still fits. Expect `the plugin fits maxitor 4.21.1`. A plugin that needs a core extension uses [format 4](../compatibility.md#requiring-a-core-extension). That format is too new for 4.21.1.
+Expect exit 1 with `passport must be format 2`. SDK 2 checks the supplied core before comparing the plugin files. The current Notes template uses plugin format 3. A plugin that needs a core extension can use [format 4](../compatibility.md#requiring-a-core-extension). Use [format 5](../../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) to offer or subscribe to events.
 
 | Change to the second command | Expected result |
 | --- | --- |
-| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.22.0 and asks for the option. |
+| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.23.0 and asks for the option. |
 | Pass a nonexistent path | Exit 1 with `cannot read core wheel`. |
 | Pass `$RUN_DIR/targets/maxitor-4.7.0-py3-none-any.whl` | Exit 1 with `requested maxitor 4.21.1, found 4.7.0`. |
 
@@ -106,11 +106,11 @@ The format 3 Notes template still fits. Expect `the plugin fits maxitor 4.21.1`.
 Your wheel carries `web/` as sources; Maxitor's installer builds them with the core's own `@maxitor/panel`, whatever version your `package.json` names, and installs only what the core's npm list allows. Run the same step yourself, with Docker running and the core you target installed:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.22.0
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.23.0
 ```
 
 ```text
-maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.22.0
+maxitor-plugin/notes_0_19_0-frontend:<source-hash>-4.23.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

@@ -217,7 +217,7 @@ class PluginProcessesController(BaseController):
 
     def plan(self, sha256: str, frontend_image: str | None) -> Plan:
         """The backend's factory from the wheel's passport, and the frontend's image of the installer's build."""
-        passport: dict[str, Any] = read_wheel(self._wheel(sha256)).passport
+        passport: dict[str, Any] = read_wheel(self._wheel(sha256), expected_sha256=sha256).passport
         return Plan(str((passport.get("backend") or {})["app"]), frontend_image)
 
     async def ensure_images(self, schema: str, sha256: str, plan: Plan) -> Images:

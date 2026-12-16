@@ -28,3 +28,21 @@ installer accepts the plugin. It stores ordinary plugin dependencies separately
 in `plugin_dependency`. The two new tables grant the installer only SELECT and
 INSERT. The existing version transaction writes the requirement and its history
 together. No plugin login receives access.
+
+## Event declarations and organization journals
+
+[Migration 0011](../../maxitor/core/migrations/plugins/0011_event_registry.sql) creates the release registry. A draft enters the marketplace with its declarations and their first history intervals in one transaction. A refusal or failed insert rolls back the entire review. Older versions keep their own records. The two dictionaries `channel_codes` and `level_codes` supply the allowed values.
+
+| Record | Meaning |
+| --- | --- |
+| `plugin_event_types` | One organization event per plugin version and local name. The canonical payload schema and SHA-256 preserve its public shape. |
+| `plugin_event_offers` | One allowed channel and level pair per event type. A type with zero pairs is outside ordinary subscriptions. |
+| `plugin_event_subscriptions` | One ordered declaration per version. The writer is the core or a direct dependency. The receiver schema records the actual action, route, role and envelope. |
+| `plugin_event_names`, `plugin_event_channels`, `plugin_event_levels` | One row per explicit value. Each wildcard sets its own flag on the parent and leaves that dimension empty. |
+| `plugin_event_captures` | Capture capability, format and catalog digest. An absent row means unavailable coverage, including an original SDK 1.x release. |
+| `plugin_event_journals` | A request from the reserved Event Log package for a restricted organization receiver. |
+| `organization_journal_grants` | One approval period for the exact organization, installation, plugin version and wheel digest. Only one grant per organization may remain open. A generation identifies the approval. Closing an interval preserves its actors and timestamps. |
+
+Every declaration and grant has a separate half-open version history. The installer can read the dictionaries and read and insert release declarations and their histories. The core alone owns grant records. An extension or plugin has no direct access. Activation rechecks installed subscribers against the proposed core, and admitting a new writer rechecks its dependents. A compatible replacement still needs explicit approval to preserve a continuous grant.
+
+Run `python packages/maxitor/maxitor-core/tests/event_registry_postgres.py` from the repository root in the development environment to compare a fresh database with an upgrade. The test uses two disposable PostgreSQL 16 containers with no network or persistent volumes.

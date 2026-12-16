@@ -101,7 +101,8 @@ def test_writers_keep_local_links_and_unoffered_types(exports: dict[str, dict[st
     assert set(event["payload"]["required"]) == {"item_id", "old_title", "new_title"}
     assert event["payload"]["properties"]["old_title"]["type"] == "string"
     assert set(event["payload"]["properties"]) == set(event["payload"]["required"])
-    core = project(exports["maxitor"], "4.22.0")
+    core = project(exports["maxitor"], "4.23.0")
+    assert core["events"]["core:InvitationAcceptedEvent"]["pairs"] == [{"channel": "business", "level": "info"}]
     assert core["catalog"]["core:InvitationAcceptedEvent"]["organization"] == "organization_id"
     assert "core:SignedInEvent" not in core["catalog"]
 
