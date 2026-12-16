@@ -13,12 +13,18 @@ The installer owns the private schema `ext_events` and its migration ledger. The
 | [event_queues](event_queues.py) | One append counter per subscriber and organization across version changes. |
 | [event_queue_heads](event_queue_heads.py) | The first unresolved position. A worker can claim this head independently of appends. |
 | [event_deliveries](event_deliveries.py) | One immutable projection per authorized queue, plus status and scheduling fields. A journal delivery also carries the approval generation. |
-| [event_skips](event_skips.py) | The unique decision for an explicit administrative skip, reserved for the delivery phase. |
+| [event_skips](event_skips.py) | Permanent decision, actor and event identity for an explicit skip of one failed position. |
 | [event_writer_statuses](event_writer_statuses.py) | Latest process health observations, reserved for reporting. |
 
 An id lock serializes competing attempts. An acceptance and its copies share one synchronous commit. Stable subscriber ordering prevents lock inversions. An empty match leaves no stored event body. A rollback removes all new positions for the failed decision. A retry returns the saved decision when the original writer and release match.
 
 The delivery partition key is the UTC acceptance date. The binding checks ownership and creates today's and tomorrow's partitions before readiness. Admission prepares the next day. A missing live partition causes a retryable failure when a copy needs it. The [channel](channel_codes.py), [level](level_codes.py), [refusal](reason_codes.py) and [resolution](resolution_codes.py) dictionaries keep codes private to this schema.
+
+## Delivery and retention
+
+The [delivery action](../../src/maxitor_events/actions/deliver_events_action.py) claims a due head with `FOR UPDATE SKIP LOCKED`. Appends use a separate counter. A valid receipt resolves that position and advances the head. A failed attempt stores the next due time. If the owning transaction dies, another worker can reclaim the same position. The subscriber must handle a repeat, even if a previous delivery already committed locally.
+
+A closed period ends its outstanding deliveries. A [manual skip](../../src/maxitor_events/actions/skip_event_action.py) records its decision, moves the head and queues any approved journal summary in one transaction. The [maintenance action](../../src/maxitor_events/actions/maintain_partitions_action.py) prepares tomorrow's partition. It rechecks every position before dropping a closed day. Count retention from the latest resolution, including a skip or the end of an eligible period. A value of zero still protects today and every unresolved day. Cleanup leaves permanent decisions and subscriber data intact.
 
 ## Upgrade and verify
 

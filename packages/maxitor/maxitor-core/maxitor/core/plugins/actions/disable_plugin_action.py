@@ -9,9 +9,12 @@ DisablePluginAction — an administrator disables a plugin; its sections leave t
 
 from __future__ import annotations
 
+import logging
 from typing import cast
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
 from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
@@ -40,6 +43,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Disable an enabled plugin of the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Resolve the ended delivery period after commit")
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
 @connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Invalidate the old membership grants")
 class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
@@ -68,6 +72,8 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
         """Every enabled plugin that needs it is named in the refusal."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
+        intake = cast(EventIntakeController, connections[INTAKE])
+        ended = None
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
             row = await live_row(connections, organization["id"], params.passport_id, "enabled")
             dependents = await plugins(connections).enabled_dependents(organization["id"], params.passport_id)
@@ -77,15 +83,35 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
                     Channel.business,
                     "Disabling {%var.passport_id} refused in {%var.organization_id}: needed by {%var.dependents}",
                     DisableRefusedEvent(
-                        organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, dependents=names
+                        organization_id=organization["id"],
+                        passport_id=params.passport_id,
+                        account_id=account_id,
+                        dependents=names,
                     ),
                 )
-                raise ConflictError("needed_by", dependents=[{"passport_id": d["passport_id"], "title": d["title"]} for d in dependents])
-            await move(connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__, changed)
+                raise ConflictError(
+                    "needed_by", dependents=[{"passport_id": d["passport_id"], "title": d["title"]} for d in dependents]
+                )
+            if intake.delivery_active:
+                org = UUID(organization["id"])
+                for item in await plugins(connections).event_installations(org, params.passport_id):
+                    if str(item.id) == row["row_id"]:
+                        grant = item.grant.entity if item.grant else None
+                        ended = (org, params.passport_id, item.since, grant.generation if grant else None)
+            await move(
+                connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__, changed
+            )
         cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
+        if ended:
+            try:
+                await intake.ended(*ended)
+            except IntakeUnavailableError:
+                logging.getLogger(__name__).warning("Delivery period will be reconciled before dispatch")
         await box.info(
             Channel.business,
             "{%var.passport_id} disabled in {%var.organization_id}",
-            PluginDisabledEvent(organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id),
+            PluginDisabledEvent(
+                organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id
+            ),
         )
         return PluginStateResult(state="disabled")

@@ -28,6 +28,7 @@ from maxitor.core.plugins.plugin_processes import (
 )
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.runner_role import RunnerRole
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from pydantic import Field
 
@@ -61,9 +62,14 @@ class RunVersionParams(BaseParams):
     version_id: str = Field(description="The version")
     version: str = Field(description="The version, x.y.z")
     sha256: str = Field(description="Its wheel's SHA-256 in the wheel store")
-    schema_name: str = Field(description="Its schema, which names its runtime folder")
+    schema_name: str | None = Field(description="Version schema when storage was declared")
     passport_id: str = Field(description="The plugin's id from its passport")
     name: str = Field(description="The plugin's name")
+
+
+    @property
+    def runtime_folder(self) -> str:
+        return self.schema_name or schema_name_of(self.name, self.version)
 
 
 class RunVersionResult(BaseResult):
@@ -100,7 +106,7 @@ async def _keep(
     if row is not None and row["next_start_at"] is not None and row["next_start_at"] > now:
         return None
     try:
-        started = await processes.start(params.version_id, kind, params.schema_name, image)
+        started = await processes.start(params.version_id, kind, params.runtime_folder, image)
     except (RuntimeError, OSError) as error:
         await _failed(params, kind, str(error) or "not_started", failures + 1, row, store, box, now)
         return None
@@ -188,7 +194,7 @@ class RunVersionAction(BaseAction[RunVersionParams, RunVersionResult]):
         frontend = build["image"] if build is not None else None
         try:
             plan = processes.plan(params.sha256, frontend)
-            images = await processes.ensure_images(params.schema_name, params.sha256, plan)
+            images = await processes.ensure_images(params.runtime_folder, params.sha256, plan)
         except EnvironmentInstallError as error:
             await box.critical(
                 Channel.business,

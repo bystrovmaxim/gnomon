@@ -8,7 +8,7 @@ The SDK 2 tools require a format 2 core passport and verify its event offers aga
 
 ### Added
 
-The optional `EventMachine` writer submits typed organization events through the core API. After one second the logger stops waiting for a receipt. The SDK retries the original id while the process lives. A crash before the PostgreSQL commit can lose a notification. Plugin authors provision no event storage. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+The optional `EventMachine` writer submits typed organization events through the core API. After one second the logger stops waiting for a receipt. The SDK retries the original id while the process lives. A crash before the PostgreSQL commit can lose a notification. Writers provision no queue. The [receiver helpers](README.md#receiving-organization-events) check delivery credentials and commit a subscriber's PostgreSQL change with its receipt. A repeated delivery can then return success without repeating that change. A writer can pause one organization for a controlled upgrade while other organizations continue. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 1.12.0 — 2026-12-16 01:28
 

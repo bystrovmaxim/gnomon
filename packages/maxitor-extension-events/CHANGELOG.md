@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-16 14:47
+
+### Added
+
+The [delivery worker](../../docs/extensions/events/index.md#run-delivery) sends events in order to each subscriber in each organization. If a reply is lost, it retries the same event while other queues continue. An explicit skip records one decision and advances that queue. The worker closes old deliveries when access ends and keeps every day with outstanding work. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.1.0 — 2026-12-16 13:57
 
 ### Added

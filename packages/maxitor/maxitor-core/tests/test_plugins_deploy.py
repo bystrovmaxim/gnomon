@@ -285,3 +285,12 @@ async def test_failed_worker_reclaims_before_reporting(tmp_path):
     site.connection.answer = answer
     assert await site.run() == "gone"
     assert not any(q.startswith("UPDATE organization_plugin SET") for q in site.queries())
+
+
+async def test_storage_free_deployment_has_only_a_service_key(tmp_path: Path) -> None:
+    world = World(tmp_path)
+    passport = PASSPORT[:PASSPORT.index("database:")] + PASSPORT[PASSPORT.index("frontend:"):]
+    world.sha = world.store.put(wheel({"maxitor_notes/maxitor-plugin.yaml": passport}))
+    assert await world.run() == "enabled"
+    assert not any(q.startswith(("CREATE SCHEMA","CREATE ROLE","CREATE TABLE")) for q in world.queries())
+    assert [line.split("=")[0] for line in world.env().read_text().splitlines()]==["MAXITOR_PLUGIN_SERVICE_KEY"]

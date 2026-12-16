@@ -14,7 +14,7 @@ How-to guides for Maxitor and its tools. Each package also has its own README: [
 
 - [Writing an extension](extensions/tutorial/index.md) — build a wheel from an empty directory, request one private read, test its limits and update the extension without losing data.
 - [Making a socket in the core](extensions/making-a-socket.md) — define a private operation, its callers, permissions, capacity and tests.
-- [Recording organization events](extensions/events/index.md) — submit a typed event through the SDK, configure routing, review journal access and verify PostgreSQL receipts.
+- [Recording organization events](extensions/events/index.md) — send and receive typed events through the SDK, review journal access, run delivery and verify recovery after a lost reply.
 - [Running an extension on the local stand](how-to/run-the-core-locally.md#run-a-core-extension) — prepare the exact core build, approve a profile, verify the selection and recover from an interrupted update.
 
 ## How-to guides

@@ -1,0 +1,19 @@
+"""Shared typed contract for the private delivery socket."""
+
+from uuid import UUID
+
+from maxitor.core.extension_api.events import Installation
+from pydantic import UUID7, Field
+
+from aoa.action_machine.model import BaseParams
+
+
+class SkipParams(BaseParams):
+    organization: UUID = Field(description="Verified organization")
+    subscriber: str = Field(description="Exact recipient")
+    actor: UUID = Field(description="Verified administrator")
+    position: int = Field(ge=1, le=2**63 - 1, description="Displayed failing position")
+    event_id: UUID7 = Field(description="Original event")
+    journal: Installation | None = Field(
+        default=None, description="Current journal approval resolved by the private host"
+    )

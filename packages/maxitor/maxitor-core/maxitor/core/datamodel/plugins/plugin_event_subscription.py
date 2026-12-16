@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID
 
 from maxitor.core.datamodel.plugins.channel_enum_entity import ChannelEnumEntity
@@ -45,3 +46,10 @@ class PluginEventSubscriptionCoreEntity(BaseCoreEntity):
     )
     created_at: datetime = Field(description="Time the row was recorded.")
     updated_at: datetime | None = Field(description="Time of last change. NULL until the first update.")
+
+    def declaration(self) -> dict[str, Any]:
+        return {"from": self.writer_key, "receiver": self.receiver,
+                "schema": json.loads(self.receiver_schema)["envelope"],
+                "events": "any" if self.any_event else [item.name for item in self.names.entities],
+                "channels": "any" if self.any_channel else list(self.channels.ids),
+                "levels": "any" if self.any_level else list(self.levels.ids)}

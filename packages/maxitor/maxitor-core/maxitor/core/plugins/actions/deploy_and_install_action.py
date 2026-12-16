@@ -37,8 +37,8 @@ from maxitor.core.plugins.scram import scram_verifier
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
-from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
+from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wheel
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, with_receipts
 from pydantic import Field
 
 from aoa.action_machine.exceptions.handle_error import HandleError
@@ -142,27 +142,23 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                 return "failed"
             await _require_frontend(store, version["id"])
             schema_name = schema_name_of(version["name"], version["version"])
-            built = version["schema_name"] is None
+            built = version.get("deployed_at") is None and version["schema_name"] is None
             if built:
-                user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
                 service_key = secrets.token_urlsafe(32)
                 wheel = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).read(version["sha256"])
                 if wheel is None:
                     raise ValueError(f"the wheel {version['sha256']} is not in the store")
                 contents = read_wheel(wheel, expected_sha256=version["sha256"])
-                database = contents.passport.get("database") or {}
-                plugin_schema = contents.plugin_schema()
-                keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
-                runtime.write_env(schema_name, user, password, service_key)
+                user, password = await self._storage(contents, store, schema_name)
                 wrote_env = True
-                await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
+                runtime.write_env(schema_name, user, password, service_key)
                 changed = await store.plugin_lock(version["plugin_id"])
                 await store.update(
                     "plugin_version",
                     {"id": version["id"]},
                     {
-                        "schema_name": schema_name,
-                        "database_user": user,
+                        "schema_name": schema_name if user else None,
+                        "database_user": user or None,
                         "service_key_hash": hashlib.sha256(service_key.encode("utf-8")).hexdigest(),
                         "deployed_at": changed,
                         "updated_at": changed,
@@ -190,6 +186,20 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             reason = _reason(error)
             outcome = await self._fail(store, params, row, reason, operation)
         return await self._report(box, params, row, outcome, reason, schema_name)
+
+    @staticmethod
+    async def _storage(contents: WheelContents, store: DeployStorage, schema_name: str) -> tuple[str, str]:
+        user, password = "", ""
+        database = contents.passport.get("database") or {}
+        if database:
+            user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
+            plugin_schema = contents.plugin_schema()
+            events = contents.passport.get("events", {})
+            if events.get("receives") or events.get("journal"):
+                plugin_schema = with_receipts(plugin_schema)
+            keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
+            await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
+        return user, password
 
     @staticmethod
     async def _report(

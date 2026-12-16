@@ -2,7 +2,7 @@
 
 Maxitor 4.23.0 can accept typed organization events from the core and plugins using SDK 2. The administrator installs the separate [events extension](../../../packages/maxitor-extension-events/README.md) once. A plugin can send events even if it has no database.
 
-In phase 4 of [#95](https://github.com/bystrovmaxim/gnomon/issues/95), a receipt confirms that PostgreSQL recorded the decision and all matching queue entries. Delivery to a running plugin and the Event Log page follow in later phases. The existing Now controls stay unchanged.
+There are two confirmations. `accepted` tells the writer that PostgreSQL recorded the decision and every matching queue entry. Later, each subscriber confirms its own result with `received`. A plugin can be offline between the two. The Event Log page follows in a later phase of [#95](https://github.com/bystrovmaxim/gnomon/issues/95). The existing Now controls stay unchanged.
 
 ## Send an event from a plugin
 
@@ -86,9 +86,48 @@ One PostgreSQL transaction commits a durable decision and every eligible copy. A
 
 The extension [schema guide](../../../packages/maxitor-extension-events/schema/events/README.md) explains partitions, receipts and recovery. The transaction for a plugin's business change is separate. A consumer has no responsibility for building the writer's queue.
 
+## Receive one event safely
+
+1. Declare a [subscription and receiver](../../../packages/maxitor-plugin-sdk/README.md#receiving-organization-events) in the plugin wheel. Each subscriber has one queue per organization, shared by all its receivers. The worker delivers the first outstanding position to the currently active version.
+2. Bind [ReceiverAuthCoordinator](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/receiver_auth_coordinator.py) to the exact route. Resolve the organization code to its trusted UUID. Verify the core signature, subject `core:events`, sole role `events`, recipient, release, generation, organization and path before reading a receipt. The dedicated token lasts at most 60 seconds. The journal must also check the current approval on every request.
+3. Decorate the AOA action class with [`@event_receiver`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/receiver_access.py). Use the declared typed input and take the organization UUID from the verified context. Return HTTP 200 with the original id and `received: true` only after the result is durable.
+
+For a subscriber with a Maxitor database, the installer calls [with_receipts](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/plugin_schema.py) automatically when it sees `events.receives` or `events.journal`. Leave the two SDK tables out of the plugin's `schema.yaml`. Derive the plugin resource from [HandledEventsStorage](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events_storage.py). In the action, pass the opened resource, verified organization UUID, typed delivery and an asynchronous operation to [`receive`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events.py). For example, a subscriber that counts invitations could use this fragment.
+
+```python
+from maxitor_plugin_sdk.events.handled_events import receive
+
+async def effect():
+    await storage.increment_invitations(organization_id)
+
+return await receive(storage, organization_id, delivery, effect)
+```
+
+The resource method must use that same connection and leave the commit to the SDK. The SDK locks the organization's saved position, checks for a duplicate and commits the receipt with the change. An exception rolls both back. A repeat returns success without incrementing again. Older receipts can be retired because the saved position only moves forward. External actions such as sending mail require their own protection against repeats.
+
+A plugin without a Maxitor database gets a service key and no version schema, login or database address. It must make a repeat safe in its own durable store. The [two-subscriber test](../../../packages/maxitor/maxitor-core/tests/test_event_delivery.py) demonstrates a PostgreSQL resource and a separate SQLite store.
+
+### When a reply is lost
+
+In a local exercise the reader committed position 1, then lost its HTTP reply. The worker retried `POST /p/reader/api/atlas/events/input` with the same id. The second call returned HTTP 200 with the following body.
+
+```json
+{"id":"01a27eac-52f0-7fda-a214-4cc6ff2db694","received":true}
+```
+
+The reader had one result. The queue advanced to position 2. A timeout, an unavailable plugin or a malformed response leaves the current position pending. The call deadline is 30 seconds. Delays start at one second and double up to one hour. Retries continue indefinitely while eligible. Other subscribers and organizations can progress independently.
+
+The private skip operation targets one failed position and id. It records the actor and an immutable decision, advances the queue and adds one summary to an eligible journal. Retrying the same decision returns its original id. A request already sent may still finish, so skipping cannot undo its effect. A late reply cannot advance the next position. Operator controls follow in phase 6.
+
+### Changing the installation
+
+Disabling a plugin or withdrawing journal access closes the affected period. On restart the worker checks eligibility again before sending. Re-enabling starts a new period. Previous results remain, and old outstanding positions do not cross that boundary.
+
+The [controlled upgrade exercise](../../../packages/maxitor/maxitor-core/tests/test_event_handover.py) uses two prepared releases. The installer pauses writes for one organization and waits for the core to confirm outstanding submissions. It checks all unresolved inputs against the target and verifies copied rows, histories and receipts before activation. A timeout, incompatible input or verification failure leaves the old version active. A confirmed writer can switch while a subscriber is offline. This exercise covers compatible fixture schemas. It does not supply a general schema migration service.
+
 ## Approve the extension
 
-Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.1.0`. The numbers below are examples for a test installation.
+Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.2.0`. The numbers below are examples for a test installation.
 
 ```yaml
 sockets:
@@ -105,12 +144,24 @@ settings:
   MAXITOR_EVENTS_PENDING_ALERT_BYTES: "4194304"
 ```
 
-The host checks the full grant set. This release runs acceptance, receipt inspection and the two private reads. Worker delivery, manual skip and health reporting remain reserved for the following phases. Setting retention and alarm values prepares the profile for those operations.
+The host checks the full grant set. This release runs acceptance, inspection, private reads, worker delivery and the private skip operation. The profile reserves `report` and alarm settings for health reporting.
 
 All seven settings are decimal strings. The batch limit is at most 100. Retention can be zero. Other limits must be positive, with the pending alert strictly below 8 MiB. The rate applies across processes sharing a writer. HTTP 429 means that the request did not receive a new decision. Retry with the original ids. A registry outage or missing current partition returns HTTP 503. Already confirmed ids remain safe to retry.
 
 The web process stores a SHA-256 verifier for each configured installer, runner and worker key in [platform storage](../../../packages/maxitor/maxitor-core/schema/platform/README.md). The issuer and the acceptance route check revocation. Restarting with the same digest preserves a revocation. Rotate by updating the owning process's protected key file and the corresponding verifier in web configuration, then restart the services. See the [process settings](../../../specs/091-plugin-events/contracts/operations.md#operator-settings). The web signing key stays in web.
 
+## Run delivery
+
+Start the approved core web process first. Run the worker under a separate supervisor with the same `MAXITOR_EXTENSIONS_DIR` selection and access to its protected events profile. Supply the worker's own `MAXITOR_EVENTS_WORKER_KEY_FILE` and configure the corresponding `MAXITOR_EVENTS_WORKER_KEY_SHA256` verifier in web. Keep installer credentials, the web signing key and the core database login out of the worker environment. The database address must contain no credentials, query or fragment. The extension obtains its private login from the prepared deployment.
+
+```sh
+export MAXITOR_EVENTS_CORE_URL=http://127.0.0.1:8020
+export MAXITOR_EVENTS_DATABASE_URL=postgresql://127.0.0.1:5432/maxitor
+maxitor-core worker events
+```
+
+The [launcher](../../../packages/maxitor/maxitor-core/maxitor/core/extensions/event_worker.py) checks the selected wheel, migration ledger and web generation before delivery. It performs no setup. The supervisor must restart the worker after a selection change. The worker prepares tomorrow's UTC partition and removes only closed days whose last resolution has passed the configured retention period. One unresolved position protects the entire day. Permanent decisions and plugin results survive cleanup.
+
 ## Verify locally
 
-Follow the [package review](../../../packages/maxitor-extension-events/README.md#review-the-wheel) and [writer exercise](../../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery). The PostgreSQL tests use an isolated temporary database and run the package's own migration. They require Docker and do not use an existing organization.
+Follow the [package review](../../../packages/maxitor-extension-events/README.md#review-the-wheel), [writer exercise](../../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery) and [delivery exercise](../../../specs/091-plugin-events/quickstart.md#phase-5-delivery-and-recovery). The PostgreSQL tests use an isolated temporary database and run the package's own migration. They require Docker and do not use an existing organization.

@@ -160,3 +160,20 @@ def _cross_problems(schema: PluginSchema) -> list[str]:
             if key.references not in (target.primary_key, *target.unique):
                 problems.append(f"{table.name}: a key to {key.table} must reference its primary key or a unique key")
     return problems
+
+
+def with_receipts(schema: PluginSchema) -> PluginSchema:
+    """Append the SDK's two organization-scoped mechanics tables to a database subscriber."""
+    marks = Table(
+        "event_receipt_marks", "Highest verified delivery mark across all receivers of this organization.",
+        (Column("saved_mark", "bigint", False, "First position still requiring a receipt."),),
+        ("id",), mechanics=True,
+    )
+    receipts = Table(
+        "handled_events", "Original delivery identities committed together with their effects.",
+        (Column("queue_position", "bigint", False, "Position in the subscriber's organization queue."),),
+        ("id",), unique=(("queue_position",),), mechanics=True,
+    )
+    if any(schema.table(t.name) for t in (marks, receipts)):
+        raise PluginSchemaError(["the SDK owns event_receipt_marks and handled_events"])
+    return PluginSchema((*schema.tables, marks, receipts))

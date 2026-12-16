@@ -6,8 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import asyncpg
-
-_KEY = (0x4D415849, 0x45585453)  # MAXI / EXTS, disjoint from the single bigint lock namespace.
+from maxitor.core.extension_api.delivery import DEPLOYMENT_LOCK as _KEY
 
 
 @asynccontextmanager

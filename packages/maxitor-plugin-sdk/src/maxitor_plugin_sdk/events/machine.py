@@ -14,6 +14,7 @@ from maxitor_plugin_sdk.events.intake_client import IntakeClient
 from maxitor_plugin_sdk.events.maxitor_event_logger import MaxitorEventLogger
 from maxitor_plugin_sdk.events.projection import Document
 from maxitor_plugin_sdk.events.sender import Sender
+from maxitor_plugin_sdk.events.writer_handover import WriterHandover
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 
 
@@ -36,6 +37,7 @@ class EventMachine:
         self._coordinator = LogCoordinator(loggers=[ConsoleLogger(), *sinks])
         self.machine = machine if machine is not None else self.new_machine()
         self.sender: Sender | None = None
+        self.handover: WriterHandover | None = None
         self._stack = AsyncExitStack()
         self._logger: MaxitorEventLogger | None = None
 
@@ -58,6 +60,7 @@ class EventMachine:
             intake = self._client or IntakeClient(settings.base_url, settings.service_key)
             client = await stack.enter_async_context(intake)
             self.sender = Sender(settings.owner, client)
+            self.handover = WriterHandover(self.sender)
             if self._logger is None:
                 self._logger = MaxitorEventLogger(self.contract, self._append, self.sender.health)
                 self._coordinator.add_logger(self._logger)
@@ -74,3 +77,4 @@ class EventMachine:
             await self._stack.aclose()
         finally:
             self.sender = None
+            self.handover = None

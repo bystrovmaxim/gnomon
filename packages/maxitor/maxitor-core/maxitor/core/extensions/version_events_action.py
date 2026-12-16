@@ -1,6 +1,5 @@
 """Read only the declared input contracts of an exact, eligible version."""
 
-import json
 from importlib.metadata import version
 from typing import cast
 
@@ -52,18 +51,7 @@ class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
                 offered = bool(len(source.offers))
         else:
             for rule in await store.event_rules(params.release, params.writer):
-                rules.append(
-                    canonical(
-                        {
-                            "from": rule.writer_key,
-                            "receiver": rule.receiver,
-                            "schema": json.loads(rule.receiver_schema)["envelope"],
-                            "events": "any" if rule.any_event else [item.name for item in rule.names.entities],
-                            "channels": "any" if rule.any_channel else list(rule.channels.ids),
-                            "levels": "any" if rule.any_level else list(rule.levels.ids),
-                        }
-                    ).decode()
-                )
+                rules.append(canonical(rule.declaration()).decode())
             if not rules:
                 raise ValueError("missing verified subscription")
         return VersionResult(

@@ -40,7 +40,7 @@ class RunnableSchema(BaseSchema):
     version_id: str = Field(description="The version")
     version: str = Field(description="The version, x.y.z")
     sha256: str = Field(description="Its wheel's SHA-256 in the wheel store")
-    schema_name: str = Field(description="Its schema, which names its runtime folder")
+    schema_name: str | None = Field(description="Version schema when storage was declared")
     passport_id: str = Field(description="The plugin's id from its passport")
     name: str = Field(description="The plugin's name")
 

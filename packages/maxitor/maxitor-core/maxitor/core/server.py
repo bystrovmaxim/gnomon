@@ -25,6 +25,7 @@ from maxitor.core.actions.account import (
     SignOutAction,
 )
 from maxitor.core.actions.administration import ReadAdministrationAction, ReadAdministrationHistoryAction
+from maxitor.core.actions.delivery_token_action import DeliveryTokenAction
 from maxitor.core.actions.email_sign_in import ConfirmEmailAction, SignInWithPasswordAction, StartSignUpAction
 from maxitor.core.actions.invitation_choice import (
     AcceptInvitationAction,
@@ -291,6 +292,12 @@ def create_app(
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
         register(path, action, connections=connections or None, auth_coordinator=write_auth if action in organization_writes else None)
+    adapter.post(
+        "/api/v1/events/delivery-token",
+        DeliveryTokenAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(DeliveryTokenAction)},
+    )
     adapter.post(
         "/api/v1/events/accept",
         SubmitEventsAction,

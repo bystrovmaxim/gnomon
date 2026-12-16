@@ -20,7 +20,7 @@ async def test_committed_submissions_are_processed_once_before_readiness(databas
         assert await db.fetchval("SELECT count(*) FROM event_acceptances") == 2
         assert await db.fetchval("SELECT count(*) FROM event_deliveries") == 0
         versions = await db.fetch("SELECT release_version FROM extension_migrations ORDER BY ordinal")
-        assert [row[0] for row in versions] == ["1.0.0", "1.1.0"]
+        assert [row[0] for row in versions] == ["1.0.0", "1.2.0"]
         today = datetime.now(UTC).date()
         for day in (today, today + timedelta(days=1)):
             table = f"event_deliveries_{day:%Y%m%d}"

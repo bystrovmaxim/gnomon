@@ -125,6 +125,20 @@ class PluginTokensController(BaseController):
         }
         return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
 
+    def issue_delivery(
+        self, *, recipient: str, release: str, organization: uuid.UUID, code: str, generation: str, receiver: str, grant: uuid.UUID|None=None
+    ) -> str:
+        """Bind the one-minute service credential to one recipient and one organization."""
+        issued = int(datetime.now(UTC).timestamp())
+        claims = {
+            "iss": ISSUER, "sub":"core:events", "roles":["events"], "aud":recipient, "release":release,
+            "org":code, "organization_id":str(organization), "generation":generation, "receiver":receiver,
+            "iat":issued, "exp":issued+60, "sid":str(uuid.uuid4()),
+        }
+        if grant is not None:
+            claims["grant"]=str(grant)
+        return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
+
     def read_writer(self, token: str) -> dict[str, Any] | None:
         required = ["iss", "aud", "sub", "roles", "sid", "iat", "exp", "release", "process", "credential_tag"]
         try:

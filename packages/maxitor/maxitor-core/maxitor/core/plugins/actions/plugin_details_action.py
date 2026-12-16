@@ -114,6 +114,9 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
         needed = await store.dependencies([found["version_id"]])
         sections = await store.sections([found["version_id"]])
         schema_name = found["schema_name"] or schema_name_of(found["name"], found["version"])
+        deployed = found.get("deployed_at") is not None or found["schema_name"] is not None
+        if deployed and not found["schema_name"]:
+            schema_name = ""
         return DetailsResult(
             passport_id=found["passport_id"],
             name=found["name"],
@@ -134,8 +137,8 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
             sections=[SectionSchema(title=s["title"], path=s["path"]) for s in sections],
             tables=_tables(cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]), found["sha256"]),
             schema_name=schema_name,
-            database_user=found["database_user"] or f"plg_{schema_name}",
-            deployed=found["schema_name"] is not None,
+            database_user=found["database_user"] or (f"plg_{schema_name}" if schema_name else ""),
+            deployed=deployed,
             state=found["row_state"],
         )
 

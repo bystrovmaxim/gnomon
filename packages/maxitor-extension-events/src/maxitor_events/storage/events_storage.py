@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
+from maxitor.core.extension_api.delivery import DEPLOYMENT_LOCK, LIFECYCLE_LOCK
 from maxitor_events.datamodel.events.channel_enum_entity import ChannelEnumEntity
 from maxitor_events.datamodel.events.event_acceptance import EventAcceptanceCoreEntity
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
@@ -213,3 +214,142 @@ class EventsStorage(PostgresStorage):
                 item.created_at,
             ),
         )
+
+    async def due(self, now: datetime) -> list[EventQueueCoreEntity]:
+        rows = await self._fetch(
+            """SELECT q.id,q.organization_id,q.subscriber_key FROM event_queues q
+               JOIN event_queue_heads h ON h.event_queue_id=q.id
+               JOIN event_deliveries d ON d.event_queue_id=q.id AND d.position=h.acknowledged_mark
+               WHERE d.resolved_at IS NULL AND d.next_attempt_at <= $1
+               ORDER BY d.next_attempt_at,q.id""",
+            (now,),
+        )
+        return [EventQueueCoreEntity.partial(**row) for row in rows]
+
+    async def find_queue(self, org: UUID, subscriber: str) -> EventQueueCoreEntity | None:
+        row = await self._fetchrow(
+            "SELECT id,organization_id,subscriber_key,next_position,created_at,updated_at FROM event_queues WHERE organization_id=$1 AND subscriber_key=$2",
+            (org, subscriber),
+        )
+        return EventQueueCoreEntity(**row) if row else None
+
+    async def lock_head(self, queue: EventQueueCoreEntity, *, worker: bool = False) -> EventQueueHeadCoreEntity | None:
+        if worker:
+            if not await self._fetchval("SELECT pg_try_advisory_xact_lock_shared($1,$2)", DEPLOYMENT_LOCK):
+                return None
+            acquired = await self._fetchval(
+                "SELECT pg_try_advisory_xact_lock_shared($1,hashtext($2::text::uuid::text))",
+                (LIFECYCLE_LOCK, str(queue.organization_id)),
+            )
+            if not acquired:
+                return None
+        sql = "SELECT id,acknowledged_mark FROM event_queue_heads WHERE event_queue_id=$1 FOR UPDATE"
+        row = await self._fetchrow(sql + (" SKIP LOCKED" if worker else ""), (queue.id,))
+        if not row:
+            return None
+        return EventQueueHeadCoreEntity.partial(**row, event_queue=AssociationOne(id=queue.id, entity=queue))
+
+    async def unresolved(
+        self, queue: EventQueueCoreEntity, position: int | None = None
+    ) -> list[EventDeliveryCoreEntity]:
+        rows = await self._fetch(
+            """SELECT d.id,d.accepted_day,d.position,d.enabled_since,d.event_name,d.channel_code,d.level_code,
+                      d.written_at,d.envelope_kind,d.body,d.grant_generation,d.attempts,d.next_attempt_at,
+                      d.event_acceptance_id,a.writer_key,d.receiver
+               FROM event_deliveries d JOIN event_acceptances a ON a.id=d.event_acceptance_id
+               WHERE d.event_queue_id=$1 AND d.resolved_at IS NULL AND ($2::bigint IS NULL OR d.position=$2)
+               ORDER BY d.position""",
+            (queue.id, position),
+        )
+        result = []
+        for row in rows:
+            values = dict(row)
+            acceptance = EventAcceptanceCoreEntity.partial(
+                id=values.pop("event_acceptance_id"), writer_key=values.pop("writer_key")
+            )
+            result.append(
+                EventDeliveryCoreEntity.partial(
+                    channel=AssociationOne(id=values.pop("channel_code")),
+                    level=AssociationOne(id=values.pop("level_code")),
+                    event_acceptance=AssociationOne(id=acceptance.id, entity=acceptance),
+                    event_queue=AssociationOne(id=queue.id, entity=queue),
+                    **values,
+                )
+            )
+        return result
+
+    async def retry(self, item: EventDeliveryCoreEntity, at: datetime, code: str, delay: int) -> None:
+        await self._execute(
+            """UPDATE event_deliveries SET attempts=attempts+1,updated_at=$3,last_error_code=$4,next_attempt_at=$5
+               WHERE id=$1 AND accepted_day=$2 AND resolved_at IS NULL""",
+            (item.id, item.accepted_day, at, code, at + timedelta(seconds=delay)),
+        )
+
+    async def finish(self, item: EventDeliveryCoreEntity, at: datetime, reason: str) -> None:
+        changed = await self._execute(
+            """UPDATE event_deliveries SET resolved_at=$3,resolution_code=$4,updated_at=$3,
+                   attempts=attempts+CASE WHEN $4='delivered' THEN 1 ELSE 0 END
+               WHERE id=$1 AND accepted_day=$2 AND resolved_at IS NULL AND event_queue_id=$5 AND position=$6""",
+            (item.id, item.accepted_day, at, reason, item.event_queue.id, item.position),
+        )
+        if changed != "UPDATE 1":
+            raise ValueError("lost delivery claim")
+
+    async def end_period(self, queue: UUID, since: datetime, grant: UUID | None, at: datetime) -> int:
+        result = await self._execute(
+            """UPDATE event_deliveries SET resolved_at=$4,resolution_code='ineligible',updated_at=$4
+               WHERE event_queue_id=$1 AND enabled_since=$2 AND grant_generation IS NOT DISTINCT FROM $3::uuid
+                 AND resolved_at IS NULL""",
+            (queue, since, grant, at),
+        )
+        return int(result.split()[-1])
+
+    async def advance(self, head: EventQueueHeadCoreEntity, at: datetime) -> None:
+        changed = await self._execute(
+            """UPDATE event_queue_heads AS h SET updated_at=$3,acknowledged_mark=coalesce(
+                   (SELECT min(position) FROM event_deliveries d WHERE d.event_queue_id=q.id AND d.resolved_at IS NULL),
+                   q.next_position)
+               FROM event_queues q WHERE h.event_queue_id=q.id AND h.id=$1 AND h.acknowledged_mark=$2""",
+            (head.id, head.acknowledged_mark, at),
+        )
+        if changed != "UPDATE 1":
+            raise ValueError("stale event head")
+
+    async def skipped(self, queue: UUID, position: int) -> EventSkipCoreEntity | None:
+        row = await self._fetchrow(
+            "SELECT id,event_id,actor_id,created_at FROM event_skips WHERE event_queue_id=$1 AND position=$2",
+            (queue, position),
+        )
+        return (
+            EventSkipCoreEntity.partial(**row, position=position, event_queue=AssociationOne(id=queue)) if row else None
+        )
+
+    async def save_skip(self, fact: EventSkipCoreEntity) -> None:
+        await self._execute(
+            """INSERT INTO event_skips(id,event_queue_id,position,event_id,actor_id,created_at)
+               VALUES ($1,$2,$3,$4,$5,$6)""",
+            (fact.id, fact.event_queue.id, fact.position, fact.event_id, fact.actor_id, fact.created_at),
+        )
+
+    async def cleanup(self, today: date, keep: int) -> int:
+        await self._execute("SELECT pg_advisory_xact_lock(hashtextextended('events:partitions', 0))")
+        partitions = await self._fetch(
+            """SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid
+               WHERE i.inhparent='event_deliveries'::regclass AND c.relname ~ '^event_deliveries_[0-9]{8}$'
+               ORDER BY c.relname"""
+        )
+        removed = 0
+        for row in partitions:
+            day = datetime.strptime(row["relname"], "event_deliveries_%Y%m%d").date()
+            if day >= today:
+                continue
+            table = f"event_deliveries_{day:%Y%m%d}"
+            await self._execute(f"LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE")
+            retained = await self._fetchval(
+                f"SELECT EXISTS(SELECT 1 FROM {table} WHERE resolved_at IS NULL OR (resolved_at AT TIME ZONE 'UTC')::date >= $1)",
+                (today - timedelta(days=min(keep, today.toordinal() - 1)),),
+            )
+            if not retained:
+                await self._execute(f"DROP TABLE {table}")
+                removed += 1
+        return removed

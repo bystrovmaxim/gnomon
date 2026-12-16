@@ -4130,6 +4130,519 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:grant",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:grant",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult|field|maxitor.core.extension_api.end_period_result.EndPeriodResult:resolved",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_result.EndPeriodResult",
+      "target_id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:resolved",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledParams|field|maxitor.core.extension_api.events.EnabledParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledParams",
+      "target_id": "maxitor.core.extension_api.events.EnabledParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledParams|field|maxitor.core.extension_api.events.EnabledParams:writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledParams",
+      "target_id": "maxitor.core.extension_api.events.EnabledParams:writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult|field|maxitor.core.extension_api.events.EnabledResult:address",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledResult",
+      "target_id": "maxitor.core.extension_api.events.EnabledResult:address",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult|field|maxitor.core.extension_api.events.EnabledResult:candidates",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledResult",
+      "target_id": "maxitor.core.extension_api.events.EnabledResult:candidates",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult|field|maxitor.core.extension_api.events.EnabledResult:journal",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledResult",
+      "target_id": "maxitor.core.extension_api.events.EnabledResult:journal",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult|field|maxitor.core.extension_api.events.EnabledResult:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledResult",
+      "target_id": "maxitor.core.extension_api.events.EnabledResult:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult|field|maxitor.core.extension_api.events.EnabledResult:source",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.EnabledResult",
+      "target_id": "maxitor.core.extension_api.events.EnabledResult:source",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams|field|maxitor.core.extension_api.events.InspectParams:ids",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.InspectParams",
+      "target_id": "maxitor.core.extension_api.events.InspectParams:ids",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams|field|maxitor.core.extension_api.events.InspectParams:release",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.InspectParams",
+      "target_id": "maxitor.core.extension_api.events.InspectParams:release",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams|field|maxitor.core.extension_api.events.InspectParams:writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.InspectParams",
+      "target_id": "maxitor.core.extension_api.events.InspectParams:writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult|field|maxitor.core.extension_api.events.InspectResult:limited",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.InspectResult",
+      "target_id": "maxitor.core.extension_api.events.InspectResult:limited",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult|field|maxitor.core.extension_api.events.InspectResult:pending",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.InspectResult",
+      "target_id": "maxitor.core.extension_api.events.InspectResult:pending",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult|field|maxitor.core.extension_api.events.InspectResult:receipts",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.InspectResult",
+      "target_id": "maxitor.core.extension_api.events.InspectResult:receipts",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams|field|maxitor.core.extension_api.events.IntakeParams:id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeParams",
+      "target_id": "maxitor.core.extension_api.events.IntakeParams:id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams|field|maxitor.core.extension_api.events.IntakeParams:reason",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeParams",
+      "target_id": "maxitor.core.extension_api.events.IntakeParams:reason",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams|field|maxitor.core.extension_api.events.IntakeParams:record",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeParams",
+      "target_id": "maxitor.core.extension_api.events.IntakeParams:record",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams|field|maxitor.core.extension_api.events.IntakeParams:release",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeParams",
+      "target_id": "maxitor.core.extension_api.events.IntakeParams:release",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams|field|maxitor.core.extension_api.events.IntakeParams:routing",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeParams",
+      "target_id": "maxitor.core.extension_api.events.IntakeParams:routing",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams|field|maxitor.core.extension_api.events.IntakeParams:writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeParams",
+      "target_id": "maxitor.core.extension_api.events.IntakeParams:writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeResult|field|maxitor.core.extension_api.events.IntakeResult:id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeResult",
+      "target_id": "maxitor.core.extension_api.events.IntakeResult:id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeResult|field|maxitor.core.extension_api.events.IntakeResult:reason",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.IntakeResult",
+      "target_id": "maxitor.core.extension_api.events.IntakeResult:reason",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams|field|maxitor.core.extension_api.events.VersionParams:channel",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionParams",
+      "target_id": "maxitor.core.extension_api.events.VersionParams:channel",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams|field|maxitor.core.extension_api.events.VersionParams:event",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionParams",
+      "target_id": "maxitor.core.extension_api.events.VersionParams:event",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams|field|maxitor.core.extension_api.events.VersionParams:level",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionParams",
+      "target_id": "maxitor.core.extension_api.events.VersionParams:level",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams|field|maxitor.core.extension_api.events.VersionParams:owner",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionParams",
+      "target_id": "maxitor.core.extension_api.events.VersionParams:owner",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams|field|maxitor.core.extension_api.events.VersionParams:release",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionParams",
+      "target_id": "maxitor.core.extension_api.events.VersionParams:release",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams|field|maxitor.core.extension_api.events.VersionParams:writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionParams",
+      "target_id": "maxitor.core.extension_api.events.VersionParams:writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:capture",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:capture",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:offered",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:offered",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:owner",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:owner",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:payload",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:payload",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:release",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:release",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:rules",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:rules",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:grant",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:grant",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:journal",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:journal",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:rules",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:rules",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:since",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:since",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:subscriber",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:subscriber",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:blocked",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:blocked",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:actor",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:actor",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:event_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:event_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:journal",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:journal",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:position",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:position",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:subscriber",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:subscriber",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_result.SkipResult|field|maxitor.core.extension_api.skip_result.SkipResult:fact_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_result.SkipResult",
+      "target_id": "maxitor.core.extension_api.skip_result.SkipResult:fact_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_result.SkipResult|field|maxitor.core.extension_api.skip_result.SkipResult:skipped",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_result.SkipResult",
+      "target_id": "maxitor.core.extension_api.skip_result.SkipResult:skipped",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult|field|maxitor.core.extension_api.target_result.TargetResult:endpoint",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.target_result.TargetResult",
+      "target_id": "maxitor.core.extension_api.target_result.TargetResult:endpoint",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult|field|maxitor.core.extension_api.target_result.TargetResult:release",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.target_result.TargetResult",
+      "target_id": "maxitor.core.extension_api.target_result.TargetResult:release",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult|field|maxitor.core.extension_api.target_result.TargetResult:status",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.target_result.TargetResult",
+      "target_id": "maxitor.core.extension_api.target_result.TargetResult:status",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult|field|maxitor.core.extension_api.target_result.TargetResult:token",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.target_result.TargetResult",
+      "target_id": "maxitor.core.extension_api.target_result.TargetResult:token",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.run_version_action.RunVersionAction:run_summary|@emits|maxitor.core.plugins.events.EnvironmentFailedEvent",
       "is_dag": false,
       "properties": {},
@@ -4278,6 +4791,15 @@
       "source_id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams",
       "target_id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams:version_id",
       "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams|property|maxitor.core.plugins.actions.run_version_action.RunVersionParams:runtime_folder",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams",
+      "target_id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams:runtime_folder",
+      "type": "property"
     },
     {
       "id": "maxitor.core.plugins.actions.run_version_action.RunVersionResult|field|maxitor.core.plugins.actions.run_version_action.RunVersionResult:running",
@@ -12101,6 +12623,723 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "label": "EndPeriodParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:grant",
+      "label": "grant",
+      "properties": {
+        "description": "Grant lineage of the ended journal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Verified organization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
+      "label": "since",
+      "properties": {
+        "description": "Beginning of the retired period",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
+      "label": "subscriber",
+      "properties": {
+        "description": "Installation that ended",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult",
+      "label": "EndPeriodResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:resolved",
+      "label": "resolved",
+      "properties": {
+        "description": "Number of positions closed",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledParams",
+      "label": "EnabledParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Organization from the authenticated submission",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledParams:writer",
+      "label": "writer",
+      "properties": {
+        "description": "Verified writer",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult",
+      "label": "EnabledResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult:address",
+      "label": "address",
+      "properties": {
+        "description": "Verified organization address",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult:candidates",
+      "label": "candidates",
+      "properties": {
+        "description": "Distinct direct subscribers to this writer",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult:journal",
+      "label": "journal",
+      "properties": {
+        "description": "Separately approved journal, absent on denial",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Canonical organization identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.EnabledResult:source",
+      "label": "source",
+      "properties": {
+        "description": "Enabled plugin writer, absent for core or disabled",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams",
+      "label": "InspectParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams:ids",
+      "label": "ids",
+      "properties": {
+        "description": "Batch identities in request order",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams:release",
+      "label": "release",
+      "properties": {
+        "description": "Authenticated release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectParams:writer",
+      "label": "writer",
+      "properties": {
+        "description": "Verified writer",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult",
+      "label": "InspectResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult:limited",
+      "label": "limited",
+      "properties": {
+        "description": "Refuse the entire batch before any new decisions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult:pending",
+      "label": "pending",
+      "properties": {
+        "description": "Committed records awaiting startup recovery",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.InspectResult:receipts",
+      "label": "receipts",
+      "properties": {
+        "description": "Already recorded decisions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams",
+      "label": "IntakeParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams:id",
+      "label": "id",
+      "properties": {
+        "description": "Immutable event identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams:reason",
+      "label": "reason",
+      "properties": {
+        "description": "Stable refusal code, absent on success",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams:record",
+      "label": "record",
+      "properties": {
+        "description": "Sanitized record, absent on refusal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams:release",
+      "label": "release",
+      "properties": {
+        "description": "Exact verified writer release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams:routing",
+      "label": "routing",
+      "properties": {
+        "description": "Scoped private reads under the organization guard",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeParams:writer",
+      "label": "writer",
+      "properties": {
+        "description": "Authenticated plugin or core",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeResult",
+      "label": "IntakeResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeResult:id",
+      "label": "id",
+      "properties": {
+        "description": "Committed event identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.IntakeResult:reason",
+      "label": "reason",
+      "properties": {
+        "description": "Original refusal, absent on acceptance",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams",
+      "label": "VersionParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams:channel",
+      "label": "channel",
+      "properties": {
+        "description": "Observed channel",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams:event",
+      "label": "event",
+      "properties": {
+        "description": "Event type to check",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams:level",
+      "label": "level",
+      "properties": {
+        "description": "Observed level",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams:owner",
+      "label": "owner",
+      "properties": {
+        "description": "One eligible participant",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams:release",
+      "label": "release",
+      "properties": {
+        "description": "Exact current release identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionParams:writer",
+      "label": "writer",
+      "properties": {
+        "description": "Authenticated source",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult",
+      "label": "VersionResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:capture",
+      "label": "capture",
+      "properties": {
+        "description": "This release has a reviewed organization capture catalog",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:offered",
+      "label": "offered",
+      "properties": {
+        "description": "An exact offer exists for this event and pair",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:owner",
+      "label": "owner",
+      "properties": {
+        "description": "Reviewed owner",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:payload",
+      "label": "payload",
+      "properties": {
+        "description": "Reviewed payload for the requested source event",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:release",
+      "label": "release",
+      "properties": {
+        "description": "Reviewed release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:rules",
+      "label": "rules",
+      "properties": {
+        "description": "Canonical scoped subscriptions and receiver schemas",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "label": "PendingParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:grant",
+      "label": "grant",
+      "properties": {
+        "description": "Renewed organization journal lineage",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:journal",
+      "label": "journal",
+      "properties": {
+        "description": "Target is an approved journal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Verified organization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:rules",
+      "label": "rules",
+      "properties": {
+        "description": "Reviewed receiver declarations for the target",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:since",
+      "label": "since",
+      "properties": {
+        "description": "Start of the current continuous installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:subscriber",
+      "label": "subscriber",
+      "properties": {
+        "description": "Installation to update",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "label": "PendingResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:blocked",
+      "label": "blocked",
+      "properties": {
+        "description": "Incompatible event names and counts only",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "label": "SkipParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:actor",
+      "label": "actor",
+      "properties": {
+        "description": "Verified administrator",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:event_id",
+      "label": "event_id",
+      "properties": {
+        "description": "Original event",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:journal",
+      "label": "journal",
+      "properties": {
+        "description": "Current journal approval resolved by the private host",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Verified organization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:position",
+      "label": "position",
+      "properties": {
+        "description": "Displayed failing position",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:subscriber",
+      "label": "subscriber",
+      "properties": {
+        "description": "Exact recipient",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_result.SkipResult",
+      "label": "SkipResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_result.SkipResult:fact_id",
+      "label": "fact_id",
+      "properties": {
+        "description": "Permanent identity of the compliance fact",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_result.SkipResult:skipped",
+      "label": "skipped",
+      "properties": {
+        "description": "Whether this administrator committed the exact decision",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult",
+      "label": "TargetResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult:endpoint",
+      "label": "endpoint",
+      "properties": {
+        "description": "Trusted internal recipient address",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult:release",
+      "label": "release",
+      "properties": {
+        "description": "Current receiver release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult:status",
+      "label": "status",
+      "properties": {
+        "description": "Current eligibility for this attempt",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.target_result.TargetResult:token",
+      "label": "token",
+      "properties": {
+        "description": "Single recipient delivery credential",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.run_version_action.RunVersionAction",
       "label": "RunVersionAction",
       "properties": {
@@ -12145,10 +13384,19 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams:runtime_folder",
+      "label": "runtime_folder",
+      "properties": {
+        "entity_schema": false,
+        "required": false
+      },
+      "type": "PropertyField"
+    },
+    {
       "id": "maxitor.core.plugins.actions.run_version_action.RunVersionParams:schema_name",
       "label": "schema_name",
       "properties": {
-        "description": "Its schema, which names its runtime folder",
+        "description": "Version schema when storage was declared",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true

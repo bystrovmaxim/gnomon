@@ -106,7 +106,8 @@ async def provision(database, *, upgrade=False):
         )
         await admin.execute("""
             CREATE TABLE organization (id uuid PRIMARY KEY, code text);
-            CREATE TABLE plugin (id uuid PRIMARY KEY, passport_id text);
+            CREATE TABLE plugin (id uuid PRIMARY KEY, passport_id text, name text DEFAULT 'reader');
+            CREATE TABLE plugin_process (id uuid,plugin_version_id uuid,kind text,address text);
             CREATE TABLE plugin_version (id uuid PRIMARY KEY, plugin_id uuid, service_key_hash text,
                 version text DEFAULT '1.0.0', sha256 text DEFAULT 'abc');
             CREATE TABLE plugin_dependency (plugin_version_id uuid, passport_id text);
@@ -189,7 +190,7 @@ def fact():
 
 
 @asynccontextmanager
-async def service(database, *, credentials=None, service_key=SERVICE, **overrides):
+async def service(database, *, credentials=None, service_key=SERVICE, resources=None, **overrides):
     package = database["package"]
     (wheel,) = package.parent.glob("*.whl")
     reviewed = review(wheel.read_bytes())
@@ -207,6 +208,8 @@ async def service(database, *, credentials=None, service_key=SERVICE, **override
     intake = EventIntakeController(credentials or {})
     runtime = EventMachine()
     tokens = PluginTokensController(Ed25519PrivateKey.generate())
+    if resources is not None:
+        resources.update(intake=intake,tokens=tokens,candidate=candidate,target=target)
     plugins = PerCallConnection(
         factory=lambda: PluginsStorage(connection_params=database["app"]), finalize=lambda storage: storage.close()
     )
@@ -221,7 +224,7 @@ async def service(database, *, credentials=None, service_key=SERVICE, **override
         rows = await ledger.ledger(entry.id)
         item = Prepared(candidate, ledger, pool, pending(entry.id, entry.version, scripts, rows), len(rows))
         plan = Plan(
-            SimpleNamespace(site=package.parent),
+            SimpleNamespace(site=package.parent,generation="a"*32,recheck=lambda: None),
             SimpleNamespace(extensions=(entry,)),
             target,
             registered_sockets(),

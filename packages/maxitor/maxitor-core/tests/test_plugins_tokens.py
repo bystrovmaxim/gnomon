@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 import jwt
 import pytest
@@ -215,3 +216,18 @@ def test_extension_name_grants_no_plugin_token_or_route(world: World) -> None:
     assert service(world, "calendar").status_code == 401
     caller = signer_of(world).issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC))
     assert exchange(world, caller, "calendar").status_code == 404
+
+
+def test_exchange_cannot_forward_a_delivery_identity_or_internal_roles(world: World) -> None:
+    signer = signer_of(world)
+    delivery = signer.issue_delivery(recipient="io.x.tasks", release="v1", organization=uuid4(),
+                                     code=CODE, generation="g", receiver="/receive")
+    assert exchange(world, delivery, "notes").status_code == 401
+    claims = signer.read(signer.issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC)))
+    assert claims is not None
+    import jwt
+    for supplied in (["events"], ["core-extension"], []):
+        token = jwt.encode({**claims, "roles":supplied},world.gateway_key,algorithm="EdDSA")
+        assert exchange(world, token, "notes").status_code == 401
+    token = jwt.encode({**claims,"roles":["events","member","core-extension"]},world.gateway_key,algorithm="EdDSA")
+    assert signer.read(exchange(world,token,"notes").json()["token"])["roles"] == ["member"]

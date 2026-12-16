@@ -87,6 +87,20 @@ PLUGIN_VERSIONED: Mapping[str, tuple[str, tuple[str, ...]]] = {
 _VERSION_ORDER = "string_to_array(v.version, '.')::int[]"
 
 #: The active version of each listed plugin an organization may see: public or its own.
+ENABLED_PERIODS = """
+            WITH RECURSIVE periods AS (
+                SELECT op.id, h.valid_from_at
+                FROM organization_plugin op
+                JOIN organization_plugin_versions h ON h.id=op.id AND h.organization_id=op.organization_id
+                  AND h.plugin_version_id=op.plugin_version_id AND h.valid_to_at IS NULL
+                WHERE op.organization_id=$1 AND op.state='enabled' AND h.state='enabled'
+              UNION ALL
+                SELECT t.id, h.valid_from_at FROM periods t
+                JOIN organization_plugin_versions h ON h.id=t.id AND h.organization_id=$1
+                  AND h.valid_to_at=t.valid_from_at AND h.valid_from_at<t.valid_from_at AND h.state='enabled'
+            ), starts AS (SELECT id, min(valid_from_at) AS since FROM periods GROUP BY id)
+            """
+
 _OFFERED = f"""
 SELECT DISTINCT ON (p.id)
     p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description,
@@ -275,7 +289,7 @@ class PluginsStorage(CoreStorage):
             "SELECT p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description, p.state AS plugin_state,"
             " p.owner_organization_id::text AS owner_organization_id,"
             " v.id::text AS version_id, v.version, v.purl, v.sha256, v.core_range, v.state AS version_state,"
-            " v.schema_name, v.database_user, op.id::text AS row_id, op.state AS row_state, op.reason AS row_reason"
+            " v.schema_name, v.database_user, v.deployed_at, op.id::text AS row_id, op.state AS row_state, op.reason AS row_reason"
             " FROM plugin p"
             " LEFT JOIN organization_plugin op ON op.plugin_id = p.id AND op.organization_id = $1::text::uuid"
             " AND op.state <> 'removed'"
@@ -460,7 +474,7 @@ class PluginsStorage(CoreStorage):
         """One version with its plugin."""
         row = await self._fetchrow(
             "SELECT v.id::text AS id, v.plugin_id::text AS plugin_id, v.version, v.purl, v.sha256, v.state, v.reason,"
-            " v.core_range, v.schema_name, v.database_user, p.passport_id, p.name, p.title,"
+            " v.core_range, v.schema_name, v.database_user, v.deployed_at, p.passport_id, p.name, p.title,"
             " p.owner_organization_id::text AS owner_organization_id"
             " FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id WHERE v.id = $1::text::uuid",
             (version_id,),
@@ -505,7 +519,7 @@ class PluginsStorage(CoreStorage):
         rows = await self._fetch(
             "SELECT v.id::text AS version_id, v.version, v.sha256, v.schema_name, p.passport_id, p.name"
             " FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id"
-            " WHERE v.schema_name IS NOT NULL AND EXISTS (SELECT 1 FROM organization_plugin op"
+            " WHERE v.deployed_at IS NOT NULL AND EXISTS (SELECT 1 FROM organization_plugin op"
             " WHERE op.plugin_version_id = v.id AND op.state = 'enabled')"
             " ORDER BY p.passport_id, v.version",
             (),
@@ -658,21 +672,10 @@ class PluginsStorage(CoreStorage):
             await self.rollback()
             raise
 
-    async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
+    async def event_installations(self, organization: UUID, writer: str, *, recipient:str|None=None) -> list[EventInstallationCoreEntity]:
         """Read the current enabled interval through adjacent enabled versions, stopping at any gap."""
         rows = await self._fetch(
-            """
-            WITH RECURSIVE periods AS (
-                SELECT op.id, h.valid_from_at
-                FROM organization_plugin op
-                JOIN organization_plugin_versions h ON h.id=op.id AND h.organization_id=op.organization_id
-                  AND h.plugin_version_id=op.plugin_version_id AND h.valid_to_at IS NULL
-                WHERE op.organization_id=$1 AND op.state='enabled' AND h.state='enabled'
-              UNION ALL
-                SELECT t.id, h.valid_from_at FROM periods t
-                JOIN organization_plugin_versions h ON h.id=t.id AND h.organization_id=$1
-                  AND h.valid_to_at=t.valid_from_at AND h.valid_from_at<t.valid_from_at AND h.state='enabled'
-            ), starts AS (SELECT id, min(valid_from_at) AS since FROM periods GROUP BY id)
+            ENABLED_PERIODS + """
             SELECT op.id, p.id::text AS plugin_id, p.passport_id, v.id::text AS release, h.since,
                    subs.subscriber, g.id AS grant_id, g.generation, g.started_at
             FROM starts h JOIN organization_plugin op ON op.id=h.id AND op.organization_id=$1
@@ -687,9 +690,9 @@ class PluginsStorage(CoreStorage):
             LEFT JOIN organization_journal_grants g ON g.organization_id=op.organization_id
                 AND g.organization_plugin_id=op.id AND g.plugin_version_id=j.plugin_version_id
                 AND g.wheel_digest=v.sha256 AND g.ended_at IS NULL
-            WHERE p.passport_id=$2 OR subs.subscriber OR g.id IS NOT NULL
+            WHERE ($3::text IS NULL AND (p.passport_id=$2 OR subs.subscriber OR g.id IS NOT NULL)) OR p.passport_id=$3
             ORDER BY p.passport_id
-            """, (organization, writer),
+            """, (organization, writer,recipient),
         )
         result = []
         for row in rows:
@@ -707,7 +710,7 @@ class PluginsStorage(CoreStorage):
             ))
         return result
 
-    async def event_rules(self, release: str, writer: str) -> list[PluginEventSubscriptionCoreEntity]:
+    async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
         rows = await self._fetch(
             """
             SELECT s.id, s.writer_key, s.receiver, s.receiver_schema, s.any_event, s.any_channel, s.any_level,
@@ -715,7 +718,7 @@ class PluginsStorage(CoreStorage):
                ARRAY(SELECT id FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS name_ids,
                ARRAY(SELECT channel_code FROM plugin_event_channels c WHERE c.plugin_event_subscription_id=s.id) AS channels,
                ARRAY(SELECT level_code FROM plugin_event_levels l WHERE l.plugin_event_subscription_id=s.id) AS levels
-            FROM plugin_event_subscriptions s WHERE s.plugin_version_id=$1::text::uuid AND s.writer_key=$2 ORDER BY s.ordinal
+            FROM plugin_event_subscriptions s WHERE s.plugin_version_id=$1::text::uuid AND ($2::text IS NULL OR s.writer_key=$2) ORDER BY s.ordinal
             """, (release, writer),
         )
         rules = []
@@ -729,6 +732,22 @@ class PluginsStorage(CoreStorage):
                 channels=AssociationMany(ids=tuple(row["channels"])), levels=AssociationMany(ids=tuple(row["levels"])),
             ))
         return rules
+
+    async def delivery_process(self, organization: UUID, release: str) -> PluginProcessCoreEntity | None:
+        row = await self._fetchrow(
+            """SELECT pr.id::text, pr.address, p.id::text AS owner, p.name, p.passport_id
+               FROM organization_plugin op
+               JOIN plugin_version v ON v.id=op.plugin_version_id
+               JOIN plugin p ON p.id=v.plugin_id
+               JOIN plugin_process pr ON pr.plugin_version_id=v.id AND pr.kind='backend'
+               WHERE op.organization_id=$1 AND op.state='enabled' AND v.id=$2::text::uuid""",
+            (organization,release))
+        if not row:
+            return None
+        plugin = PluginCoreEntity.partial(id=row["owner"], name=row["name"], passport_id=row["passport_id"])
+        active = PluginVersionCoreEntity.partial(id=release,plugin=AssociationOne(id=plugin.id,entity=plugin))
+        return PluginProcessCoreEntity.partial(id=row["id"],address=row["address"],
+                                                 plugin_version=AssociationOne(id=release,entity=active))
 
     async def event_process_key(self, process: str) -> EventServiceKeyCoreEntity | None:
         row = await self._fetchrow("SELECT id, process_name, key_hash, revoked_at FROM event_service_keys WHERE process_name=$1", (process,))
@@ -830,7 +849,7 @@ class EventRegistryStorageWrapper(SqlStorageWrapper):
     async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
         return await cast(PluginsStorage, self._connection_manager).event_installations(organization, writer)
 
-    async def event_rules(self, release: str, writer: str) -> list[PluginEventSubscriptionCoreEntity]:
+    async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
         return await cast(PluginsStorage, self._connection_manager).event_rules(release, writer)
 
     async def event_declaration(

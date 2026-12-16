@@ -19,7 +19,9 @@ One runner works at a time: it holds the advisory lock `plugin-runner`, and a se
 
 ## What a container gets
 
-Its version's environment file — the database address as its own role, `MAXITOR_PLUGIN_DSN`, and its service key, `MAXITOR_PLUGIN_SERVICE_KEY` (the frontend gets neither) — the gateway's address `MAXITOR_GATEWAY_URL`, the core's JWKS `MAXITOR_CORE_JWKS_URL` through the gateway, and its backend's address `MAXITOR_PLUGIN_API`. Nothing of the core's settings: it cannot read another version's file or the core's processes, and it reaches another plugin only through the gateway.
+The backend receives its own `MAXITOR_PLUGIN_SERVICE_KEY` and, only for a version with database storage, `MAXITOR_PLUGIN_DSN`. The frontend gets neither. The runner supplies the gateway address `MAXITOR_GATEWAY_URL`, the core's public keys through `MAXITOR_CORE_JWKS_URL` and the backend address `MAXITOR_PLUGIN_API`. Calls to other plugins go through the gateway.
+
+With the approved events extension active, the runner gives a verified SDK 2 writer its deployment fingerprint in `MAXITOR_EVENTS_DEPLOYMENT`. Subscribers get `MAXITOR_PLUGIN_RELEASE` and `MAXITOR_EVENTS_GENERATION` to [verify deliveries](../../../../docs/extensions/events/index.md#receive-one-event-safely). The worker key stays with the worker.
 
 ## Settings
 

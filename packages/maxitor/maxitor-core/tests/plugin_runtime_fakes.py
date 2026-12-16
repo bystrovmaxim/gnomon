@@ -27,7 +27,7 @@ class MemoryRuntimeReadings:
         enabled = {r["plugin_version_id"] for r in self.tables["organization_plugin"] if r["state"] == "enabled"}
         found = []
         for version in self.tables["plugin_version"]:
-            if version["id"] in enabled and version["schema_name"]:
+            if version["id"] in enabled and (version.get("deployed_at") or version["schema_name"]):
                 plugin = self._plugin_by("id", version["plugin_id"])
                 found.append(
                     {"version_id": version["id"], "version": version["version"], "sha256": version["sha256"],

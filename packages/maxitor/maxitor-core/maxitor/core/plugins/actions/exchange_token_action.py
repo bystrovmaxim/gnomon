@@ -87,7 +87,13 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
             raise OrganizationNotFoundError("not_found")
         if not target["address"]:
             raise PluginNotRunningError("not_running")
-        if params.write and "service" not in claims["roles"]:
+        supplied = claims["roles"]
+        if not isinstance(supplied, list):
+            raise SignInRefusedError("unauthorized")
+        roles = [role for role in supplied if role in ("member", "administrator", "service")]
+        if not roles or claims["sub"] == "core:events":
+            raise SignInRefusedError("unauthorized")
+        if params.write and "service" not in roles:
             member = await store.organization_for(params.organization, str(claims["sub"]))
             if not member:
                 raise OrganizationNotFoundError("not_found")
@@ -98,7 +104,7 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
             str(claims["sub"]),
             str(claims["sid"]),
             params.organization,
-            list(claims["roles"]),
+            roles,
             datetime.now(UTC), tab=claims.get("tab"), tab_revision=claims.get("tab_revision", 0),
         )
         return ExchangeResult(token=token, address=str(target["address"]))

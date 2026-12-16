@@ -1,13 +1,16 @@
 # packages/maxitor/maxitor-core/maxitor/core/plugins/actions/admit_requirements.py
 """One extension decision for marketplace writes, final deployment and the existing Plugins page."""
 
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from importlib.metadata import version as package_version
 from typing import Any, Literal
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
+from maxitor.core.extensions.event_intake import EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, plugins
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
 from maxitor.core.plugins.event_inventory import review_inventory
@@ -134,3 +137,19 @@ async def lifecycle(
     except BaseException:
         await store.rollback()
         raise
+
+
+async def check_pending(
+    store: PluginsStorage,
+    intake: EventIntakeController,
+    organization: UUID,
+    subscriber: str,
+    since: datetime,
+    target: str,
+    grant: UUID | None,
+) -> dict[str, int]:
+    """The installer owns the exclusive lifecycle guard. The extension retains all pending data."""
+    if subscriber == JOURNAL_ID and grant is None:
+        raise ConflictError("journal_approval", detail="Approval required for the exact replacement wheel")
+    rules = tuple(json.dumps(rule.declaration()) for rule in await store.event_rules(target, None))
+    return await intake.incompatible(organization, subscriber, rules, subscriber == JOURNAL_ID, grant, since)

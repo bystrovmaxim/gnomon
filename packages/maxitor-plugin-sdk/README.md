@@ -166,6 +166,14 @@ Every explicit event, channel and level combination must occur together in every
 
 Only the reviewed `maxitor-plugin-event-log` package can request `events.journal` for organization scope. Its `JournalEvent` carries a restricted summary. Approval belongs to one installation and wheel digest. Offline review cannot approve a journal, deliver an event or write to the Now scale.
 
+## Receiving organization events
+
+Use the [receiver guide](../../docs/extensions/events/index.md#receive-one-event-safely) for the full flow. Wire [ReceiverAuthCoordinator](src/maxitor_plugin_sdk/events/receiver_auth_coordinator.py) into the delivery route with the expected recipient, runner-provided `MAXITOR_PLUGIN_RELEASE` and `MAXITOR_EVENTS_GENERATION`, declared path, core public keys and trusted organization lookup. The journal also supplies its current approval lookup. Apply [`@event_receiver`](src/maxitor_plugin_sdk/events/receiver_access.py) directly to the action class. It adds the role check and object access decision.
+
+For a PostgreSQL subscriber, the installer automatically adds `event_receipt_marks` and `handled_events` with [with_receipts](src/maxitor_plugin_sdk/plugin_schema.py). These names are reserved. Leave both tables out of `schema.yaml`. Use one [HandledEventsStorage](src/maxitor_plugin_sdk/events/handled_events_storage.py) resource for the local change and the receipt. Call [`await receive(storage, organization_id, delivery, effect)`](src/maxitor_plugin_sdk/events/handled_events.py) after authorization. The callback uses the same connection and leaves commit and rollback to the SDK. Receivers in one organization share the saved position across routes. A plugin using private storage must supply durable duplicate protection itself.
+
+With an active writer and its [handover](../../specs/091-plugin-events/contracts/delivery.md#upgrading-a-writer) enabled, wrap each affected write in `async with machine.handover.operation(str(organization_id))`. The [handover controller](src/maxitor_plugin_sdk/events/writer_handover.py) waits for operations in that organization to finish, then requires confirmation of outstanding submissions before the version switch.
+
 ## Declaring extension requirements
 
 Passport format 4 adds an entry with exactly `extension` and `version` under

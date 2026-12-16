@@ -95,6 +95,7 @@ class Plan:
     frontend_image: str | None
     sdk: int = 1
     capture: bool = False
+    subscriber: bool = False
 
 
 @dataclass(frozen=True)
@@ -228,12 +229,13 @@ class PluginProcessesController(BaseController):
         passport = wheel.passport
         return Plan(
             str((passport.get("backend") or {})["app"]), frontend_image,
+            subscriber=bool(passport.get("events",{}).get("receives") or passport.get("events",{}).get("journal")),
             sdk=passport.get("sdk", 1), capture=bool(wheel.contract and wheel.contract["capture"]),
         )
 
     async def ensure_images(self, schema: str, sha256: str, plan: Plan) -> Images:
         """The backend's image, built the first time, and the frontend's when the host has it; raise ``EnvironmentInstallError``."""
-        active = self._writer is not None and plan.sdk == 2 and plan.capture
+        active = self._writer is not None and plan.sdk == 2 and (plan.capture or plan.subscriber)
         suffix = "-events" if active else ""
         backend = f"maxitor-plugin/{schema}-backend:{sha256[:12]}-sdk{plan.sdk}{suffix}"
         if not await self._has_image(backend):
@@ -264,11 +266,15 @@ class PluginProcessesController(BaseController):
     def backend_events(self, version_id: str, image: str) -> list[str]:
         """Enable capture for this verified backend without provisioning storage or credentials."""
         digest, plan = self._backends[image]
-        if self._writer is None or plan.sdk != 2 or not plan.capture:
+        if self._writer is None or plan.sdk != 2 or not (plan.capture or plan.subscriber):
             return []
         identity = f"{self._runner}/{self._writer.owner}/{version_id}/{digest}"
         deployment = hashlib.sha256(identity.encode()).hexdigest()
-        return ["--env", f"MAXITOR_EVENTS_DEPLOYMENT={deployment}"]
+        flags=["--env",f"MAXITOR_EVENTS_DEPLOYMENT={deployment}"] if plan.capture else []
+        if plan.subscriber:
+            generation=self._writer.owner.rsplit("/",1)[-1]
+            flags.extend(["--env",f"MAXITOR_PLUGIN_RELEASE={version_id}","--env",f"MAXITOR_EVENTS_GENERATION={generation}"])
+        return flags
 
     async def start(self, version_id: str, kind: str, schema: str, image: str) -> Started:
         """Run one container and wait until it answers HTTP; raise ``RuntimeError`` otherwise."""
@@ -433,7 +439,8 @@ class PluginProcessesController(BaseController):
         """What one container is given: its version's file, the database and the gateway as containers see them."""
         values = {key: value for key, value in read_env_file(self._runtime.env_path(schema)).items()
                   if not key.startswith("MAXITOR_EVENTS_")}
-        values["MAXITOR_PLUGIN_DSN"] = moved_dsn(values.get("MAXITOR_PLUGIN_DSN", ""), self._db_address)
+        if "MAXITOR_PLUGIN_DSN" in values:
+            values["MAXITOR_PLUGIN_DSN"] = moved_dsn(values["MAXITOR_PLUGIN_DSN"], self._db_address)
         values["MAXITOR_GATEWAY_URL"] = self._gateway_url
         values["MAXITOR_CORE_JWKS_URL"] = f"{self._gateway_url}/api/v1/jwks"
         values["MAXITOR_PLUGIN_API"] = f"http://{self._prefix}-{schema}-backend:{INNER_PORTS['backend']}"

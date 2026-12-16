@@ -19,7 +19,7 @@ RIGHTS = {
 
 
 def extension():
-    return Passport("events", "1.1.0", ">=4.23,<5", "migrations", {}, RIGHTS)
+    return Passport("events", "1.2.0", ">=4.23,<5", "migrations", {}, RIGHTS)
 
 
 def host(release, grants, *extra):
