@@ -67,6 +67,10 @@ class Issuer:
 
 @pytest.fixture
 def issuer(monkeypatch):
+    return private_issuer(monkeypatch)
+
+
+def private_issuer(monkeypatch):
     server = Issuer()
     monkeypatch.setenv("MAXITOR_PLUGIN_RELEASE", server.release)
     monkeypatch.setenv("MAXITOR_EVENTS_GENERATION", server.generation)

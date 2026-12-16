@@ -80,6 +80,10 @@ def sql(dsn, statement, *args):
 def dsn(postgres, request):
     plugin = Path(request.path).parents[1] / "src"
     schema = read_plugin_schema(next(plugin.glob("*/schema.yaml")))
+    return prepare_plugin(postgres, schema)
+
+
+def prepare_plugin(postgres, schema, *, receipts=True):
     database = "plugin_" + uuid4().hex
     sql(postgres + "/postgres", f'CREATE DATABASE "{database}"')
     target = postgres + "/" + database
@@ -93,6 +97,6 @@ def dsn(postgres, request):
         CREATE FUNCTION member_organization(text,uuid) RETURNS uuid LANGUAGE sql AS $$
             SELECT CASE $1 WHEN 'atlas' THEN '{ATLAS}'::uuid WHEN 'birch' THEN '{BIRCH}'::uuid END$$;
     """
-        + ";\n".join(build_statements(with_receipts(schema))),
+        + ";\n".join(build_statements(with_receipts(schema) if receipts else schema)),
     )
     return target

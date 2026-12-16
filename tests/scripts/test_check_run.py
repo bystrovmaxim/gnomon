@@ -147,8 +147,9 @@ def test_the_browsers_run_only_locally() -> None:
     runner = _runner()
     assert not any(step.browser for step in runner._select(runner.STEPS, "ci", False, None, None))
     browsers = [step for step in runner._select(runner.STEPS, "local", False, None, None) if step.browser]
-    assert len(browsers) == 1
-    assert "--with-deps" not in browsers[0].command
+    assert len(browsers) == 2
+    assert all("--with-deps" not in step.command for step in browsers)
+    assert sum("check-event-log.mjs" in step.command for step in browsers) == 1
 
 
 def test_only_browser_includes_the_client_build_it_needs() -> None:
@@ -157,6 +158,7 @@ def test_only_browser_includes_the_client_build_it_needs() -> None:
     names = _names(runner._select(runner.STEPS, "ci", True, None, None))
     assert "Maxitor client: npm ci and Vite build" in names
     assert "Maxitor client: the same layout in three engines" in names
+    assert "Maxitor core: Event Log delivery and history" in names
 
 
 def test_only_group_packaging_keeps_the_build_and_its_smoke() -> None:

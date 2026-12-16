@@ -46,11 +46,11 @@ class InstallerSettings:
     drain_timeout_seconds: int = 60
 
     @classmethod
-    def from_environment(cls) -> InstallerSettings:
-        """The settings the environment gives."""
+    def from_environment(cls, *, preparing: bool = False) -> InstallerSettings:
+        """Only a running installer needs an existing selection and its sender."""
         env = os.environ
         return cls(
-            writer=process_writer("installer"),
+            writer=None if preparing else process_writer("installer"),
             drain_timeout_seconds=positive("MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS", 60),
             dsn=env["MAXITOR_INSTALLER_DSN"],
             extensions_dir=Path(env["MAXITOR_EXTENSIONS_DIR"]).absolute()

@@ -22,6 +22,8 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 from aoa.fastapi import FastApiAdapter
 
 PREFIX = "/p/notes_observer/api/{organization}"
+# Captured by the isolated observer process before its acknowledgement is returned.
+observations: list[BaseParams | ReceivedAnyEvent | ReceivedEvent] = []
 VERSIONS = {
     "original": "1.0.0",
     "fix": "1.0.1",
@@ -85,6 +87,7 @@ class ObserveRenamedAction(BaseAction[ObserveRenamedParams, ReceivedResult]):
     async def observe_summary(
         self, params: ObserveRenamedParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> ReceivedResult:
+        observations.append(params)
         return ReceivedResult(id=params.id, received=True)
 
 
@@ -95,6 +98,7 @@ class ObserveMixedAction(BaseAction[ObserveMixedParams, ReceivedResult]):
     async def observe_summary(
         self, params: ObserveMixedParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> ReceivedResult:
+        observations.append(params.delivery)
         return ReceivedResult(id=params.delivery.id, received=True)
 
 

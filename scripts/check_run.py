@@ -270,6 +270,16 @@ STEPS: tuple[Step, ...] = (
         "npx playwright install chromium firefox webkit && node scripts/check-layout-determinism.ts",
         browser=True,
     ),
+    Step(
+        "Maxitor core: Event Log delivery and history",
+        "(cd packages/maxitor/maxitor-core/web && "
+        "(test -x node_modules/.bin/playwright || npm ci --no-audit --no-fund) && "
+        "npx playwright install chromium && node scripts/check-event-log.mjs)",
+        "client",
+        after=(CORE_WEB_BUILD, "Maxitor client: the same layout in three engines"),
+        home=LOCAL,
+        browser=True,
+    ),
     _client("Maxitor client: ERD card containment", "node scripts/check-erd-card-containment.ts"),
     _client("Maxitor client: dictionary value properties", "node scripts/check-erd-dictionary-values.ts"),
     _client("Maxitor client: group label composed once", "node scripts/check-erd-group-label.ts"),

@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Guide draft](events-guide.md) · [Success criteria](spec.md#measurable-outcomes)
 
-This is the acceptance runbook for implementation. The baseline inspection and offline event comparison are available in phase 1. Phase 2 adds the format 2 core, SDK 2 and `--event-catalog`. The `events_host` driver, worker, example releases and stand catalog follow in later phases. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
+This is the acceptance runbook for implementation. The local driver builds the baseline and current wheels, checks the selected core and runs five independent groups. The capacity procedure belongs to phase 9. No production server, shared database or existing installation participates. Run fault and load exercises only in a disposable isolated environment.
 
 ## Inspect the baseline
 
@@ -127,6 +127,8 @@ maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --e
 maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.3.0 --event-catalog "$RUN_DIR/catalog.json"
 ```
 
+Use a local Unix-socket Docker context and a shell without database connection overrides. Keep Git object `a8c282dd` available for the previous release. The root must be empty and owned by the caller. The driver records its device, inode and random owner id. The generated profile refers to the pinned Linux wheel bundle. The separate native CLI reads the same release metadata.
+
 Expect all three checks to accept the selected releases. The host wrapper runs commands in the isolated installation as the proper service account. The generated complete profile includes the actual manifest and wheel hashes. Setup prepares the selection. The driver starts the core and waits for activation before starting the supervised `maxitor-core worker events` process.
 
 ```sh
@@ -241,6 +243,49 @@ As part of failure 16, run the [controlled switch](data-model.md#changing-the-ac
 1. Interrupt intake for Atlas. Rename an item, observe its pending request and request a prepared Notes replacement for Atlas. Race one last write against the pause. Include the final in-flight write in the confirmation check. Keep Birch writable. Verify the old sender retains its in-memory request and identity.
 2. Expire the deadline. Confirm the update is deferred, the old installation accepts writes again and the pending ids and order survive. Retry the switch, pause the delivery worker and restore intake. Drop one core reply after acceptance. Let the old sender retry with the same id while the switch is waiting.
 3. For each record require one accepted id and one position per eligible subscriber. Switch only after the core confirms all affected records, with subscriber work still pending. Check that the replacement needs no local event state. Restart delivery and verify the original ids, order and single effects. Repeat the success case when Atlas is the last organization using the old release.
+
+## Phase 8 run on 16 December 2026
+
+[The sanitized results](phase-8-evidence.json) contain the five group reports and four individual commands. Every case below uses the final eight hex digits of a synthetic event id. The report retains the full ids. Commands and groups have independent fixtures, so their ids differ. Read arrays in execution order. Two attempts can confirm the same saved result.
+
+The installer, web server, supervised worker and PostgreSQL 16 ran in labeled Linux containers. A fresh installation exposed an error in `maxitor setup`. Opening the sender before preparing the first selection required a lock that setup had yet to write. Setup now defers sender configuration to the running installer. A separate installation migrated from 4.22.0, served a plain core and refused a damaged selection before activation. Thirteen CLI cases passed. The resolver chose SDK 1.11.0 for 4.22.0 and SDK 2.0.0 for 4.23.0. The original Notes 0.18.0 wheel created and renamed an item. The index checks found four history opening indexes per Notes version and one in Event Log.
+
+The group fixtures use the packaged extension, isolated PostgreSQL databases, real AOA actions and signed plugin adapters. They seed the organization registry and control the credential service, tab permissions, recipient lookup and transport at the test boundary. Separate processes run Notes and Event Log. The CLI example uses its own persistent fixture until `stop`. It never writes to the developer's demo.
+
+- **Examples.** Deliveries before, at and after enablement, then after disabling one subscriber, numbered 0, 3, 3 and 2. Both declaration orders preserved revision 7. The older named receiver saw the original three fields. Nine attempts produced eight effects. The receiver without PostgreSQL counted two effects through position 3 across restarts.
+- **Journal.** Invitation, creation, rename and task closure produced the same four ids in rows, points and cards. The three bar widths each counted four additions. The second bookmark returned two rows. Repeating the rename with no change added nothing. A later activation yielded the invitation, enablement and task closure. Revocation denied the previous credential and reapproval retained the rows. Birch and the access gap contributed no rows.
+- **Operations.** A permanent refusal for `8b9383cb` preserved both neighbors. Temporary registry loss kept all three pending. The worker reported depth, age and attempts. Writer reports exposed pending bytes, refusal and staleness, then recovered. An obsolete second confirmation produced no extra decision.
+
+| Fault | Expected result | Observed result |
+| --- | --- | --- |
+| 1 | Preserve both facts and filter the reversal | The wildcard saw `1ae7d657` then `4a1b87f2`. The named receiver saw only `1ae7d657`. |
+| 2 | Retain a confirmed event after exit | One decision for `eeabead5`. |
+| 3 | Roll back and retry the same id while alive | `496829fe` recovered once. Killing the writer before confirmation lost `6c45c2e1`. |
+| 4 | Expose the interval between the two commits | One committed item and no submission for `93bace63`. |
+| 5 | Replace a container with no event mount | Three attempts produced two ordered decisions for `083e23b5` and `2a299c4b`. |
+| 6 | Bound memory and avoid a false confirmation | A deferred commit failed. Capacity stayed at one. `cdf43052` raised an overload alarm. |
+| 7 | Allow a second writer during throttling | `78a0e8f5`, `43a6bd69`, `c3da629d` in order with one limit alarm. |
+| 8 | Recover separately after HTTP and database interruptions | Two attempts each for `8bc9fc0c`, `446b2c1b`, `1ab28041`. One decision each. |
+| 9 | Preserve identity after cleanup | Two accepted ids `16fc05d4`, `11dc53be`. Zero new positions. Retained counts were 2, 2, 0. |
+| 10 | Recover the head after worker death | `18af7406` was attempted twice, completed once, then `ebad1e85` completed. |
+| 11 | Acknowledge an old request after its receipt retires | After 30.22 s the retry of `bfeab96e` and then `426fb7a6` committed. The delayed request left count 2, mark 2 and only the second receipt. |
+| 12 | Confirm a committed receiver effect after process death | Two attempts for `a2c85fc6` produced one effect. |
+| 13 | Retain proof while the sender lacks confirmation | The same receipt survived a 15-day clock advance and partition cleanup. |
+| 14 | Resume by repair or by one explicit decision | Repair resumed `6840e9f7`, `bd02c841` after 15 failed calls with backoff capped at 3,600 s. Skipping `74cb582f` produced one compliance fact `1ca4307e` and exposed `87b45ce2`. A late call finishing before position 2 left count 2. Finishing afterward left count 1. Each run ended at mark 2 with one skip. |
+| 15 | Prevent overtaking | The contender was idle while the original process held `18af7406`. The resulting order matched case 10. |
+| 16 | Wait for writer confirmation and preserve the reader backlog | The writer retained `a78ad9bf` at position 1. Reader positions 1, 2 and 3 retained `ac025702`, `319c1579` and `13e0e6fa` across the switch. |
+| 17 | Identify what survives a restore | The backup retained `3f4f5bcb`. Replay recovered `0d254179`. No remaining copy could recover `8c9773b3`. |
+| 18 | Restart the independent worker while web stays available | The passport returned HTTP 200. The replacement resolved `15e4d602` for the retired installation as ineligible. |
+
+The browser fixture builds the production scale, journal, status and consent components in a temporary Next application. It supplies controlled server actions and presence messages and forwards journal reads to the signed plugin adapter. The build and the read channel passed separately. Browser execution and the five-second visibility measurement remain pending on a pushed commit. No browser result or capacity figure is inferred from the API tests.
+
+Each group writes its own JSON file under the run root. Copy only the reviewed reports before cleanup. Run this command even when stopping after phase 8.
+
+```sh
+uv run --extra dev python "$HOST" stop --root "$RUN_DIR"
+```
+
+The driver removes its labeled containers, volumes and local example credentials. The private wheel cache and reports stay in the caller's directory.
 
 ## Capacity and closing evidence
 

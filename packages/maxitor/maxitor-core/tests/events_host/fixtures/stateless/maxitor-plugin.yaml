@@ -1,0 +1,28 @@
+passport: 5
+id: io.test.stateless
+name: stateless
+title: Stateless observer
+description: Fixture with no provisioned database.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.23,<5"
+  node: ">=22"
+backend:
+  app: stateless.app:create_app
+frontend:
+  source: stateless/web
+  navigation: stateless/navigation.yaml
+dependencies:
+  - extension: events
+    version: ">=1.0,<2"
+  - id: io.github.bystrovmaxim.notes
+    version: ">=0.19,<1"
+    source: {pip: maxitor-plugin-template}
+events:
+  receives:
+    - from: io.github.bystrovmaxim.notes
+      events: any
+      channels: [business]
+      levels: [info]
+      receiver: /events/input
