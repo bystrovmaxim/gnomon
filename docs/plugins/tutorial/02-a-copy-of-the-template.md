@@ -32,7 +32,7 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.19.0
+version: 0.21.0
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
 
@@ -42,7 +42,7 @@ requires:
 
 dependencies:
   - extension: events
-    version: ">=1.0,<2"
+    version: ">=1.4,<2"
 events:
   sends:
     - event: ItemAddedEvent
@@ -83,7 +83,7 @@ database:
 
 Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. The current Notes template requires `>=4.23,<5` for event delivery. Keep that stricter range. If you add these pills to an older plugin, raise its lower bound to at least 4.12.1 and build against that core. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
 
-When copying the template, review each event. Keep the two public offers only if your plugin emits those typed events. Keep the receiver and its counter only if your plugin acts on accepted invitations. Remove unused declarations, registrations and schema entries together. Rebuild the graph and wheel after changing the contract. See [recording and receiving events](../../extensions/events/index.md).
+When copying the template, review each event. Even an event omitted from `sends` can give the approved journal all its fields. Keep the two public offers only if your plugin emits those typed events. Keep the receiver and its counter only if your plugin acts on accepted invitations. Remove unused declarations, registrations and schema entries together. Rebuild the graph and wheel after changing the contract. See [recording and receiving events](../../extensions/events/index.md).
 
 ## Check it
 
@@ -100,7 +100,7 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.23.0 --extension events=1.3.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.23.0 --extension events=1.4.0
 ```
 
 ```text
@@ -134,7 +134,7 @@ uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core
 ```
 
 ```text
-maxitor-plugin/notes_0_19_0-frontend:<source-hash>-4.23.0
+maxitor-plugin/notes_0_20_0-frontend:<source-hash>-4.23.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

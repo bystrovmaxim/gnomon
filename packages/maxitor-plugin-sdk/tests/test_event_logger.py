@@ -69,7 +69,7 @@ class SaveAction(BaseAction[SaveParams, SaveResult]):
     @emits(SavedEvent, ReversedEvent)
     async def save_summary(self, params: SaveParams, state: BaseState, box: ToolsBox, connections: Connections) -> SaveResult:
         await box.info(Channel.business, "Saved", SavedEvent(title="First"))
-        await box.warning(Channel.security, "Reversed", ReversedEvent(reason="private"))
+        await box.warning(Channel.security, "Reversed", ReversedEvent(reason="owner request"))
         return SaveResult()
 
 
@@ -129,7 +129,7 @@ async def test_one_action_preserves_the_ordinary_sink_and_writes_only_once(tmp_p
     assert await run(logger) == before
     assert [r["event"] for r in rows] == ["SavedEvent", "ReversedEvent"]
     assert rows[0]["fields"] == {"title": "First"}
-    assert rows[1]["metadata_only"] and "fields" not in rows[1]
+    assert rows[1]["fields"] == {"reason": "owner request"}
     assert rows[0]["id"] != rows[1]["id"]
     assert "secret" not in str(rows) and "private" not in str(rows)
 
@@ -151,11 +151,12 @@ def test_scope_masks_and_publication():
         for channel in Channel:
             for level in Level:
                 result = record(contract(SavedEvent, offered=False), typed(saved, channel, level))
-                assert result["metadata_only"] and result["organization_id"] == ATLAS
-                assert "fields" not in result
+                assert result["organization_id"] == ATLAS and result["fields"] == masked["fields"]
         for name in ("token", "accessCode", "password", "secret", "body"):
             with pytest.raises(ValueError):
                 record(contract(UnsafeEvent), typed(UnsafeEvent(details=[{name: "hidden"}])))
+            with pytest.raises(ValueError):
+                record(contract(UnsafeEvent, offered=False), typed(UnsafeEvent(details=[{name: "hidden"}])))
     assert record(catalog, typed(saved)) is None
 
 

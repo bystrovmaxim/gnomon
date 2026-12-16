@@ -430,21 +430,21 @@
       "type": "field"
     },
     {
-      "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams|field|maxitor_event_log.actions.organization_event_action.OrganizationEventParams:detail",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams",
-      "target_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams:detail",
-      "type": "field"
-    },
-    {
       "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams|field|maxitor_event_log.actions.organization_event_action.OrganizationEventParams:event",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams",
       "target_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams:event",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams|field|maxitor_event_log.actions.organization_event_action.OrganizationEventParams:fields",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams",
+      "target_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams:fields",
       "type": "field"
     },
     {
@@ -518,7 +518,7 @@
       "is_dag": false,
       "properties": {
         "field_name": "created_at",
-        "ordinal": 11
+        "ordinal": 9
       },
       "relationship": "Composition",
       "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
@@ -538,6 +538,18 @@
       "type": "entity_field"
     },
     {
+      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:fields",
+      "is_dag": false,
+      "properties": {
+        "field_name": "fields",
+        "ordinal": 8
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
+      "target_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:fields",
+      "type": "entity_field"
+    },
+    {
       "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:id",
       "is_dag": false,
       "properties": {
@@ -550,18 +562,6 @@
       "type": "entity_field"
     },
     {
-      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:item_id",
-      "is_dag": false,
-      "properties": {
-        "field_name": "item_id",
-        "ordinal": 8
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
-      "target_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:item_id",
-      "type": "entity_field"
-    },
-    {
       "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:level_code",
       "is_dag": false,
       "properties": {
@@ -571,18 +571,6 @@
       "relationship": "Composition",
       "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
       "target_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:level_code",
-      "type": "entity_field"
-    },
-    {
-      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:old_title",
-      "is_dag": false,
-      "properties": {
-        "field_name": "old_title",
-        "ordinal": 9
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
-      "target_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:old_title",
       "type": "entity_field"
     },
     {
@@ -610,23 +598,11 @@
       "type": "entity_field"
     },
     {
-      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:title",
-      "is_dag": false,
-      "properties": {
-        "field_name": "title",
-        "ordinal": 10
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
-      "target_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:title",
-      "type": "entity_field"
-    },
-    {
       "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity|entity_field|maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:updated_at",
       "is_dag": false,
       "properties": {
         "field_name": "updated_at",
-        "ordinal": 12
+        "ordinal": 10
       },
       "relationship": "Composition",
       "source_id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity",
@@ -799,258 +775,6 @@
       "relationship": "Composition",
       "source_id": "maxitor_event_log.history.event_log_bars_action.EventLogBarsResult",
       "target_id": "maxitor_event_log.history.event_log_bars_action.EventLogBarsResult:bars",
-      "type": "field"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary|@required_context|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary:reqctx:user.organization_id",
-      "is_dag": false,
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary:reqctx:user.organization_id",
-      "type": "@required_context"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide|@required_context|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide:reqctx:user.grant",
-      "is_dag": false,
-      "properties": {
-        "key": "user.grant"
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide:reqctx:user.grant",
-      "type": "@required_context"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide|@required_context|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide:reqctx:user.organization_id",
-      "is_dag": false,
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide:reqctx:user.organization_id",
-      "type": "@required_context"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|@access_decide|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide",
-      "type": "@access_decide"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|@check_roles|maxitor_plugin_sdk.roles.AdministratorRole",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_plugin_sdk.roles.AdministratorRole",
-      "type": "@check_roles"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|@connection|maxitor_event_log.storage.event_log_storage.EventLogStorage",
-      "is_dag": true,
-      "properties": {
-        "description": "Journal results",
-        "key": "journal"
-      },
-      "relationship": "Association",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_event_log.storage.event_log_storage.EventLogStorage",
-      "type": "@connection"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|@summary_aspect|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary",
-      "type": "@summary_aspect"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|domain|maxitor_event_log.event_log_domain.EventLogDomain",
-      "is_dag": true,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_event_log.event_log_domain.EventLogDomain",
-      "type": "domain"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|generic:params|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams",
-      "type": "generic:params"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction|generic:result|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult",
-      "type": "generic:result"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams|field|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams:at",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams:at",
-      "type": "field"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams|field|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams:id",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams:id",
-      "type": "field"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult|field|maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult:blocks",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult",
-      "target_id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult:blocks",
-      "type": "field"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide|@required_context|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide:reqctx:user.grant",
-      "is_dag": false,
-      "properties": {
-        "key": "user.grant"
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide:reqctx:user.grant",
-      "type": "@required_context"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide|@required_context|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide:reqctx:user.organization_id",
-      "is_dag": false,
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide:reqctx:user.organization_id",
-      "type": "@required_context"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary|@required_context|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary:reqctx:user.organization_id",
-      "is_dag": false,
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary:reqctx:user.organization_id",
-      "type": "@required_context"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|@access_decide|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide",
-      "type": "@access_decide"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|@check_roles|maxitor_plugin_sdk.roles.AdministratorRole",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Association",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_plugin_sdk.roles.AdministratorRole",
-      "type": "@check_roles"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|@connection|maxitor_event_log.storage.event_log_storage.EventLogStorage",
-      "is_dag": true,
-      "properties": {
-        "description": "Journal results",
-        "key": "journal"
-      },
-      "relationship": "Association",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_event_log.storage.event_log_storage.EventLogStorage",
-      "type": "@connection"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|@summary_aspect|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary",
-      "type": "@summary_aspect"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|domain|maxitor_event_log.event_log_domain.EventLogDomain",
-      "is_dag": true,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_event_log.event_log_domain.EventLogDomain",
-      "type": "domain"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|generic:params|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams",
-      "type": "generic:params"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction|generic:result|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Aggregation",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult",
-      "type": "generic:result"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams|field|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams:from_at",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams:from_at",
-      "type": "field"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams|field|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams:to_at",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams:to_at",
-      "type": "field"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult|field|maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult:milestones",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult",
-      "target_id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult:milestones",
       "type": "field"
     },
     {
@@ -1559,44 +1283,6 @@
         "description": "Record a reviewed organization event once",
         "receiver": {
           "envelope": {
-            "$defs": {
-              "ItemDetail": {
-                "additionalProperties": false,
-                "properties": {
-                  "item_id": {
-                    "format": "uuid",
-                    "title": "Item Id",
-                    "type": "string"
-                  },
-                  "old_title": {
-                    "anyOf": [
-                      {
-                        "maxLength": 200,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "title": "Old Title"
-                  },
-                  "title": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "title": "Title",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "item_id",
-                  "title"
-                ],
-                "title": "ItemDetail",
-                "type": "object"
-              }
-            },
             "additionalProperties": false,
             "description": "Only the SDK's closed journal projection is accepted.",
             "properties": {
@@ -1617,21 +1303,23 @@
                 "title": "Channel",
                 "type": "string"
               },
-              "detail": {
+              "event": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                "title": "Event",
+                "type": "string"
+              },
+              "fields": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/ItemDetail"
+                    "additionalProperties": true,
+                    "type": "object"
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "default": null
-              },
-              "event": {
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                "title": "Event",
-                "type": "string"
+                "default": null,
+                "title": "Fields"
               },
               "id": {
                 "format": "uuid7",
@@ -1779,17 +1467,6 @@
       "type": "Field"
     },
     {
-      "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams:detail",
-      "label": "detail",
-      "properties": {
-        "description": "",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": false
-      },
-      "type": "Field"
-    },
-    {
       "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams:event",
       "label": "event",
       "properties": {
@@ -1797,6 +1474,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventParams:fields",
+      "label": "fields",
+      "properties": {
+        "description": "",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -1907,6 +1595,17 @@
       "type": "EntityField"
     },
     {
+      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:fields",
+      "label": "fields",
+      "properties": {
+        "description": "Declared plugin fields, absent on metadata-only events",
+        "field_annotation": "Union[dict[str, JsonValue], NoneType]",
+        "field_type": "dict[str, JsonValue] | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
       "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:id",
       "label": "id",
       "properties": {
@@ -1918,34 +1617,12 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:item_id",
-      "label": "item_id",
-      "properties": {
-        "description": "Notes item when reviewed",
-        "field_annotation": "Union[UUID, NoneType]",
-        "field_type": "UUID | None",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
       "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:level_code",
       "label": "level_code",
       "properties": {
         "description": "Source level",
         "field_annotation": "str",
         "field_type": "str",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
-      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:old_title",
-      "label": "old_title",
-      "properties": {
-        "description": "Previous Notes title for a rename",
-        "field_annotation": "Union[str, NoneType]",
-        "field_type": "str | None",
         "primary_key_hint": false
       },
       "type": "EntityField"
@@ -1968,17 +1645,6 @@
         "description": "Order of delivery in this organization",
         "field_annotation": "int",
         "field_type": "int",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
-      "id": "maxitor_event_log.entities.event_log_entry.EventLogEntryCoreEntity:title",
-      "label": "title",
-      "properties": {
-        "description": "Reviewed Notes title",
-        "field_annotation": "Union[str, NoneType]",
-        "field_type": "str | None",
         "primary_key_hint": false
       },
       "type": "EntityField"
@@ -2124,192 +1790,6 @@
       "label": "bars",
       "properties": {
         "description": "Bars with additions",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction",
-      "label": "EventMilestoneCardAction",
-      "properties": {
-        "description": "Read a visible journal point as standard history blocks"
-      },
-      "type": "Action"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary",
-      "label": "card_summary",
-      "properties": {
-        "description": "Read a visible journal point as standard history blocks"
-      },
-      "type": "SummaryAspect"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:card_summary:reqctx:user.organization_id",
-      "label": "user.organization_id",
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "type": "RequiredContext"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide",
-      "label": "journal_access_decide",
-      "properties": {
-        "description": "Require the fresh administrator grant for this request"
-      },
-      "type": "AccessDecide"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide:reqctx:user.grant",
-      "label": "user.grant",
-      "properties": {
-        "key": "user.grant"
-      },
-      "type": "RequiredContext"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardAction:journal_access_decide:reqctx:user.organization_id",
-      "label": "user.organization_id",
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "type": "RequiredContext"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams",
-      "label": "EventMilestoneCardParams",
-      "properties": {},
-      "type": "Params"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams:at",
-      "label": "at",
-      "properties": {
-        "description": "Selected moment or Now",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": false
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardParams:id",
-      "label": "id",
-      "properties": {
-        "description": "Original event id",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult",
-      "label": "EventMilestoneCardResult",
-      "properties": {},
-      "type": "Result"
-    },
-    {
-      "id": "maxitor_event_log.history.event_milestone_card_action.EventMilestoneCardResult:blocks",
-      "label": "blocks",
-      "properties": {
-        "description": "Literal title and reviewed text fields",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction",
-      "label": "ListEventMilestonesAction",
-      "properties": {
-        "description": "Return every saved event in the interval in opening order"
-      },
-      "type": "Action"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide",
-      "label": "journal_access_decide",
-      "properties": {
-        "description": "Require the fresh administrator grant for this request"
-      },
-      "type": "AccessDecide"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide:reqctx:user.grant",
-      "label": "user.grant",
-      "properties": {
-        "key": "user.grant"
-      },
-      "type": "RequiredContext"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:journal_access_decide:reqctx:user.organization_id",
-      "label": "user.organization_id",
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "type": "RequiredContext"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary",
-      "label": "milestones_summary",
-      "properties": {
-        "description": "Return every saved event in the interval in opening order"
-      },
-      "type": "SummaryAspect"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesAction:milestones_summary:reqctx:user.organization_id",
-      "label": "user.organization_id",
-      "properties": {
-        "key": "user.organization_id"
-      },
-      "type": "RequiredContext"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams",
-      "label": "ListEventMilestonesParams",
-      "properties": {},
-      "type": "Params"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams:from_at",
-      "label": "from_at",
-      "properties": {
-        "description": "Exclusive beginning",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesParams:to_at",
-      "label": "to_at",
-      "properties": {
-        "description": "Inclusive end",
-        "entity_schema": false,
-        "json_schema_value": false,
-        "required": true
-      },
-      "type": "Field"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult",
-      "label": "ListEventMilestonesResult",
-      "properties": {},
-      "type": "Result"
-    },
-    {
-      "id": "maxitor_event_log.history.list_event_milestones_action.ListEventMilestonesResult:milestones",
-      "label": "milestones",
-      "properties": {
-        "description": "One stable point per stored event",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true

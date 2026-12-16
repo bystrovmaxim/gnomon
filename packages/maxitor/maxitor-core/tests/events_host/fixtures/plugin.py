@@ -59,6 +59,13 @@ def notes(data, issuer, patch):
                 payload.update(item_id=previous["item_id"], base_moment=previous["changed_at"])
             reply = (client.patch if previous else client.post)(path, json=payload)
             assert reply.status_code == 200 and len(issuer.checks) == 1
+            if data.get("edit_note"):
+                item = reply.json()["item_id"]
+                notes = "/p/notes/api/atlas/notes"
+                assert client.post(notes, json={"item_id": item, "body": "Original draft"}).is_success
+                note = client.get(f"{path}/{item}/draft").json()["changes"][0]["note_id"]
+                assert client.patch(notes, json={"item_id": item, "note_id": note, "body": "Edited draft"}).is_success
+                return dict(item=item, note=note, account=issuer.account, offers=offers)
         else:
             path = "/p/notes/api/atlas" + INVITE
             row = data["row"]
@@ -78,7 +85,7 @@ def notes(data, issuer, patch):
 
 
 def journal(data, issuer):
-    from journal_support import BARS, CARD, ENTRIES, POINTS, RANGE, send
+    from journal_support import BARS, ENTRIES, RANGE, send
     from maxitor_event_log.app import create_app
 
     issuer.grant = UUID(data["grant"])
@@ -87,31 +94,22 @@ def journal(data, issuer):
         if data.get("row"):
             send(client, issuer, data["row"])
         entries = client.get(ENTRIES).json()["entries"]
-        points = client.get(POINTS, params=RANGE).json()["milestones"]
-        ids = [p["id"] for p in points]
-        assert ids == [r["id"] for r in reversed(entries)]
-        cards = []
-        for point in points:
-            result = client.get(CARD, params={"id": point["id"], "at": point["at"]})
-            assert result.status_code == 200 and point["at"] in result.text
-            cards.append(point["id"])
+        ids = [e["id"] for e in reversed(entries)]
         bars = [
             sum(b["added"] for b in client.get(BARS, params=dict(**RANGE, width=w)).json()["bars"])
             for w in (1, 60, 86400)
         ]
         assert bars == [len(ids)] * 3
         bookmark = []
-        if len(points) >= 2:
-            past = client.get(ENTRIES, params={"at": points[1]["at"]}).json()
+        if len(entries) >= 2:
+            past = client.get(ENTRIES, params={"at": entries[-2]["saved_at"]}).json()
             bookmark = [e["id"] for e in reversed(past["entries"])]
             assert bookmark == ids[:2]
         if data.get("revoke"):
             issuer.active = False
             denied = [
                 (ENTRIES, {}),
-                (POINTS, RANGE),
                 (BARS, dict(**RANGE, width=60)),
-                (CARD, dict(id=points[0]["id"], at=points[0]["at"])),
             ]
             for active in (False, True):
                 issuer.active = active
@@ -122,12 +120,11 @@ def journal(data, issuer):
             client.headers.update(issuer.reader())
             assert client.get(ENTRIES).json()["entries"] == entries
         return dict(
-            points=ids,
-            cards=cards,
+            entries=ids,
             bars=bars,
             bookmark=bookmark,
             writers=[e["writer"] for e in reversed(entries)],
-            details=[e.get("detail") for e in reversed(entries)],
+            fields=[e.get("fields") for e in reversed(entries)],
         )
 
 

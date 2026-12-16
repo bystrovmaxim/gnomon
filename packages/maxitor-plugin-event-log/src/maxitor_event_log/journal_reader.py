@@ -1,4 +1,4 @@
-"""Apply the same read policy to the list, bars, points and cards."""
+"""Apply the same read policy to the list and activity bars."""
 
 from typing import Any, cast
 

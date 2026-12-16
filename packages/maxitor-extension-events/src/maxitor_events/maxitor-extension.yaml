@@ -1,5 +1,5 @@
 id: events
-version: "1.3.0"
+version: "1.4.0"
 core: ">=4.23,<5"
 database:
   migrations: migrations/

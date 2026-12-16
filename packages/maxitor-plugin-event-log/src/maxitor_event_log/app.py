@@ -29,8 +29,6 @@ from maxitor_event_log.actions.list_event_entries_action import ListEventEntries
 from maxitor_event_log.actions.organization_event_action import OrganizationEventAction
 from maxitor_event_log.cursor_controller import CURSORS, CursorController
 from maxitor_event_log.history.event_log_bars_action import EventLogBarsAction
-from maxitor_event_log.history.event_milestone_card_action import EventMilestoneCardAction
-from maxitor_event_log.history.list_event_milestones_action import ListEventMilestonesAction
 from maxitor_event_log.journal_auth_coordinator import JournalAuthCoordinator
 from maxitor_event_log.passport import PASSPORT, read_passport
 from maxitor_event_log.storage.event_log_storage import JOURNAL, EventLogStorage
@@ -99,8 +97,6 @@ def create_app(
     )
     adapter.get(f"{prefix}/entries", ListEventEntriesAction, connections={**connections, CURSORS: CursorController()})
     adapter.get(f"{prefix}/history/event_log_bars", EventLogBarsAction, connections=connections)
-    adapter.get(f"{prefix}/history/list_event_milestones", ListEventMilestonesAction, connections=connections)
-    adapter.get(f"{prefix}/history/event_milestone_card", EventMilestoneCardAction, connections=connections)
     app = adapter.build(lifespan=lifespan)
     app.state.action_adapter = adapter
 

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from maxitor_plugin_sdk.events.item_detail import ItemDetail
+from maxitor_plugin_sdk.events.journal_event import JournalFields
 from pydantic import BaseModel
 
 from maxitor_event_log.entities.event_log_entry import EventLogEntryCoreEntity
@@ -17,7 +17,7 @@ class EntrySchema(BaseModel):
     event: str
     channel: str
     level: str
-    detail: ItemDetail | None
+    fields: JournalFields | None
 
     @classmethod
     def of(cls, row: EventLogEntryCoreEntity) -> "EntrySchema":
@@ -30,5 +30,5 @@ class EntrySchema(BaseModel):
             event=row.event_name,
             channel=row.channel_code,
             level=row.level_code,
-            detail=row.detail,
+            fields=row.fields,
         )

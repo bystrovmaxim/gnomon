@@ -25,7 +25,9 @@ with organization_scope(organization_id):
 
 The logger selects the concrete event, channel and level against the reviewed wheel. It assigns one UUIDv7 and one UTC writing time. It ignores unscoped events and keeps ordinary logging active even when the extension is absent.
 
-The [Notes 0.19.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
+For a journal-only event, declare the type in the domain and the action's `@emits`, then call `box.info` after the change with the same verified organization binding. Leave the type out of `events.sends`. SDK 2.1 includes the type in the catalog and sends the fields defined by the plugin, even without a public offer. Ordinary subscribers cannot select it. The [Notes actions](../../../packages/maxitor-plugin-template/README.md) use this path when someone adds, edits or deletes a note, discards a draft change, publishes a revision or restores a publication. Of those six events, `NoteEditedEvent` supplies the editor and note identifiers. The other five have no fields. A repeat that leaves the draft unchanged creates no entry.
+
+The [Notes 0.21.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
 
 ```json
 {
@@ -44,7 +46,7 @@ The [Notes 0.19.0 passport](../../../packages/maxitor-plugin-template/src/maxito
 }
 ```
 
-A rename sends `item_id`, `old_title` and `new_title`. A catalog event without an eligible public offer, such as the [task fixture](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/task_source/app.py) closing a task, sends `metadata_only: true` and omits `fields`. The SDK and core both validate its shape, exclude sensitive values and mask email addresses. The rendered message, business action parameters and state never form part of the record. A writer cannot choose recipients.
+A rename sends `item_id`, `old_title` and `new_title`. The [task fixture](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/task_source/app.py) sends `task_id` even though it has no public offers. A fieldless event outside the offers sends `metadata_only: true`. The SDK and core validate the declared shape, reject sensitive values and mask email addresses. The rendered log message, action parameters and state stay out of the record. A writer cannot choose recipients.
 
 ## Follow the receipt
 
@@ -79,18 +81,38 @@ For example, a subscriber enabled at 10:00 can receive an event written exactly 
 
 ### The independent organization journal
 
-An organization administrator must separately approve the exact Event Log release. The writer, journal installation and current approval must all cover the writing time. A new installation or a new grant cannot import earlier events. A grant can authorize metadata for a writer that has no public offers or ordinary subscribers.
+An organization administrator must separately approve the exact Event Log release. The writer, journal installation and current approval must all cover the writing time. A new installation or a new grant cannot import earlier events. Approval covers the fields of all enabled plugins, including future writers and types without public offers. Review that scope before you approve a wheel.
 
-The [journal action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/project_journal_event_action.py) copies the source, event name, channel, level, writing time and delivery identifiers. Only reviewed Notes creation and rename offers on `business/info` can add an item id and titles. A rename can include the prior title. The journal excludes other fields, note text and transport diagnostics. Each journal copy carries its grant generation in private storage.
+The [journal action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/project_journal_event_action.py) copies the verified source, event name, channel, level, writing time and delivery identifiers. It places every supplied plugin field under `fields`. The plugin chooses those fields in its event type. A nested `writer` or `id` stays there and cannot override the source or delivery id. Core events such as an accepted invitation expose metadata alone. The grant generation stays in private storage.
 
 ### Read a saved event on Now
 
-[Event Log 1.0.0](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) depends on the events extension. It can start with only core events. Each plugin enabled later joins the source set automatically. If an active writer cannot capture events, the page names the gap. An ordinary plugin that only needs Notes can instead declare the [two direct subscriptions](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml).
+[Event Log 1.3.0](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) depends on the events extension. It can start with only core events. Each plugin enabled later joins the source set automatically. If an active writer cannot capture events, the page names the gap. An ordinary plugin that only needs Notes can instead declare the [two direct subscriptions](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml).
 
-1. Open Settings → Plugins and review Event Log for this organization. Approve the journal for the selected wheel. The administrator root page is available while that release and its grant remain active.
+1. Open Settings → Plugins → Marketplace → Event Log → Install. Check **Event sources** and expand **Technical details** to verify the wheel digest. Review the scope, select the permission checkbox and choose **Approve and install**. Organization administrators can open the journal while the release and its grant remain active.
 2. Accept an invitation, add an item titled **Payments**, rename it to **Billing** and close a task in the example writer. The journal shows four entries with the newest first. The invitation entry carries no invitee data.
-3. Select the second point on Now. At that moment the list contains only the addition of Payments and the invitation. Reloading the address shows the same two entries. Returning to Now shows all four. Redelivery of a previously recorded id adds no row.
+3. On **Now**, choose a time after the journal saved the addition and before it saved the rename. At that moment the list contains only the addition of Payments and the invitation. Reloading the address shows the same two entries. Returning to Now shows all four. Redelivery of a previously recorded id adds no row.
 4. Withdraw approval. The core closes the page and refuses stale proofs. A new grant starts a new delivery period. Events written during the gap are excluded.
+
+Event Log displays the action, source and local time. Open a row to see the event name, writer, channel, level, id, UTC timestamps and every supplied field, including nested objects and lists. A new plugin can add a field without changing the extension or the journal.
+
+### Identify an edit in Notes
+
+In Notes, add a note to **Billing** and edit its draft. The [edit action](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/edit_note_action.py) records the editor from the authenticated account and the item from storage. For example, a **Note edited** row can show **Alex · Billing · #368012af**. Its details include the full identifiers.
+
+```json
+{
+  "editor_name": "Alex",
+  "editor_id": "35aecb79-2aa9-4cc5-a42e-a905682adb28",
+  "item_title": "Billing",
+  "item_id": "aa4ab336-dcc8-40a0-a59f-8312f7467a6b",
+  "note_id": "368012af-77aa-4374-9ffe-fe33b546dc83"
+}
+```
+
+The stable `note_id` distinguishes two notes in the same item. The name and item title reflect the edit time. If the member had no name, the row shows the account id. Notes leaves out draft text, comments and revision content. An unchanged save emits no event. Earlier entries retain only the data they originally contained.
+
+When designing your own event, include only values that an authorized organization administrator may read later. Omitting `events.sends` prevents ordinary subscriptions. The approved journal still receives the plugin fields. Keep private content out of the type entirely.
 
 The [receiver](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/actions/organization_event_action.py) commits one result and its receipt together. The [version opening](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/storage/event_log_storage.py) supplies the saved time. A delayed rename keeps the original writing time for display and appears only from its saved time. The journal is read-only. Restoring the original item requires a separate action in its owning plugin.
 
@@ -98,10 +120,10 @@ The [receiver](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/
 | --- | --- |
 | `GET /entries?limit=50` | The list in descending queue order, an optional continuation and any missing sources. Pass `at` for a fixed UTC moment. Reuse a cursor only in that organization, grant and moment. |
 | `GET /history/event_log_bars` | Counts of additions over `(from_at, to_at]`. Width ranges from one second to 30 days. A rename adds an entry. |
-| `GET /history/list_event_milestones` | All points in that interval, independent of list pagination. The original event UUID identifies each point. |
-| `GET /history/event_milestone_card` | Standard text blocks for a visible `id` at optional `at`. An unknown, foreign or future entry gives 404. |
 
-Each read requires a current administrator and a fresh grant check. The [page setup](../../../packages/maxitor-plugin-event-log/web/app/%5Borg%5D/history.ts) supplies three action names and two kinds to `PanelPage.history`. The panel reads the selected moment through `useMoment()` and updates the live list on `useWatermark`. The standard scale reads the history actions. There is no separate write to Now.
+Each read requires a current administrator and a fresh grant check. The [page setup](../../../packages/maxitor-plugin-event-log/web/app/%5Borg%5D/history.ts) passes `{ bars: "event_log_bars" }` to `PanelPage.history`. Now shows activity bars without milestones. All entries in the selected interval count, including those on older pages. For example, four events saved in one minute add four to that minute's bar.
+
+The page reads the selected time with `useMoment()`, sends it to `GET /entries?at=…` and follows `useWatermark` at Now. Opening a row uses the details already returned with it. There is no separate write to Now.
 
 ### What an acceptance guarantees
 
@@ -147,7 +169,7 @@ The [controlled upgrade exercise](../../../packages/maxitor/maxitor-core/tests/t
 
 ## Approve the extension
 
-Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.3.0`. The numbers below match the [tested installation](../../../packages/maxitor-extension-events/README.md#measured-capacity-of-the-isolated-stand).
+Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.4.0`. The numbers below match the [tested installation](../../../packages/maxitor-extension-events/README.md#measured-capacity-of-the-isolated-stand).
 
 ```yaml
 sockets:
@@ -194,7 +216,7 @@ Open the installed plugin's details and choose **Withdraw journal access**, then
 
 ## Resolve one failed delivery
 
-In **Settings → Plugins → Event delivery**, **Delivery unavailable** means the core cannot supply delivery status. **No pending deliveries** means the extension responded and found no outstanding positions. Each queue shows its subscriber, depth, oldest age, current event name, id, position, failed attempts, safe error and next retry. Status refreshes every 15 seconds. Choose **Refresh status** to check immediately.
+Open **Settings → Plugins → Installed** and view the receiving plugin's details. An enabled subscriber with pending deliveries shows its own queue, including the depth, oldest age, current event name, id, position, failed attempts, safe error and next retry. Status refreshes every 15 seconds while the details are open. Choose **Refresh status** to check immediately. The operator view reports service availability separately.
 
 1. Check the blocked subscriber first. Repairing it lets the next successful attempt move the queue forward automatically.
 2. If the organization chooses to give up on this event, review the organization, subscriber, position and event id in a writable administrator tab. Choose **Skip further delivery attempts**.

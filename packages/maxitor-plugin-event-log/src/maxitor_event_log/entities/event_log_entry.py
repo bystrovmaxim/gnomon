@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from maxitor_plugin_sdk.events.item_detail import ItemDetail
+from maxitor_plugin_sdk.events.journal_event import JournalFields
 from pydantic import Field
 
 from aoa.action_machine.domain import BaseCoreEntity
@@ -21,9 +21,7 @@ class EventLogEntryCoreEntity(BaseCoreEntity):
     event_name: str = Field(description="Original event name")
     channel_code: str = Field(description="Source channel")
     level_code: str = Field(description="Source level")
-    item_id: UUID | None = Field(description="Notes item when reviewed")
-    old_title: str | None = Field(description="Previous Notes title for a rename")
-    title: str | None = Field(description="Reviewed Notes title")
+    fields: JournalFields | None = Field(description="Declared plugin fields, absent on metadata-only events")
     created_at: datetime = Field(description="Time the single version opened")
     updated_at: datetime | None = Field(description="Unused for immutable entries")
 
@@ -34,9 +32,3 @@ class EventLogEntryCoreEntity(BaseCoreEntity):
     @property
     def source_time(self) -> str:
         return self.written_at.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
-
-    @property
-    def detail(self) -> ItemDetail | None:
-        if self.item_id is None or self.title is None:
-            return None
-        return ItemDetail(item_id=self.item_id, title=self.title, old_title=self.old_title)

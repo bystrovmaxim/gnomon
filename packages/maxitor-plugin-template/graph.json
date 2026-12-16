@@ -187,6 +187,15 @@
       "type": "@required_context"
     },
     {
+      "id": "maxitor_notes.actions.add_note_action.AddNoteAction:write_summary|@emits|maxitor_notes.events.NoteAddedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.add_note_action.AddNoteAction:write_summary",
+      "target_id": "maxitor_notes.events.NoteAddedEvent",
+      "type": "@emits"
+    },
+    {
       "id": "maxitor_notes.actions.add_note_action.AddNoteAction:write_summary|@required_context|maxitor_notes.actions.add_note_action.AddNoteAction:write_summary:reqctx:user.organization",
       "is_dag": false,
       "properties": {
@@ -300,6 +309,15 @@
       "source_id": "maxitor_notes.actions.add_note_action.AddNoteResult",
       "target_id": "maxitor_notes.actions.add_note_action.AddNoteResult:changed_at",
       "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.delete_note_action.DeleteNoteAction:delete_summary|@emits|maxitor_notes.events.NoteDeletedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.delete_note_action.DeleteNoteAction:delete_summary",
+      "target_id": "maxitor_notes.events.NoteDeletedEvent",
+      "type": "@emits"
     },
     {
       "id": "maxitor_notes.actions.delete_note_action.DeleteNoteAction:delete_summary|@required_context|maxitor_notes.actions.delete_note_action.DeleteNoteAction:delete_summary:reqctx:user.organization",
@@ -446,6 +464,15 @@
       "source_id": "maxitor_notes.actions.delete_note_action.DeleteNoteResult",
       "target_id": "maxitor_notes.actions.delete_note_action.DeleteNoteResult:changed_at",
       "type": "field"
+    },
+    {
+      "id": "maxitor_notes.actions.edit_note_action.EditNoteAction:edit_summary|@emits|maxitor_notes.events.NoteEditedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.edit_note_action.EditNoteAction:edit_summary",
+      "target_id": "maxitor_notes.events.NoteEditedEvent",
+      "type": "@emits"
     },
     {
       "id": "maxitor_notes.actions.edit_note_action.EditNoteAction:edit_summary|@required_context|maxitor_notes.actions.edit_note_action.EditNoteAction:edit_summary:reqctx:user.organization",
@@ -1903,6 +1930,15 @@
       "type": "@required_context"
     },
     {
+      "id": "maxitor_notes.actions.publish_notes_action.PublishNotesAction:publish_summary|@emits|maxitor_notes.events.NotesPublishedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.publish_notes_action.PublishNotesAction:publish_summary",
+      "target_id": "maxitor_notes.events.NotesPublishedEvent",
+      "type": "@emits"
+    },
+    {
       "id": "maxitor_notes.actions.publish_notes_action.PublishNotesAction:publish_summary|@required_context|maxitor_notes.actions.publish_notes_action.PublishNotesAction:publish_summary:reqctx:user.organization",
       "is_dag": false,
       "properties": {
@@ -2395,6 +2431,15 @@
       "type": "@required_context"
     },
     {
+      "id": "maxitor_notes.actions.revert_note_change_action.RevertNoteChangeAction:revert_summary|@emits|maxitor_notes.events.NoteChangeRevertedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.revert_note_change_action.RevertNoteChangeAction:revert_summary",
+      "target_id": "maxitor_notes.events.NoteChangeRevertedEvent",
+      "type": "@emits"
+    },
+    {
       "id": "maxitor_notes.actions.revert_note_change_action.RevertNoteChangeAction:revert_summary|@required_context|maxitor_notes.actions.revert_note_change_action.RevertNoteChangeAction:revert_summary:reqctx:user.organization",
       "is_dag": false,
       "properties": {
@@ -2521,6 +2566,15 @@
       "source_id": "maxitor_notes.actions.rollback_publication_action.RollbackPublicationAction:item_access_decide",
       "target_id": "maxitor_notes.actions.rollback_publication_action.RollbackPublicationAction:item_access_decide:reqctx:user.user_id",
       "type": "@required_context"
+    },
+    {
+      "id": "maxitor_notes.actions.rollback_publication_action.RollbackPublicationAction:rollback_summary|@emits|maxitor_notes.events.PublicationRolledBackEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_notes.actions.rollback_publication_action.RollbackPublicationAction:rollback_summary",
+      "target_id": "maxitor_notes.events.PublicationRolledBackEvent",
+      "type": "@emits"
     },
     {
       "id": "maxitor_notes.actions.rollback_publication_action.RollbackPublicationAction:rollback_summary|@required_context|maxitor_notes.actions.rollback_publication_action.RollbackPublicationAction:rollback_summary:reqctx:user.organization",
@@ -3406,6 +3460,87 @@
       "type": "entity_field"
     },
     {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|domain|maxitor_notes.notes_domain.NotesDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.notes_domain.NotesDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|entity_field|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:editor_id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "editor_id",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:editor_id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|entity_field|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:editor_name",
+      "is_dag": false,
+      "properties": {
+        "field_name": "editor_name",
+        "ordinal": 5
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:editor_name",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|entity_field|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|entity_field|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:item_id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "item_id",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:item_id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|entity_field|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:item_title",
+      "is_dag": false,
+      "properties": {
+        "field_name": "item_title",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:item_title",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity|entity_field|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:note_id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "note_id",
+        "ordinal": 3
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:note_id",
+      "type": "entity_field"
+    },
+    {
       "id": "maxitor_notes.entities.note_entity.NoteCoreEntity|domain|maxitor_notes.notes_domain.NotesDomain",
       "is_dag": true,
       "properties": {},
@@ -3706,6 +3841,51 @@
       "relationship": "Composition",
       "source_id": "maxitor_notes.events.ItemRenamedEvent",
       "target_id": "maxitor_notes.events.ItemRenamedEvent:old_title",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent|field|maxitor_notes.events.NoteEditedEvent:editor_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.events.NoteEditedEvent",
+      "target_id": "maxitor_notes.events.NoteEditedEvent:editor_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent|field|maxitor_notes.events.NoteEditedEvent:editor_name",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.events.NoteEditedEvent",
+      "target_id": "maxitor_notes.events.NoteEditedEvent:editor_name",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent|field|maxitor_notes.events.NoteEditedEvent:item_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.events.NoteEditedEvent",
+      "target_id": "maxitor_notes.events.NoteEditedEvent:item_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent|field|maxitor_notes.events.NoteEditedEvent:item_title",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.events.NoteEditedEvent",
+      "target_id": "maxitor_notes.events.NoteEditedEvent:item_title",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent|field|maxitor_notes.events.NoteEditedEvent:note_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_notes.events.NoteEditedEvent",
+      "target_id": "maxitor_notes.events.NoteEditedEvent:note_id",
       "type": "field"
     },
     {
@@ -4037,6 +4217,60 @@
       "type": "domain_event"
     },
     {
+      "id": "maxitor_notes.notes_domain.NotesDomain|domain_event|maxitor_notes.events.NoteAddedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.notes_domain.NotesDomain",
+      "target_id": "maxitor_notes.events.NoteAddedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor_notes.notes_domain.NotesDomain|domain_event|maxitor_notes.events.NoteChangeRevertedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.notes_domain.NotesDomain",
+      "target_id": "maxitor_notes.events.NoteChangeRevertedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor_notes.notes_domain.NotesDomain|domain_event|maxitor_notes.events.NoteDeletedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.notes_domain.NotesDomain",
+      "target_id": "maxitor_notes.events.NoteDeletedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor_notes.notes_domain.NotesDomain|domain_event|maxitor_notes.events.NoteEditedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.notes_domain.NotesDomain",
+      "target_id": "maxitor_notes.events.NoteEditedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor_notes.notes_domain.NotesDomain|domain_event|maxitor_notes.events.NotesPublishedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.notes_domain.NotesDomain",
+      "target_id": "maxitor_notes.events.NotesPublishedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor_notes.notes_domain.NotesDomain|domain_event|maxitor_notes.events.PublicationRolledBackEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.notes_domain.NotesDomain",
+      "target_id": "maxitor_notes.events.PublicationRolledBackEvent",
+      "type": "domain_event"
+    },
+    {
       "id": "maxitor_notes.storage.notes_storage.NotesStorage|resource_entity|maxitor_notes.entities.accepted_invitation_count.AcceptedInvitationCountCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -4097,6 +4331,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor_notes.storage.notes_storage.NotesStorage",
       "target_id": "maxitor_notes.entities.note_conflict_entity.NoteConflictCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_notes.storage.notes_storage.NotesStorage|resource_entity|maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_notes.storage.notes_storage.NotesStorage",
+      "target_id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -7285,6 +7528,81 @@
       "type": "EntityField"
     },
     {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity",
+      "label": "NoteEditCoreEntity",
+      "properties": {
+        "description": "The note, its item and the member editing it",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:editor_id",
+      "label": "editor_id",
+      "properties": {
+        "description": "Account editing the draft",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:editor_name",
+      "label": "editor_name",
+      "properties": {
+        "description": "Member name at the edit, empty if unavailable",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:item_id",
+      "label": "item_id",
+      "properties": {
+        "description": "Item containing the note",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:item_title",
+      "label": "item_title",
+      "properties": {
+        "description": "Item title at the edit",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_notes.entities.note_edit_entity.NoteEditCoreEntity:note_id",
+      "label": "note_id",
+      "properties": {
+        "description": "Stable note id across drafts and publications",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
       "id": "maxitor_notes.entities.note_entity.NoteCoreEntity",
       "label": "NoteCoreEntity",
       "properties": {
@@ -7657,6 +7975,196 @@
         "required": true
       },
       "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteAddedEvent",
+      "label": "NoteAddedEvent",
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member added a note to a draft.",
+          "properties": {},
+          "title": "NoteAddedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:NoteAddedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor_notes.events.NoteChangeRevertedEvent",
+      "label": "NoteChangeRevertedEvent",
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member discarded one draft change.",
+          "properties": {},
+          "title": "NoteChangeRevertedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:NoteChangeRevertedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor_notes.events.NoteDeletedEvent",
+      "label": "NoteDeletedEvent",
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member removed a note in a draft.",
+          "properties": {},
+          "title": "NoteDeletedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:NoteDeletedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent",
+      "label": "NoteEditedEvent",
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member changed a note in a draft.",
+          "properties": {
+            "editor_id": {
+              "description": "The account editing the note",
+              "title": "Editor Id",
+              "type": "string"
+            },
+            "editor_name": {
+              "description": "The editor's name at the time of the edit",
+              "title": "Editor Name",
+              "type": "string"
+            },
+            "item_id": {
+              "description": "The item containing the note",
+              "title": "Item Id",
+              "type": "string"
+            },
+            "item_title": {
+              "description": "The item title when the note changed",
+              "title": "Item Title",
+              "type": "string"
+            },
+            "note_id": {
+              "description": "The edited note",
+              "title": "Note Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "item_title",
+            "note_id",
+            "editor_id",
+            "editor_name"
+          ],
+          "title": "NoteEditedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:NoteEditedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent:editor_id",
+      "label": "editor_id",
+      "properties": {
+        "description": "The account editing the note",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent:editor_name",
+      "label": "editor_name",
+      "properties": {
+        "description": "The editor's name at the time of the edit",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent:item_id",
+      "label": "item_id",
+      "properties": {
+        "description": "The item containing the note",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent:item_title",
+      "label": "item_title",
+      "properties": {
+        "description": "The item title when the note changed",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.events.NoteEditedEvent:note_id",
+      "label": "note_id",
+      "properties": {
+        "description": "The edited note",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_notes.events.NotesPublishedEvent",
+      "label": "NotesPublishedEvent",
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member published a new revision of an item's notes.",
+          "properties": {},
+          "title": "NotesPublishedEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:NotesPublishedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor_notes.events.PublicationRolledBackEvent",
+      "label": "PublicationRolledBackEvent",
+      "properties": {
+        "organization": "address",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "A member restored a previous publication as a new revision.",
+          "properties": {},
+          "title": "PublicationRolledBackEvent",
+          "type": "object"
+        },
+        "qualified_name": "io.github.bystrovmaxim.notes:PublicationRolledBackEvent"
+      },
+      "type": "Event"
     },
     {
       "id": "maxitor_notes.history.list_note_history_action.ListNoteHistoryAction",

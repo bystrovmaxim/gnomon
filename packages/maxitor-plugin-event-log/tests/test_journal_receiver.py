@@ -36,6 +36,21 @@ def test_authority_and_rollback(dsn, client, issuer):
     assert sql(dsn, "SELECT count(*) FROM event_log_entries_versions") == 1
 
 
+def test_new_writer_keeps_all_fields_separate_from_authoritative_metadata(client, issuer):
+    fields = {
+        "amount": 0, "paid": False, "category": None, "tags": ["<b>literal</b>", "", None],
+        "nested": {"id": "inner", "active": True}, "writer": "different", "event": "Other",
+    }
+    row = event(1, writer="com.vendor.invoices", event="InvoiceReceivedEvent", fields=fields)
+    send(client, issuer, row)
+    send(client, issuer, row)
+    (entry,) = client.get(ENTRIES).json()["entries"]
+    assert entry["writer"] == row["writer"] and entry["event"] == row["event"]
+    assert entry["fields"] == fields
+    at = client.get(ENTRIES, params={"at": entry["saved_at"]}).json()["entries"]
+    assert at == [entry]
+
+
 def test_concurrent_duplicate_and_retired_receipt(dsn, client, issuer):
     row = event(1, writer="io.test.tasks", event="FutureFact", channel="security")
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -45,13 +60,13 @@ def test_concurrent_duplicate_and_retired_receipt(dsn, client, issuer):
         writer=NOTES,
         event="ItemAddedEvent",
         written_at="2022-01-01T00:00:00.000000Z",
-        detail={"item_id": str(uuid4()), "title": "Payments"},
+        fields={"item_id": str(uuid4()), "title": "Payments"},
     )
     send(client, issuer, sent)
     send(client, issuer, row)
     entries = client.get(ENTRIES).json()["entries"]
     assert [e["id"] for e in entries] == [sent["id"], row["id"]]
-    assert not entries[1].get("detail") and entries[0]["detail"]["title"] == "Payments"
+    assert not entries[1].get("fields") and entries[0]["fields"]["title"] == "Payments"
     assert entries[0]["saved_at"] > entries[1]["saved_at"]
     assert sql(dsn, "SELECT count(*) FROM event_log_entries_versions WHERE author_id IS NULL") == 2
     assert sql(dsn, "SELECT count(*) FROM handled_events") == 1

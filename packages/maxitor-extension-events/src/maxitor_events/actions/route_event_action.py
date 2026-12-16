@@ -48,7 +48,7 @@ class RouteEventAction(BaseAction[IntakeParams, RoutesResult]):
         row = json.loads(params.record)
         if str(route.enabled.organization) != str(UUID(row["organization_id"])) or not route.source.capture:
             raise ValueError("unverified event scope")
-        if route.source.payload is None or route.source.offered != ("fields" in row):
+        if route.source.payload is None or (route.source.offered and "fields" not in row):
             raise ValueError("incomplete offer")
         source = route.enabled.source
         eligible = params.writer == "core" or (

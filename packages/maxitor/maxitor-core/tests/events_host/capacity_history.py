@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import UTC, timedelta
 from time import monotonic
@@ -13,7 +14,7 @@ from maxitor_plugin_sdk.events.identity import identity
 from plugin_database import ATLAS
 
 from . import capacity, installation
-from .capacity_load import BARS, CARD, ENTRIES, POINTS, RANGE, Receiver
+from .capacity_load import BARS, ENTRIES, RANGE, Receiver
 from .scenario import plugin_db
 
 
@@ -22,7 +23,7 @@ def stamp(value):
 
 
 async def seed(conn, size):
-    """Open N-1 versions over twelve hours. Reserve room around the three mouse targets."""
+    """Open N-1 versions over twelve hours. Keep the three snapshot times distinct."""
     now = await conn.fetchval("SELECT clock_timestamp()")
     expected = []
     records = []
@@ -140,14 +141,20 @@ async def measure(root, state, size):
         second = await read("continuation", ENTRIES, cursor=first["cursor"])
         ids = [r["id"] for r in first["entries"] + second["entries"]]
         assert len(ids) == 100 and ids == [pair[0] for pair in reversed(journal.expected[-100:])]
-        points = await read("milestones", POINTS, **RANGE)
-        actual = [(row["id"], row["at"]) for row in points["milestones"]]
+        versions = await journal.conn.fetch(
+            "SELECT id,valid_from_at FROM event_log_entries_versions WHERE organization_id=$1 ORDER BY queue_position",
+            UUID(ATLAS),
+        )
+        actual = [(str(row["id"]), stamp(row["valid_from_at"])) for row in versions]
         bars = await read("bars", BARS, **RANGE, width=3600)
         total = sum(row["added"] for row in bars["bars"])
         assert capacity.match(journal.expected, actual, total) == result["digest"]
-        cards = []
+        hours = Counter(at[:13] for _, at in journal.expected)
+        assert [(bar["start"][:13], bar["added"]) for bar in bars["bars"]] == sorted(hours.items())
+        snapshots = []
         for i, (key, at) in enumerate(result["targets"]):
-            card = await read(f"card_{i}", CARD, id=key, at=at)
-            assert ["Saved", at] in card["blocks"][1]["fields"]
-            cards.append(key)
-        return dict(result, bars=total, cards=cards, milestone_bytes=lengths["milestones"], read_ms=timings)
+            view = await read(f"snapshot_{i}", ENTRIES, at=at, limit=1)
+            (latest,) = view["entries"]
+            assert (latest["id"], latest["saved_at"]) == (key, at)
+            snapshots.append(key)
+        return dict(result, bars=total, snapshots=snapshots, bar_bytes=lengths["bars"], read_ms=timings)

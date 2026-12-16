@@ -4,7 +4,7 @@
 
 ## What you will see
 
-Open Event Log in one organization. Its Now scale brings together events from the core and every enabled plugin. Choose a point to inspect the journal as it stood then. If someone accepts an invitation, adds Payments in Notes, renames it to Billing and later closes a task in another already enabled plugin, you can trace the four events without opening the writers' databases.
+Open Event Log in one organization. Its Now scale brings together events from the core and every enabled plugin. Choose a time to inspect the journal as it stood then. If someone accepts an invitation, adds Payments in Notes, renames it to Billing and later closes a task in another already enabled plugin, you can trace the four events without opening the writers' databases.
 
 The platform administrator installs `maxitor-extension-events` once. The organization administrator chooses `maxitor-plugin-template` (Notes) and `maxitor-plugin-event-log` independently. Each example requires the extension. Neither plugin depends on the other. Maxitor can operate without the extension for plugins that need no delivery.
 
@@ -14,17 +14,17 @@ flowchart LR
     N["Notes · item added or renamed"] --> E
     T["Example plugin · task closed"] --> E
     E -->|Ordinary subscription to invitation acceptance| A["Notes · count once"]
-    E -->|Approved journal summaries| L["Event Log · save each fact once"]
-    L --> P["Administrator · Now, points and cards"]
+    E -->|Approved journal entries| L["Event Log · save each fact once"]
+    L --> P["Administrator · Now, activity bars and row details"]
 ```
 
-Accepting an invitation increases the Notes counter and adds one metadata entry to the authorized journal. Adding and renaming an item add two separate entries with their original titles. Closing the task adds another point even if the plugin has no public subscriptions or offers.
+Accepting an invitation increases the Notes counter and adds one metadata entry to the authorized journal. Adding and renaming an item add two separate entries with their original titles. Closing the task adds another entry even if the plugin has no public subscriptions or offers.
 
 ## For the platform administrator
 
 ### 1. Select and review the extension
 
-Use a matching release of Maxitor, the SDK and the installer. The new tools require `passport: 2` in `maxitor-core.yaml`, even on an installation without delivery. If a check reports format 1, select the new core wheel in the upgrade profile. After the upgrade, check `GET /api/v1/core/passport` for format 2 and `events.sends`. Maxitor 4.23.0 uses SDK 2.0.0 and accepts existing SDK 1.x plugins using formats 3 and 4. They can continue operating without a rebuild. To declare events, use SDK 2.x and plugin passport format 5. Check [plugin compatibility](contracts/declarations.md#plugin-sdk-compatibility) before upgrading.
+Use a matching release of Maxitor, the SDK and the installer. The new tools require `passport: 2` in `maxitor-core.yaml`, even on an installation without delivery. If a check reports format 1, select the new core wheel in the upgrade profile. After the upgrade, check `GET /api/v1/core/passport` for format 2 and `events.sends`. Maxitor 4.23.0 uses SDK 2.1.0 and accepts existing SDK 1.x plugins using formats 3 and 4. They can continue operating without a rebuild. To declare events, use SDK 2.x and plugin passport format 5. Check [plugin compatibility](contracts/declarations.md#plugin-sdk-compatibility) before upgrading.
 
 Use the [extension installation workflow](../../docs/extensions/tutorial/index.md) and the release bundle for the exact target core. Review the extension's source, dependencies, fingerprint and requested operations. An extension runs trusted code inside the core. A plugin developer cannot install it by adding a dependency.
 
@@ -64,7 +64,7 @@ Run `maxitor extension check` against the selected core, then `maxitor setup --p
 1. For the [four-event example](quickstart.md#inspect-the-organization-journal), enable Notes and the example plugin and prepare the invitation. The ordinary Notes subscription selects the core's invitation acceptance on the business channel at info level. Verify the preview. A wildcard may gain matches on the named source when that source changes. It can never grant organization-wide access.
 2. In Plugins, select Event Log for the intended organization. Check the package, version and digest. The journal covers core events, every enabled plugin, future writers and every channel and level. This includes security and debug events. Review the separate journal permission before approving it. Cancel to leave access unchanged.
 3. Check coverage in Plugins. If a writer cannot report typed facts, upgrade that writer and verify that reporting resumes. The panel flags the gap. No historic facts are imported from old logs.
-4. To stop access, withdraw the grant in Plugins. The server stops serving the journal as soon as the change is saved. When Maxitor notifies the organization's tabs, the open journal and its history close, including in Follow. Check a saved link and a previous card. Both must deny access. Saved entries stay in the journal. A subsequent approval starts a new period. Events written during the gap stay outside the journal. Replacing the approved release requires a fresh review.
+4. To stop access, withdraw the grant in Plugins. The server stops serving the journal as soon as the change is saved. When Maxitor notifies the organization's tabs, the open journal and its history close, including in Follow. Check a saved link and previously opened row details. Both must deny access. Saved entries stay in the journal. A subsequent approval starts a new period. Events written during the gap stay outside the journal. Replacing the approved release requires a fresh review.
 
 The [journal contract](contracts/organization-journal.md) specifies the installation checks. An operator who can diagnose delivery still needs the organization's administrator rights to read its journal.
 
@@ -79,11 +79,11 @@ The [journal contract](contracts/organization-journal.md) specifies the installa
 
 ### Include a fact in the organization journal
 
-Use the SDK machine and a declared typed organization event even if no other plugin needs to act on it. Include it in graph export and check that the release reports capture support. For an ordinary request use the organization bound to the action. Do not choose a destination, duplicate the log call or transmit unrelated action input. For an event outside public offers, the SDK sends only metadata. No `sends` declaration is required for this protected route. Text log lines and sign-ins without an organization stay outside it.
+Use the SDK machine and a declared typed organization event even if no other plugin needs to act on it. Include it in graph export and check that the release reports capture support. For an ordinary request use the organization bound to the action. Do not choose a destination, duplicate the log call or transmit unrelated action input. Outside public offers SDK 2.1 still sends the declared plugin fields for the approved journal. Use a fieldless type when metadata is sufficient. No `sends` declaration is required for this protected route. Text log lines and sign-ins without an organization stay outside it.
 
 For example, when Notes renames an item in Atlas, `events` asks the core which enabled plugins in Atlas subscribe to Notes. The core finds those plugins through `enabled-plugins` and reports journal approval separately. The extension reads their declarations through `version-events` and matches the event name, channel, level and time. Notes never needs a list of recipients.
 
-The `events` extension prepares a separate `JournalEvent` for the authorized installation even when no ordinary subscription matches. The original id, source, event name, time, channel and level identify the fact. Only explicitly reviewed display fields, such as the item titles in this walkthrough, can accompany it. A new event type works without installing a new journal release. To let a different plugin act on typed fields, publish the combination through `sends` and have the recipient declare `receives`.
+The `events` extension prepares a separate `JournalEvent` for the authorized installation even when no ordinary subscription matches. The original id, source, event name, time, channel and level identify the fact. All supplied plugin fields appear in row details. A [note edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) carries five fields without draft text. Core events show metadata only. A new event type works without installing a new journal release. To let a different plugin act on typed fields, publish the combination through `sends` and have the recipient declare `receives`.
 
 ### Receive a core event
 
@@ -108,22 +108,22 @@ Expose your saved results through the plugin's ordinary read action. Check the r
 
 ## What you can see and undo
 
-For this example, enable Notes and the example plugin and prepare the invitation before approving a fresh journal. Open **Event Log → Now** in the authorized organization. Each saved event contributes one point and one addition in its interval. The chart counts entries, so a rename contributes one new entry. Open a point to see its card. The writer time tells you when the fact occurred. The saved time tells you when it became visible in this journal.
+For this example, enable Notes and the example plugin and prepare the invitation before approving a fresh journal. Open **Event Log → Now** in the authorized organization. Each saved event adds one to the bar for its interval, including a rename. The journal has no milestones. Open a row to see its details. The writer time tells you when the fact occurred. The saved time tells you when it became visible in this journal.
 
-| Saved at | What the administrator sees on the card | Entries visible at that point |
+| Saved at | What the administrator sees in the entry | Entries visible at that time |
 | --- | --- | --- |
 | 14:03:15 | Core · Invitation accepted, without personal details | 1 |
 | 14:03:21 | Notes · Item added · Payments | 2 |
 | 14:03:26 | Notes · Item renamed · Payments → Billing, written at 14:03:23 | 3 |
 | 14:03:30 | Example plugin · Task closed | 4 |
 
-Select the second point. The journal now ends with Payments and has two entries. Copy its address and reload. The two entries stay visible. At 14:03:24 the rename was still in transit, so that view also contains two entries. Return to **Now** to see all four. Retrying delivery never adds a fifth point. Looking back cannot edit Notes, move a queue or increase the invitation counter.
+Select 14:03:21 on Now. The journal now ends with Payments and has two entries. Copy its address and reload. The two entries stay visible. At 14:03:24 the rename was still in transit, so that view also contains two entries. Return to **Now** to see all four. Retrying delivery never adds a fifth entry. Looking back cannot edit Notes, move a queue or increase the invitation counter.
 
-Try adding a plugin in a separate organization with Event Log already running. The core records the installation or reactivation. When you close a task, the plugin contributes its own event. Open both cards on Now. The original approval covers the new plugin and the journal keeps every other event from the installation too.
+Try adding a plugin in a separate organization with Event Log already running. The core records the installation or reactivation. When you close a task, the plugin contributes its own event. Open both entries in the journal. The original approval covers the new plugin and the journal keeps every other event from the installation too.
 
-To implement this behavior in another plugin, store its result and receipt in the same transaction. Use versioned storage for the visible result. Event Log declares `indexes: [[queue_position]]` in `schema.yaml`. Maxitor prefixes the organization key and automatically indexes each new history table by organization and version start. Leave `valid_from_at` to the installer. When the page opens, give `PanelPage` its `history` property and read the selected moment with `useMoment()`. As in [Notes](../../docs/plugins/tutorial/10-history-on-the-scale.md), register ordinary GET routes for the [bars, milestones and card actions](contracts/organization-journal.md#one-native-history). Use the version opening as the selected instant, the event id as the stable point id and the same access decision for every read. The core renders the [standard scale](../../docs/plugins/history.md). Operational receipts and the private counter stay outside the page.
+To implement this behavior in another plugin, store its result and receipt in the same transaction. Use versioned storage for the visible result. Event Log declares `indexes: [[queue_position]]` in `schema.yaml`. Maxitor prefixes the organization key and automatically indexes each new history table by organization and version start. Leave `valid_from_at` to the installer. When the page opens, give `PanelPage` its `history` property and read the selected moment with `useMoment()`. Register the [activity bars action](contracts/organization-journal.md#one-native-history) as the only history GET. Pass `{ bars: "event_log_bars" }` to the panel. Use the version opening to count each saved event and apply the same access decision to both list and bar reads. The core renders the [standard scale](../../docs/plugins/history.md). Operational receipts and the private counter stay outside the page.
 
-A reversal needs an authorized operation in the source plugin. For example, [rolling back a Notes publication](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/rollback_publication_action.py) creates a new revision. An independently recorded organization event for that operation gets a new point. Neither earlier entries nor their titles change.
+A reversal needs an authorized operation in the source plugin. For example, [rolling back a Notes publication](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/rollback_publication_action.py) creates a new revision. An independently recorded organization event for that operation gets a new entry. Neither earlier entries nor their titles change.
 
 ## Check the delivery path
 

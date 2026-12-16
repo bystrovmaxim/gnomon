@@ -12,7 +12,7 @@ from . import installation
 
 MODES = {"disabled": 0, "ordinary": 1, "journal": 2}
 SIZES = (1_000, 10_000, 100_000)
-READS = ("entries", "bars", "milestones", "card")
+READS = ("entries", "bars")
 IDLE_SECONDS = 0.25
 WARMUP = 2
 WINDOW = 4
@@ -111,9 +111,9 @@ def sustainable(details, windows):
     }
 
 
-def match(expected, points, total):
-    require(expected and len(expected) == total and expected == points, "History mismatch")
-    require(len({item[0] for item in expected}) == total, "Duplicate milestone")
+def match(expected, openings, total):
+    require(expected and len(expected) == total and expected == openings, "History mismatch")
+    require(len({item[0] for item in expected}) == total, "Duplicate journal entry")
     return hashlib.sha256(json.dumps(expected, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -132,10 +132,10 @@ def largest(data):
                 all(number(sample.get(k)) for k in ("elapsed_ms", "paint_ms", "bytes", "heap_bytes"))
                 and sample["bytes"] > 0
                 and sample["heap_bytes"] > 0
-                and all(type(sample.get(k)) is bool for k in ("cards", "complete")),
+                and all(type(sample.get(k)) is bool for k in ("snapshots", "complete")),
                 "Missing browser metric",
             )
-            good &= sample["complete"] and sample["cards"] and (view == "cold" or sample["elapsed_ms"] <= 5000)
+            good &= sample["complete"] and sample["snapshots"] and (view == "cold" or sample["elapsed_ms"] <= 5000)
         if good:
             passed.append(size)
     return max(passed, default=None)

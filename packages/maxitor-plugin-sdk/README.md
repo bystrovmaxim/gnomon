@@ -114,7 +114,7 @@ with organization_scope(organization_id):
     await box.info(Channel.business, "Item added", ItemAddedEvent(item_id=item_id, title=title))
 ```
 
-The SDK looks up the concrete event and its channel and level. Public pairs carry the declared fields with email addresses masked. Other catalog entries carry metadata only. A missing organization produces no delivery record. Do not submit the rendered message, request parameters or state.
+The SDK looks up the concrete event and its channel and level. SDK 2.1 includes the declared fields of plugin events even without a public offer. A current organization journal grant permits these fields, with the same credential checks and email masking as public delivery. An ordinary subscription still requires an exact offer. Omit private data from event types. Fieldless events keep their metadata. A missing organization produces no delivery record. Do not submit the rendered message, request parameters or state.
 
 The SDK sends the event to the core API with the plugin's own service identity. The [events extension](../../docs/extensions/events/index.md) commits the record in PostgreSQL. The logger waits up to one second for a reply. While the process is alive, the SDK retries unconfirmed ids within a bounded memory buffer. A business change can survive a crash before the queue commits. After commit a retry returns the original decision. See the [writer exercise](../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery) and [operator settings](../../specs/091-plugin-events/contracts/operations.md#operator-settings).
 
@@ -166,7 +166,7 @@ Repeat `--event-catalog <path>` to add releases. Use `id: core` and a Maxitor wh
 
 Every explicit event, channel and level combination must occur together in every known writer release in range. A wildcard accepts future values. Declare a POST action at `/p/observer/api/{organization}/events/created` for `EventsRole` alone. A named event uses `ReceivedEvent[E]` with a local closed payload model. An event-name wildcard uses `ReceivedAnyEvent`. Overlaps on a single action require every declared input. When both match, `envelope_kind: any` preserves all validated fields. Distinct actions on an overlap fail review in either order.
 
-Only the reviewed `maxitor-plugin-event-log` package can request `events.journal` for organization scope. Its `JournalEvent` carries a restricted summary. Approval belongs to one installation and wheel digest. Offline review cannot approve a journal, deliver an event or write to the Now scale.
+Only the reviewed `maxitor-plugin-event-log` package can request `events.journal` for organization scope. Its `JournalEvent.fields` carries the plugin's validated JSON object. The core supplies metadata alone. Approval belongs to one installation and wheel digest. Offline review cannot approve a journal, deliver an event or write to the Now scale.
 
 ## Receiving organization events
 
@@ -178,7 +178,7 @@ With an active writer and its [handover](../../specs/091-plugin-events/contracts
 
 For a managed plugin, call `ReceiverAuthCoordinator.for_plugin(passport["id"], receiver, keys)` and use that coordinator only for the worker POST. It takes the expected release and generation from the runner. The signed organization code must match the address. The organization UUID comes from the verified identity. See [Notes registration](../maxitor-plugin-template/src/maxitor_notes/app.py) and [its atomic counter](../maxitor-plugin-template/src/maxitor_notes/actions/invitation_accepted_action.py).
 
-The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the organization journal. A current administrator and a new core check are required for each read, including a page of older events and a milestone card.
+The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the organization journal. A current administrator and a new core check are required for each read, including a page of older events and activity bars.
 
 ## Declaring extension requirements
 

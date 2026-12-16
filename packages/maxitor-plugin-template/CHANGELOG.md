@@ -5,6 +5,18 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.21.0 — 2026-12-17 01:55
+
+### Changed
+
+A [draft edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) now identifies the member who saved it, the note and the item containing it. The event keeps the member name and item title at the time of the edit. Notes leaves out the draft text and sends nothing for an unchanged save or a rejected edit. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 0.20.0 — 2026-12-17 01:03
+
+### Added
+
+The organization journal now records when someone creates, edits or deletes a note in a draft, discards a change, publishes a revision or restores an earlier publication. These events carry no note text, identifiers of private drafts or revision comments. Saving the same text twice leaves one entry. Ordinary subscribers still receive only the two public item events. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 0.19.0 — 2026-12-16 02:06
 
 ### Changed

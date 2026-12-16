@@ -59,7 +59,9 @@ async def test_notes_posts_to_core_without_own_storage(tmp_path, monkeypatch):
         await run(ctx, RenameItemAction(), undo, {NOTES_CONNECTION_KEY: ReversalStorage()})
     assert not list(tmp_path.iterdir())
     assert [row["event"] for row in posted] == ["ItemAddedEvent", "ItemRenamedEvent", "ItemRenamedEvent"]
-    assert all(row["organization_id"] == ACME and row["metadata_only"] for row in posted)
+    assert all(row["organization_id"] == ACME and row["fields"]["item_id"] == ITEM for row in posted)
+    assert posted[0]["fields"] == {"item_id": ITEM, "title": "Payments"}
+    assert posted[1]["fields"]["new_title"] == "Billing"
     assert len({row["id"] for row in posted}) == 3
 
 

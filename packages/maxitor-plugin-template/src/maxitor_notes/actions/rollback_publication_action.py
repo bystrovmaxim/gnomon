@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from maxitor_plugin_sdk.events.event_record import organization_scope
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field
 
@@ -25,10 +26,13 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.logging import Channel
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_notes.events import PublicationRolledBackEvent
 from maxitor_notes.membership import item_access, member_organization_id
 from maxitor_notes.notes_domain import NotesDomain
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
@@ -73,10 +77,11 @@ class RollbackPublicationAction(BaseAction[RollbackPublicationParams, RollbackPu
         return await item_access(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id), params.item_id)
 
     @summary_aspect("Publish the past revision's notes as the next revision and return its number")
+    @emits(PublicationRolledBackEvent)
     @context_requires(Ctx.User.user_id, "user.organization")
     async def rollback_summary(self, params: RollbackPublicationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> RollbackPublicationResult:
         """The organization's id again, then one transaction under the organization's lock."""
-        _ = (state, box)
+        _ = state
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
         organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
         person_id = str(ctx.get(Ctx.User.user_id))
@@ -89,4 +94,6 @@ class RollbackPublicationAction(BaseAction[RollbackPublicationParams, RollbackPu
             publisher_id=person_id,
             operation=type(self).__name__,
         )
+        with organization_scope(organization_id):
+            await box.info(Channel.business, "Previous publication restored", PublicationRolledBackEvent())
         return RollbackPublicationResult(number=number, back=params.to_revision, changed_at=changed_at)

@@ -38,8 +38,6 @@ BASE = "/p/event_log/api/atlas"
 ENTRIES = BASE + "/entries"
 HISTORY = BASE + "/history/"
 BARS = HISTORY + "event_log_bars"
-POINTS = HISTORY + "list_event_milestones"
-CARD = HISTORY + "event_milestone_card"
 RANGE = dict(from_at="2020-01-01T00:00:00.000000Z", to_at="2090-01-01T00:00:00.000000Z")
 
 
@@ -104,15 +102,9 @@ async def probe(reader, results):
     results["entries"].append((monotonic() - start) * 1000)
     if not rows["entries"]:
         return
-    row = rows["entries"][0]
-    for name, path, query in (
-        ("milestones", POINTS, RANGE),
-        ("bars", BARS, dict(**RANGE, width=60)),
-        ("card", CARD, dict(id=row["id"], at=row["saved_at"])),
-    ):
-        start = monotonic()
-        await reader.read(path, **query)
-        results[name].append((monotonic() - start) * 1000)
+    start = monotonic()
+    await reader.read(BARS, **RANGE, width=60)
+    results["bars"].append((monotonic() - start) * 1000)
 
 
 class Observation:

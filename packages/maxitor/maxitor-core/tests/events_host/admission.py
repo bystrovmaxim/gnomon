@@ -39,7 +39,7 @@ def cli(root):
                 "--event-catalog",
                 root / "catalog.json",
             ]
-            run([*args, "--extension", "events=1.3.0"], code)
+            run([*args, "--extension", "events=1.4.0"], code)
             count += 1
             if not explicit:
                 run(args, 1)

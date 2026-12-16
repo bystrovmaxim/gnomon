@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@maxitor/panel";
 import { Icon } from "@/components/marks";
-import { Coverage } from "./JournalAccess";
 import { eventStatus, operatorStatus, skipDelivery, type OperatorDelivery, type OrganizationDelivery,
   type QueueStatus, type WriterStatus } from "@/lib/plugins-client";
 import { alarmLabel, queueIssue, sameHead, skipLabel, skipTarget, skipWarning, statusLabel, stoppedLabel } from "@/lib/eventStatus";
 
-type Props = { code: string; following: boolean; initial?: never } |
-  { code?: never; following?: never; initial: OperatorDelivery };
+type Props = { code: string; subscriber: string; following: boolean; initial?: never } |
+  { code?: never; subscriber?: never; following?: never; initial: OperatorDelivery };
 
 function Alarms({ alarms }: { alarms: string[] }) {
   if (!alarms.length) return null;
@@ -26,9 +25,8 @@ function Writer({ item }: { item: WriterStatus }) {
   </section>;
 }
 
-export function EventStatus({ code, following = false, initial }: Props) {
+export function EventStatus({ code, subscriber, following = false, initial }: Props) {
   const [data, setData] = useState<OrganizationDelivery | OperatorDelivery | null>(initial ?? null);
-  const [loading, setLoading] = useState(!initial);
   const [decision, setDecision] = useState<QueueStatus | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -43,8 +41,6 @@ export function EventStatus({ code, following = false, initial }: Props) {
       setDecision(old => old && status?.available && status.queues.some(q => sameHead(q, old) && q.attempts) ? old : null);
     } catch {
       if (id === sequence.current) { setData(null); setDecision(null); }
-    } finally {
-      if (id === sequence.current) setLoading(false);
     }
   }, [code]);
   useEffect(() => {
@@ -69,17 +65,13 @@ export function EventStatus({ code, following = false, initial }: Props) {
     setPending(false);
   }
 
-  const queues = data?.queues ?? [];
+  const queues = (data?.queues ?? []).filter(item => subscriber === undefined || item.subscriber === subscriber);
+  if (code && !queues.length && !message) return null;
   const total = queues.reduce((sum, q) => sum + q.depth, 0);
-  const alarm = queues.some(q => q.alarms.length || q.attempts);
-  return <details open={code === undefined || alarm || !!message} className="event-delivery" style={{ overflowWrap: "anywhere" }}>
-    <summary>Event delivery · {loading ? "Checking…" : statusLabel(!!data?.available, total)}{alarm ? " · Needs attention" : ""}</summary>
+  return <section style={{ overflowWrap: "anywhere" }}>
+    {!code ? <p>{statusLabel(!!data?.available, total)}</p> : null}
     <Button type="button" variant="link" onClick={() => void refresh()}>Refresh status</Button>
     <div role="status">{message}</div>
-    {data?.available && "sources" in data && code ? <>
-      <p>Organization journal · {data.journal ? "Access granted" : "No active grant"}</p>
-      <details><summary>Source coverage</summary><Coverage sources={data.sources} /></details>
-    </> : null}
     {data?.available ? <>
       <p>Alert thresholds · {data.thresholds.depth} pending · {data.thresholds.age} s old · {data.thresholds.attempts} attempts</p>
       {queues.map(item => {
@@ -110,5 +102,5 @@ export function EventStatus({ code, following = false, initial }: Props) {
         {data.writers.length ? data.writers.map(item => <Writer key={item.writer + ":" + item.process} item={item} />) : <p>No writer reports yet</p>}
       </> : null}
     </> : null}
-  </details>;
+  </section>;
 }

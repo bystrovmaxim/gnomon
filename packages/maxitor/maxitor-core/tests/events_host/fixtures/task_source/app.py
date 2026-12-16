@@ -132,7 +132,7 @@ async def close(organization):
     client = IntakeClient(settings.base_url, settings.service_key, transport=httpx.MockTransport(intake))
     context = Context(user=TaskMember(user_id="member", organization_id=organization, roles=(MemberRole,)))
     async with EventMachine(contract(), settings, intake=client) as runtime:
-        await runtime.machine.run(context, CloseTaskAction(), CloseTaskParams(task_id="private"), {})
+        await runtime.machine.run(context, CloseTaskAction(), CloseTaskParams(task_id="task-42"), {})
     (row,) = rows
-    assert row["metadata_only"] and "fields" not in row
+    assert row["fields"] == {"task_id": "task-42"}
     return row

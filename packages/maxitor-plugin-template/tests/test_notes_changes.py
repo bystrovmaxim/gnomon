@@ -25,6 +25,8 @@ def script(*, draft=None, published=None, watermark=NOW, revision=None, deleted=
             return watermark
         if "change_time($1::text::uuid)" in query:
             return datetime(2026, 11, 10, 11, 25, tzinfo=UTC)
+        if " AS editor_name" in query:
+            return dict(changed_at=NOW, item_id=ITEM, item_title="Billing", note_id=NOTE, editor_id=ANN, editor_name="Anna")
         if query.startswith("SELECT to_char($1::timestamptz"):
             return NOW
         if "FROM note_change WHERE" in query and "FOR UPDATE" in query:
@@ -84,7 +86,9 @@ async def test_a_new_note_is_written_into_the_draft_and_its_version_not_into_the
 
 async def test_an_edit_writes_the_draft_row_with_the_published_text_it_was_made_over() -> None:
     storage, connection = await _open(script(published={"writer_id": OLGA, "body": BASE}))
-    assert await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction") == NOW
+    at, edit = await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
+    assert at == NOW and edit is not None
+    assert (edit.note_id, edit.item_id, edit.editor_id, edit.editor_name) == (NOTE, ITEM, ANN, "Anna")
     insert = next(statement for statement in connection.statements if statement[0].startswith("INSERT INTO note_change "))
     assert insert[1][2:6] == (ITEM, ANN, NOTE, OLGA)
     assert insert[1][6:9] == ("Mine", BASE, 6)
@@ -168,7 +172,7 @@ async def test_a_revert_of_nothing_writes_nothing() -> None:
     storage, connection = await _open(script(draft=None))
     await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction")
     assert connection.queries()[-1] == "ROLLBACK"
-    assert await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction") == NOW
+    assert await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction") == (NOW, False)
 
 
 async def test_the_draft_is_read_for_one_person_and_one_item_at_the_moment_of_the_address() -> None:

@@ -97,7 +97,7 @@ async def test_event_wildcard_retains_optional_growth_without_crossing_offered_p
             extra = offered("GrownEvent")
             mixed = offered("GrownEvent", channel="security", level="info")
             result = await client.submit([extra, mixed])
-            assert result.json()["results"][1]["reason"] == "invalid_payload"
+            assert result.json()["results"][1]["status"] == "accepted"
             assert not await copies(db, mixed)
             for row in (original, extra):
                 (copy,) = [x for x in await copies(db, row) if x["subscriber_key"] == "io.test.growth"]

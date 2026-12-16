@@ -3,6 +3,16 @@ import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {skipTarget,sameHead,alarmLabel,stoppedLabel,statusLabel,skipLabel,skipWarning,queueIssue} from "../lib/eventStatus.ts";
 
+test("the plugin list has no delivery panel or background status poll", () => {
+  const page = readFileSync(new URL("../components/PluginsPage.tsx", import.meta.url), "utf8");
+  const [list, details] = page.split("function DetailsPanel(");
+  assert.ok(!list.includes("<EventStatus") && !list.includes("eventStatus("));
+  assert.match(details, /d\.state === "enabled"/);
+  assert.match(details, /subscriber=\{d\.passport_id\}/);
+  const status = readFileSync(new URL("../components/EventStatus.tsx", import.meta.url), "utf8");
+  assert.ok(!status.includes("<summary>Event delivery") && !status.includes('className="event-delivery"'));
+});
+
 test("empty and unavailable are different and attempts stay visible",()=>{
   assert.notEqual(statusLabel(false,0), statusLabel(true,0));
   assert.notEqual(statusLabel(true,1), statusLabel(true,0));

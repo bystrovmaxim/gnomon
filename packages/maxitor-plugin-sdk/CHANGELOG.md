@@ -1,5 +1,11 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.1.0 — 2026-12-17 01:55
+
+### Changed
+
+Plugin authors choose which values to include in an organization event. The SDK checks those fields against the writer's catalog even when the event has no ordinary subscribers. The approved journal receives them in `JournalEvent.fields`. Journal receivers using the former `detail` model need to update their contract. Ordinary subscription rules stay the same. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 2.0.0 — 2026-12-16 02:06
 
 ### Breaking

@@ -13,7 +13,7 @@ import httpx
 from events_host import ORG, SERVICE, VERSION, WRITER, provision, service
 from fixtures_events import grant, install, observer, offered, publish
 from notes_observer.app import Added, Renamed
-from task_source.app import PASSPORT, close
+from task_source.app import PASSPORT, TaskClosedEvent, close
 from worker_fixture import Worker
 
 SITE = Path(sys.argv[1])
@@ -45,7 +45,10 @@ async def main(postgres, late):
             release,
         )
         await db.execute("INSERT INTO plugin_event_captures VALUES ($1)", release)
-        await db.execute("INSERT INTO plugin_event_types VALUES ($1,$2,'TaskClosedEvent','{}')", uuid4(), release)
+        await db.execute(
+            "INSERT INTO plugin_event_types VALUES ($1,$2,'TaskClosedEvent',$3)",
+            uuid4(), release, json.dumps(TaskClosedEvent.model_json_schema(mode="serialization")),
+        )
 
     try:
         if late:

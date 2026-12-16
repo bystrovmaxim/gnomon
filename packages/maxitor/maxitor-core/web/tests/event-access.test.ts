@@ -10,11 +10,12 @@ test("approval starts unchecked, requires the reviewed digest and covers all fut
   assert.equal(canApprove(true, "a", "a"),true);
   assert.match(grantScope,/future/i);
   assert.match(grantScope,/security/i);
+  assert.match(grantScope,/all fields sent by plugins/i);
 });
 
 test("gaps are explicit, cancellation is local and access checks own all frame state", () => {
-  assert.match(coverageLabel(false), /Coverage gap/);
-  assert.doesNotMatch(coverageLabel(true), /gap/);
+  assert.match(coverageLabel(false), /No event support/);
+  assert.doesNotMatch(coverageLabel(true), /No event support/);
   const controls = readFileSync(new URL("../components/JournalAccess.tsx", import.meta.url), "utf8");
   assert.match(controls, /useState\(""\)/);
   assert.match(controls, /onClick=\{onClose\}>Cancel/);
@@ -80,3 +81,19 @@ for (const following of [false, true]) {
     tab.stop();
   });
 }
+
+test("journal review shows named sources and keeps release identifiers in the technical details", async () => {
+  const { sourceName } = await import("../lib/eventAccess.ts");
+  const titles = new Map([["io.github.bystrovmaxim.notes", "Notes"]]);
+  assert.equal(sourceName("core", titles), "Maxitor");
+  assert.equal(sourceName("io.github.bystrovmaxim.notes", titles), "Notes");
+  assert.equal(sourceName("io.acme.unknown", titles), "io.acme.unknown");
+  assert.equal(coverageLabel(false), "No event support");
+  assert.equal(coverageLabel(true), "Sends events");
+  const access = readFileSync(new URL("../components/JournalAccess.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(access, /SHA-256|Current coverage|Events extension ·/);
+  assert.match(access, /<Coverage sources=\{plan\.sources\}/);
+  const page = readFileSync(new URL("../components/PluginsPage.tsx", import.meta.url), "utf8");
+  assert.match(page, /<details className="plugin-technical">[\s\S]*SHA-256[\s\S]*<\/details>/);
+  assert.doesNotMatch(page, /\{row\.purl\}|\{details\.purl\}.*<\/span>/);
+});

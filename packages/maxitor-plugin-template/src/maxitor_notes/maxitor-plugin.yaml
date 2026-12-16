@@ -10,7 +10,7 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.19.0
+version: 0.21.0
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
 
@@ -20,7 +20,7 @@ requires:
 
 dependencies:
   - extension: events
-    version: ">=1.0,<2"
+    version: ">=1.4,<2"
 events:
   sends:
     - event: ItemAddedEvent

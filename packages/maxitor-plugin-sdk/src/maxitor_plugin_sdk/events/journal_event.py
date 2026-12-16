@@ -1,22 +1,20 @@
-"""A protected journal entry carries metadata and only a reviewed title projection."""
+"""The approved journal receives plugin data separately from the verified delivery identity."""
 
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import model_validator
+from pydantic import JsonValue, WithJsonSchema, model_validator
 
 from maxitor_plugin_sdk.events.delivery import Delivery
-from maxitor_plugin_sdk.events.item_detail import ItemDetail
+
+# Keep the envelope closed. The writer's own schema validates the contents of this JSON object.
+JournalFields = Annotated[dict[str, JsonValue], WithJsonSchema({"type": "object", "additionalProperties": True})]
 
 
 class JournalEvent(Delivery):
-    detail: ItemDetail | None = None
+    fields: JournalFields | None = None
 
     @model_validator(mode="after")
-    def reviewed_detail(self) -> Self:
-        if self.detail is not None:
-            expected = "ItemAddedEvent" if self.detail.old_title is None else "ItemRenamedEvent"
-            if (self.writer, self.event, self.channel, self.level) != (
-                "io.github.bystrovmaxim.notes",expected,"business","info"
-            ):
-                raise ValueError("unapproved journal detail")
+    def plugin_fields_only(self) -> Self:
+        if self.writer == "core" and self.fields is not None:
+            raise ValueError("core journal entries contain metadata only")
         return self

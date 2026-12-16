@@ -1,6 +1,6 @@
 # Maxitor events extension
 
-This optional wheel provides durable event intake and ordered delivery for Maxitor 4.23.0. The entry point `maxitor_events:bind` supplies private AOA actions for receipt inspection, atomic routing, delivery and manual resolution. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
+This optional wheel provides durable event intake and ordered delivery for Maxitor 4.23.0. An approved organization journal receives all declared plugin fields under `fields`, including those of types without ordinary offers. Core events contribute metadata only. See [a draft edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) for the writer contract and the saved result. The entry point `maxitor_events:bind` supplies private AOA actions for receipt inspection, atomic routing, delivery and manual resolution. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
 
 ## Review the wheel
 
@@ -13,7 +13,7 @@ uv build --wheel --package maxitor --out-dir "$out"
 maxitor extension check "$out"/maxitor_extension_events-*.whl --core 4.23.0 --core-wheel "$out"/maxitor-4.23.0-*.whl
 ```
 
-The check reports `maxitor-extension-events id=events version=1.3.0 core=4.23.0`, the SHA-256 of the wheel, seven settings and the requests on three sockets. Compare the result with the [operator profile](../../docs/extensions/events/index.md#approve-the-extension). Review the [passport](src/maxitor_events/maxitor-extension.yaml), [graph](graph.json) and [migrations](src/maxitor_events/migrations/) before approving a profile. The [standard installer](../../docs/extensions/tutorial/index.md) provisions the private role, schema and migration ledger. The core activates the handler only for the approved extension.
+The check reports `maxitor-extension-events id=events version=1.4.0 core=4.23.0`, the SHA-256 of the wheel, seven settings and the requests on three sockets. Compare the result with the [operator profile](../../docs/extensions/events/index.md#approve-the-extension). Review the [passport](src/maxitor_events/maxitor-extension.yaml), [graph](graph.json) and [migrations](src/maxitor_events/migrations/) before approving a profile. The [standard installer](../../docs/extensions/tutorial/index.md) provisions the private role, schema and migration ledger. The core activates the handler only for the approved extension.
 
 ## Configure writers
 
@@ -49,4 +49,4 @@ At 30 events/s the combined queue grew, even though the core accepted all 240 ev
 
 The [tested profile](../../specs/091-plugin-events/contracts/operations.md#operator-settings) caps batches at 100 and each writer at 100 records/s. Keep resolved deliveries for seven full days. Warn at 10 pending copies, 30 seconds of age, three attempts or 1 MiB of unconfirmed data. The journal workload raised a depth warning at 30/s. Check whether the backlog keeps growing across samples. Write failures, refusals and rate limits raise immediate alarms. The limit test forced HTTP 429 at one event/s and confirmed recovery after a retry. These configured limits do not guarantee throughput.
 
-Journal GETs returned every id and the correct bar totals at 1,000, 10,000 and 100,000 entries. The largest milestone response was 15,788,911 bytes. Browser timings are pending.
+The [Event Log 1.2.0 history check](../../specs/091-plugin-events/quickstart.md#event-log-120-history-check-on-17-december-2026) verified the hourly totals and three historical views at 1,000, 10,000 and 100,000 entries. The journal supplies activity bars without individual milestones. Browser timings are pending.

@@ -287,13 +287,13 @@ Use the [events profile](../../../docs/extensions/events/index.md#approve-the-ex
 
 ### Review and diagnose delivery
 
-[Settings → Plugins](../../../docs/extensions/events/index.md#review-incoming-access) shows each subscription and current match. An administrator approves the reviewed Event Log digest in a writable tab. The [activation check](maxitor/core/migrations/plugins/0012_journal_approval.sql) requires a live grant. Withdrawal ends access before the core invalidates organization tabs. The journal backend can [recheck a proof](maxitor/core/plugins/actions/check_journal_action.py) on every request.
+[Settings → Plugins](../../../docs/extensions/events/index.md#review-incoming-access) shows each subscription and current match. In a writable tab an administrator approves the Event Log digest and access to all supplied fields from current and future enabled plugins. Core events provide metadata only. The [activation check](maxitor/core/migrations/plugins/0012_journal_approval.sql) requires a live grant. Withdrawal ends access before the core invalidates organization tabs. The journal backend can [recheck a proof](maxitor/core/plugins/actions/check_journal_action.py) on every request.
 
 Set `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` to a comma-separated list of account UUIDs for the [read-only operator page](../../../docs/extensions/events/index.md#diagnose-a-writer). An empty list disables this entry. A person acting as operator cannot skip an event. The organization administrator can [stop further delivery attempts](../../../docs/extensions/events/index.md#resolve-one-failed-delivery) in Plugins after confirming the exact failed head.
 
 ## Running it
 
-`pip install "maxitor[core]"` brings the backend: `maxitor-core migrate` brings the database up to date as `maxitor_core`, `maxitor-core serve` runs the backend. On this repository's checkout `./scripts/core-stand.sh up` runs everything at once: [Run Maxitor core locally](../../../docs/how-to/run-the-core-locally.md).
+`pip install "maxitor[core]"` installs the backend. Run `maxitor-core migrate` as `maxitor_core` to update the database and `maxitor-core serve` to start the backend. In a checkout, use `./scripts/core-stand.sh events` to prepare the events extension and offer Notes and Event Log in the [local marketplace](../../../docs/how-to/run-the-core-locally.md). Subsequent starts can reuse that setup with `./scripts/core-stand.sh up`.
 
 | Variable | What it is |
 |---|---|

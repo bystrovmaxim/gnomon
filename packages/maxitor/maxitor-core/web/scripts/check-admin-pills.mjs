@@ -35,10 +35,11 @@ try {
     currentPage = page;
     const frame = page.frameLocator("iframe.mx-panel-frame").first();
     for (const [section, values, names] of [["users", ["users", "invitations", "history"], ["Users", "Invitations", "History"]], ["plugins", ["installed", "market"], ["Installed", "Marketplace"]]]) {
-      const fallback = section === "users" ? "users" : "market";
+      const fallback = values[0];
       await page.goto(`${base}/w/${code}/core/settings/${section}`);
       const pills = frame.locator("[data-shell=layers]");
       await pills.getByRole("radio").first().waitFor();
+      assert.equal(await pills.getByRole("radio").first().getAttribute("aria-checked"), "true");
       for (let i = 0; i < values.length; i++) {
         const tab = pills.getByRole("radio", { name: new RegExp(`^${names[i]}`) });
         if (phone) await tab.tap(); else await tab.click();

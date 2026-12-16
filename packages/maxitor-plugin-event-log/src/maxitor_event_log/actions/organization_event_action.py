@@ -47,7 +47,6 @@ class OrganizationEventAction(BaseAction[OrganizationEventParams, ReceivedResult
             raise AccessDenied(FORBIDDEN_OBJECT)
         organization = UUID(str(ctx.get("user.organization_id")))
         storage = cast(EventLogStorage, connections[JOURNAL])
-        detail = params.detail
         entry = EventLogEntryCoreEntity.partial(
             organization_id=organization,
             id=params.id,
@@ -57,8 +56,6 @@ class OrganizationEventAction(BaseAction[OrganizationEventParams, ReceivedResult
             event_name=params.event,
             channel_code=params.channel,
             level_code=params.level,
-            item_id=detail.item_id if detail else None,
-            old_title=detail.old_title if detail else None,
-            title=detail.title if detail else None,
+            fields=params.fields,
         )
         return await receive(storage, organization, params, lambda: storage.record(entry, type(self).__name__))

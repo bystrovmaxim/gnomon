@@ -98,6 +98,15 @@ def test_writers_keep_local_links_and_unoffered_types(exports: dict[str, dict[st
     assert release["producer"] == NOTES
     assert release["capture"]
     assert set(release["events"]) == {f"{NOTES}:ItemAddedEvent", f"{NOTES}:ItemRenamedEvent"}
+    for name in (
+        "NoteAddedEvent", "NoteEditedEvent", "NoteDeletedEvent", "NoteChangeRevertedEvent",
+        "NotesPublishedEvent", "PublicationRolledBackEvent",
+    ):
+        entry = release["catalog"][f"{NOTES}:{name}"]
+        assert entry["organization"] == "address"
+        assert entry["pairs"] == []
+        expected = {"item_id", "item_title", "note_id", "editor_id", "editor_name"} if name == "NoteEditedEvent" else set()
+        assert set(entry["payload"]["properties"]) == expected
     assert set(release["receivers"]) == {"/events/invitation-accepted"}
     journal = project(exports["maxitor-plugin-event-log"], "1.0.0")
     assert journal["capture"] and not journal["events"]

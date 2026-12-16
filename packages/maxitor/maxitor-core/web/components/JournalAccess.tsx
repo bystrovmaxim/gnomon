@@ -1,41 +1,68 @@
 "use client";
 
 import { useState } from "react";
+import "./plugin-review.css";
 import { Button } from "@maxitor/panel";
 import { useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Icon } from "@/components/marks";
-import { canApprove, coverageLabel, grantScope } from "@/lib/eventAccess";
+import { canApprove, coverageLabel, grantScope, sourceName } from "@/lib/eventAccess";
 import { grantJournal, revokeJournal, type Details, type EventSource } from "@/lib/plugins-client";
 
-export function Coverage({ sources }: { sources: EventSource[] }) {
-  return <ul className="bul">{sources.map(source => (
-    <li key={source.writer}><b>{source.writer}</b> {source.version} · {coverageLabel(source.capture)}</li>
-  ))}</ul>;
+type Titles = ReadonlyMap<string, string>;
+
+function Coverage({ sources, titles }: { sources: EventSource[]; titles?: Titles }) {
+  return <ul className="plugin-sources">
+    {sources.map(source => (
+      <li key={source.writer}>
+        <span className="plugin-source-name" title={source.writer}>
+          <strong>{sourceName(source.writer, titles)}</strong>
+          <span className="ver">{source.version}</span>
+        </span>
+        <span className={source.capture ? "plugin-sending" : "plugin-gap"}>
+          {source.capture ? <Icon.check /> : <Icon.info />}{coverageLabel(source.capture)}
+        </span>
+      </li>
+    ))}
+  </ul>;
 }
 
-type Props = { details: Details; code: string; onChanged?: (message: string) => void; onClose: () => void };
+type Props = {
+  details: Details;
+  code: string;
+  titles?: Titles;
+  onChanged?: (message: string) => void;
+  onClose: () => void;
+};
 
 export function EventAccess({ details, ...props }: Props) {
   const plan = details.event_access;
   if (!plan) return null;
   if (plan.journal) return <JournalAccess key={plan.review} details={details} {...props} />;
   if (!plan.subscriptions.length) return null;
-  return <section style={{ overflowWrap: "anywhere" }}>
-    <h4 className="dsec">Incoming events</h4>
-    {plan.subscriptions.map((rule, index) => <div key={index}>
-      <b>{rule.writer}</b> · {rule.receiver}
-      <div>Events · {rule.events.join(", ")}</div>
-      <div>Channels · {rule.channels.join(", ")} · Levels · {rule.levels.join(", ")}</div>
-      <details><summary>{rule.matches.length ? `${rule.matches.length} current matches` : "No current matches"}</summary>
-        <ul className="bul">{rule.matches.map(item => <li key={item}>{item}</li>)}</ul>
+  return <section className="plugin-access">
+    <h4>Incoming events</h4>
+    {plan.subscriptions.map((rule, index) => <div className="plugin-rule" key={index}>
+      <strong title={rule.writer}>{sourceName(rule.writer, props.titles)}</strong>
+      <dl className="plugin-fields">
+        <dt>Events</dt><dd>{rule.events.join(", ")}</dd>
+        <dt>Channels</dt><dd>{rule.channels.join(", ")}</dd>
+        <dt>Levels</dt><dd>{rule.levels.join(", ")}</dd>
+      </dl>
+      <details className="plugin-technical">
+        <summary>Subscription details<Icon.chevron /></summary>
+        <dl className="plugin-fields">
+          <dt>Source ID</dt><dd><code>{rule.writer}</code></dd>
+          <dt>Receiver</dt><dd><code>{rule.receiver}</code></dd>
+          <dt>Matches</dt><dd>{rule.matches.length ? rule.matches.join(", ") : "No current matches"}</dd>
+        </dl>
       </details>
-      {rule.future ? <p>Future events matching these filters will also be delivered.</p> : null}
+      {rule.future ? <p>New events matching these filters will also be delivered.</p> : null}
       {rule.sensitive ? <div className="alert info"><Icon.info />This subscription includes sensitive channels.</div> : null}
     </div>)}
   </section>;
 }
 
-function JournalAccess({ details, code, onChanged, onClose }: Props) {
+function JournalAccess({ details, code, titles, onChanged, onClose }: Props) {
   const [approved, setApproved] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -66,13 +93,13 @@ function JournalAccess({ details, code, onChanged, onClose }: Props) {
     setFailed(true);
   }
 
-  return <section style={{ overflowWrap: "anywhere" }}>
-    <h4 className="dsec">Organization journal · {code}</h4>
+  return <section className="plugin-access">
+    <h4>Journal access</h4>
     <p>{grantScope}</p>
-    <div>Events extension · {details.extension_requirements.find(r => r.extension === "events")?.installed_version ?? "Unavailable"}</div>
-    <div>Release {details.version} · SHA-256 <code>{digest}</code></div>
-    <details open><summary>Current coverage</summary><Coverage sources={plan.sources} /></details>
-    {failed ? <p role="alert">Could not confirm the change. Close and reopen this review to check current access.</p> : null}
+    <p>Only administrators of <strong>{code}</strong> can read the journal. Earlier events are not imported.</p>
+    <h4>Event sources</h4>
+    <Coverage sources={plan.sources} titles={titles} />
+    {failed ? <p className="alert bad" role="alert">Could not confirm the change. Reopen the plugin to check its access.</p> : null}
     {generation ? <>
       <p>Access approved for this release.</p>
       {onChanged && !withdrawing ? <Button type="button" variant="danger" disabled={blocked} onClick={() => setWithdrawing(true)}>Withdraw journal access</Button> : null}
@@ -84,14 +111,16 @@ function JournalAccess({ details, code, onChanged, onClose }: Props) {
         </div>
       </> : null}
     </> : onChanged ? <>
-      <label><input type="checkbox" checked={!!approved} disabled={blocked || !ready}
-        onChange={e => setApproved(e.target.checked ? digest : "")} /> I approve this release of Event Log for all captured events in {code}.</label>
+      <label className="plugin-consent"><input type="checkbox" checked={!!approved} disabled={blocked || !ready}
+        onChange={e => setApproved(e.target.checked ? digest : "")} />
+        <span>Allow <strong>{details.title} {details.version}</strong> to receive all events in <strong>{code}</strong>.</span>
+      </label>
       <div className="ft">
         <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="button" variant="primary" disabled={blocked || !consent} onClick={() => void submit()}>
           {details.state === "enabled" ? "Grant journal access" : details.state === "disabled" ? "Approve and enable" : "Approve and install"}
         </Button>
       </div>
-    </> : <p>Separate administrator approval is required.</p>}
+    </> : <p>An administrator must approve access during installation.</p>}
   </section>;
 }

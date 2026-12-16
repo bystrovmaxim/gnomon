@@ -25,7 +25,7 @@ sequenceDiagram
     L-->>W: Saved Payments to Billing once
 ```
 
-This example isolates two Notes events in an approved journal. Event Log receives a safe summary of each. The full [organization walkthrough](../quickstart.md#inspect-the-organization-journal) includes other sources.
+This example isolates two Notes events in an approved journal. Event Log receives every validated field of each. The full [organization walkthrough](../quickstart.md#inspect-the-organization-journal) includes other sources.
 
 The diagram shows successful submission and later subscriber delivery. The logger waits for the core for up to one second per fact. Separate writers can submit concurrently. The subscriber queue sequence is authoritative even when writing clocks differ.
 
@@ -34,7 +34,7 @@ The diagram shows successful submission and later subscriber delivery. The logge
 Use a common passport-driven machine factory for the template, core web including extension actions, installer, plugin runner and events worker. Preserve injected test machines. Share one lifecycle-owned writer per process. Every process retains AOA's ordinary `LogCoordinator` and configured sinks. When the extension is active, attach `MaxitorEventLogger` as a `BaseLogger` to all managed writers, including plugins with no public sends. Subscribe to the full supported channel and level set and filter typed organization facts using the verified catalog. Exclude transport and rendering telemetry. Report incomplete capture on legacy releases. Disabled installations keep ordinary logging.
 
 1. The author declares a typed domain event and `@emits`, then writes it once through `box.info`, `box.warning` or `box.critical`. Filter the concrete event, channel and level together inside the logger after broad AOA filtering. Require one actual channel and level for a published fact. Do not multiply a multi-bit subscription mask into duplicate deliveries.
-2. Read the verified organization from the action context. The Notes address contains a code. Bind the stable organization id with the verified address context during admission to the action, before logging, without a network lookup in the logger. For a core action outside an organization address use only its declared organization field. Omit an unscoped record. Use only the declared event fields and system metadata for an ordinary offer. For an eligible combination outside public offers, keep the identity and routing metadata only. A fact matching both paths uses one source id and one submission. Keep action context, state, parameters, rendered templates, tokens, codes, secrets and unmasked email out of delivery. Reject a schema or value violating the publication contract.
+2. Read the verified organization from the action context. The Notes address contains a code. Bind the stable organization id with the verified address context during admission to the action, before logging, without a network lookup in the logger. For a core action outside an organization address use only its declared organization field. Omit an unscoped record. Use only the declared event fields and system metadata for an ordinary offer. Outside public offers, send the declared plugin fields when present. Core events outside offers use metadata alone. A fact matching both paths uses one source id and one submission. Keep action context, state, parameters, rendered templates, tokens, codes, secrets and unmasked email out of delivery. Reject a schema or value violating the publication contract.
 3. Assign the UUIDv7 and UTC `written_at` once. A single SDK sender posts to the authenticated service in process order. Hold at most 1,024 unconfirmed requests and 8 MiB of canonical JSON per process. Reject any one record above 1 MiB. Report overload and possible loss through an independent sink. Keep ordinary AOA logging enabled.
 4. Wait up to one second for the core's reply. On timeout signal uncertainty and leave the request with the live sender. Use an ordered batch of up to 100 records, retire only a contiguous prefix of matching decisions, renew credentials and retry transient failures with backoff. Preserve ids, timestamps, content and release identity. A process exit discards uncommitted work still in memory.
 5. The core verifies the caller and each record, then invokes the approved `events-accept` binding. Only the extension's PostgreSQL resource can modify `ext_events.event_submissions`. Its transaction commits the permanent acceptance and every projected copy, or a refusal with no body. A duplicate sees the original decision. A failed commit is retryable. The SDK has no file queue, per-plugin outbox or database connection for submissions.
@@ -77,7 +77,7 @@ Follow the [handover lock order](../data-model.md#changing-the-active-version). 
 {"results":[{"id":"019b76da-a800-7001-8000-000000000025","status":"accepted"}]}
 ```
 
-For a fact outside public offers, use `"metadata_only": true` with the same record metadata and omit `fields`. Validate the writer, scope and catalog even in this form. A combination offered for ordinary delivery requires a complete validated record. Reject undeclared names, extra fields on a metadata record, and attempts to downgrade invalid ordinary submissions. A metadata-only record never reaches ordinary subscribers.
+For a plugin fact with fields outside public offers, send `fields` under the same catalog validation. For a fieldless type or an older metadata-only sender, accept `"metadata_only": true` without `fields`. Validate the writer, scope and catalog even in this form. A combination offered for ordinary delivery requires a complete validated record. Reject undeclared names, extra fields on a metadata record, and attempts to downgrade invalid ordinary submissions. A metadata-only record never reaches ordinary subscribers.
 
 The same reply covers an authenticated retry of an accepted identity. The caller learns no subscriber identities or counts. Verify the batch envelope, service identity and capacity before issuing record decisions. Use strict typed record models with bounded nested JSON values, then validate each event against its writer's schema independently. Isolate a malformed identified record from its valid neighbors.
 
@@ -92,7 +92,7 @@ The phase 4 receipt confirms the routing transaction. Serialize competing submis
 
 1. Call [`enabled-plugins`](authority.md#core-reads) with the verified organization and writer. The core returns ordinary candidates and an independent journal decision. Retry an unavailable read without committing an empty acceptance.
 2. Use `version-events` for the verified writer and candidate releases. The `events` extension matches ordinary subscriptions against offered combinations by name, channel and level. Check the original writing time against each subscriber's current period and collect all matches for a shared receiver. Apply the [input selection rule](declarations.md#compatibility-decisions) once per ordinary subscriber. Store the selected envelope kind and its fields together at the original queue position. Reuse both on retries.
-3. Evaluate the [journal grant](organization-journal.md) even without ordinary matches. Require the writer, journal installation and grant periods to cover the writing time. Derive approved Notes details only from a validated offered record. Keep private fields out of the single journal summary.
+3. Evaluate the [journal grant](organization-journal.md) even without ordinary matches. Require the writer, journal installation and grant periods to cover the writing time. Forward the validated plugin field object without filtering by plugin, event name or public offer. Keep core journal entries metadata-only.
 4. Allocate sequence numbers in stable queue-key order and commit the submission, permanent event identity and all eligible copies in one extension transaction. Clear staged content in that transaction. No matching subscriber means zero stored payload copies. A later subscription cannot resurrect an accepted id.
 
 ## Receiver and retries
@@ -135,7 +135,7 @@ For `event_log`, dispatch only a `JournalEvent` to `/p/event_log/api/atlas/event
 }
 ```
 
-Use optional `detail` only for the approved Notes item projection. Do not copy `fields` into this envelope. Recheck grant validity under the same guard before delivery and honor the authorization period across retries.
+For a plugin include its complete `fields` object when supplied. Its keys cannot override envelope metadata. Recheck grant validity under the same guard before delivery and honor the authorization period across retries.
 
 The SDK performs these steps for a database-backed subscriber using the [plugin's own tables](../data-model.md#plugin-results).
 

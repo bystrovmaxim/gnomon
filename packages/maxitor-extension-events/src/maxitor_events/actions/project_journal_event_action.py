@@ -2,15 +2,12 @@
 
 import json
 from datetime import datetime
-from typing import Any
 
 from maxitor.core.extension_api.events import IntakeParams
 from maxitor_events.events_domain import EventsDomain
 from maxitor_events.projection import Destination, RoutesResult
-from maxitor_plugin_sdk.events.item_detail import ItemDetail
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID, PATH
 from maxitor_plugin_sdk.events.projection import canonical
-from pydantic import ValidationError
 
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import GuestRole, check_roles
@@ -21,7 +18,7 @@ from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
 
-@meta(description="Project approved organization journal metadata and reviewed title fields", domain=EventsDomain)
+@meta(description="Project organization metadata and declared plugin fields for the approved journal", domain=EventsDomain)
 @check_roles(GuestRole)
 class ProjectJournalEventAction(BaseAction[IntakeParams, RoutesResult]):
     @result_instance("eligible", bool, required=True)  # type: ignore[untyped-decorator]
@@ -46,7 +43,7 @@ class ProjectJournalEventAction(BaseAction[IntakeParams, RoutesResult]):
             and written >= max(journal.since, journal.granted)
         }
 
-    @summary_aspect("Keep only reviewed title fields from the two public Notes offers")
+    @summary_aspect("Keep plugin fields separate from envelope metadata and core identities")
     async def projection_summary(
         self,
         params: IntakeParams,
@@ -59,29 +56,13 @@ class ProjectJournalEventAction(BaseAction[IntakeParams, RoutesResult]):
             return RoutesResult(destinations=())
         journal = params.routing.enabled.journal
         row = json.loads(params.record)
-        detail: dict[str, Any] = {}
-        if (
-            params.writer == "io.github.bystrovmaxim.notes"
-            and params.routing.source.offered
-            and (row["channel"], row["level"]) == ("business", "info")
-        ):
-            fields = row["fields"]
-            try:
-                if row["event"] == "ItemAddedEvent":
-                    detail["detail"] = ItemDetail(item_id=fields["item_id"], title=fields["title"]).model_dump(mode="json")
-                elif row["event"] == "ItemRenamedEvent":
-                    detail["detail"] = ItemDetail(
-                        item_id=fields["item_id"], title=fields["new_title"], old_title=fields["old_title"]
-                    ).model_dump(mode="json")
-            except (ValidationError, KeyError):
-                # A public payload can be valid while exceeding the narrower journal contract.
-                detail = {}
+        content = {"fields": row["fields"]} if params.writer != "core" and "fields" in row else {}
         copy = Destination(
             subscriber=JOURNAL_ID,
             receiver=PATH,
             since=journal.since,
             kind="journal",
             generation=journal.generation,
-            content=canonical(detail).decode(),
+            content=canonical(content).decode(),
         )
         return RoutesResult(destinations=(copy,))

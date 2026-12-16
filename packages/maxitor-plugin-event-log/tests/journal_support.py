@@ -8,8 +8,6 @@ RECEIVE = BASE + PATH
 ENTRIES = BASE + "/entries"
 HISTORY = BASE + "/history/"
 BARS = HISTORY + "event_log_bars"
-POINTS = HISTORY + "list_event_milestones"
-CARD = HISTORY + "event_milestone_card"
 RANGE = dict(from_at="2020-01-01T00:00:00.000000Z", to_at="2090-01-01T00:00:00.000000Z")
 
 

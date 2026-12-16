@@ -1,7 +1,7 @@
 schema: 1
 tables:
   event_log_entries:
-    description: One reviewed event summary per original event in this organization.
+    description: One organization event per original event in this organization.
     columns:
       queue_position: {type: bigint, nullable: false, description: Position in the organization queue.}
       written_at: {type: timestamptz, nullable: false, description: Original source time.}
@@ -9,7 +9,5 @@ tables:
       event_name: {type: text, nullable: false, description: Original event type.}
       channel_code: {type: text, nullable: false, description: Original channel.}
       level_code: {type: text, nullable: false, description: Original level.}
-      item_id: {type: uuid, nullable: true, description: Reviewed Notes item identifier.}
-      old_title: {type: text, nullable: true, description: Original Notes title before a rename.}
-      title: {type: text, nullable: true, description: Original Notes title after the change.}
+      fields: {type: jsonb, nullable: true, description: Declared plugin event fields at the time of writing.}
     indexes: [[queue_position]]

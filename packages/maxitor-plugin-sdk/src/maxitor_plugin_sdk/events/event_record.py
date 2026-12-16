@@ -93,6 +93,10 @@ def record(contract: Document, event: object) -> Document | None:
     if organization is None:
         return None
     pair = {"channel": channel.name, "level": level.name}
-    content = _public(event, descriptor["payload"]) if pair in descriptor["pairs"] else {"metadata_only": True}
+    # An offer controls ordinary subscriptions. The journal can also receive a plugin's unoffered fields.
+    offered = pair in descriptor["pairs"]
+    content = _public(event, descriptor["payload"]) if offered or producer != "core" else {}
+    if not offered and not content.get("fields"):
+        content = {"metadata_only": True}
     key, stamp = identity()
     return {"id": key, "organization_id": organization, "written_at": stamp, "event": name, **pair, **content}

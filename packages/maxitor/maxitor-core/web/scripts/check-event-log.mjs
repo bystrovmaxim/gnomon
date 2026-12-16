@@ -19,7 +19,7 @@ const root = mkdtempSync(join(tmpdir(), "events-browser-"));
 const environment = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
 const skip = "Skip further delivery attempts";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const allowed = new Set(["entries", "event_log_bars", "list_event_milestones", "event_milestone_card"]);
+const allowed = new Set(["entries", "event_log_bars"]);
 
 function build() {
   for (const folder of ["app", "components", "lib"]) mkdirSync(join(root, folder));
@@ -27,10 +27,10 @@ function build() {
   symlinkSync(join(web, "node_modules"), join(root, "node_modules"), "dir");
   copy(join(web, "package.json"), "package.json");
   copy(join(journal, "layout.tsx"), "app/layout.tsx");
-  for (const name of ["history.ts", "EventLogView.tsx", "journal.ts"]) {
+  for (const name of ["history.ts", "EventLogView.tsx", "EventFeed.tsx", "feed.module.css", "journal.ts"]) {
     copy(join(journal, "[org]", name), "app/" + name);
   }
-  for (const name of ["components/scale", "components/marks.tsx", "components/JournalAccess.tsx",
+  for (const name of ["components/scale", "components/marks.tsx", "components/JournalAccess.tsx", "components/plugin-review.css",
     "components/EventStatus.tsx", "lib/colors.ts", "lib/moment.ts", "lib/eventStatus.ts",
     "lib/eventAccess.ts", "lib/presence.ts", "lib/notifications.ts", "lib/core.ts", "lib/plugins-client.ts", "app/plugins.ts"]) copy(join(web, name), name);
   copy(join(host, "fixtures/browser/page.jsx"), "app/page.jsx");
@@ -85,7 +85,6 @@ async function walk(browser, base, call, late) {
   const timings = [];
   let readable = false, skipped = 0, retry = false, hold = null;
   const requests = [];
-  const cards = new Set();
   const totals = [];
   let seen = [];
   const queue = { subscriber: "io.test.reader", organization: "atlas", event_id: crypto.randomUUID(),
@@ -135,9 +134,8 @@ async function walk(browser, base, call, late) {
     if (reply.status === 200) {
       const result = JSON.parse(reply.body);
       if (method === "entries") seen = result.entries;
-      if (method === "event_milestone_card") cards.add(url.searchParams.get("id"));
       if (method === "event_log_bars") totals.push(result.bars.reduce((n,b) => n+b.added,0));
-      if (hold && ["entries","event_milestone_card","list_event_milestones","event_log_bars"].includes(method)) {
+      if (hold && allowed.has(method)) {
         hold.started.resolve();
         await hold.gate.promise;
       }
@@ -159,7 +157,9 @@ async function walk(browser, base, call, late) {
   const rows = page.locator("time[datetime]");
   const ready = async n => {
     await page.waitForFunction(count => document.querySelectorAll("time[datetime]").length === count, n);
-    await page.waitForFunction(ids => document.querySelector("[data-history]")?.dataset.history === JSON.stringify(ids), issued);
+    const ids = await page.locator("article[data-room-anchor]").evaluateAll(nodes => nodes.map(n => n.dataset.roomAnchor));
+    assert.deepEqual(ids, issued.slice(0,n).reverse());
+    assert.equal(await page.locator(".mx-point-ref, .mx-lane").count(), 0);
   };
   try {
     await admin.goto(base+"?review&following");
@@ -191,22 +191,29 @@ async function walk(browser, base, call, late) {
       await refresh();
       await ready(issued.length);
       assert(seen.some(row => row.id === result.id));
+      await page.locator(".mx-bar-added").first().waitFor();
+      for (let i=0; i<100 && !totals.includes(issued.length); i++) await delay(50);
+      assert(totals.includes(issued.length));
       const saved = Date.parse(result.commit);
       const visible = Date.now()-saved;
-      assert(visible>=0 && visible<=5000,"More than five seconds from commit to visible row and point");
+      assert(visible>=0 && visible<=5000,"More than five seconds from commit to visible row and activity bars");
       timings.push({id:result.id, toCommitMs:saved-start, visibleMs:visible});
     }
     assert.deepEqual(seen.map(r => r.id),[...issued].reverse());
-    await page.waitForFunction(n => document.querySelectorAll(".mx-point-ref").length===n, issued.length);
-    assert(totals.includes(issued.length));
-    for (let i=0;i<issued.length;i++) {
-      const dot = page.locator(".mx-point-ref").nth(i).locator("..").locator("circle").first();
-      const box = await dot.boundingBox();
-      assert(box);
-      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
-      await page.locator(".mx-track-tip.card").waitFor();
-      for(let n=0;n<80 && !cards.has(issued[i]);n++) await delay(50);
-      assert(cards.has(issued[i]));
+    assert.equal(await page.locator(".mx-point-ref, .mx-lane").count(), 0);
+    await page.locator(".mx-pill-main").click();
+    for (const entry of seen) {
+      const row = page.locator(`article[data-room-anchor="${entry.id}"]`);
+      await row.getByRole("button", {name:/^Details for /}).click();
+      const details = page.getByRole("dialog");
+      await details.getByText(entry.id, {exact:true}).waitFor();
+      await details.getByText(entry.saved_at, {exact:true}).first().waitFor();
+      for (const [name, value] of Object.entries(entry.fields ?? {})) {
+        const payload = details.getByRole("region", { name: "Event fields" });
+        await payload.getByText(name, {exact:true}).waitFor();
+        await payload.getByText(String(value), {exact:true}).first().waitFor();
+      }
+      await button(details,"Close").last().click();
     }
     const second = [...seen].reverse()[1].saved_at;
     const link = new URL(base);
@@ -242,7 +249,7 @@ async function walk(browser, base, call, late) {
     await ready(issued.length);
     assert(requests.every(([verb,name]) => verb==="GET" && allowed.has(name)));
     assert.deepEqual(failures,[]);
-    console.log(JSON.stringify({late,timings,cards:[...cards],requests:requests.length}));
+    console.log(JSON.stringify({late,timings,entries:issued,requests:requests.length}));
   } finally {
     hold?.gate.resolve();
     await context.close();
@@ -253,7 +260,6 @@ async function measureView(browser, base, call, initial, live) {
   const context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
-  const cards = new Map();
   const totals = new Set();
   let heap = 0, sampling = false, bytes = 0, lastEntry = null, step = "open";
   let fixture = initial;
@@ -284,33 +290,28 @@ async function measureView(browser, base, call, initial, live) {
     assert(allowed.has(method));
     const reply = await call({op:"read", path:url.pathname, params:Object.fromEntries(url.searchParams)});
     if (reply.status !== 200) errors.push("HTTP "+reply.status);
-    else if (method === "list_event_milestones") bytes = Buffer.byteLength(reply.body);
     else if (method === "entries") lastEntry = JSON.parse(reply.body).entries[0]?.id;
     else if (method === "event_log_bars") {
+      bytes += Buffer.byteLength(reply.body);
       totals.add(JSON.parse(reply.body).bars.reduce((sum, row) => sum + row.added, 0));
-    } else if (method === "event_milestone_card") {
-      cards.set(url.searchParams.get("id"), JSON.parse(reply.body).blocks[1].fields);
     }
     await route.fulfill({...reply, contentType:"application/json"}).catch(() => {
       if (!page.isClosed()) errors.push("Unfulfilled history response");
     });
   });
   const painted = async expected => {
-    const handle = await page.waitForFunction(({ count, targets, commit }) => {
-      const last = targets[2][1];
-      if (window.measuredHistory?.length !== count ||
-          !document.querySelector("time[datetime]")?.title.endsWith(last)) return false;
-      const dot = document.getElementsByClassName("mx-point-ref")[count-1];
-      if (!dot || dot.textContent !== "#"+count) return false;
+    const handle = await page.waitForFunction(({ targets, commit }) => {
+      const [id, savedAt] = targets[2];
+      if (document.querySelector("article[data-room-anchor]")?.dataset.roomAnchor !== id) return false;
       const bars = document.querySelectorAll(".mx-bar-added");
       if (!bars.length) return false;
-      if (commit) {
-        const point = dot.parentNode.querySelector("circle").getBoundingClientRect();
-        const bar = bars[bars.length-1].getBoundingClientRect();
-        if (bar.height <= 0 || Math.abs(bar.right - point.left - point.width/2) > 3) return false;
-      }
-      const reply = performance.getEntriesByType("resource")
-        .filter(entry => entry.name.includes("/history/list_event_milestones?")).at(-1);
+      const bar = bars[bars.length-1].getBoundingClientRect();
+      const edge = document.querySelector(".mx-track-now")?.getBoundingClientRect();
+      if (!edge || bar.height <= 0 || (commit && Math.abs(bar.right - edge.left) > 3)) return false;
+      const reply = performance.getEntriesByType("resource").filter(entry => {
+        if (!entry.name.includes("/history/event_log_bars?")) return false;
+        return new URL(entry.name).searchParams.get("to_at") >= savedAt;
+      }).at(-1);
       if (!reply?.responseEnd) return false;
       return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
         const now = performance.now();
@@ -324,7 +325,7 @@ async function measureView(browser, base, call, initial, live) {
     return timing;
   };
   try {
-    await page.goto(base+"?measure");
+    await page.goto(base);
     await page.locator(".mx-pill-main").click();
     if (live) {
       step = "initial paint";
@@ -340,35 +341,25 @@ async function measureView(browser, base, call, initial, live) {
     step = "history paint";
     const timing = await painted(live ? fixture : {...fixture, commit:null});
     await sample();
-    step = "milestone identity";
-    const digest = await page.evaluate(async () => {
-      const pairs = window.measuredHistory.map(point => [point.id, point.at]);
-      const data = new TextEncoder().encode(JSON.stringify(pairs));
-      const hash = await crypto.subtle.digest("SHA-256", data);
-      return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,"0")).join("");
-    });
+    step = "activity bars";
     await page.waitForLoadState("networkidle");
-    assert.equal(digest, fixture.digest);
+    assert.equal(await page.locator(".mx-point-ref, .mx-lane").count(), 0);
     assert.equal(lastEntry, fixture.targets[2][0]);
     assert(totals.has(fixture.count));
     assert(bytes > 0 && heap > 0 && timing.elapsed_ms >= 0 && timing.paint_ms >= 0);
-    step = "cards";
-    const indices = [0, Math.floor(fixture.count/2), fixture.count-1];
-    for (const [index, [id, saved]] of fixture.targets.entries()) {
-      const position = await page.evaluate(i => {
-        const label = document.getElementsByClassName("mx-point-ref")[i];
-        const rect = label.parentNode.querySelector("circle").getBoundingClientRect();
-        return [rect.left+rect.width/2, rect.top+rect.height/2];
-      }, indices[index]);
-      await page.mouse.move(...position);
-      await page.locator(".mx-track-tip.card").getByText(saved, {exact:true}).first().waitFor();
-      for (let i=0; i<120 && !cards.has(id); i++) await delay(100);
-      assert(cards.get(id)?.some(([k, v]) => k === "Saved" && v === saved));
+    const measured = {...timing, bytes, heap_bytes:heap, bar_total:fixture.count};
+    step = "snapshots";
+    for (const [id, saved] of fixture.targets) {
+      const url = new URL(base);
+      url.searchParams.set("at",saved);
+      await page.goto(url.href);
+      await page.waitForFunction(key => document.querySelector("article[data-room-anchor]")?.dataset.roomAnchor === key, id);
+      assert.equal(lastEntry, id);
+      await page.waitForLoadState("networkidle");
     }
-    await sample();
     assert.deepEqual(errors, []);
-    return {fixture, result:{...timing, bytes, heap_bytes:heap, complete:true, cards:true,
-      selected:fixture.targets.map(([id]) => id), digest, bar_total:fixture.count}};
+    return {fixture, result:{...measured, complete:true, snapshots:true,
+      selected:fixture.targets.map(([id]) => id)}};
   } catch (error) {
     return {fixture, result:{failure:error.name, step, bytes, heap_bytes:heap}};
   } finally {

@@ -149,7 +149,7 @@ class SubmitEventsAction(BaseAction[SubmitParams, SubmitResult]):
         return {"writer": state["writer"], "release": release, "ids": state["ids"], "checks": checks}
 
     @result_instance("decisions", list, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Keep only sanitized public fields or the exact metadata envelope")
+    @regular_aspect("Check declared fields for either delivery path and accept fieldless metadata")
     async def publication_aspect(
         self, params: SubmitParams, state: BaseState, box: ToolsBox, connections: Connections,
     ) -> dict[str, Any]:
@@ -165,10 +165,10 @@ class SubmitEventsAction(BaseAction[SubmitParams, SubmitResult]):
             safe = None
             if reason is None:
                 try:
-                    if check["offered"]:
+                    if check["offered"] or (state["writer"] != "core" and "fields" in raw):
                         fields = raw.get("fields")
                         if "metadata_only" in raw or not isinstance(fields, dict):
-                            raise ValueError("public fields required")
+                            raise ValueError("declared fields required")
                         if state["writer"] == "core" and fields.get("organization_id") != raw["organization_id"]:
                             raise ValueError("inconsistent organization")
                         raw = {**raw, "fields": public_fields(check["payload"], fields)}

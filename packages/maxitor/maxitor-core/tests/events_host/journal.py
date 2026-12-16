@@ -9,10 +9,10 @@ from uuid import uuid4
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from notes_observer.app import Added, Renamed
 from plugin_issuer import INVITE, NOTES
-from task_source.app import PASSPORT, close
+from task_source.app import PASSPORT, TaskClosedEvent, close
 from worker_fixture import Worker
 
-from .scenario import Plugins, ack, fresh, host, invitation, registry, submit, web
+from .scenario import Plugins, ack, delivered, fresh, host, invitation, registry, submit, web
 
 
 async def enable_tasks(db, key):
@@ -21,7 +21,10 @@ async def enable_tasks(db, key):
         "UPDATE plugin_version SET service_key_hash=$1 WHERE id=$2", hashlib.sha256(key.encode()).hexdigest(), version
     )
     await db.execute("INSERT INTO plugin_event_captures VALUES ($1)", version)
-    await db.execute("INSERT INTO plugin_event_types VALUES ($1,$2,'TaskClosedEvent','{}')", uuid4(), version)
+    await db.execute(
+        "INSERT INTO plugin_event_types VALUES ($1,$2,'TaskClosedEvent',$3)",
+        uuid4(), version, json.dumps(TaskClosedEvent.model_json_schema(mode="serialization")),
+    )
 
 
 async def subscribe_notes(root, db):
@@ -49,7 +52,7 @@ async def prepare(root, db, observer, late=False):
         await enable_tasks(observer, key)
     row = invitation()
     plugins.grant = str(await registry.grant(observer))
-    assert (await plugins.request("journal"))["points"] == []
+    assert (await plugins.request("journal"))["entries"] == []
     return plugins, dict(task=key, web=secrets.token_hex(24), ids=[], invitation=row, late=late)
 
 
@@ -69,7 +72,7 @@ async def issue(plugins, data, db, observer, action, value=None):
         result = await plugins.request("notes", write=value, previous=previous)
         if not result["offers"]:
             assert action == "rename" and previous
-            assert (await plugins.request("journal"))["points"] == data["ids"]
+            assert (await plugins.request("journal"))["entries"] == data["ids"]
             return {"unchanged": True}
         (row,) = result["offers"]
         assert row["event"] == ("ItemRenamedEvent" if previous else "ItemAddedEvent")
@@ -93,7 +96,10 @@ async def issue(plugins, data, db, observer, action, value=None):
                 assert status["count"] == 1 and status["receipts"] == [row["id"]]
             data["count"] = status["count"]
         else:
-            assert not {"fields", "invitation_id", "account_id", "user_id"}.intersection(body)
+            if action == "accept":
+                assert not {"fields", "invitation_id", "account_id", "user_id"}.intersection(body)
+            elif action != "enable":
+                assert body["fields"] == row["fields"]
             result.update(await plugins.request("journal", row=body))
             if action == "add" and not data.get("browser"):
                 assert await plugins.request("journal", row=body) == result
@@ -102,12 +108,12 @@ async def issue(plugins, data, db, observer, action, value=None):
     worker = Worker(db, receive)
     for _ in copies:
         assert (await worker.step()).status == "delivered"
-    assert result["points"] == result["cards"] == data["ids"]
+    assert result["entries"] == data["ids"]
     assert result["bars"] == [len(data["ids"])] * 3
     return dict(
         event=row["event"],
         id=row["id"],
-        points=len(result["points"]),
+        entries=len(result["entries"]),
         **({"change": data["change"]} if action in ("add", "rename") else {}),
     )
 
@@ -120,20 +126,19 @@ async def sequence(root, state, late):
         steps.append(("task", None))
         events = [await issue(plugins, data, db, conn, *step) for step in steps]
         saved = await plugins.request("journal", revoke=True)
-        assert saved["points"] == data["ids"] and saved["bookmark"] == data["ids"][:2]
+        assert saved["entries"] == data["ids"] and saved["bookmark"] == data["ids"][:2]
         if late:
             assert saved["writers"] == ["core", "core", PASSPORT["id"]]
         else:
             assert data["count"] == 1 and events[-2].get("unchanged")
             assert saved["writers"] == ["core", NOTES, NOTES, PASSPORT["id"]]
-            assert saved["details"][1]["title"] == saved["details"][2]["old_title"] == "Payments"
-            assert saved["details"][2]["title"] == "Billing"
-        assert not saved["details"][0] and not saved["details"][-1]
+            assert saved["fields"][1]["title"] == saved["fields"][2]["old_title"] == "Payments"
+            assert saved["fields"][2]["new_title"] == "Billing"
+        assert not saved["fields"][0] and saved["fields"][-1] == {"task_id": "task-42"}
         return dict(
             expected=data["ids"],
             events=[e["event"] for e in events if "event" in e],
-            actual=saved["points"],
-            cards=saved["cards"],
+            actual=saved["entries"],
             totals=saved["bars"],
             bookmark=saved["bookmark"],
             revoked=True,
@@ -141,10 +146,43 @@ async def sequence(root, state, late):
         )
 
 
+async def edited_note(root, state):
+    """Compare the saved entry with the edit made through the packaged Notes API."""
+    async with fresh(root, state, "edit") as (db, conn, _):
+        plugins, _ = await prepare(root, db, conn)
+        catalog = json.loads((root / "plugins/maxitor_notes/event-contract.json").read_bytes())["catalog"]
+        for event in ("NoteAddedEvent", "NoteEditedEvent"):
+            entry = catalog[f"{NOTES}:{event}"]
+            assert not entry["pairs"]
+            await conn.execute(
+                "INSERT INTO plugin_event_types VALUES ($1,$2,$3,$4)",
+                uuid4(), host.VERSION, event, json.dumps(entry["payload"]),
+            )
+        edit = await plugins.request("notes", write="Billing", edit_note=True)
+        rows = edit["offers"]
+        assert [row["event"] for row in rows] == ["ItemAddedEvent", "NoteAddedEvent", "NoteEditedEvent"]
+        await submit(db, rows, service_key=host.SERVICE)
+        ids = [row["id"] for row in rows]
+
+        async def receive(row):
+            await plugins.request("journal", row=row)
+            return ack(row)
+
+        await delivered(db, ids, receive)
+        saved = await plugins.request("journal")
+        assert saved["entries"] == ids
+        assert saved["fields"][-1] == {
+            "item_id": edit["item"], "item_title": "Billing", "note_id": edit["note"],
+            "editor_id": edit["account"], "editor_name": "Admin",
+        }
+        return sorted(saved["fields"][-1])
+
+
 def check(root, state):
     return {
         "example": asyncio.run(sequence(root, state, False)),
         "later": asyncio.run(sequence(root, state, True)),
+        "edit_fields": asyncio.run(edited_note(root, state)),
         "periods": asyncio.run(access_periods(root, state)),
     }
 

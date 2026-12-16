@@ -1,7 +1,7 @@
-"""The complete example uses one receipt, one result and one point per original id."""
+"""The complete example uses one receipt, one result and one addition per original id."""
 
 import pytest
-from journal_support import BARS, CARD, ENTRIES, POINTS, RANGE, send
+from journal_support import BARS, ENTRIES, RANGE, send
 from plugin_database import sql
 from plugin_issuer import NOTES
 
@@ -16,10 +16,10 @@ def test_core_only_then_enabled_writer(sequence, client, issuer):
 
 
 @pytest.mark.parametrize("sequence", ["both"], indirect=True)
-def test_four_ids_two_at_second_point_and_back_to_now(sequence, client, issuer, dsn):
+def test_four_ids_two_at_second_save_and_back_to_now(sequence, client, issuer, dsn):
     rows = sequence
     assert [row["writer"] for row in rows] == ["core", NOTES, NOTES, "io.test.tasks"]
-    assert not any("fields" in row for row in rows)
+    assert "fields" not in rows[0] and rows[3]["fields"] == {"task_id": "task-42"}
     send(client, issuer, rows[0])
     assert client.get(ENTRIES).json()["entries"][0]["writer"] == "core"
     send(client, issuer, rows[1])
@@ -27,19 +27,14 @@ def test_four_ids_two_at_second_point_and_back_to_now(sequence, client, issuer, 
     bookmark = client.get(ENTRIES).json()["entries"][0]["saved_at"]
     for row in rows[2:]:
         send(client, issuer, row)
-    points = client.get(POINTS, params=RANGE).json()["milestones"]
-    assert [p["id"] for p in points] == [r["id"] for r in rows]
-    assert points[1]["at"] == bookmark and points[0]["kind"] == "core_event"
     for _ in range(2):
         past = client.get(ENTRIES, params={"at": bookmark}).json()["entries"]
         assert [e["id"] for e in past] == [r["id"] for r in reversed(rows[:2])]
-        assert past[0]["detail"]["title"] == "Payments"
+        assert past[0]["fields"]["title"] == "Payments"
     now = client.get(ENTRIES).json()["entries"]
     assert [e["id"] for e in now] == [r["id"] for r in reversed(rows)]
-    assert now[1]["detail"]["old_title"] == "Payments"
-    for p in points:
-        card = client.get(CARD, params={"id": p["id"], "at": p["at"]})
-        assert card.status_code == 200 and p["at"] in card.text
+    assert now[1]["fields"]["old_title"] == "Payments"
+    assert now[2]["saved_at"] == bookmark
     for width in (1, 60, 86400):
         bars = client.get(BARS, params={**RANGE, "width": width}).json()["bars"]
         assert sum(b["added"] for b in bars) == 4

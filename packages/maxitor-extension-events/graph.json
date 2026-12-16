@@ -4725,7 +4725,7 @@
       "id": "maxitor_events.actions.project_journal_event_action.ProjectJournalEventAction",
       "label": "ProjectJournalEventAction",
       "properties": {
-        "description": "Project approved organization journal metadata and reviewed title fields"
+        "description": "Project organization metadata and declared plugin fields for the approved journal"
       },
       "type": "Action"
     },
@@ -4753,7 +4753,7 @@
       "id": "maxitor_events.actions.project_journal_event_action.ProjectJournalEventAction:projection_summary",
       "label": "projection_summary",
       "properties": {
-        "description": "Keep only reviewed title fields from the two public Notes offers"
+        "description": "Keep plugin fields separate from envelope metadata and core identities"
       },
       "type": "SummaryAspect"
     },

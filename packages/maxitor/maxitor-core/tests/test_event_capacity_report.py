@@ -93,7 +93,7 @@ def test_same_conditions_and_disabled_baseline_required():
         report.sustainable(details, [*windows[:-1], dict(windows[-1], seconds=3)])
 
 
-def test_milestones_require_exact_order_identity_times_and_bars():
+def test_saved_entries_require_exact_order_identity_times_and_bars():
     expected = [("a", "first"), ("b", "second"), ("c", "last")]
     assert report.match(expected, expected, 3)
     for middle in [expected[0], ("d", "second"), ("b", "other")]:
@@ -104,7 +104,7 @@ def test_milestones_require_exact_order_identity_times_and_bars():
 
 
 def browser():
-    view = dict(elapsed_ms=5000, paint_ms=400, bytes=200, heap_bytes=512, cards=True, complete=True)
+    view = dict(elapsed_ms=5000, paint_ms=400, bytes=200, heap_bytes=512, snapshots=True, complete=True)
     return {n: dict(live=view.copy(), cold=view.copy()) for n in report.SIZES}
 
 
@@ -191,5 +191,7 @@ def test_published_results_match_the_stand_and_scope():
     assert run["limits"]["status"] == 429 and not run["limits"]["after"]
     assert [case["count"] for case in run["history"]] == list(report.SIZES)
     for case in run["history"]:
-        assert case["cards"] == [item[0] for item in case["targets"]]
+        # The original phase 9 run predates the switch to time-based journal reads.
+        observed = case["snapshots"] if "snapshots" in case else case["cards"]
+        assert observed == [item[0] for item in case["targets"]]
         assert case["bars"] == case["count"] and len(case["digest"]) == 64

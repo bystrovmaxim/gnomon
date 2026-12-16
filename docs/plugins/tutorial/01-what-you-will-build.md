@@ -14,10 +14,10 @@ You build "Notes": members of an organization add items, like folders, which the
 ## The local stand
 
 ```bash
-./scripts/core-stand.sh up
+./scripts/core-stand.sh events
 ```
 
-It starts PostgreSQL in Docker, the core's backend, the plugin installer, the plugin runner and the core's application with the gateway on `http://localhost:3000`, and fills the marketplace with the template's wheel. The wheel carries the frontend's sources, not a built site: when you install Notes, the installer builds its frontend in the core's builder image with the core's own `@maxitor/panel` — the first time it also builds that image — and only then deploys it. [Run Maxitor core locally](../../how-to/run-the-core-locally.md) explains every step of it.
+This command starts PostgreSQL in Docker, prepares the events extension required by Notes and runs the application at `http://localhost:3000`. Notes and Event Log appear separately in the marketplace. To follow a draft change, install Event Log and review [what the journal can read](../../extensions/events/index.md#identify-an-edit-in-notes) before granting access. The Notes wheel contains frontend sources. When you install Notes, the installer builds the frontend with the core's `@maxitor/panel` before deploying the plugin. [Run Maxitor core locally](../../how-to/run-the-core-locally.md) explains the setup and how to reuse it.
 
 ## Check it runs
 

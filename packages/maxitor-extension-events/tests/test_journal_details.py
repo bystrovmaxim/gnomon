@@ -1,4 +1,4 @@
-"""Only the two reviewed public Notes facts may supply a journal detail."""
+"""Journal grants receive declared plugin fields independently of subscription offers."""
 
 import json
 from hashlib import sha256
@@ -11,56 +11,45 @@ from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from pydantic import BaseModel, ConfigDict
 
 
-class Added(BaseModel):
+class Invoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    item_id: UUID
-    title: str
-    unreviewed: str
-
-
-class Renamed(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    item_id: UUID
-    old_title: str
-    new_title: str
+    amount: int
+    paid: bool
+    lines: list[dict[str, str | None]]
 
 
 @pytest.mark.asyncio
-async def test_public_details_and_no_metadata_downgrade_or_duplicate(database):
+async def test_all_plugin_fields_with_and_without_an_offer(database):
     db = await observer(database)
-    notes = "io.github.bystrovmaxim.notes"
     try:
         await grant(db)
         journal = await db.fetchval("SELECT plugin_version_id FROM plugin_event_journals")
-        await db.execute("INSERT INTO plugin_dependency VALUES($1,$2)", journal, notes)
-        await subscribe(db, journal, "any", writer=notes)
-        await db.execute("UPDATE plugin SET passport_id=$1 WHERE passport_id=$2", notes, WRITER)
+        await db.execute("INSERT INTO plugin_dependency VALUES($1,$2)", journal, WRITER)
+        await subscribe(db, journal, "any", writer=WRITER)
         await db.execute("DELETE FROM plugin_event_types WHERE plugin_version_id=$1", VERSION)
-        await publish(db, "ItemAddedEvent", schema=Added)
-        await publish(db, "ItemRenamedEvent", schema=Renamed)
-        item = str(uuid4())
-        added = offered("ItemAddedEvent", fields={"item_id": item, "title": "First", "unreviewed": "private"})
-        renamed = offered("ItemRenamedEvent", fields={"item_id": item, "old_title": "First", "new_title": "Final"})
-        downgrade = fact()
-        secret = {**fact(), "channel": "security"}
+        await publish(db, "InvoiceEvent", schema=Invoice)
+        data = {"amount": 0, "paid": False, "lines": [{"title": "Item", "color": None}]}
+        public = offered("InvoiceEvent", fields=data)
+        unoffered = offered("InvoiceEvent", fields=data, channel="security")
+        legacy = dict(fact(), event="InvoiceEvent", channel="security")
+        bad = [
+            dict(fact(), event="InvoiceEvent"),
+            offered("InvoiceEvent", fields={**data, "undeclared": True}, channel="security"),
+            offered("InvoiceEvent", fields={**data, "lines": [{"token": "hidden"}]}, channel="security"),
+            dict(fact(), event="InvoiceEvent", channel="security", fields=data),
+        ]
         async with service(database) as client:
-            result = await client.submit([added, renamed, downgrade, secret])
+            result = await client.submit([public, unoffered, legacy, *bad])
             assert result.status_code == 200
-            assert result.json()["results"][2]["reason"] == "invalid_payload"
-            assert not await copies(db, downgrade)
-            (first,), (last,), (private,) = [await copies(db, row) for row in (added, renamed, secret)]
-            assert first["subscriber_key"] == JOURNAL_ID
-            assert [first["position"], last["position"], private["position"]] == [1, 2, 3]
-            assert json.loads(first["body"])["detail"] == {"item_id": item, "title": "First"}
-            assert json.loads(last["body"])["detail"] == {"item_id": item, "old_title": "First", "title": "Final"}
-            assert all(
-                "fields" not in json.loads(x["body"]) and "private" not in x["body"] for x in (first, last, private)
-            )
-            assert "detail" not in json.loads(private["body"])
-            long_title = offered("ItemAddedEvent", fields={"item_id": item, "title": "A" * 201, "unreviewed": "never"})
-            assert (await client.submit([long_title])).status_code == 200
-            (safe,) = await copies(db, long_title)
-            assert "detail" not in json.loads(safe["body"])
+            assert [row.get("reason") for row in result.json()["results"]] == [None] * 3 + ["invalid_payload"] * len(bad)
+            for row in bad:
+                assert not await copies(db, row)
+            for row in (public, unoffered):
+                (copy,) = await copies(db, row)
+                assert copy["subscriber_key"] == JOURNAL_ID and copy["envelope_kind"] == "journal"
+                assert json.loads(copy["body"])["fields"] == data
+            (copy,) = await copies(db, legacy)
+            assert "fields" not in json.loads(copy["body"])
     finally:
         await db.close()
 

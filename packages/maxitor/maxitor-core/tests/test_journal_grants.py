@@ -50,7 +50,7 @@ def _installable(world, monkeypatch):
 
     version = world.plugins.offer(JOURNAL_ID, "event_log", "Event Log", sections=(("Event Log", "/"),))
     world.plugins.requirements[version] = [("events", ">=1,<2")]
-    world.plugins.active = {"events": "1.3.0"}
+    world.plugins.active = {"events": "1.4.0"}
     world.plugins.pending = world.plugins.active
 
     async def inventory():

@@ -35,7 +35,7 @@ For event declarations, use format 5 and SDK 2. The [events extension](../extens
 
 ## Three decisions in practice
 
-**An administrator selects a journal point.** [Event Log](../../packages/maxitor-plugin-event-log/README.md) checks access, then reads the versions visible at the selected time. The core draws the shared scale and requests the card. The [plugin history actions](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/history) use the same saved entries as the list. Opening a past point neither changes the source item nor replays the event.
+**An administrator chooses a time in the journal.** [Event Log](../../packages/maxitor-plugin-event-log/README.md) checks access and reads the entries saved by that time. The core draws activity bars with counts from the plugin's [history action](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/history/event_log_bars_action.py). The journal has no milestones. Open an entry in the list to see its details. Viewing the past leaves source items and deliveries unchanged.
 
 **A user saves a note.** The panel exposes the current tab mode. Notes checks the object and the core’s write decision and saves the change once. A page can then call `notify("Draft saved")`. The frame labels the card with the mounted owner. A follower sees no copy of that notice. A refused write leaves the user’s draft intact.
 

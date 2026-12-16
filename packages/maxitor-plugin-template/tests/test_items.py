@@ -9,7 +9,16 @@ from maxitor_notes.actions.add_note_action import AddNoteAction, AddNoteParams
 from maxitor_notes.actions.list_items_action import ListItemsAction, ListItemsParams
 from maxitor_notes.actions.publish_notes_action import PublishNotesAction, PublishNotesParams
 from maxitor_notes.actions.rename_item_action import RenameItemAction, RenameItemParams
-from maxitor_notes.events import ItemAddedEvent, ItemRenamedEvent
+from maxitor_notes.events import (
+    ItemAddedEvent,
+    ItemRenamedEvent,
+    NoteAddedEvent,
+    NoteChangeRevertedEvent,
+    NoteDeletedEvent,
+    NoteEditedEvent,
+    NotesPublishedEvent,
+    PublicationRolledBackEvent,
+)
 from maxitor_notes.notes_refusal_error import NotesRefusalError
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
 from maxitor_plugin_sdk.plugin_schema import read_plugin_schema
@@ -68,7 +77,16 @@ async def test_a_member_adds_an_item_and_the_event_says_so() -> None:
 def test_the_events_are_the_domains_own() -> None:
     from maxitor_notes.notes_domain import NotesDomain
 
-    assert NotesDomain.events == (ItemAddedEvent, ItemRenamedEvent)
+    assert set(NotesDomain.events) == {
+        ItemAddedEvent,
+        ItemRenamedEvent,
+        NoteAddedEvent,
+        NoteEditedEvent,
+        NoteDeletedEvent,
+        NoteChangeRevertedEvent,
+        NotesPublishedEvent,
+        PublicationRolledBackEvent,
+    }
 
 
 @pytest.mark.parametrize(("given", "kept"), [("  Payments ", "Payments"), ("x" * 200, "x" * 200), (" " + "x" * 200 + " ", "x" * 200)])

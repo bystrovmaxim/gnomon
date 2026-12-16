@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 — 2026-12-17 01:55
+
+### Changed
+
+Open an entry to see every field its plugin sent, including nested values. A [Notes edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) shows the editor, item title and short note id in the list. The full ids appear in the details. An administrator must approve the new wheel and field access. Earlier entries keep their original information. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 1.2.0 — 2026-12-17 01:19
+
+### Changed
+
+Now shows activity bars without milestones. Each saved event counts once in its interval. Choose a time to read the entries saved by then, or open a row to inspect its details. The scale requests only interval totals from Event Log. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 1.1.0 — 2026-12-17 01:03
+
+### Changed
+
+The journal shows a readable action, the application and local time for each event. Notes item titles appear beside their source when available. Open the row's details to check the exact writer, event, ID, channel, level and both UTC timestamps. The count distinguishes a single event from multiple events and tells you when older entries remain available. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.0.0 — 2026-12-16
 
 ### Added

@@ -47,6 +47,7 @@ from maxitor_notes.entities.milestone_entity import MilestoneCoreEntity
 from maxitor_notes.entities.note_author_entity import NoteAuthorCoreEntity
 from maxitor_notes.entities.note_change_entity import NoteChangeCoreEntity
 from maxitor_notes.entities.note_conflict_entity import NoteConflictCoreEntity
+from maxitor_notes.entities.note_edit_entity import NoteEditCoreEntity
 from maxitor_notes.entities.note_entity import NoteCoreEntity
 from maxitor_notes.entities.revision_entity import RevisionCoreEntity
 from maxitor_notes.notes_refusal_error import NotesRefusalError
@@ -62,7 +63,7 @@ NOTES_CONNECTION_KEY = "notes"
 ITEM_ICON = "folder"
 
 @meta(description="The plugin's own schema, written as its version's user; the core reached only by its functions")
-@entities(AcceptedInvitationCountCoreEntity, HandledEventCoreEntity, EventReceiptMarkCoreEntity, ItemEntryCoreEntity, NoteCoreEntity, NoteAuthorCoreEntity, RevisionCoreEntity, NoteChangeCoreEntity, NoteConflictCoreEntity, MilestoneCoreEntity, MilestoneCardCoreEntity)
+@entities(AcceptedInvitationCountCoreEntity, HandledEventCoreEntity, EventReceiptMarkCoreEntity, ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity, RevisionCoreEntity, NoteChangeCoreEntity, NoteConflictCoreEntity, MilestoneCoreEntity, MilestoneCardCoreEntity)
 class NotesStorage(HandledEventsStorage):
     """
     AI-CORE-BEGIN
@@ -255,9 +256,9 @@ class NotesStorage(HandledEventsStorage):
         base_revision: int | None,
         editor_id: str,
         operation: str,
-    ) -> str:
+    ) -> tuple[str, NoteEditCoreEntity | None]:
         """
-        Change a note in the editor's own draft; return the change time.
+        Change a note in the editor's own draft; return the time and the attribution of a real change.
 
         One transaction under the organization's lock. A draft change already there keeps its base and takes the new
         text; a change that leaves the note as it is published removes the draft's change. A note that never was is
@@ -265,26 +266,37 @@ class NotesStorage(HandledEventsStorage):
         """
         await self.begin()
         try:
-            changed_at, now = await self._change_time_now(organization_id)
+            changed_at = await self._fetchval(change_time_sql(VERSION_TABLES), (organization_id,))
+            context = await self._fetchrow(
+                f"SELECT {moment_text('$1::timestamptz')} AS changed_at, i.id::text AS item_id, i.title AS item_title,"
+                " $5::text::uuid::text AS note_id, $4::text::uuid::text AS editor_id,"
+                f" {member_name('i.organization_id', '$4::text::uuid', '$1::timestamptz')} AS editor_name"
+                " FROM item i WHERE i.organization_id = $2::text::uuid AND i.id = $3::text::uuid",
+                (changed_at, organization_id, item_id, editor_id, note_id),
+            )
+            if context is None:
+                raise NotesRefusalError("no_such_note", 404)
+            now = str(context["changed_at"])
+            edit = NoteEditCoreEntity(**{key: context[key] for key in NoteEditCoreEntity.model_fields})
             row = await self._fetchrow(
                 "SELECT id::text AS id, state, body, base_body, base_revision, writer_id::text AS writer_id"
                 " FROM note_change WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid"
-                " AND note_id = $3::text::uuid FOR UPDATE",
-                (organization_id, editor_id, note_id),
+                " AND note_id = $3::text::uuid AND item_id = $4::text::uuid FOR UPDATE",
+                (organization_id, editor_id, note_id, item_id),
             )
             published = await self._fetchrow(
                 "SELECT writer_id::text AS writer_id, body FROM note"
-                " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid FOR UPDATE",
-                (organization_id, note_id),
+                " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND item_id = $3::text::uuid FOR UPDATE",
+                (organization_id, note_id, item_id),
             )
             base = base_body if row is None else row["base_body"]
             if row is None:
-                writer_id = published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id)
+                writer_id = published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id)
                 if writer_id is None:
                     raise NotesRefusalError("no_such_note", 404)
                 if body == base or (published is not None and body == published["body"]):
                     await self.rollback()
-                    return now
+                    return now, None
                 await self._execute(
                     "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
                     " base_body, base_revision, created_at, updated_at)"
@@ -296,7 +308,10 @@ class NotesStorage(HandledEventsStorage):
                 if body == base or (published is not None and body == published["body"]):
                     await self._delete_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
                     await self.commit()
-                    return now
+                    return now, edit
+                if row["state"] != "deleted" and row["body"] == body:
+                    await self.rollback()
+                    return now, None
                 # A new note edited again is still new: it was never published, so there is nothing it changes.
                 state = "new" if row["state"] == "new" else "changed"
                 await self._execute(
@@ -310,7 +325,7 @@ class NotesStorage(HandledEventsStorage):
         except BaseException:
             await self.rollback()
             raise
-        return now
+        return now, edit
 
     async def delete_note(
         self,
@@ -320,9 +335,9 @@ class NotesStorage(HandledEventsStorage):
         base_revision: int | None,
         editor_id: str,
         operation: str,
-    ) -> str:
+    ) -> tuple[str, bool]:
         """
-        Delete a note in the editor's own draft; return the change time.
+        Delete a note in the editor's own draft; return the time and whether the draft changed.
 
         A new note is removed from the draft; a published note becomes a deletion with its base. At every earlier
         moment, and for everyone else, the note stays as it is published.
@@ -341,18 +356,21 @@ class NotesStorage(HandledEventsStorage):
                 " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid FOR UPDATE",
                 (organization_id, note_id),
             )
+            if row is not None and row["state"] == "deleted":
+                await self.rollback()
+                return now, False
             if row is not None and row["state"] == "new":
                 await self._delete_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
                 await self.commit()
-                return now
-            writer_id = row["writer_id"] if row is not None else (published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id))
+                return now, True
+            writer_id = row["writer_id"] if row is not None else (published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id))
             if writer_id is None:
                 await self.rollback()
-                return now
+                return now, False
             if row is None:
                 if published is None:
                     await self.rollback()
-                    return now
+                    return now, False
                 await self._execute(
                     "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
                     " base_body, base_revision, created_at, updated_at)"
@@ -372,10 +390,10 @@ class NotesStorage(HandledEventsStorage):
         except BaseException:
             await self.rollback()
             raise
-        return now
+        return now, True
 
-    async def revert_note_change(self, organization_id: str, note_id: str, person_id: str, operation: str) -> str:
-        """Give one change of the person's draft up; return the change time. The published note is untouched."""
+    async def revert_note_change(self, organization_id: str, note_id: str, person_id: str, operation: str) -> tuple[str, bool]:
+        """Discard one draft change and report the time and whether the draft changed."""
         await self.begin()
         try:
             changed_at, now = await self._change_time_now(organization_id)
@@ -386,13 +404,13 @@ class NotesStorage(HandledEventsStorage):
             )
             if row is None:
                 await self.rollback()
-                return now
+                return now, False
             await self._delete_change(organization_id, person_id, note_id, changed_at, person_id, operation)
             await self.commit()
         except BaseException:
             await self.rollback()
             raise
-        return now
+        return now, True
 
     async def _change_time_now(self, organization_id: str) -> tuple[Any, str]:
         """The change time after the organization's lock, and it as a moment."""
@@ -407,12 +425,12 @@ class NotesStorage(HandledEventsStorage):
             raise NotesRefusalError("moment_not_come", 422, watermark=now)
         return changed_at, now
 
-    async def _note_writer(self, organization_id: str, note_id: str) -> str | None:
+    async def _note_writer(self, organization_id: str, note_id: str, item_id: str) -> str | None:
         """The writer of a note that is no longer published, from its last version; none when it never was."""
         value = await self._fetchval(
             "SELECT writer_id::text AS writer_id FROM note_versions"
-            " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid ORDER BY valid_from_at DESC LIMIT 1",
-            (organization_id, note_id),
+            " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND item_id = $3::text::uuid ORDER BY valid_from_at DESC LIMIT 1",
+            (organization_id, note_id, item_id),
         )
         return None if value is None else str(value)
 
@@ -1024,7 +1042,7 @@ class NotesStorageWrapper(SqlStorageWrapper):
         base_revision: int | None,
         editor_id: str,
         operation: str,
-    ) -> str:
+    ) -> tuple[str, NoteEditCoreEntity | None]:
         """Pass on the wrapped storage's edit."""
         return await self._storage().edit_note(organization_id, item_id, note_id, body, base_body, base_revision, editor_id, operation)
 
@@ -1036,11 +1054,11 @@ class NotesStorageWrapper(SqlStorageWrapper):
         base_revision: int | None,
         editor_id: str,
         operation: str,
-    ) -> str:
+    ) -> tuple[str, bool]:
         """Pass on the wrapped storage's deletion."""
         return await self._storage().delete_note(organization_id, item_id, note_id, base_revision, editor_id, operation)
 
-    async def revert_note_change(self, organization_id: str, note_id: str, person_id: str, operation: str) -> str:
+    async def revert_note_change(self, organization_id: str, note_id: str, person_id: str, operation: str) -> tuple[str, bool]:
         """Pass on the wrapped storage's revert."""
         return await self._storage().revert_note_change(organization_id, note_id, person_id, operation)
 

@@ -34,17 +34,18 @@ The 4.22.1 core wheel lists 23 organization event types and the 0.18.1 Notes whe
 
 ## Phase 2 offline review
 
-With Maxitor 4.23.0 and SDK 2.0.0 installed, run the following from the repository root.
+With Maxitor 4.23.0 and SDK 2.1.0 installed, run the following from the repository root.
 
 ```bash
-maxitor plugin check packages/maxitor-plugin-template --core 4.23.0
+maxitor plugin check packages/maxitor-plugin-template --core 4.23.0 --extension events=1.4.0
+maxitor plugin check packages/maxitor-plugin-event-log --core 4.23.0 --extension events=1.4.0
 python -m pytest -q packages/maxitor/maxitor-core/tests/test_event_admission.py
 python packages/maxitor/maxitor-core/tests/event_registry_postgres.py
 ```
 
 The first command prints `the plugin fits maxitor 4.23.0`. The author and installer tests use a [separate writer and observer fixture](../../packages/maxitor/maxitor-core/tests/test_event_admission.py) with ordinary `business/info` delivery declarations. The [catalog guide](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) shows the same inputs. The observer passes with `events=1.0.0` and reports `extension_range` with `events=2.0.0`. An indirect writer, an unknown event, a stale digest and an action with the wrong input all fail review. The PostgreSQL fixture checks both installation paths, privileges, rollback and the single open journal approval.
 
-The built core wheel contains 23 organization event types and one public `InvitationAcceptedEvent` offer. Notes 0.19.0 retains format 3 and two unoffered types. The original Notes 0.18.0 wheel passes as a legacy release without capture. A 4.22.0 core wheel exits 1 with `passport must be format 2`. At the end of phase 2 both packages reported `capture: false`. Phase 3 enables the recording capability. Approval controls and the Event Log page follow the delivery work.
+The built core wheel contains 23 organization event types and one public `InvitationAcceptedEvent` offer. Notes 0.21.0 uses format 5 with two public item events and six journal-only note events. A draft edit supplies the editor, item and note identifiers. The original Notes 0.18.0 wheel passes as a legacy release without capture. A 4.22.0 core wheel exits 1 with `passport must be format 2`. At the end of phase 2 both packages reported `capture: false`. Phase 3 enables the recording capability. Approval controls and the Event Log page follow the delivery work.
 
 ## Phase 3 writer recovery
 
@@ -57,7 +58,9 @@ python -m pytest -c pyproject.toml -q packages/maxitor-extension-events/tests
 python -m pytest -c pyproject.toml -q packages/maxitor-plugin-template/tests/test_event_recording.py
 ```
 
-The [Notes exercise](../../packages/maxitor-plugin-template/tests/test_event_recording.py) uses a test HTTP service. Create Payments, rename it to Billing, repeat Billing and restore Payments. Expect `ItemAddedEvent` followed by two distinct `ItemRenamedEvent` submissions. The repeated title produces no event. These Notes submissions contain metadata only. The core offers the reviewed fields of `InvitationAcceptedEvent`.
+With both plugins enabled and the journal approved, create an item, rename it, add a note and edit its text. Publish it, edit it again, discard that change, delete the note, publish the deletion and restore the first publication. Expect ten Notes entries, ten additions across the bars and four Notes entries at the time of the first edit. Repeat an unchanged edit and discard an already empty change to verify that the count stays the same. Only the first two entries carry details.
+
+The [Notes exercise](../../packages/maxitor-plugin-template/tests/test_event_recording.py) uses a test HTTP service. Create Payments, rename it to Billing, repeat Billing and restore Payments. Expect `ItemAddedEvent` followed by two distinct `ItemRenamedEvent` submissions. The repeated title produces no event. The creation carries the item id and title. The renames carry the item id and both titles. The core offers the reviewed fields of `InvitationAcceptedEvent`.
 
 **Before confirmation.** [Notes storage](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage.py) commits the item before the [action](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/rename_item_action.py) calls `await box.info`. Interrupting that call before submission leaves the item with no recoverable event. The [SDK exercises](../../packages/maxitor-plugin-sdk/tests/test_event_sender.py) withhold replies. After one second by default, the logger signals uncertainty and releases the action. Only the live process can retry a request that has yet to reach PostgreSQL. A completed business change is independent of that result.
 
@@ -67,14 +70,14 @@ A writer can confirm Atlas while later Birch requests remain. The proof requires
 
 ## Phase 4 routing and recovery
 
-Use the [wheel review](../../packages/maxitor-extension-events/README.md) and [operator example](../../docs/extensions/events/index.md#approve-the-extension) for version 1.3.0. The extension test command above also runs the phase 4 scenarios. Run the core authority checks in a separate interpreter.
+Use the [wheel review](../../packages/maxitor-extension-events/README.md) and [operator example](../../docs/extensions/events/index.md#approve-the-extension) for version 1.4.0. The extension test command above also runs the phase 4 scenarios. Run the core authority checks in a separate interpreter.
 
 ```bash
 python -m pytest -c pyproject.toml -q packages/maxitor/maxitor-core/tests/test_{events_binding,events_schema,event_writer_access}.py
 python packages/maxitor/maxitor-core/tests/event_registry_postgres.py
 ```
 
-The [acceptance test](../../packages/maxitor-extension-events/tests/test_event_acceptance.py) verifies that a duplicate mixed batch consumes only two positions per subscriber. Detaching today's partition causes a 503 and leaves both counters unchanged. The [period tests](../../packages/maxitor-extension-events/tests/test_event_periods.py) cover simultaneous readers, exclusive transitions, version continuity, gaps and a changing subscriber set within a batch. The [journal checks](../../packages/maxitor-extension-events/tests/test_journal_details.py) use fixture offers for Notes and a core event with its own organization. Neither a delivery worker nor a running demonstration plugin is required.
+The [acceptance test](../../packages/maxitor-extension-events/tests/test_event_acceptance.py) verifies that a duplicate mixed batch consumes only two positions per subscriber. Detaching today's partition causes a 503 and leaves both counters unchanged. The [period tests](../../packages/maxitor-extension-events/tests/test_event_periods.py) cover simultaneous readers, exclusive transitions, version continuity, gaps and a changing subscriber set within a batch. The [journal checks](../../packages/maxitor-extension-events/tests/test_journal_details.py) exercise plugin fields with and without an ordinary offer, plus a core event with its own organization. Neither a delivery worker nor a running demonstration plugin is required.
 
 ## Phase 5 delivery and recovery
 
@@ -108,7 +111,7 @@ python -m pytest -c pyproject.toml -q packages/maxitor/maxitor-web/tests/test_du
 1. Compare an administrator's [queue status](../../docs/extensions/events/index.md#resolve-one-failed-delivery) with the read-only account menu entry for an explicitly allowed operator. A disabled extension answers `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}` on the organization route. An unlisted account receives HTTP 404 on the installation route.
 2. Fail the first of two deliveries and restore its receiver. Verify that position 2 becomes the head and the warning clears. In another run cancel the decision, then confirm position 1. Repeat the same browser request and expect 409. Check for one compliance fact.
 3. Submit an invalid record between two valid ones. Only the operator should see the rejected id and reason. Stop the sender reports and check the stale warning after 45 seconds. Resume healthy reports.
-4. Review and cancel a journal grant. Try a different tab, installation and digest before approving the current plan. After withdrawal test an old proof, reconnect a follower and check that a late card from the previous view disappears. Repeat after a failed withdrawal and verify that no invalidation was sent.
+4. Review and cancel a journal grant. Try a different tab, installation and digest before approving the current plan. After withdrawal test an old proof, reconnect a follower and check that a late bar response from the previous view is ignored. Repeat after a failed withdrawal and verify that no invalidation was sent.
 
 The following installation walkthrough is for the later end-to-end stand.
 
@@ -122,9 +125,9 @@ export HOST=packages/maxitor/maxitor-core/tests/events_host/stand.py
 uv run --extra dev python "$HOST" prepare --root "$RUN_DIR"
 export CORE_VERSION="$(cat "$RUN_DIR/core-version")"
 export PATH="$RUN_DIR/host/bin:$PATH"
-maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.3.0-py3-none-any.whl" --core "$CORE_VERSION"
-maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.3.0 --event-catalog "$RUN_DIR/catalog.json"
-maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.3.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.4.0-py3-none-any.whl" --core "$CORE_VERSION"
+maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.4.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.4.0 --event-catalog "$RUN_DIR/catalog.json"
 ```
 
 Use a local Unix-socket Docker context and a shell without database connection overrides. Keep Git object `a8c282dd` available for the previous release. The root must be empty and owned by the caller. The driver records its device, inode and random owner id. The generated profile refers to the pinned Linux wheel bundle. The separate native CLI reads the same release metadata.
@@ -163,7 +166,7 @@ Verify the core-only installation without Notes separately. Decline the journal 
 
 **Four events on Now.** In a fresh Atlas fixture, enable Notes and the task source, prepare a synthetic invitation and finish setup before granting Event Log access. Approve the reviewed journal release and check scope, coverage and the empty journal. Compare the entire journal against the four typed source ids. Any extra entry fails this fixture. Keep every entry visible.
 
-Run each step through the example driver, waiting for its saved result. Use an authenticated writable tab for item actions and a synthetic invitation. Retain the creator's `item_id` and `changed_at` for the rename. Save the second point's address before the third command.
+Run each step through the example driver, waiting for its saved result. Use an authenticated writable tab for item actions and a synthetic invitation. Retain the creator's `item_id` and `changed_at` for the rename. Select the second entry's save time on Now and save the address before the third command.
 
 ```sh
 uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas --accept-invitation
@@ -174,16 +177,16 @@ uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas
 
 The item actions use `POST /p/notes/api/atlas/items` with `{"title":"Payments"}` and `PATCH` on that address with the returned item id, `title` set to Billing and `base_moment` set to the previous change time. The last command closes a task in the already enabled plugin. The event has no ordinary public offer. Event Log needs no new dependency. No direct database writes or new Notes buttons are needed.
 
-| Point, newest first | Source | Visible detail | Entries through this point |
+| Event, newest first | Source | Visible detail | Entries at this save time |
 | --- | --- | --- | --- |
 | Task closed | Example plugin | Event metadata | 4 |
 | Item renamed | Notes | Payments → Billing | 3 |
 | Item added | Notes | Payments | 2 |
 | Invitation accepted | Core | Event metadata | 1 |
 
-Compare the four saved ids, milestone ids, cards and four additions across zoom widths. Open the second chronological point, reload its two-row view and return to four rows at Now. Measure five seconds from the **subscriber's commit** to visible rows and history. Record delivery latency separately. A no-op rename or repeated delivery adds no point. A separately emitted rejection, edit or reversal gets its own point. Check literal markup, loading, empty state, failure and Retry.
+Match the four saved ids to the list and open their row details. Check that the bars count four additions across zoom widths and that the scale has no milestone markers. Select the second save time, reload its two-row view and return to four rows at Now. Measure five seconds from the **subscriber's commit** to visible rows and history. Record delivery latency separately. A no-op rename or repeated delivery adds no entry. A separately emitted rejection, edit or reversal gets its own entry. Check literal markup, loading, empty state, failure and Retry.
 
-**A plugin joins later.** The `journal` group also runs a separate fixture with Event Log already active. Install the task source or re-enable a disabled installation. Wait for the core's `PluginInstalledEvent` or `PluginEnabledEvent`, respectively. Close a task and verify that its event also appears under the original journal grant without changing dependencies. Match all eligible source ids to rows, points and cards exactly once. The number of entries depends on the events emitted during setup.
+**A plugin joins later.** The `journal` group also runs a separate fixture with Event Log already active. Install the task source or re-enable a disabled installation. Wait for the core's `PluginInstalledEvent` or `PluginEnabledEvent`, respectively. Close a task and verify that its event also appears under the original journal grant without changing dependencies. Match all eligible source ids to rows exactly once and check the total in the bars. The number of entries depends on the events emitted during setup.
 
 ```sh
 uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group examples
@@ -191,7 +194,7 @@ uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group journal
 uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group operations
 ```
 
-- **Journal.** Check core, every enabled plugin, a writer with no public offers, a storage-free writer, new types, multiple channels, near-coincident times and a range endpoint. Surface a coverage gap on an older writer. Verify denial in Birch, for ordinary subscribers and non-administrators and after revocation, including cached rows, tree, page, counts, points and cards. Test revocation during a pending delivery, reapproval without backfill, compatible handover and the absence of recursive telemetry.
+- **Journal.** Check core, every enabled plugin, a writer with no public offers, a storage-free writer, new types, multiple channels, near-coincident times and a range endpoint. Surface a coverage gap on an older writer. Verify denial in Birch, for ordinary subscribers and non-administrators and after revocation, including cached rows, tree, page, counts, bars and row details. Test revocation during a pending delivery, reapproval without backfill, compatible handover and the absence of recursive telemetry.
 - **History.** Delay the rename as in the [worked example](events-guide.md#what-you-can-see-and-undo). At 14:03:24 expect two rows before and after the delayed delivery. A new rename back to Payments produces a fifth fact. Viewing an earlier moment changes neither Notes nor the delivery cursor.
 - **Examples.** In a separate fixture start `events` without a subscriber list. Send one core acceptance twice after a lost reply, then another distinct acceptance. Notes counts 1, 1, 2 in Atlas and 0 in Birch. The authorized journal saves two invitation metadata entries without invitee data. Verify three deliveries to a continuously enabled subscriber and two to the newly enabled one, including the exact start. In a separate check disable one and send a new event. Only the remaining ordinary subscriber qualifies. Verify the separate journal decision without restarting `events`. Test a database-free receiver with durable duplicate protection and no version schema, login or DSN.
 - **Shared receiver.** Use a separate observer fixture with exactly two subscriptions to Notes on business/info. Route `ItemRenamedEvent` and `events: any` to the same action. Reverse their order and repeat. Compare the original contract with a test writer release adding optional `revision: 7`. Expect `ReceivedAnyEvent` in both releases and all four public fields when supplied. With only the older named subscription, or with that subscription plus a wildcard limited to a different channel offered by the test writer, expect `ReceivedEvent[E]` with the three original fields. Drop a reply after commit. Match the original id, position, kind and fields on retry and verify one effect. Keep this fixture separate from the four-point journal.
@@ -201,8 +204,8 @@ uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group operations
 
 Exercise [withdrawal](contracts/organization-journal.md#revoking-access-in-open-tabs) in the browser check on a pushed commit.
 
-1. In Atlas, open an Event Log card with a past interval already cached. Attach an authorized follower. In a second Atlas tab hold the list response and a card response from the original grant in the browser test. Keep a separate Birch session open.
-2. Withdraw the grant from a different writable administrator tab. Confirm fresh page, list and history reads are denied from commit, even with an old proof. On the permission notification, verify that every affected view closes the journal and drops rows, counts, points, bars and cards without reloading the whole tab. Birch stays unchanged.
+1. In Atlas, open an Event Log entry with a past interval already cached. Attach an authorized follower. In a second Atlas tab hold the list response and a bar response from the original grant in the browser test. Keep a separate Birch session open.
+2. Withdraw the grant from a different writable administrator tab. Confirm fresh page, list and history reads are denied from commit, even with an old proof. On the permission notification, verify that every affected view closes the journal and drops rows, counts, bars and row details without reloading the whole tab. Birch stays unchanged.
 3. Release a delayed response. Check Back, a saved link and a reconnect after missing the notification. No protected data may reappear. Reapprove, hold the fresh reads and release the remaining old response. Only fresh authorized reads may restore the saved entries. Verify no backfill for the withdrawn period.
 
 ## Failure exercises
@@ -253,7 +256,7 @@ The installer, web server, supervised worker and PostgreSQL 16 ran in labeled Li
 The group fixtures use the packaged extension, isolated PostgreSQL databases, real AOA actions and signed plugin adapters. They seed the organization registry and control the credential service, tab permissions, recipient lookup and transport at the test boundary. Separate processes run Notes and Event Log. The CLI example uses its own persistent fixture until `stop`. It never writes to the developer's demo.
 
 - **Examples.** Deliveries before, at and after enablement, then after disabling one subscriber, numbered 0, 3, 3 and 2. Both declaration orders preserved revision 7. The older named receiver saw the original three fields. Nine attempts produced eight effects. The receiver without PostgreSQL counted two effects through position 3 across restarts.
-- **Journal.** Invitation, creation, rename and task closure produced the same four ids in rows, points and cards. The three bar widths each counted four additions. The second bookmark returned two rows. Repeating the rename with no change added nothing. A later activation yielded the invitation, enablement and task closure. Revocation denied the previous credential and reapproval retained the rows. Birch and the access gap contributed no rows.
+- **Journal.** Invitation, creation, rename and task closure produced four rows with the expected ids. The three bar widths each counted four additions. The second bookmark returned two rows. Repeating the rename with no change added nothing. A later activation yielded the invitation, enablement and task closure. Revocation denied the previous credential and reapproval retained the rows. Birch and the access gap contributed no rows.
 - **Operations.** A permanent refusal for `8b9383cb` preserved both neighbors. Temporary registry loss kept all three pending. The worker reported depth, age and attempts. Writer reports exposed pending bytes, refusal and staleness, then recovered. An obsolete second confirmation produced no extra decision.
 
 | Fault | Expected result | Observed result |
@@ -302,7 +305,7 @@ The [sanitized report](phase-9-capacity.json) contains the five wheel digests, s
 
 **Workload.** The host ran Python 3.12.4 on arm64. Docker reported 14 CPUs and 8,216,498,176 bytes of memory. Each trial used an isolated PostgreSQL 16.14 instance on tmpfs with synchronous commit and commit timestamp tracking. A synthetic AOA action emitted one core `InvitationAcceptedEvent` in Atlas. It did no membership writes. Each enabled submission carried 456 bytes of canonical JSON. One writer used the SDK sender and the core intake through ASGI. The fixture supplied the registry and recipient lookup. Two worker loops used the packaged delivery action and separate signed Notes and Event Log adapters with PostgreSQL. Each loop polled after 250 ms of idle time. The core registry, intake and worker each used a separate PostgreSQL pool with limits of 10, 4 and 4 connections respectively. Each pool opened one connection before warm-up. The measured path includes borrowing and returning connections and communicating with the receiver processes. Storage latency and service networking will differ on a deployed server.
 
-**Procedure.** Warm up for two seconds at two actions per second, drain, then issue actions at a fixed rate without waiting for earlier requests. For each rate compare all three modes over eight seconds. In journal mode read the first page, all milestones, bars and a card every second. Count committed acceptances and resolved delivery positions by PostgreSQL transaction timestamp. Count unconfirmed input separately. A delivery that finishes during drain does not contribute to the window rate.
+**Procedure.** Warm up for two seconds at two actions per second, drain, then issue actions at a fixed rate without waiting for earlier requests. For each rate compare all three modes over eight seconds. In journal mode read the first page and activity bars every second. The archived 16 December runs also fetched milestone lists and a card on the earlier journal release. Count committed acceptances and resolved delivery positions by PostgreSQL transaction timestamp. Count unconfirmed input separately. A delivery that finishes during drain does not contribute to the window rate.
 
 The midpoint and end samples include queued copies and the expected copies of any input still awaiting admission. One idle polling interval of arrivals, rounded up to whole events, is the allowance for work in flight. A stable trial stays within that allowance, has no limit refusal or confirmation timeout, and drains completely. Growth beyond the allowance over both halves identifies sustained backlog. Other excess work is marked busy. The driver holds the highest input that was stable in both enabled modes for 24 seconds in each mode. It also repeats the original 24-second workload at 10 events/s for comparison.
 
@@ -371,13 +374,13 @@ Across the 30 trials the driver recorded 3,872 unique acceptances and 5,808 comp
 | Notes | 25 | 24.875 | 23.995 ms | 23.088 ms | 249.438 ms |
 | Notes and Event Log | 25 | 49.792 | 19.424 ms | 18.932 ms | 210.743 ms |
 
-The SDK wait ends on an intake reply or expiry of the one-second wait. Confirmation measures the reply even if it arrives later. Receipt latency runs from submission to a receiver's successful reply. At 25 events/s journal read p95 was 39.328 ms for the list, 48.685 ms for bars, 51.451 ms for milestones and 44.433 ms for cards.
+The SDK wait ends on an intake reply or expiry of the one-second wait. Confirmation measures the reply even if it arrives later. Receipt latency runs from submission to a receiver's successful reply. In the archived run at 25 events/s, journal read p95 was 39.328 ms for the list, 48.685 ms for bars, 51.451 ms for milestones and 44.433 ms for cards.
 
 **Overload and limits.** At 30/s the core accepted all 240 events in the window. With both receivers the queue grew from 12 pending copies at the midpoint to 18 at the end. The combined queue also grew at 35/s and 40/s. Notes alone remained within the polling allowance at 40/s. At 60/s the journal run ended with 0 submissions awaiting admission and 453 copies waiting for delivery. The oldest sampled pending copy was 4.436 seconds old. The sender reported 0 confirmation timeouts. Remaining work completed within another 8,687 ms. No ramp trial hit the configured rate limit.
 
 The [stand profile](contracts/operations.md#operator-settings) allows 100 records per submission and 100 per writer per second. A separate 101-record batch returned 429. A controlled cap of one event/s caused a second submission to raise the immediate limit alarm. Retrying the same id after the window advanced left two accepted ids, no pending work and no alarm.
 
-**History.** For each independent Atlas database the fixture prepared N−1 immutable entries, then committed the final event through the signed journal receiver. Two list pages gave the newest 100 entries in order. Every milestone id and time matched the expected sequence. Each bar total equaled N. The oldest, middle and newest card requests returned the correct saved times. These single GET measurements include the private pipe. The data size is the uncompressed milestone response.
+**History on the original 16 December build.** For each independent Atlas database the fixture prepared N−1 immutable entries, then committed the final event through the signed journal receiver. Two list pages gave the newest 100 entries in order. Every milestone id and time matched the expected sequence. Each bar total equaled N. The oldest, middle and newest card requests returned the correct saved times. These single GET measurements include the private pipe. The data size is the uncompressed milestone response.
 
 | Entries | Response bytes | All milestones | Hourly bars | First page |
 | ---: | ---: | ---: | ---: | ---: |
@@ -385,6 +388,26 @@ The [stand profile](contracts/operations.md#operator-settings) allows 100 record
 | 10,000 | 1,568,910 | 89.827 ms | 131.395 ms | 19.636 ms |
 | 100,000 | 15,788,911 | 799.672 ms | 1,294.298 ms | 32.533 ms |
 
-**Browser evidence is pending.** The 100,000-point response alone was 15.8 MB. Chromium still needs to measure cold opening, visible refresh from PostgreSQL commit, paint after the response, card selection and peak sampled JavaScript heap. No size has a verified five-second browser result yet. The browser check prints its evidence with the pushed commit and Chromium version. Keep the existing scale and protocol unchanged.
+### Event Log 1.2.0 history check on 17 December 2026
+
+The [history fixture](../../packages/maxitor/maxitor-core/tests/events_host/capacity_history.py) repeated the three sizes on isolated PostgreSQL databases. It verified the complete set of stored ids and save times, every hourly total, the two newest pages and a list read at the first, middle and last save times. The page only registers activity bars. Selecting a time reads the journal at that moment. Details come from the rows.
+
+| Entries | Hourly response bytes | Hourly bars | First page |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 917 | 33.158 ms | 22.564 ms |
+| 10,000 | 928 | 135.093 ms | 45.280 ms |
+| 100,000 | 939 | 1,116.965 ms | 39.474 ms |
+
+The byte counts are uncompressed JSON for the hourly intervals in this fixture. Each timing is a single local API request including the private pipe. The historical delivery rates above remain measurements of the original workload.
+
+**Browser evidence is pending.** Chromium still needs to measure cold opening, visible refresh from PostgreSQL commit, paint after the bar response, historical reads and peak sampled JavaScript heap. No size has a verified five-second browser result yet. The browser check prints its evidence with the pushed commit and Chromium version.
 
 The driver owns teardown of its labeled resources only. Preserve sanitized reports and screenshots outside disposable data. Browser checks run via `bash scripts/check_before_pr.sh` on a pushed commit alongside CI. Include the administrator walkthrough, denial cases, the four-point journal, a two-row past moment, cards, a separate plugin activation, coverage and grant withdrawal, a narrow screen and failure recovery. The normal closing run belongs to CI. Do not invoke either closing run during planning.
+
+### Event Log 1.3.0 field check on 17 December 2026
+
+With SDK 2.1.0, events 1.4.0 and Notes 0.21.0, the [journal scenario](../../packages/maxitor/maxitor-core/tests/events_host/journal.py) created an item named Billing, added a draft and edited it through the Notes API. The worker delivered the three events in order. The saved edit matched the signed account id, member name, item id, item title and note id. Neither draft body appeared. Dropping `editor_name` in a disposable extension caused the comparison to fail. With the original package the edit, four-event, late-writer and access-period cases passed.
+
+A plugin can send fields without an ordinary offer. The task fixture supplied `task_id`. The core invitation supplied metadata alone. [Inspect an edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) in the installed plugin.
+
+For an existing 1.2.0 installation, prepare a coordinated upgrade. That receiver expects the earlier journal envelope. Drain deliveries, close the previous grant and preserve the current entries, version rows and receipts. Convert any saved item id and titles into `fields`. Leave metadata-only rows empty. Check the installed packages together before starting delivery and explicitly approve the new Event Log digest. Previously omitted data cannot be reconstructed.

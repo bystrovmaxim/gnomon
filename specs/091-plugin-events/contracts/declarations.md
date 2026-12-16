@@ -10,14 +10,14 @@ A repository checkout supplies sources. Installation selects independently versi
 | --- | --- | --- |
 | `maxitor-extension-events`, `maxitor.extensions` key `events` → `maxitor_events:bind` | `maxitor-extension.yaml`, forward SQL, public binding, worker and private delivery model. No frontend. | Platform administrator by complete setup profile |
 | `maxitor-plugin-template`, `maxitor.plugins` key `notes` → `maxitor_notes` | Existing Notes backend, declarations, navigation, declared storage and frontend sources, plus the invitation receiver | Organization administrator |
-| `maxitor-plugin-event-log`, `maxitor.plugins` key `event_log` → `maxitor_event_log` | Read-only page, native history actions, navigation, storage declaration and one journal receiver | Organization administrator, with separate approval for this release |
+| `maxitor-plugin-event-log`, `maxitor.plugins` key `event_log` → `maxitor_event_log` | Read-only page, activity bars on Now, navigation, storage declaration and one journal receiver | Organization administrator, with separate approval for this release |
 | `maxitor-plugin-sdk` | Shared declarations, compatibility checks, logging, service client and receiver contracts. No plugin or extension entry point. | Python dependency of the relevant distributions |
 
-The first compatible set targets Maxitor 4.23.0, `maxitor-plugin-sdk` 2.0.0, `events` 1.0.0, Notes 1.0.0 and Event Log 1.0.0. Notes now requires the extension, which changes its installation contract. Keep the original Maxitor 4.22.0 and Notes 0.18.0 wheels for upgrade checks.
+The local example uses Maxitor 4.23.0, `maxitor-plugin-sdk` 2.1.0, `events` 1.4.0, Notes 0.21.0 and Event Log 1.3.0. Notes now requires the extension, which changes its installation contract. Keep the original Maxitor 4.22.0 and Notes 0.18.0 wheels for upgrade checks.
 
 ## Plugin SDK compatibility
 
-The core and its new tools require `maxitor-plugin-sdk>=2.0,<3`. Maxitor 4.22.0 keeps its existing range `>=1.11,<2`. Its installer and checks use the original SDK 1.x. Keep the format 2 reader in SDK 2.x. An SDK 1.x plugin runs with its own dependencies in the isolated plugin backend.
+The core and its new tools require `maxitor-plugin-sdk>=2.1,<3`. Maxitor 4.22.0 keeps its existing range `>=1.11,<2`. Its installer and checks use the original SDK 1.x. Keep the format 2 reader in SDK 2.x. An SDK 1.x plugin runs with its own dependencies in the isolated plugin backend.
 
 The core's `sdk` is the SDK major it uses itself. The required `plugin_sdk_majors` list declares which plugin SDK majors it accepts. Check membership in this list in addition to the following rules. The plugin's `sdk` remains a single major.
 
@@ -40,7 +40,7 @@ name: notes
 sdk: 2
 dependencies:
   - extension: events
-    version: ">=1.0,<2"
+    version: ">=1.4,<2"
 events:
   sends:
     - event: ItemAddedEvent
@@ -57,6 +57,8 @@ events:
       receiver: /events/invitation-accepted
 ```
 
+The [Notes catalog](../../../packages/maxitor-plugin-template/src/maxitor_notes/events.py) also contains six journal-only types covering draft changes, publication and rollback. `NoteEditedEvent` supplies `editor_id`, `editor_name`, `item_id`, `item_title` and `note_id`. The other five omit fields. The two offers above remain the full set available to an ordinary observer.
+
 **Event Log** uses `io.github.bystrovmaxim.event-log`. Its local name is `event_log`. Request the [organization journal](organization-journal.md) alone. The installation plan requires separate approval and identifies this reviewed release by digest. The declaration alone conveys no access.
 
 ```yaml
@@ -65,7 +67,7 @@ name: event_log
 sdk: 2
 dependencies:
   - extension: events
-    version: ">=1.0,<2"
+    version: ">=1.4,<2"
 events:
   journal:
     scope: organization

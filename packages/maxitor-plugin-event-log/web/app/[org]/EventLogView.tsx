@@ -1,19 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DataTable, EmptyState, PanelPage, useMoment, useWatermark, type Column } from "@maxitor/panel";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, EmptyState, PanelPage, useMoment, useWatermark } from "@maxitor/panel";
 
 import { JOURNAL_HISTORY } from "./history";
-import { describe, queryAt, readScope, viewState, type Entries, type Entry } from "./journal";
-
-const rowKey = (row: Entry) => row.id;
+import { queryAt, readScope, sourceLabel, viewState, type Entries } from "./journal";
+import { EventFeed } from "./EventFeed";
 
 export function EventLogView({ organization }: { organization: string }) {
-  const { at, milestone } = useMoment();
-  return <EventList key={at ?? "live"} organization={organization} at={at} selected={milestone} />;
+  const { at } = useMoment();
+  return <EventList key={at ?? "live"} organization={organization} at={at} />;
 }
 
-function EventList({ organization, at, selected }: { organization: string; at: string | null; selected: string | null }) {
+function EventList({ organization, at }: { organization: string; at: string | null }) {
   const [watermark, setWatermark] = useState<string | null>(null);
   const [page, setPage] = useState<Entries | null>(null);
   const [status, setStatus] = useState<number | null>(null);
@@ -68,17 +67,6 @@ function EventList({ organization, at, selected }: { organization: string; at: s
     };
   }, [load, scope]);
 
-  const columns = useMemo<Column<Entry>[]>(() => [
-    { title: "Written · UTC", width: 1.1, value: row => (
-      <time dateTime={row.written_at} title={`Written ${row.written_at} · Saved ${row.saved_at}`}>
-        {row.written_at.slice(0, 19).replace("T", " ")}
-      </time>
-    ) },
-    { title: "Source", width: 1.25, value: row => <span title={row.writer}>{row.writer}</span> },
-    { title: "Event", width: 1.25, value: row => row.id === selected
-      ? <strong aria-current="true">{row.event}</strong> : row.event },
-    { title: "Detail", width: 1.4, value: row => <span title={describe(row)}>{describe(row)}</span> },
-  ], [selected]);
   const state = viewState(page?.entries ?? null, status);
   const more = page?.cursor;
   const actions = more && !busy ? [{ title: "Load older events", onClick: () => void load(more) }] : [];
@@ -94,11 +82,10 @@ function EventList({ organization, at, selected }: { organization: string; at: s
         <Button onClick={() => void load()}>Retry</Button>
       </EmptyState>}
       {page && page.gaps.length > 0 && <div role="status">
-        Event capture is unavailable for {page.gaps.join(", ")}.
+        Event capture is unavailable for {page.gaps.map(sourceLabel).join(", ")}.
       </div>}
       {state === "empty" && <EmptyState title={at ? "No events at this moment" : "Waiting for the first organization event"} />}
-      {state === "ready" && page && <DataTable name="Organization events" columns={columns} rows={page.entries}
-        rowKey={rowKey} anchor={rowKey} />}
+      {state === "ready" && page && <EventFeed entries={page.entries} more={!!more} />}
     </PanelPage>
   );
 }

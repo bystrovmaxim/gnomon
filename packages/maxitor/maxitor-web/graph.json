@@ -28227,7 +28227,7 @@
       "id": "maxitor.core.actions.submit_events_action.SubmitEventsAction:publication_aspect",
       "label": "publication_aspect",
       "properties": {
-        "description": "Keep only sanitized public fields or the exact metadata envelope"
+        "description": "Check declared fields for either delivery path and accept fieldless metadata"
       },
       "type": "RegularAspect"
     },

@@ -25,9 +25,9 @@ export function invitationLists<T extends { state: string; email: string }>(item
   return { pending: matches.filter(item => item.state === "sent"), history: matches.filter(item => item.state !== "sent") };
 }
 
-/** The bare Plugins address opens the catalog; an explicit installed tab survives reload. */
+/** Open the first tab unless a link selects the marketplace. */
 export function pluginTab(tab?: string): "installed" | "market" {
-  return tab === "installed" ? "installed" : "market";
+  return tab === "market" ? "market" : "installed";
 }
 
 /** Adapt only values from the selected snapshot; never fill gaps from the current user. */
