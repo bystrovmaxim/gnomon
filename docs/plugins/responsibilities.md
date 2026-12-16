@@ -29,6 +29,12 @@ For event declarations, use format 5 and SDK 2. The [events extension](../extens
 | Drafts | Provide editor preparation and temporary per-tab recovery for participating editors. | Register dirty state and save, discard and restore callbacks. Keep persisted drafts author-scoped. | Draft format, validation, conflict handling and durable storage. | Handover sequencing. Never send private draft storage, credentials, file contents or recovery data to peers. |
 | Notifications | Check the mounted source, render accessible cards, merge duplicates and handle dismissal. Keep person events in the tab session. | Call `useNotify()` with short plain text after a local result. Keep messages free of secrets. | What succeeded or failed and whether the operation merits a notice. | Sender, styling, position, lifetime and system events. Never impersonate another owner or broadcast a private notice. |
 
+## Who records an event
+
+The plugin chooses when to emit a fact and which fields are safe to share. It verifies the organization, completes the business action and calls the SDK logger. The core authenticates that writer and supplies scoped installation decisions. The [extension](../extensions/events/index.md) commits acceptance and the matching queue copies in its own PostgreSQL transaction. A business commit and an event receipt can be separated by a failure.
+
+The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. A broad ordinary subscription still covers only a direct source's offers. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
+
 ## What a standard panel supplies
 
 [Chapter 12](tutorial/12-presence-and-following.md) shows the full visit. A standard document, canvas and supported HTML controls get the core’s camera, pointer feedback and passive windows without a plugin-specific relay. A custom surface supplies stable record identities and a local way to locate them. The host never guesses permission from a visible label. It asks the owner through [the backend reads](core-api.md#follow-support-and-record-access) before transmitting a protected identity.

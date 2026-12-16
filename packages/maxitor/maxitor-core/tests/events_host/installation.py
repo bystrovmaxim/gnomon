@@ -253,6 +253,12 @@ def provision(root, state, image, *, upgrade=False):
         data=prefix.encode() + sql,
     )
     docker("exec", "-i", app, "sh", "-c", "umask 077 && cat > /stand/credentials", data=json.dumps(passwords).encode())
-    for item in ("bundle", "wheels", "events.yaml", "empty.yaml", "baseline"):
+    inputs = ("bundle", "wheels", "events.yaml", "empty.yaml", "baseline")
+    for item in inputs:
         docker("cp", root / item, f"{app}:/stand/")
+    # Docker preserves the host umask. Let the two fixture accounts read the public
+    # release files even under umask 077, without touching credentials or private keys.
+    paths = [f"/stand/{item}" for item in inputs]
+    docker("exec", app, "chgrp", "-R", "24000", *paths)
+    docker("exec", app, "chmod", "-R", "g+rX", *paths)
     print(agent(state, "upgrade" if upgrade else "init"), flush=True)

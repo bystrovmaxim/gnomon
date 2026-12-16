@@ -6,7 +6,7 @@ A version of the protocol is a schema file in [graph/](graph/) that never change
 
 ### Added
 
-[Graph 2.1](graph/2.1.json) lets a reviewer read an event's wire fields, required values, organization binding and permitted channel and level pairs. A receiving action points to an `EventReference` through a `subscribes` association. A separate scope identifies an organization journal. Readers can continue to validate every earlier version with its original schema. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+[Graph 2.1](graph/2.1.json) lets a reviewer read an event's wire fields, required values, organization binding and permitted channel and level pairs. A [receiving action](../../docs/extensions/events/plugins.md#receive-one-event-safely) points to an `EventReference` through a `subscribes` association. A separate scope identifies an organization journal. Readers can continue to validate every earlier version with its original schema. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 2.0 — 2026-11-06 23:43
 

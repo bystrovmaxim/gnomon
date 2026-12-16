@@ -112,6 +112,10 @@ Both `maxitor plugin check` and `maxitor extension check` use the installed buil
 
 The optional [events extension](../../maxitor-extension-events/README.md) connects through `events-accept.accept`. When the approved package is active, the SDK exchanges a service key for a writer credential and submits typed events to `POST /api/v1/events/accept`. The core checks the release and organization. The extension records the decision and all matching copies in its private PostgreSQL schema. The supervised `maxitor-core worker events` process calls `POST /api/v1/events/delivery-token` with its own identity before sending each copy. Web signs for the active recipient, release, organization, path and generation. The [recording guide](../../../docs/extensions/events/index.md) explains retries, visibility and failure before commit.
 
+### Process settings and restart
+
+The [4.23.0 catalog](maxitor/core/extension-sockets.yaml) reserves `events-accept`, `core-reads` and `worker` for `events`. The older 4.22.0 production catalog was empty. On a plain installation omit event keys and the delivery worker. For an active selection follow [the process settings](../../../docs/extensions/events/setup.md#process-credentials), start web first and supervise `maxitor-core worker events` separately. Set `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` in the installer to change its 60-second handover timeout. Restart all selected processes together after an update. Verify the active passport and inspect the [first unresolved position](../../../docs/extensions/events/operations.md) after recovery.
+
 ## Extension deployment records
 
 Run `maxitor-core migrate` before the first [extension setup](../tools/plugin-installer/README.md#preparing-core-extensions).

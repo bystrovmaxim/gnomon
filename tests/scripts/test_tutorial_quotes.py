@@ -52,3 +52,14 @@ def test_every_chapter_the_index_links_to_exists() -> None:
     for name in linked:
         assert (TUTORIAL / name).is_file(), name
     assert {path.name for path in CHAPTERS} - {"index.md"} == set(linked)
+
+
+def test_dependency_chapter_shows_real_sender_receiver_and_receipt() -> None:
+    chapter = "17-depending-on-another-plugin.md"
+    assert f"]({chapter})" in (TUTORIAL / "13-tests.md").read_text()
+    parts = {Path(path).name for name, path, _ in quotes() if name == chapter}
+    assert {"maxitor-plugin.yaml", "invitation_accepted_action.py", "test_invitation_receiver.py"} <= parts
+    text = (TUTORIAL / chapter).read_text()
+    assert "POST /api/v1/gateway/exchange" in text
+    assert "GET /p/notes/api/atlas/lists/list_items" in text
+    assert "ItemRenamedEvent" in text

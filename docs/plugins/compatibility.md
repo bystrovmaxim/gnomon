@@ -24,6 +24,20 @@ A plugin says the cores it runs with in `requires.maxitor` of its passport and i
 
 History format 1 — a milestone's closed `kind`, `minor`, `release`, the legend's words — is not read by Maxitor 4.11.0; `history-1.schema.json` left `maxitor-plugin-sdk` with 1.9.0. A plugin built for an earlier core keeps its pages and its moment, and its scale shows one moment with no points until it gives format 2.
 
+## Moving an installation to delivery
+
+| Installation | Core tools | Plugin runtime |
+| --- | --- | --- |
+| Maxitor 4.22.0 | Core passport 1 and SDK `>=1.11,<2` | Keep the original tools with the old core |
+| Maxitor 4.23.0 | Core passport 2 and SDK `>=2.1,<3` | `plugin_sdk_majors: [1, 2]` admits legacy SDK 1 plugins and current SDK 2 plugins in separate environments |
+
+The core's `sdk: 2` identifies its own runtime. It does not require every plugin to use that major. Both the `core` and `plugins` extras require the new tools. The new installer and author checks reject a format 1 core, even with no extension selected. A plugin passport, the core passport, and the graph schema have independent versions. Earlier graph formats remain readable.
+
+1. Keep the deployed core, installer, runner and pinned dependencies together through backup. Review the new bundle as a unit using [setup](../extensions/events/setup.md).
+2. Verify an existing SDK 1 plugin on passport 3 or 4. Notes 0.18.0 still works without delivery. Its old wheel cannot supply organization events.
+3. For new events publish a new plugin release on SDK 2.1 and passport 5 with the required extension range. Include the graph-derived catalog and check incoming subscriptions against actual writer wheels. A public offer grants no journal access.
+4. Drain outgoing work and check [pending deliveries](../extensions/events/operations.md#changing-the-installation). A schema change requires its own verified transfer. For Event Log 1.2.0 preserve rows, history and receipts, map old item details to `fields` where present and keep missing data absent. Coordinate the receiver and extension update before approving the new digest. Existing data cannot supply previously omitted editor names.
+
 ## Requiring a core extension
 
 An organization installs a plugin. A platform administrator selects extensions

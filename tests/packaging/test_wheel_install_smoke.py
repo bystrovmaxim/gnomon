@@ -2,7 +2,7 @@
 """
 The built ``maxitor`` wheel: it ships its own tree only, and a clean install of it behaves as published.
 
-The check run builds Maxitor, its SDK and the example plugins in their own dist folders.
+The check run builds Maxitor, its SDK, plugins and the events extension in their own dist folders.
 """
 
 from __future__ import annotations
@@ -13,16 +13,25 @@ import subprocess
 import sys
 import tomllib
 from collections.abc import Iterable
+from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+import yaml
+from packaging.requirements import Requirement
+from packaging.utils import parse_wheel_filename
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Each wheel owns just one tree. AOA comes as a declared dependency, never inside either wheel.
-_DIST_TREE = {"maxitor": "maxitor/", "maxitor-plugin-sdk": "maxitor_plugin_sdk/",
-              "maxitor-plugin-template": "maxitor_notes/", "maxitor-plugin-event-log": "maxitor_event_log/"}
+_DIST_TREE = {
+    "maxitor": "maxitor/",
+    "maxitor-plugin-sdk": "maxitor_plugin_sdk/",
+    "maxitor-plugin-template": "maxitor_notes/",
+    "maxitor-plugin-event-log": "maxitor_event_log/",
+    "maxitor-extension-events": "maxitor_events/",
+}
 
 
 def _which_uv() -> str:
@@ -33,12 +42,11 @@ def _which_uv() -> str:
 
 
 def _latest_wheel(dist_key: str) -> Path:
-    folder = dist_key
-    dist_dir = REPO_ROOT / "packages" / folder / "dist"
+    package = Path("packages") / dist_key
+    dist_dir = REPO_ROOT / package / "dist"
     if not dist_dir.is_dir():
-        pytest.fail(
-            f"Missing {dist_dir}; build wheels first, e.g.:\n" f"  uv build --package {folder} --out-dir packages/{folder}/dist"
-        )
+        source = str(package) if dist_key == "maxitor-extension-events" else f"--package {dist_key}"
+        pytest.fail(f"Missing {dist_dir}. Build it with uv build {source} --out-dir {package}/dist")
     version = tomllib.loads((dist_dir.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     wheels = sorted(dist_dir.glob(f"{dist_key.replace('-', '_')}-{version}-*.whl"))
     if not wheels:
@@ -62,10 +70,48 @@ def test_wheel_contains_only_its_own_tree(dist_key: str) -> None:
     own = _DIST_TREE[dist_key]
     assert any(n.startswith(own) for n in code), f"{whl.name}: missing prefix {own!r} in {code[:30]}"
     assert all(n.startswith(own) for n in code)
-    forbidden = {"maxitor-extension.yaml", "extensions.yaml", "profile.yaml", "extension-profile.yaml"}
+    forbidden = {"extensions.yaml", "profile.yaml", "extension-profile.yaml"}
+    if dist_key != "maxitor-extension-events":
+        forbidden.add("maxitor-extension.yaml")
     for name in code:
         assert not {"fixtures", "maxitor_probe"}.intersection(name.split("/")), name
         assert name.split("/")[-1] not in forbidden, name
+
+
+@pytest.mark.parametrize(("package", "extra"), [
+    ("maxitor", "core"), ("maxitor", "plugins"),
+    ("maxitor-plugin-template", ""), ("maxitor-plugin-event-log", ""),
+])
+def test_event_sdk_boundary(package: str, extra: str) -> None:
+    """Inspect the built distributions, including the markers pip evaluates for each extra."""
+    with ZipFile(_latest_wheel(package)) as archive:
+        member, = (n for n in archive.namelist() if n.endswith(".dist-info/METADATA"))
+        metadata = BytesParser().parsebytes(archive.read(member))
+    deps = [
+        dep for dep in map(Requirement, metadata.get_all("Requires-Dist", []))
+        if not dep.marker or dep.marker.evaluate({"extra": extra})
+    ]
+    sdk, = (dep for dep in deps if dep.name == "maxitor-plugin-sdk")
+    current = parse_wheel_filename(_latest_wheel("maxitor-plugin-sdk").name)[1]
+    assert current in sdk.specifier and "2.1.0" in sdk.specifier
+    assert all(version not in sdk.specifier for version in ("1.11.0", "2.0.0", "3.0.0"))
+    assert not {d.name for d in deps} & {"maxitor-plugin-template", "maxitor-plugin-event-log", "maxitor-extension-events"}
+
+
+def test_separate_events_wheel_matches_the_core_catalog() -> None:
+    with ZipFile(_latest_wheel("maxitor")) as core:
+        sockets = yaml.safe_load(core.read("maxitor/core/extension-sockets.yaml"))["sockets"]
+    path = _latest_wheel("maxitor-extension-events")
+    with ZipFile(path) as extension:
+        passport = yaml.safe_load(extension.read("maxitor_events/maxitor-extension.yaml"))
+        assert passport["id"] == "events" and passport["version"] == str(parse_wheel_filename(path.name)[1])
+        expected = {key: set(s["rights"]) for key, s in sockets.items() if "events" in s["consumers"]}
+        assert {key: set(value) for key, value in passport["sockets"].items()} == expected
+        migrations = REPO_ROOT / "packages/maxitor-extension-events/src/maxitor_events/migrations"
+        files = list(migrations.glob("*.sql"))
+        assert files
+        for source in files:
+            assert extension.read(f"maxitor_events/migrations/{source.name}") == source.read_bytes()
 
 
 @pytest.mark.parametrize("dist_key", ["maxitor-plugin-template", "maxitor-plugin-event-log"])

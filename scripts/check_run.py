@@ -114,7 +114,13 @@ POLL_SECONDS = 0.05
 CLIENT_BUILD = "Maxitor client: npm ci and Vite build"
 CORE_WEB_BUILD = "Maxitor core: the Next.js application builds"
 GRAPH_WRITE = "Graph files (graph-builder write)"
-PACKAGES = ("packages/maxitor", "packages/maxitor-plugin-sdk", "packages/maxitor-plugin-template", "packages/maxitor-plugin-event-log")
+PACKAGES = (
+    "packages/maxitor",
+    "packages/maxitor-plugin-sdk",
+    "packages/maxitor-plugin-template",
+    "packages/maxitor-plugin-event-log",
+    "packages/maxitor-extension-events",
+)
 LOCAL = "local"
 CI = "ci"
 BOTH = "both"
@@ -175,9 +181,11 @@ def _client(name: str, command: str, browser: bool = False) -> Step:
 def _build(package: str) -> Step:
     """The wheel and sdist build of one package, CI only; Maxitor's sdist packs the client, so it waits out the client build."""
     name = package.rsplit("/", 1)[-1]
+    # Private extensions have their own distribution outside the uv workspace.
+    source = package if name == "maxitor-extension-events" else f"--package {name}"
     return Step(
         name=f"Build wheel/sdist ({package})",
-        command=f"uv build --package {name} --out-dir packages/{name}/dist",
+        command=f"uv build {source} --out-dir {package}/dist",
         group="packaging",
         not_during=(CLIENT_BUILD,) if package == "packages/maxitor" else (),
         home=CI,

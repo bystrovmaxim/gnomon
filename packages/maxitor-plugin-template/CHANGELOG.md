@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-A [draft edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) now identifies the member who saved it, the note and the item containing it. The event keeps the member name and item title at the time of the edit. Notes leaves out the draft text and sends nothing for an unchanged save or a rejected edit. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+A [draft edit](../../docs/extensions/events/journal.md#identify-an-edit-in-notes) now identifies the member who saved it, the note and the item containing it. The event keeps the member name and item title at the time of the edit. Notes leaves out the draft text and sends nothing for an unchanged save or a rejected edit. [Check the upgrade](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) against SDK 2.1.0 and events 1.4.0 before switching writers. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 0.20.0 — 2026-12-17 01:03
 

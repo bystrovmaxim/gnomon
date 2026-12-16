@@ -76,3 +76,18 @@ def test_reference_and_boundaries_are_reachable() -> None:
         for link in re.findall(r"\]\(([^) #]+)(?:#[^)]+)?\)", page.read_text(encoding="utf-8")):
             if "://" not in link:
                 assert (page.parent / unquote(link)).exists(), (page, link)
+
+
+def test_event_routes_and_private_reads_are_distinct() -> None:
+    reference = REFERENCE.read_text()
+    source = (ROOT / "packages/maxitor/maxitor-core/maxitor/core/server.py").read_text()
+    routes = re.findall(r'\("(get|post)", "(/api/v1/[^"]*events/[^"]+)"', source)
+    routes.extend(re.findall(r'adapter\.(post)\(\s*"(/api/v1/events/[^"]+)"', source))
+    assert len(routes) >= 9
+    for method, path in routes:
+        assert f"`{method.upper()} {path}`" in reference
+    for operation in ("enabled-plugins", "version-events"):
+        assert f"`{operation}`" in reference
+        assert not re.search(rf"/api/v1/[^\s`]*{operation}", reference)
+    for page in ("plugins", "journal", "operations"):
+        assert f"](../extensions/events/{page}.md" in reference

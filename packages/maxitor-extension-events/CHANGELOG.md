@@ -4,7 +4,7 @@
 
 ### Changed
 
-The [organization journal](../../docs/extensions/events/index.md#identify-an-edit-in-notes) receives every validated field a plugin sends, including events outside ordinary subscriptions. The extension uses a single rule for all plugin sources. Core events keep their metadata alone. Coordinate upgrades with the SDK 2.1 journal receiver. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+The [organization journal](../../docs/extensions/events/journal.md#identify-an-edit-in-notes) receives every validated field a plugin sends, including events outside ordinary subscriptions. The extension uses a single rule for all plugin sources. Core events keep their metadata alone. Use the [SDK 2.1.0 journal receiver](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) and Event Log 1.3.0 when upgrading. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 1.3.0 — 2026-12-16 15:33
 

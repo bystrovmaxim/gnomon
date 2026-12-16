@@ -1,6 +1,6 @@
 # Using the events extension in Maxitor
 
-**Guide draft for #95** · The commands and new interfaces on this page target the planned release. Verify them against the packaged examples before publishing the guide. The [test installation](quickstart.md) supplies the wheels, release inventory and generated profile.
+**Design draft for #95** · Use the [published guide](../../docs/extensions/events/index.md) for the current packages, commands and event fields. See the [walkthrough results](quickstart.md#phase-10-guide-check-on-17-december-2026) for the verified release.
 
 ## What you will see
 

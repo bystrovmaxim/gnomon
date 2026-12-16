@@ -179,7 +179,7 @@ The item actions use `POST /p/notes/api/atlas/items` with `{"title":"Payments"}`
 
 | Event, newest first | Source | Visible detail | Entries at this save time |
 | --- | --- | --- | --- |
-| Task closed | Example plugin | Event metadata | 4 |
+| Task closed | Example plugin | `task_id` | 4 |
 | Item renamed | Notes | Payments → Billing | 3 |
 | Item added | Notes | Payments | 2 |
 | Invitation accepted | Core | Event metadata | 1 |
@@ -411,3 +411,30 @@ With SDK 2.1.0, events 1.4.0 and Notes 0.21.0, the [journal scenario](../../pack
 A plugin can send fields without an ordinary offer. The task fixture supplied `task_id`. The core invitation supplied metadata alone. [Inspect an edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) in the installed plugin.
 
 For an existing 1.2.0 installation, prepare a coordinated upgrade. That receiver expects the earlier journal envelope. Drain deliveries, close the previous grant and preserve the current entries, version rows and receipts. Convert any saved item id and titles into `fields`. Leave metadata-only rows empty. Check the installed packages together before starting delivery and explicitly approve the new Event Log digest. Previously omitted data cannot be reconstructed.
+
+### Phase 10 guide check on 17 December 2026
+
+**SC-007.** Starting at the [documentation index](../../docs/README.md), we followed [setup](../../docs/extensions/events/setup.md) with a fresh PostgreSQL 16 installation and an upgrade from Maxitor 4.22.0. We used Maxitor 4.23.0, SDK 2.1.0, events 1.4.0, Notes 0.21.0 and Event Log 1.3.0. The driver ran with a restrictive host umask of `077`. We stopped the isolated instances and removed their volumes and temporary directory after the exercises.
+
+| Exercise | Observed result |
+| --- | --- |
+| Installation and review | The CLI checked 13 cases. The new tools refused core passport format 1. Setup refused a profile missing `skip` and kept the working selection. The approved profile prepared events 1.4.0. An installation without the extension could still use Notes 0.18.0. |
+| [Receiver](../../docs/plugins/tutorial/13-tests.md) | A reader token and a Birch worker token both failed on the Atlas route. Delivering A, A, B to Notes produced counts of 1, 1, 2 in Atlas and zero in Birch. Event Log stored the two distinct invitation ids with no invitee fields. |
+| [Journal](../../docs/extensions/events/journal.md#four-entries-in-atlas) | Invitation, add, rename and task closure produced exactly four matching ids. The bookmark at the second save returned two entries. Three different bar widths each counted four. Revocation invalidated the old proof. Reapproval preserved the saved rows and excluded the gap. |
+| New writer | In a separate run the grant predated enablement. Event Log recorded `InvitationAcceptedEvent`, `PluginEnabledEvent` and `TaskClosedEvent`. Each bar total was three. |
+| Note edit | The saved fields were `editor_id`, `editor_name`, `item_id`, `item_title` and `note_id`. Neither draft body appeared. |
+| [Blocked subscriber](../../docs/extensions/events/operations.md#reproduce-the-operator-check) | The head stayed pending. The operator saw age, depth and attempt alarms. One recorded skip allowed the next position to proceed. A stale decision had no effect. |
+
+The last command in the four-step sequence returned the following result. Each run assigns new ids.
+
+```sh
+uv run --extra dev python "$HOST" example --root "$RUN_DIR" --organization atlas --close-task
+```
+
+```json
+{"event": "TaskClosedEvent", "id": "01a28119-8c9e-783d-a35f-f948c545c983", "entries": 4}
+```
+
+The writer waits for PostgreSQL to record the decision. An interruption between the business commit and recording can lose the event. Once accepted, an outstanding delivery survives a lost reply. The receiver's receipt protects the local effect.
+
+The [current history report](phase-10-history.json) records the first, middle and last snapshots and the hourly bar response at 1,000, 10,000 and 100,000 entries. Those responses took 991, 1,002 and 1,013 bytes respectively. These measurements cover the plugin API. T124 and T128 require a pushed commit for the separate browser checks.

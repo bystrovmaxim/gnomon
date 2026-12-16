@@ -1,5 +1,7 @@
 # maxitor-plugin-sdk
 
+SDK 2.1.0 checks the format 2 core and the independent format 5 plugin catalog. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
+
 File formats and compatibility checks for Maxitor, plugins and core extensions.
 
 | Module | What it holds |

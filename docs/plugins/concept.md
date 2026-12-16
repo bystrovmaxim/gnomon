@@ -46,6 +46,12 @@ A plugin depends on the core and may also require other plugins or core extensio
 
 Separate containers are not a convenience but a condition of isolation. If all plugins lived in one Python process — or as processes of one operating-system user — any of them would read the database passwords of all the others, from memory or from their files, and separate database roles would mean nothing. Each version runs in containers of its own, as an unprivileged user, with its own network and only its own environment file.
 
+## When plugins exchange events
+
+An ordinary receiver depends directly on its publisher or selects the core. Its passport names an event, channel and level together. New optional fields can reach an `events: any` receiver. A receiver that accepts all three dimensions can also gain new traffic when a writer adds a type. Review the [matching rules](../extensions/events/plugins.md#choose-the-recipients) before installing. A recipient that cannot process an input holds up its own organization queue until it succeeds or an administrator intervenes.
+
+The [organization journal](../extensions/events/journal.md) is a separate, administrator-approved subscriber. A new writer does not require rebuilding Event Log. Plugins choose the business fields they emit. Their names and values remain separate from the verified source identity. The core contributes metadata alone. The author must keep private content out of the event, including events outside ordinary offers.
+
 ## Core extensions and sockets
 
 Choose a plugin for an organization feature. An audit log, for example, can store the organization's records and show them on a page. A shared file store can do the same for files. Only the platform administrator can add an extension to the installation. Its code runs in the core process, so review the code and its dependencies before approving a fingerprint. Private database roles and import checks help catch mistakes. They do not sandbox trusted Python code.
@@ -208,12 +214,12 @@ The major version grows when anything others rely on changes incompatibly. For t
 | the shell | a part or a field of its input removed, a place moved | a new part, a new optional field, a new icon |
 | style tokens and palette | a token or colour removed | a new token or colour |
 | the sign-in token | a claim removed or its meaning changed | a new claim |
-| the core's tables | a table or column removed, renamed, its type changed | a new table, a new column |
+| the core's public database functions and key targets | an existing signature or allowed target removed | another compatible function or target |
 | formats of a plugin's files | a format gone from `reads` | a new format in `reads` |
 
-For a plugin the same holds for its parts: the tables of its schema (other plugins read them all), the inputs and outputs of its actions, its roles, the tree nodes its dependents attach to.
+For a plugin, review the inputs and outputs of its public actions, roles, navigation nodes and [event offers](../extensions/events/plugins.md#choose-the-recipients). A receiver may rely on the type, required fields, channel and level of an offered event.
 
-Tables are in the contract because reading every schema is a rule (section 5.1): a removed column breaks someone else's query just as a removed message does. Readers read version tables, and a current table and its versions have the same columns, so one rule covers both.
+Each version owns its tables. Changes to stored data require a migration plan for that plugin. Dependents use the gateway or declared subscriptions. Installing a dependency gives no access to its tables.
 
 ### 3.5. Installation order and cycles
 
@@ -223,7 +229,7 @@ Tables are in the contract because reading every schema is a rule (section 5.1):
 
 **A dependency cycle is forbidden.** The graph "plugin → dependency" is checked on the union of the installed and the planned plugins; a cycle is named round: `a → b → c → a`. Depending on oneself is a cycle too.
 
-The ban on cycles also gives the order in the database: a foreign key between schemas is allowed only towards a dependency (section 5), so the graph of keys is part of the dependency graph and has no cycles either.
+Installation order governs API availability. The [installer](../../packages/maxitor/maxitor-core/maxitor/core/plugins/core_keys.py) rejects a foreign key to another plugin even when a dependency is declared.
 
 ## 4. Delivery
 
@@ -235,7 +241,7 @@ acme_notes/
     maxitor-plugin.yaml
     app.py               # the AOA application factory
     schema.yaml          # the plugin's tables, built by the core
-    foreign-keys.yaml    # cross-plugin foreign keys
+    foreign-keys.yaml    # optional references to published core keys
     navigation.yaml      # tree nodes and their pages
     actions/ ...
     resources/ ...
@@ -325,7 +331,7 @@ foreign_keys:
 
 The file has no constraint name, no delete rule, no SQL — identifiers only, checked by a JSON schema; the source schema is always the plugin's own. A key may point at what the core offers to refer to: an organization's user (`core.user (organization_id, id)` or `(organization_id, account_id)`) and an organization (`core.organization (id)`). It is built `ON DELETE RESTRICT`, named `xfk_` and the first 16 characters of the declaration's hash. The database checks an existing key as the owner of the target table, so the version's user needs no right on it.
 
-A key into a dependency's tables would tie one version's schema to another's, and how an organization moves between versions is not decided yet: such a key is refused for now.
+A key into a dependency's tables would tie one version's schema to another. The installer refuses it. To read a record from another plugin, [call its action](tutorial/17-depending-on-another-plugin.md#read-as-the-current-member).
 
 ### 5.4. What a plugin needs of the core
 
@@ -426,7 +432,7 @@ An address comes from the client, so it is checked, never trusted:
 
 1. **The gateway checks membership.** The session gives the person's `id`; the core's membership table says which organizations that person belongs to — the organizations they registered or were invited into and accepted, where their user is active now. A request whose organization the person does not belong to is refused with `404` by the gateway and reaches neither the core's actions nor a plugin — it does not even reveal whether the organization exists. The state is read on every request: a user blocked by an administrator is a stranger from their next request on, with no session to revoke.
 2. **The token names it.** The token the gateway issues for the plugin carries `org` — the organization it has checked — and the person's roles in that organization only.
-3. **The plugin checks again.** An action that reads or writes an organization's data takes the organization as a parameter of its path and checks membership in its `@access_decide` (6.6): it reads the core's membership table by the person's `id` from the token. The gateway is the guard, the action's decision a second lock — a call from another plugin, a bug in the gateway or a test without it never yields another organization's data.
+3. **The plugin checks again.** The action takes the organization from the request path and verifies the account in the token. A database plugin can use `member_organization` or `is_member` through the [SDK](core-api.md#organization-and-time). The plugin checks access to the specific record before returning it.
 4. **Every query is bound to it.** `organization_id` stands in every condition of every query, as versioned storage requires; its value is the checked organization, never a field of the request body.
 
 The core's row has an organization switch: it goes to the same page of another organization, or to its root when that page does not exist there. The presence roster uses the organization and panel path. Each independent tab chooses its own moment.
@@ -1129,9 +1135,9 @@ Run these commands from the project root with Maxitor 4.23.0 installed. The chec
 12. A plugin's backend and frontend run in unprivileged Docker containers of their own version, with limits and a network of their own; Python runs in the version's own image.
 13. A plugin's data is in its version's schema `<name>_<x>_<y>_<z>` of the shared database, under its version's user `plg_<name>_<x>_<y>_<z>`, which reads and writes only that schema; a plugin without a `database` section gets neither a schema nor a user.
 14. A plugin carries no SQL and no migrations: it declares its tables in `schema.yaml`, and the core builds every table except the mechanics with its version table.
-15. A plugin reaches the core only through its five functions: change time, watermark, membership, the organization of an address, a member's name.
+15. A database plugin uses the five public functions for change time, watermark, membership, the organization of an address and member names. It calls other services through the [core API](core-api.md).
 16. Only the installer's process holds the password of `maxitor_installer`; the core's web process never does.
-17. A key to the core is only `RESTRICT`, only by a declaration in `foreign-keys.yaml`, only to what the core offers; the installer creates it. A key to a dependency waits for moving organizations between versions.
+17. A key to the core is only `RESTRICT`, only by a declaration in `foreign-keys.yaml`, only to what the core offers; the installer creates it. Keys to other plugins are refused.
 18. A transaction does not cross schemas of different owners; a change in two schemas is two changes glued by an action.
 19. A plugin works with the database through its own resource and with the outside world through AOA actions.
 20. A plugin's frontend is a Next.js application with `basePath: /p/<name>` on `@maxitor/panel`; its pages are shown only in the right panel.
@@ -1158,7 +1164,7 @@ Code breaks — a test catches it, each of these:
 4. a version's user cannot read, write or create anything outside its schema, and `maxitor_core` cannot create a schema or a role;
 5. the plain password of a version's user reaches no statement of the database, only its environment file;
 6. a `schema.yaml` with an unsafe name or an unknown type is refused before any SQL, and a deploy cut off at any step leaves nothing;
-7. a `foreign-keys.yaml` with a quote, a dot or a `;` in a name, with a schema that is not a dependency, with a `_versions` table or with mismatched types is refused before any SQL;
+7. a `foreign-keys.yaml` with a quote, a dot or a `;` in a name, with a target outside the core, with a `_versions` table or with mismatched types is refused before any SQL;
 8. a key to the core needs no right of the version's user, and a key to a dependency is refused;
 9. the plugin's backend refuses a token with someone else's `aud`, with `HS256`, or expired;
 10. the session cookie does not reach the plugin's process;
@@ -1195,5 +1201,5 @@ Rule 56 already says it (1.7.0): the session token stays `HS256`, a token one se
 ## Open questions
 
 - The extension point "may this be deleted" and the other points through which the core asks plugins.
-- Row-level security (RLS) by `organization_id`, if reading every schema by every plugin turns out to be too much.
+- Row-level security (RLS) by `organization_id` to reinforce the filters inside a shared plugin version.
 - A plugin catalog: where to find plugins and who signs their releases.

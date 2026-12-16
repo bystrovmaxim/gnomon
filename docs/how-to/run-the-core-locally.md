@@ -24,6 +24,12 @@ Open `http://localhost:3000`. A letter with a code is a file in `.core-stand/out
 
 To send the letters for real, through Yandex Cloud Postbox from `no-reply@maxitor.aoa.run`, put the Postbox key at `.private/postbox/postbox-key.json` of the main checkout and start with `MAXITOR_STAND_MAIL=postbox ./scripts/core-stand.sh up`.
 
+### Choose a local delivery mode
+
+On an empty stand, `./scripts/core-stand.sh up` starts the core without preparing any extension. Use `./scripts/core-stand.sh events` to prepare the separate events wheel for Notes and Event Log. Once a selection exists, `up` reuses it. Stop the processes with Ctrl+C before restarting. The launcher supplies separate keys for web, installer, runner and worker. Web starts before the worker. The local launcher stops the group if a required process exits. Restart the stand to recover the group.
+
+The [events profile](../extensions/events/setup.md) shows the three reserved sockets and optional process configuration. The [isolated exercise](../extensions/events/journal.md#four-entries-in-atlas) lets you try failure and recovery without changing the local organization. The probe below uses a different test build. A core with no selected extension can still have a nonempty catalog.
+
 ## What you can try
 
 - **Create an account**: "Create one", an email and a password of at least 10 characters, the code from the newest letter, the consent box, then register an organization. You land in its empty frame at `/w/<code>`.

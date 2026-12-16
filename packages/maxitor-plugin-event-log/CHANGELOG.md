@@ -4,7 +4,7 @@
 
 ### Changed
 
-Open an entry to see every field its plugin sent, including nested values. A [Notes edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) shows the editor, item title and short note id in the list. The full ids appear in the details. An administrator must approve the new wheel and field access. Earlier entries keep their original information. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+Open an entry to see every field its plugin sent, including nested values. A [Notes edit](../../docs/extensions/events/journal.md#identify-an-edit-in-notes) shows the editor, item title and short note id in the list. The full ids appear in the details. An administrator must approve the new wheel and field access. [Migrate the previous entries and receipts](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) before switching. Earlier entries keep their original information. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 1.2.0 — 2026-12-17 01:19
 

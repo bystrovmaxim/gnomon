@@ -170,9 +170,13 @@ def test_only_group_packaging_keeps_the_build_and_its_smoke() -> None:
         "Build wheel/sdist (packages/maxitor-plugin-sdk)",
         "Build wheel/sdist (packages/maxitor-plugin-template)",
         "Build wheel/sdist (packages/maxitor-plugin-event-log)",
+        "Build wheel/sdist (packages/maxitor-extension-events)",
     )
     assert set(rows) == {*builds, "Packaging wheel install smoke"}
     assert rows["Packaging wheel install smoke"].after == builds
+    # This extension is deliberately outside the uv workspace.
+    assert "--package" not in rows[builds[-1]].command
+    assert "packages/maxitor-extension-events" in rows[builds[-1]].command.split()
 
 
 def _graph_rows(runner, graph_file: Path) -> tuple:

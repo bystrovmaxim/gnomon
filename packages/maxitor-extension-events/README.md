@@ -1,5 +1,7 @@
 # Maxitor events extension
 
+[Install events 1.4.0](../../docs/extensions/events/setup.md) with Maxitor 4.23.0 and SDK 2.1.0. The [operations guide](../../docs/extensions/events/operations.md) explains the two acknowledgements, all 18 fault cases and the local 25 events/s measurement. The [receiver example](../../docs/extensions/events/plugins.md) covers future fields and event names. Only validated plugin fields and delivery metadata enter the approved journal. Core event payloads stay out.
+
 This optional wheel provides durable event intake and ordered delivery for Maxitor 4.23.0. An approved organization journal receives all declared plugin fields under `fields`, including those of types without ordinary offers. Core events contribute metadata only. See [a draft edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) for the writer contract and the saved result. The entry point `maxitor_events:bind` supplies private AOA actions for receipt inspection, atomic routing, delivery and manual resolution. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
 
 ## Review the wheel

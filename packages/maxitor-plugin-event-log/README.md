@@ -1,5 +1,7 @@
 # Event Log
 
+The [journal guide](../../docs/extensions/events/journal.md) follows four events to four saved rows in Event Log 1.3.0. It runs with Maxitor 4.23.0, SDK 2.1.0 and events 1.4.0. Fields come from the emitting plugin, including new event types. The core contributes metadata only. Inspect the [measured hourly responses](../../docs/extensions/events/journal.md#measure-history) for up to 100000 entries. These API measurements do not measure browser paint.
+
 Event Log is an independent plugin for organization administrators. It displays the core's events and those of enabled plugins, including writers with no public offers. It requires Maxitor 4.23, SDK 2.1 and the events extension 1.4 or later in the same major series. An administrator must grant journal access for the exact installation and release. Notes is optional.
 
 ## Read an organization's history

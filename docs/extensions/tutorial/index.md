@@ -1,5 +1,7 @@
 # Writing an extension
 
+This tutorial uses a test build with `probe-read`. Ordinary Maxitor 4.22.0 had an empty socket catalog. The 4.23.0 production build provides `events-accept`, `core-reads` and `worker` exclusively to `events`. None of those rights authorize `probe`. To install a production example follow [the events setup](../events/setup.md). Keep this tutorial's test wheels and profiles in their own folder.
+
 [Documentation](../../README.md) · [Socket list](../../plugins/concept.md#core-extensions-and-sockets) · [Operator guide](../../how-to/run-the-core-locally.md#run-a-core-extension)
 
 Build `probe`, an extension that saves the running Maxitor version each time the core starts. Then try to pass an extra argument to its private read. The core will reject the call. Finally, add a column and check that the first observation survives the update.

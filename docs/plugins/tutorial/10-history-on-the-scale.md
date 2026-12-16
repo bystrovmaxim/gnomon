@@ -104,6 +104,8 @@ Rolling back never erases. `RollbackPublicationAction` publishes the notes of a 
             publisher_id=person_id,
             operation=type(self).__name__,
         )
+        with organization_scope(organization_id):
+            await box.info(Channel.business, "Previous publication restored", PublicationRolledBackEvent())
         return RollbackPublicationResult(number=number, back=params.to_revision, changed_at=changed_at)
 ```
 

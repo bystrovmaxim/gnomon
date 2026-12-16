@@ -12,6 +12,8 @@ How-to guides for Maxitor and its tools. Each package also has its own README: [
 
 ## Core extensions
 
+For organization events, start with the [installation walkthrough](extensions/events/setup.md). The [plugin author guide](extensions/events/plugins.md) covers sending and receiving. [Event Log](extensions/events/journal.md) shows the result. [Operations](extensions/events/operations.md) explains how to recover a blocked queue.
+
 - [Writing an extension](extensions/tutorial/index.md) — build a wheel from an empty directory, request one private read, test its limits and update the extension without losing data.
 - [Making a socket in the core](extensions/making-a-socket.md) — define a private operation, its callers, permissions, capacity and tests.
 - [Recording organization events](extensions/events/index.md) — send and receive typed events through the SDK, review journal access, run delivery and verify recovery after a lost reply.

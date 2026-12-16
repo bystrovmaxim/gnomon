@@ -178,11 +178,44 @@ async def edited_note(root, state):
         return sorted(saved["fields"][-1])
 
 
+async def invitation_counts(root, state):
+    """Deliver A, A, B through the worker routes and compare both organizations with the journal."""
+    from plugin_database import BIRCH, sql
+
+    async with fresh(root, state, "invitations") as (db, conn, _):
+        plugins, data = await prepare(root, db, conn)
+        first, second = data["invitation"], invitation()
+        counts = []
+
+        async def receive(row):
+            if row.get("envelope_kind") == "named":
+                for _ in range(2 if row["id"] == first["id"] else 1):
+                    status = await plugins.request("notes", row=row)
+                    counts.append(status["count"])
+            else:
+                assert "fields" not in row
+                await plugins.request("journal", row=row)
+            return ack(row)
+
+        for event in (first, second):
+            await submit(db, [event], **web(data["web"]))
+            await delivered(db, [event["id"]] * 2, receive)
+        saved = await plugins.request("journal")
+        assert saved["entries"] == [first["id"], second["id"]]
+        assert saved["fields"] == [None, None]
+        other = await asyncio.to_thread(
+            sql, plugins.dbs["notes"], "SELECT count(*) FROM accepted_invitation_counts WHERE organization_id=$1", BIRCH
+        )
+        assert counts == [1, 1, 2] and other == 0
+        return dict(atlas=counts, birch=other, entries=len(saved["entries"]))
+
+
 def check(root, state):
     return {
         "example": asyncio.run(sequence(root, state, False)),
         "later": asyncio.run(sequence(root, state, True)),
         "edit_fields": asyncio.run(edited_note(root, state)),
+        "invitations": asyncio.run(invitation_counts(root, state)),
         "periods": asyncio.run(access_periods(root, state)),
     }
 

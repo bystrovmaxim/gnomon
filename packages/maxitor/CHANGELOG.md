@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 4.23.0 — 2026-12-16 02:06
 
+### Breaking
+
+Core passport format 1 has been removed from the new toolchain. [Upgrade](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) the core and tools together with SDK 2.1.0, plugin installer 1.7.0 and runner 1.4.5. Keep the original SDK 1.x tools with Maxitor 4.22.0. Existing format 3 and 4 plugins can still run in their own SDK 1.x environments on 4.23.0.
+
 ### Changed
 
 `GET /api/v1/core/passport` now reports format 2, supported plugin SDK majors 1 and 2 and the `InvitationAcceptedEvent` offer on `business/info`. Use the original tools for a format 1 installation. Review its replacement with the new tools before setup.

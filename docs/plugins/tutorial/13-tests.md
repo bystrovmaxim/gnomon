@@ -84,3 +84,26 @@ uv run --extra dev pytest packages/maxitor-plugin-template/tests -q
 ```
 
 The command must exit successfully. A skipped permission check needs investigation even if the remaining tests pass.
+
+## Event receivers
+
+Use a local Docker context without database overrides. The fixtures create temporary organizations and sign worker requests independently of browser access. From the checkout root run these checks.
+
+```sh
+uv run --extra dev pytest -c pyproject.toml -q packages/maxitor-plugin-template/tests/test_invitation_receiver.py
+uv run --extra dev pytest -c pyproject.toml -q packages/maxitor/maxitor-core/tests/test_journal_grants.py
+uv run --extra dev pytest -c pyproject.toml -q packages/maxitor/maxitor-core/tests/test_plugins_tokens.py
+```
+
+The Notes test rejects a reader token and a worker for another organization. It forces a rollback after claiming a receipt. Neither the count nor the receipt may survive that failure. After repair, A, A, B and a late A produce counts 1, 1, 2, 2. Birch stays at zero. The grant checks reject stale reviews and old proofs. A direct call carries the same user to a declared dependency. A service acting on an event cannot exchange its delivery identity for a member's access.
+
+On the [isolated example](../../extensions/events/setup.md#run-an-isolated-example), run both groups from the same shell.
+
+```sh
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group examples
+uv run --extra dev python "$HOST" check --root "$RUN_DIR" --group journal
+```
+
+Read `examples.json` for the original and wildcard receiver behavior, including the extra optional field. Check `journal.json` for the four ids, the later plugin, editor fields, repeated invitation and both organization counts. Finish with [recovery and teardown](../../extensions/events/operations.md#reproduce-the-operator-check).
+
+Continue to [17. Depending on another plugin](17-depending-on-another-plugin.md).

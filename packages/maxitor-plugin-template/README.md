@@ -1,5 +1,7 @@
 # Maxitor plugin template
 
+The [Notes walkthrough](../../docs/extensions/events/plugins.md) uses Notes 0.21.0, Maxitor 4.23.0, SDK 2.1.0 and events 1.4.0. A successful item change emits its fact after the storage transaction. An unchanged title adds nothing. Only item creation and rename are public offers. A draft edit identifies the editor, item and note without sending draft text. Two worker calls for one invitation leave one count. See [the receipt test](../../docs/plugins/tutorial/13-tests.md#event-receivers).
+
 A small but complete Maxitor plugin, `notes`: notes on its own items, kept like folders. Notes 0.21.0 reports item and note changes through the events extension and counts accepted invitations. It holds every part a real plugin has, so a new plugin starts as a copy of this package with the names changed.
 
 A Maxitor plugin is an independent application that installs into Maxitor: a pip package or a ready wheel carrying a passport, an AOA backend, the sources of a Next.js frontend, which Maxitor builds with its own `@maxitor/panel`, and the declaration of its tables. It carries no SQL and no migrations. Maxitor's installer reads the passport, checks the dependencies, and deploys each version once: its schema `notes_<version>` and database user `plg_notes_<version>`, the tables of `schema.yaml` with their version tables, its key to the core. The plugin's user sees only its own schema; what it needs of the core — the organization's lock and change time, the watermark, membership, a member's name — it gets from the core's functions.

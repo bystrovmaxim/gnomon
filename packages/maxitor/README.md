@@ -32,6 +32,12 @@ The web and core share one [graph](maxitor-web/graph.json). The installer and ru
 
 The Maxitor wheel carries `maxitor/core/event-contract.json`. It identifies the release, the digest of the combined graph and which organization events have typed fields. In 4.23.0 the core offers `InvitationAcceptedEvent` on `business/info`. Recording is still disabled. The [format 2 passport](maxitor-core/maxitor/core/maxitor-core.yaml) lists the SDK majors a plugin may use, even on installations without the events extension. The [SDK guide](../maxitor-plugin-sdk/README.md#comparing-event-contracts) explains how to compare releases.
 
+## Organization events
+
+Use the [operator guide](../../docs/extensions/events/setup.md) with Maxitor 4.23.0 and SDK 2.1.0. The ordinary core has three sockets reserved for `events`. The operator grants submission, inspection, reporting and skip on `events-accept`, two scoped reads on `core-reads` and delivery on `worker`. The worker runs separately after web activation. With no selected extension the core can continue serving plugins that require none. The previous 4.22.0 production catalog was empty. The test probe needs its own review build.
+
+The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows an action from the logger to its PostgreSQL receipt. Review the [journal scope](../../docs/extensions/events/journal.md) before enabling it in an organization.
+
 ## Reviewing a core extension
 
 Run `maxitor extension check probe.whl --core 4.23.0` to check a local wheel against the installed Maxitor 4.23.0. Add `--core-wheel test-core.whl` to select a particular build, even at the same version. Its own passport and socket catalog determine the result. If the installed version differs, supply a matching local wheel.

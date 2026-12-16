@@ -145,3 +145,6 @@ app/[org]/page.tsx(12,7): error TS2322: Type 'number' is not assignable to type 
 
 Keep `package-lock.json` beside `package.json`: the build installs strictly by it and refuses a lock that does not match.
 
+## Keep the earlier plugin working
+
+The current template needs the [events extension](../../extensions/events/setup.md). A plain core can still run the original Notes 0.18.0 with its SDK 1.11.0 runtime. It has no event capture. The isolated admission exercise installs the original wheel, creates Payments and renames it to Billing. For a new event-aware release, update the core tools first. Move the plugin to passport 5 and SDK 2.1, declare the extension, rebuild the graph and wheel, then check the installed recipients before changing the active version. Keep the old wheel and data available through the transfer. See [compatibility](../compatibility.md).

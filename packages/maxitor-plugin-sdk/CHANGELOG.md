@@ -2,9 +2,13 @@
 
 ## 2.1.0 — 2026-12-17 01:55
 
+### Breaking
+
+SDK 2.1.0 replaces `JournalEvent.detail` with `JournalEvent.fields`. Before switching to events 1.4.0, drain the old deliveries and [migrate the journal receiver](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) to Event Log 1.3.0 or an equivalent implementation. The new tools require core passport format 2. Use Maxitor 4.23.0 and its installer together.
+
 ### Changed
 
-Plugin authors choose which values to include in an organization event. The SDK checks those fields against the writer's catalog even when the event has no ordinary subscribers. The approved journal receives them in `JournalEvent.fields`. Journal receivers using the former `detail` model need to update their contract. Ordinary subscription rules stay the same. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+Plugin authors choose which values to include in an organization event. The SDK checks those fields against the writer's catalog even when the event has no ordinary subscribers. [Ordinary subscription rules](../../docs/extensions/events/plugins.md#choose-the-recipients) stay the same. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 2.0.0 — 2026-12-16 02:06
 

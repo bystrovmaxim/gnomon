@@ -113,9 +113,17 @@ The [Notes backend](tutorial/06-the-backend.md) shows token verification and the
 | `POST /api/v1/plugins/events/journal/revoke` | The administrator sends `code`, `installation`, `digest` and the active `generation`. | Access ends at commit. A stale generation returns 409. |
 | `POST /api/v1/plugins/events/journal/check` | The protected journal backend submits `code` and the scoped signed `proof` on each read or delivery. | Rechecks current approval, installation, release and caller. Never cache a positive result across calls. |
 
-On Maxitor 4.23.0, SDK 2 and `events` 1.3.0, the [administration checks](../../packages/maxitor/maxitor-core/tests/test_event_operations.py) use the same backend routes as the web application. For example, an administrator calling `GET /api/v1/organizations/severny-veter/plugins/events/status` on a host without delivery gets HTTP 200 and `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}`. That account gets HTTP 404 from `GET /api/v1/events/status` unless explicitly allowed. The account menu uses `GET /api/v1/me`'s `event_operator` value for visibility. The status action checks access independently.
+On Maxitor 4.23.0, SDK 2.1.0 and `events` 1.4.0, the [administration checks](../../packages/maxitor/maxitor-core/tests/test_event_operations.py) use the same backend routes as the web application. For example, an administrator calling `GET /api/v1/organizations/severny-veter/plugins/events/status` on a host without delivery gets HTTP 200 and `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}`. That account gets HTTP 404 from `GET /api/v1/events/status` unless explicitly allowed. The account menu uses `GET /api/v1/me`'s `event_operator` value for visibility. The status action checks access independently.
 
 Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. Check the target object and action with the current actor on each request. The host’s `/api/v1/gateway/pass` and the collaboration socket are internal.
+
+### Event identities and scope
+
+[Publisher and receiver examples](../extensions/events/plugins.md) use the writer's own service identity for intake. The delivery worker requests a short-lived credential with the authenticated target release, generation, organization and receiver path. The receiver checks the subject `core:events` and the sole role `events`. An ordinary user token cannot authorize a delivery. The worker credential cannot authorize user actions or a dependency exchange.
+
+The [organization journal](../extensions/events/journal.md) requires its own grant. Its receiver gets the full declared plugin fields separately from verified metadata. For the [operator](../extensions/events/operations.md), an acceptance confirms the PostgreSQL decision and all eligible queue copies. The subscriber confirms its effect separately. Health reports contain diagnostics and no event payload.
+
+`enabled-plugins` and `version-events` are private reads on `core-reads`. Only the approved extension can use them during a scoped decision. There is no plugin HTTP route for either operation.
 
 ## Follow support and record access
 
