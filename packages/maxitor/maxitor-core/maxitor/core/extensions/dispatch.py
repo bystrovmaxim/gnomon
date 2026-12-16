@@ -17,6 +17,7 @@ from maxitor.core.extension_api.events import (
     VersionResult,
 )
 from maxitor.core.extensions.core_extension_role import CoreExtensionRole
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.extensions.event_read_scope import current
 from maxitor.core.extensions.private_action import private_target
 from maxitor.core.extensions.registered_socket import RegisteredSocket, ServiceRight, check_registry
@@ -31,6 +32,7 @@ from aoa.action_machine.context.context import Context
 from aoa.action_machine.context.user_info import UserInfo
 from aoa.action_machine.intents.action_schema.action_schema_intent_resolver import ActionSchemaIntentResolver
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult
+from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
@@ -67,6 +69,8 @@ class Dispatch:
         registry: Mapping[str, RegisteredSocket],
         passports: Iterable[Passport],
         approvals: Approvals,
+        *,
+        intake: EventIntakeController | None = None,
     ) -> None:
         candidates = tuple(passports)
         self._registry = MappingProxyType(dict(registry))
@@ -74,6 +78,7 @@ class Dispatch:
         self._grants = decide_grants(target, candidates, approvals)
         self._settings = {item.id: dict(item.settings) for item in candidates}
         self._machine = machine
+        self._intake = intake
         self._live: dict[str, object] = {}
 
     async def _deny(self, identity: str, socket: str, reason: str, *, stage: str = "dispatch") -> Never:
@@ -109,7 +114,10 @@ class Dispatch:
         return vars(result)[right]
 
     async def _event_read(
-        self, identity: str, handle: object, params: EnabledParams | VersionParams,
+        self,
+        identity: str,
+        handle: object,
+        params: EnabledParams | VersionParams,
     ) -> EnabledResult | VersionResult:
         name = "core-reads"
         await self._check_live(identity, handle, name)
@@ -130,7 +138,12 @@ class Dispatch:
         target = private_target(action)
         if params.__class__ is not ActionSchemaIntentResolver.resolve_params_type(target):
             await self._deny(identity, name, "invalid_arguments")
-        result = await self._machine.run(_context(identity), action(), params, {PLUGINS_CONNECTION_KEY: scope.store})
+        resources: Connections = {PLUGINS_CONNECTION_KEY: scope.store}
+        if isinstance(params, VersionParams):
+            if self._intake is None:
+                await self._deny(identity, name, "read_failed")
+            resources[INTAKE] = self._intake
+        result = await self._machine.run(_context(identity), action(), params, resources)
         await self._check_live(identity, handle, name)
         if not scope.active or result.__class__ is not ActionSchemaIntentResolver.resolve_result_type(target):
             await self._deny(identity, name, "invalid_result")
@@ -138,8 +151,12 @@ class Dispatch:
             scope.allowed = {(item.key, item.release) for item in result.candidates}
             scope.allowed.add((scope.writer, scope.release))
             return result
-        if (not isinstance(params, VersionParams) or not isinstance(result, VersionResult)
-                or result.owner != params.owner or result.release != params.release):
+        if (
+            not isinstance(params, VersionParams)
+            or not isinstance(result, VersionResult)
+            or result.owner != params.owner
+            or result.release != params.release
+        ):
             await self._deny(identity, name, "invalid_result")
         return result
 
@@ -169,12 +186,22 @@ class Dispatch:
 
     @overload
     def connect(
-        self, identity: str, *, settings: Mapping[str, str] | None = None, resource: None = None, inspect: Inspect | None = None
+        self,
+        identity: str,
+        *,
+        settings: Mapping[str, str] | None = None,
+        resource: None = None,
+        inspect: Inspect | None = None,
     ) -> AbstractAsyncContextManager[Binding[Never, Never]]: ...
 
     @overload
     def connect[Request, Reply](
-        self, identity: str, *, settings: Mapping[str, str] | None = None, resource: Callable[[Request], Awaitable[Reply]], inspect: Inspect | None = None
+        self,
+        identity: str,
+        *,
+        settings: Mapping[str, str] | None = None,
+        resource: Callable[[Request], Awaitable[Reply]],
+        inspect: Inspect | None = None,
     ) -> AbstractAsyncContextManager[Binding[Request, Reply]]: ...
 
     @asynccontextmanager

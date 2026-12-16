@@ -30,12 +30,12 @@ class EnabledPluginsAction(BaseAction[EnabledParams, EnabledResult]):
     ) -> EnabledResult:
         _ = state, box
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
-        organization = await store.event_organization(str(params.organization))
+        organization = await store.event_directory(params.organization, params.writer)
         if organization is None:
             raise ValueError("organization unavailable")
         source = journal = None
         candidates: dict[str, Installation] = {}
-        for row in await store.event_installations(params.organization, params.writer):
+        for row in organization.event_installations.entities:
             version = row.release.entity
             if version is None or version.plugin.entity is None:
                 raise ValueError("incomplete installation")

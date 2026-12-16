@@ -43,12 +43,12 @@ extensions:
       worker: [deliver]
     settings:
       MAXITOR_EVENTS_MAX_BATCH: "100"
-      MAXITOR_EVENTS_MAX_PER_SECOND: "1000"
+      MAXITOR_EVENTS_MAX_PER_SECOND: "100"
       MAXITOR_EVENTS_KEEP_DELIVERED_DAYS: "7"
-      MAXITOR_EVENTS_QUEUE_ALERT_DEPTH: "1000"
-      MAXITOR_EVENTS_QUEUE_ALERT_SECONDS: "300"
-      MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT: "5"
-      MAXITOR_EVENTS_PENDING_ALERT_BYTES: "4194304"
+      MAXITOR_EVENTS_QUEUE_ALERT_DEPTH: "10"
+      MAXITOR_EVENTS_QUEUE_ALERT_SECONDS: "30"
+      MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT: "3"
+      MAXITOR_EVENTS_PENDING_ALERT_BYTES: "1048576"
 ```
 
 The three sockets let the core accept and inspect work, answer narrowly scoped registry questions and supervise background delivery. Review the [rights and refusal cases](contracts/authority.md) and [settings table](contracts/operations.md#operator-settings). Try the review profile with `enabled-plugins` missing. Setup must identify the denied request and leave the selected deployment unchanged. Restore the approved profile before continuing.

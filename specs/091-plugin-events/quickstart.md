@@ -289,11 +289,102 @@ The driver removes its labeled containers, volumes and local example credentials
 
 ## Capacity and closing evidence
 
+Use the prepared installation before stopping it, or repeat [preparation, setup and start](#prepare-the-isolated-installation) with a new root. The measurement requires a running stand and a fresh output file.
+
 ```sh
 uv run --extra dev python "$HOST" measure --root "$RUN_DIR" --output "$RUN_DIR/capacity.json"
 uv run --extra dev python "$HOST" stop --root "$RUN_DIR"
 ```
 
-Use identical synthetic changes with delivery disabled, ordinary subscriptions enabled, then the organization journal enabled. Measure list, bar, point and card reads alongside delivery. Keep release hashes, machine limits, subscriber count, payload sizes, worker count, storage, sampling window and configured caps in the report. Warm up, run equal fixed-duration windows, increase load until backlog grows, then verify drain after reducing input. Record accepted events/s, completed deliveries/s, pending depth and age, time waiting for PostgreSQL confirmation and action time distributions, end-to-end latency and alert transitions. State the highest measured sustained input with no growing backlog. Distinguish a configured refusal limit from measured capacity. Publish the result and thresholds in the extension README.
+### Phase 9 run on 16 December 2026
+
+The [sanitized report](phase-9-capacity.json) contains the five wheel digests, seven profile values, the disabled baseline, admission and delivery counts, sample sizes, nearest-rank percentiles, pending work and recovery. The driver also writes `capacity-windows.jsonl` as each trial finishes and `history-N.json` with each expected id, version opening and the final commit time. Start in a fresh private run directory. Keep the reports after stopping the stand.
+
+**Workload.** The host ran Python 3.12.4 on arm64. Docker reported 14 CPUs and 8,216,498,176 bytes of memory. Each trial used an isolated PostgreSQL 16.14 instance on tmpfs with synchronous commit and commit timestamp tracking. A synthetic AOA action emitted one core `InvitationAcceptedEvent` in Atlas. It did no membership writes. Each enabled submission carried 456 bytes of canonical JSON. One writer used the SDK sender and the core intake through ASGI. The fixture supplied the registry and recipient lookup. Two worker loops used the packaged delivery action and separate signed Notes and Event Log adapters with PostgreSQL. Each loop polled after 250 ms of idle time. The core registry, intake and worker each used a separate PostgreSQL pool with limits of 10, 4 and 4 connections respectively. Each pool opened one connection before warm-up. The measured path includes borrowing and returning connections and communicating with the receiver processes. Storage latency and service networking will differ on a deployed server.
+
+**Procedure.** Warm up for two seconds at two actions per second, drain, then issue actions at a fixed rate without waiting for earlier requests. For each rate compare all three modes over eight seconds. In journal mode read the first page, all milestones, bars and a card every second. Count committed acceptances and resolved delivery positions by PostgreSQL transaction timestamp. Count unconfirmed input separately. A delivery that finishes during drain does not contribute to the window rate.
+
+The midpoint and end samples include queued copies and the expected copies of any input still awaiting admission. One idle polling interval of arrivals, rounded up to whole events, is the allowance for work in flight. A stable trial stays within that allowance, has no limit refusal or confirmation timeout, and drains completely. Growth beyond the allowance over both halves identifies sustained backlog. Other excess work is marked busy. The driver holds the highest input that was stable in both enabled modes for 24 seconds in each mode. It also repeats the original 24-second workload at 10 events/s for comparison.
+
+**Changes between runs.** The [initial run](phase-9-capacity-before.json) held 10 events/s and recorded 80.632 ms p95 SDK wait with both receivers. The [next run](phase-9-capacity-25-calls.json) reused the verified core catalog and database connections, grouped the queue writes and acquired both worker locks in order in one call. The latest run keeps those changes and reduces the number of database calls during intake.
+
+**Database calls per event.** The [driver test](../../packages/maxitor-extension-events/tests/test_intake_round_trips.py) counts 20 calls for a new invitation delivered to Notes and Event Log after service authentication. The previous count was 25. This includes three pairs of BEGIN and COMMIT, both synchronous commit settings and the lifecycle locks. Pool checkout and release, delivery work and recipient writes are outside the count. Startup, a UTC date change and recovery can require extra calls.
+
+| Step | Previous calls | Current calls | Work performed |
+| --- | ---: | ---: | --- |
+| Daily partitions | 1 | 0 | Prepare today and tomorrow at startup and on the first inspection of each UTC day. Recheck after a failed transaction. |
+| Admission limit | 2 | 1 | Read saved decisions and reserve capacity for distinct new ids in one statement. |
+| Organization | 2 | 1 | Read the organization, enabled installations and journal grant together under the lifecycle locks. |
+| Subscriber | 2 | 1 | Read capture settings and subscriptions of the selected release together. |
+| Acceptance | 2 | 1 | Save the decision and permanent id in one statement inside the transaction that enqueues all copies. |
+| Other calls | 16 | 16 | Keep the transaction boundaries, locks, fresh reads and grouped queue writes. |
+
+**Per-event measurements.** In a [separate trace](phase-9-intake-timings.json) the same 10 events/s journal load ran for three 24-second windows on each version. A monotonic timer recorded the SDK wait and each driver call, including time spent waiting for PostgreSQL. All 720 new submissions on the latest version took 20 database calls each. Both versions delivered all 1,440 copies without a confirmation timeout. The table uses the combined samples from each version. The p95 figures varied across the three windows, so a small difference between runs can be noise.
+
+| Measurement | 25 calls | 20 calls |
+| --- | ---: | ---: |
+| Mean time in database calls | 14.508 ms | 12.263 ms |
+| Mean SDK wait | 22.196 ms | 20.139 ms |
+| SDK wait p95 | 33.519 ms | 31.903 ms |
+
+**Run scope.** An earlier attempt was interrupted during the 10 events/s journal window. The sender logged 94 confirmation timeouts and the worker requested a retry while Docker was unresponsive. The published figures come from a fresh run of the full procedure on AC power after restarting Docker and restoring the separate subscription query for the installer.
+
+**Fixed comparison.** Each run below used 240 actions per mode in 24 seconds at 10 actions/s. Each journal run completed all 480 deliveries. The SDK wait is part of the action time. The one-second confirmation deadline is unchanged.
+
+| Mode | Earlier action p95 | Current action p95 | Earlier SDK wait p95 | Current SDK wait p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Delivery disabled | 1.621 ms | 1.489 ms | No sender | No sender |
+| Notes | 39.902 ms | 36.287 ms | 38.585 ms | 34.736 ms |
+| Notes and Event Log | 33.866 ms | 33.410 ms | 33.044 ms | 32.653 ms |
+
+**Eight-second trials.** Delivery rates count resolved copies. Each invitation in journal mode creates two copies. The pending column counts copies already in PostgreSQL. The report counts submissions awaiting admission separately.
+
+| Input/s | Notes deliveries/s | Notes state | Notes and journal deliveries/s | Combined state | Pending copies at midpoint and end with journal | Journal drain |
+| ---: | ---: | --- | ---: | --- | ---: | ---: |
+| 2 | 2 | stable | 4 | stable | 0 → 0 | 2 ms |
+| 5 | 5 | stable | 10 | stable | 2 → 0 | 3 ms |
+| 10 | 9.75 | stable | 19.75 | stable | 1 → 2 | 213 ms |
+| 15 | 15 | stable | 29.75 | stable | 8 → 2 | 52 ms |
+| 20 | 19.625 | stable | 39.75 | stable | 2 → 2 | 52 ms |
+| 25 | 24.75 | stable | 49 | stable | 5 → 8 | 154 ms |
+| 30 | 29.625 | stable | 57.75 | growing | 12 → 18 | 511 ms |
+| 35 | 34.25 | stable | 62.125 | growing | 34 → 63 | 1,714 ms |
+| 40 | 39.375 | stable | 66.5 | growing | 59 → 108 | 3,016 ms |
+| 60 | 42.5 | growing | 63.375 | growing | 229 → 453 | 8,687 ms |
+
+Across the 30 trials the driver recorded 3,872 unique acceptances and 5,808 completed deliveries after drain. The short trials had 0 confirmation timeouts. The following comparisons use only equal eight-second windows. Individual percentiles vary across runs.
+
+| Input/s | Mode | SDK wait p95, 25 calls | SDK wait p95, 20 calls | Action p95, 25 calls | Action p95, 20 calls |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10 | Notes | 43.011 ms | 40.186 ms | 45.006 ms | 42.591 ms |
+| 10 | Notes and Event Log | 33.407 ms | 32.978 ms | 34.215 ms | 33.532 ms |
+| 25 | Notes | 25.594 ms | 22.764 ms | 26.422 ms | 23.618 ms |
+| 25 | Notes and Event Log | 21.556 ms | 18.781 ms | 22.060 ms | 19.233 ms |
+| 30 | Notes | 25.130 ms | 21.846 ms | 25.812 ms | 22.624 ms |
+| 30 | Notes and Event Log | 20.925 ms | 18.534 ms | 21.373 ms | 19.083 ms |
+
+**Sustained input.** Both runs held 25 events/s. In the latest 24-second run both enabled modes accepted 600 distinct ids with no confirmation timeouts. Notes completed 597 deliveries within the window and all 600 within another 79 ms. With both receivers, 1,195 completed in the window and all 1,200 within another 154 ms. At this rate the previous journal run recorded 21.667 ms action p95 and 21.125 ms SDK wait p95.
+
+| Mode | Accepted/s | Completed/s | Action p95 | SDK wait p95 | Receiver reply p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Delivery disabled | 0 | 0.000 | 1.630 ms | No sender | No receiver |
+| Notes | 25 | 24.875 | 23.995 ms | 23.088 ms | 249.438 ms |
+| Notes and Event Log | 25 | 49.792 | 19.424 ms | 18.932 ms | 210.743 ms |
+
+The SDK wait ends on an intake reply or expiry of the one-second wait. Confirmation measures the reply even if it arrives later. Receipt latency runs from submission to a receiver's successful reply. At 25 events/s journal read p95 was 39.328 ms for the list, 48.685 ms for bars, 51.451 ms for milestones and 44.433 ms for cards.
+
+**Overload and limits.** At 30/s the core accepted all 240 events in the window. With both receivers the queue grew from 12 pending copies at the midpoint to 18 at the end. The combined queue also grew at 35/s and 40/s. Notes alone remained within the polling allowance at 40/s. At 60/s the journal run ended with 0 submissions awaiting admission and 453 copies waiting for delivery. The oldest sampled pending copy was 4.436 seconds old. The sender reported 0 confirmation timeouts. Remaining work completed within another 8,687 ms. No ramp trial hit the configured rate limit.
+
+The [stand profile](contracts/operations.md#operator-settings) allows 100 records per submission and 100 per writer per second. A separate 101-record batch returned 429. A controlled cap of one event/s caused a second submission to raise the immediate limit alarm. Retrying the same id after the window advanced left two accepted ids, no pending work and no alarm.
+
+**History.** For each independent Atlas database the fixture prepared N−1 immutable entries, then committed the final event through the signed journal receiver. Two list pages gave the newest 100 entries in order. Every milestone id and time matched the expected sequence. Each bar total equaled N. The oldest, middle and newest card requests returned the correct saved times. These single GET measurements include the private pipe. The data size is the uncompressed milestone response.
+
+| Entries | Response bytes | All milestones | Hourly bars | First page |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 155,909 | 25.239 ms | 26.278 ms | 15.767 ms |
+| 10,000 | 1,568,910 | 89.827 ms | 131.395 ms | 19.636 ms |
+| 100,000 | 15,788,911 | 799.672 ms | 1,294.298 ms | 32.533 ms |
+
+**Browser evidence is pending.** The 100,000-point response alone was 15.8 MB. Chromium still needs to measure cold opening, visible refresh from PostgreSQL commit, paint after the response, card selection and peak sampled JavaScript heap. No size has a verified five-second browser result yet. The browser check prints its evidence with the pushed commit and Chromium version. Keep the existing scale and protocol unchanged.
 
 The driver owns teardown of its labeled resources only. Preserve sanitized reports and screenshots outside disposable data. Browser checks run via `bash scripts/check_before_pr.sh` on a pushed commit alongside CI. Include the administrator walkthrough, denial cases, the four-point journal, a two-row past moment, cards, a separate plugin activation, coverage and grant withdrawal, a narrow screen and failure recovery. The normal closing run belongs to CI. Do not invoke either closing run during planning.

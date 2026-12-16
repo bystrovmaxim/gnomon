@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from journal_support import BARS, CARD, ENTRIES, POINTS
+from journal_support import BARS, CARD, ENTRIES, POINTS, RECEIVE
 from maxitor_event_log.app import create_app
 from plugin_issuer import KEYS, private_issuer
 
@@ -24,6 +24,9 @@ with pytest.MonkeyPatch.context() as patch:
                     issuer.grant = uuid4()
                     client.headers.update(issuer.reader())
                 result = {"status": 200}
+            elif command["op"] == "deliver":
+                response = client.post(RECEIVE, json=command["row"], headers=issuer.worker())
+                result = {"status": response.status_code, "body": response.text}
             else:
                 path = command["path"]
                 assert path in (ENTRIES, BARS, POINTS, CARD)

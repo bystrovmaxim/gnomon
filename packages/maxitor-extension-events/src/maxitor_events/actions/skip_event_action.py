@@ -6,7 +6,6 @@ from typing import cast
 from uuid import UUID, uuid4
 
 from maxitor.core.extension_api.delivery import SkipParams, SkipResult
-from maxitor_events.datamodel.events.event_acceptance import EventAcceptanceCoreEntity
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
 from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
 from maxitor_events.datamodel.events.event_skip import EventSkipCoreEntity
@@ -83,19 +82,21 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                 and max(journal.since, journal.granted) <= now
             ):
                 release = version("maxitor")
-                await store.decide(
+                acceptance = await store.accept(
                     EventSubmissionCoreEntity.partial(
                         id=fact.id, writer_key="core", writer_release=release, reason=None, created_at=now
                     )
                 )
-                acceptance = EventAcceptanceCoreEntity(id=fact.id, writer_key="core", created_at=now, updated_at=None)
-                await store.accept(acceptance)
-                log = await store.append_position(
-                    EventQueueCoreEntity.partial(
-                        id=uuid4(), subscriber_key=JOURNAL_ID, organization_id=params.organization, created_at=now
-                    )
+                (cursor,) = await store.append_positions(
+                    [
+                        EventQueueCoreEntity.partial(
+                            id=uuid4(), subscriber_key=JOURNAL_ID, organization_id=params.organization, created_at=now
+                        )
+                    ]
                 )
-                cursor = await store.head(log, now)
+                log = cursor.event_queue.entity
+                if log is None:
+                    raise ValueError("incomplete queue allocation")
                 summary = JournalEvent(
                     id=fact.id,
                     writer="core",
@@ -107,26 +108,28 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                     written_at=now,
                 )
                 await store.enqueue(
-                    EventDeliveryCoreEntity.partial(
-                        id=uuid4(),
-                        accepted_day=now.date(),
-                        event_acceptance=AssociationOne(id=fact.id, entity=acceptance),
-                        event_queue=AssociationOne(id=log.id, entity=log),
-                        position=summary.position,
-                        enabled_since=journal.since,
-                        writer_release=release,
-                        event_name=summary.event,
-                        channel=AssociationOne(id=summary.channel),
-                        level=AssociationOne(id=summary.level),
-                        written_at=now,
-                        receiver=PATH,
-                        envelope_kind="journal",
-                        body=summary.model_dump_json(exclude_none=True),
-                        grant_generation=journal.generation,
-                        attempts=0,
-                        next_attempt_at=now,
-                        created_at=now,
-                    )
+                    [
+                        EventDeliveryCoreEntity.partial(
+                            id=uuid4(),
+                            accepted_day=now.date(),
+                            event_acceptance=AssociationOne(id=fact.id, entity=acceptance),
+                            event_queue=AssociationOne(id=log.id, entity=log),
+                            position=summary.position,
+                            enabled_since=journal.since,
+                            writer_release=release,
+                            event_name=summary.event,
+                            channel=AssociationOne(id=summary.channel),
+                            level=AssociationOne(id=summary.level),
+                            written_at=now,
+                            receiver=PATH,
+                            envelope_kind="journal",
+                            body=summary.model_dump_json(exclude_none=True),
+                            grant_generation=journal.generation,
+                            attempts=0,
+                            next_attempt_at=now,
+                            created_at=now,
+                        )
+                    ]
                 )
         return {"decision": SkipResult(skipped=True, fact_id=fact.id), "created": True}
 

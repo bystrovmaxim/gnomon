@@ -1,6 +1,6 @@
 """Inspect receipts before mutable routing and reserve a shared writer allowance."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import cast
 
 from maxitor.core.extension_api.events import InspectParams, InspectResult, IntakeParams, IntakeResult
@@ -55,11 +55,9 @@ class InspectEventsAction(BaseAction[InspectParams, InspectResult]):
         if len(params.ids) > cast(int, state["batch"]):
             return InspectResult(receipts=(), limited=True)
         now = datetime.now(UTC)
-        async with store.durable():
-            await store.prepare_day(now.date() + timedelta(days=1))
+        async with store.durable(prepare=now.date()):
             if not params.ids:
                 await store.verify_ownership()
-                await store.prepare_day(now.date())
                 pending = tuple(
                     IntakeParams(
                         id=row.id, writer=row.writer_key, release=row.writer_release, record=row.record, reason=None
@@ -67,7 +65,9 @@ class InspectEventsAction(BaseAction[InspectParams, InspectResult]):
                     for row in await store.pending()
                 )
                 return InspectResult(receipts=(), limited=False, pending=pending)
-            saved = await store.existing(params.ids)
+            saved = await store.reserve(params.ids, params.writer, now, maximum)
+            if saved is None:
+                return InspectResult(receipts=(), limited=True)
             receipts = tuple(
                 IntakeResult(
                     id=row.id,
@@ -77,6 +77,4 @@ class InspectEventsAction(BaseAction[InspectParams, InspectResult]):
                 )
                 for row in saved
             )
-            count = len(set(params.ids)) - len(saved)
-            limited = count > maximum or (count > 0 and await store.reserve(params.writer, now, count, maximum) is None)
-        return InspectResult(receipts=receipts, limited=limited)
+        return InspectResult(receipts=receipts, limited=False)

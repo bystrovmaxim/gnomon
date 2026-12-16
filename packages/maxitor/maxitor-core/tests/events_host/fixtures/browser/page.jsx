@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { setTabContext } from "@maxitor/panel/collaboration";
 import { EventAccess } from "@/components/JournalAccess";
@@ -18,7 +18,14 @@ const tick = () => new Date(Date.now() + 1).toISOString().replace("Z", "000Z");
 function Journal() {
   const [watermark, setWatermark] = useState(null);
   const [points, updatePoints] = useState([]);
-  const at = useSearchParams().get("at");
+  const query = useSearchParams();
+  const at = query.get("at");
+  const measuring = query.has("measure");
+  useLayoutEffect(() => {
+    if (!measuring) return;
+    window.measuredHistory = points;
+    return () => { delete window.measuredHistory; };
+  }, [measuring, points]);
   useEffect(() => {
     const update = () => {
       const time = tick();
@@ -37,7 +44,7 @@ function Journal() {
   }, []);
   return <>
     <header style={{position:"fixed", top:0, right:8, zIndex:100}}>
-      <output hidden data-history={JSON.stringify(points.map(p => p.id))} />
+      {!measuring && <output hidden data-history={JSON.stringify(points.map(p => p.id))} />}
       <Scale at={at} watermark={watermark} title="Event Log" page="/event_log" history={JOURNAL_HISTORY}
         source={source} mode="one" from={null} counts={null} canStep={{older:false,newer:false}}
         onStep={ignore} onChoose={choose} onRange={ignore} onMode={null} onMilestone={m => choose(m.at)}

@@ -138,7 +138,7 @@ def safe(text, credentials):
     return text
 
 
-def launch(state, credentials, *, maxitor=False):
+def launch(state, credentials, *, maxitor=False, track_commits=False):
     key = name(state, "db")
     docker(
         "run",
@@ -155,6 +155,7 @@ def launch(state, credentials, *, maxitor=False):
         "-e",
         "POSTGRES_PASSWORD",
         "postgres:16",
+        *(["-c", "track_commit_timestamp=on"] if track_commits else []),
         env={**os.environ, "POSTGRES_PASSWORD": credentials["postgres"]},
     )
     verify(state, "db")
@@ -175,11 +176,11 @@ def address(state, port):
 
 
 @contextmanager
-def isolated(state, group):
+def isolated(state, group, *, track_commits=False):
     child = {**state, "id": state["id"] + "-" + group}
     try:
         password = secrets_for_run()
-        launch(child, password)
+        launch(child, password, track_commits=track_commits)
         yield child, "postgresql://postgres:" + password["postgres"] + "@" + address(child, 5432)
     finally:
         cleanup(child)

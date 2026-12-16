@@ -35,7 +35,7 @@ from maxitor.core.extension_api.writer_report_params import WriterReportParams
 from maxitor.core.extension_api.writer_report_result import WriterReportResult
 from maxitor.core.extensions.event_read_scope import approved_reads
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
-from maxitor_plugin_sdk.core_target import select_core
+from maxitor_plugin_sdk.core_target import CoreTarget, select_core
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 
 from aoa.action_machine.intents.meta import meta
@@ -75,6 +75,7 @@ class EventIntakeController(BaseController):
         self._reads: Socket | None = None
         self._verifiers = dict(verifiers)
         self._catalog: dict[str, Any] = {}
+        self._core_version = ""
 
     @classmethod
     def get_wrapper_class(cls) -> None:
@@ -93,13 +94,15 @@ class EventIntakeController(BaseController):
         operations: Mapping[str, Callable[[Any], Awaitable[Any]]] | None = None,
         generation: str = "",
         recheck: Callable[[], None] | None = None,
+        target: CoreTarget | None = None,
     ) -> Iterator[None]:
         if self._handler is not None:
             raise ValueError("duplicate events binding")
-        release = select_core(version("maxitor")).writer
-        if release is None:
+        release = (target or select_core(version("maxitor"))).writer
+        if release is None or release.producer != "core" or release.version != version("maxitor"):
             raise ValueError("core release lacks event evidence")
         self._catalog = release.contract["catalog"]
+        self._core_version = release.version
         self._operations = dict(operations or {})
         self.generation, self._recheck = generation, recheck
         self._handler, self._inspect, self._reads = handler, inspector, reads
@@ -110,6 +113,7 @@ class EventIntakeController(BaseController):
             self.generation, self._recheck = "", None
             self._operations.clear()
             self._catalog.clear()
+            self._core_version = ""
 
     @property
     def reads(self) -> Socket | None:
@@ -152,7 +156,7 @@ class EventIntakeController(BaseController):
                 verifier = await store.event_process_key(process)
                 if not verifier or verifier.revoked_at is not None or verifier.key_hash != digest:
                     raise SignInRefusedError("unauthorized")
-            if not digest or release != version("maxitor") or hashlib.sha256(digest.encode()).hexdigest() != tag:
+            if not digest or release != self._core_version or hashlib.sha256(digest.encode()).hexdigest() != tag:
                 raise SignInRefusedError("unauthorized")
         else:
             source = await store.event_writer(None, release)
@@ -218,7 +222,10 @@ class EventIntakeController(BaseController):
             enabled = await self._reads.enabled_plugins(EnabledParams(organization=params.organization, writer="core"))
         return await self._call("skip", params.model_copy(update={"journal": enabled.journal}), SkipResult)
 
-    def core_event(self, name: str) -> dict[str, Any] | None:
+    def core_event(self, name: str, *, release: str | None = None) -> dict[str, Any] | None:
+        """Only the selected release owns this application-local snapshot."""
+        if release is not None and (not self._core_version or release != self._core_version):
+            raise ValueError("core event catalog unavailable")
         return self._catalog.get("core:" + name)
 
     def require_live(self) -> None:

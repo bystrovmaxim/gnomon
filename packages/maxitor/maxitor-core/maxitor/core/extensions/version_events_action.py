@@ -1,14 +1,13 @@
 """Read only the declared input contracts of an exact, eligible version."""
 
-from importlib.metadata import version
 from typing import cast
 
 from maxitor.core.extension_api.events import VersionParams, VersionResult
 from maxitor.core.extensions.core_extension_role import CoreExtensionRole
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.extensions.private_action import private_action
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
-from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.projection import canonical
 
 from aoa.action_machine.intents.aspects import summary_aspect
@@ -24,6 +23,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 @private_action
 @meta(description="Read offered pairs or a receiver's declarations for one writer", domain=PluginsDomain)
 @check_roles(CoreExtensionRole)
+@connection(EventIntakeController, key=INTAKE, description="Catalog of the active core release")
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="Verified release contracts")
 class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
     @summary_aspect("Return only the selected event contract or the applicable receiver rules")
@@ -35,22 +35,25 @@ class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
         rules = []
         payload = None
         offered = False
-        capture = params.owner == "core" or await store.event_capture(params.release) is not None
         if params.owner == "core":
-            core = select_core(version("maxitor")).writer
-            if core is None or params.release != version("maxitor"):
-                raise ValueError("core event catalog unavailable")
-            event = core.contract["catalog"].get("core:" + params.event)
+            capture = True
+            intake = cast(EventIntakeController, connections[INTAKE])
+            event = intake.core_event(params.event, release=params.release)
             if event:
                 payload = canonical(event["payload"]).decode()
                 offered = {"channel": params.channel, "level": params.level} in event["pairs"]
         elif params.owner == params.writer:
+            capture = await store.event_capture(params.release) is not None
             source = await store.event_declaration(params.release, params.event, params.channel, params.level)
             if source:
                 payload = source.payload_schema
                 offered = bool(len(source.offers))
         else:
-            for rule in await store.event_rules(params.release, params.writer):
+            receiver = await store.event_receiver(params.release, params.writer)
+            if receiver is None:
+                raise ValueError("missing verified release")
+            capture = bool(receiver.event_captures.entities)
+            for rule in receiver.event_subscriptions.entities:
                 rules.append(canonical(rule.declaration()).decode())
             if not rules:
                 raise ValueError("missing verified subscription")
@@ -67,6 +70,7 @@ class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
 @private_action
 @meta(description="Dispatch an exact release read", domain=PluginsDomain)
 @check_roles(CoreExtensionRole)
+@connection(EventIntakeController, key=INTAKE, description="Catalog of the active core release")
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="Guarded release declarations")
 @depends(VersionEventsAction, mode=UseCase.include, description="Resolve one active version")
 class DispatchVersionEventsAction(BaseAction[VersionParams, VersionResult]):

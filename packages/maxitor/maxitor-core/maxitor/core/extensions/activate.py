@@ -151,6 +151,7 @@ async def _bind(
             plan.registry,
             (item.candidate.passport for item in plan.items),
             {entry.id: entry.sockets for entry in plan.lock.extensions},
+            intake=intake,
         )
         operations = [_operation(item, bind, machine) for item, bind in zip(plan.items, bindings, strict=True)]
         inspectors = [
@@ -184,6 +185,7 @@ async def _bind(
                         binding.inspect,
                         binding.sockets["core-reads"],
                         operations=private,
+                        target=plan.target,
                         generation=getattr(plan.selection, "generation", ""),
                         recheck=getattr(plan.selection, "recheck", None),
                     )

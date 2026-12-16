@@ -52,6 +52,10 @@ def run(args):
             raise ValueError("Start the installation first")
         group = args.group if args.action == "check" else "examples"
         installation.bind_fixtures(root)
+        if args.action == "measure":
+            capacity = importlib.import_module("tests.events_host.capacity")
+            capacity.measure(root, state, args.output)
+            return
         module = importlib.import_module("tests.events_host." + group)
         if args.action == "example":
             report = module.example(root, state, args)
@@ -64,11 +68,13 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("prepare", "run", "start", "check", "example", "stop"):
+    for action in ("prepare", "run", "start", "check", "example", "measure", "stop"):
         command = commands.add_parser(action)
         command.add_argument("--root", type=Path, required=True)
         if action == "check":
             command.add_argument("--group", choices=GROUPS, required=True)
+        elif action == "measure":
+            command.add_argument("--output", type=Path, required=True)
         elif action == "run":
             command.add_argument("command", nargs="*")
         elif action == "example":

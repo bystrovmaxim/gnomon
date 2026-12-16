@@ -42,8 +42,8 @@ async def initialize(db):
 
 
 @asynccontextmanager
-async def fresh(root, state, name):
-    with installation.isolated(state, name) as (child, postgres):
+async def fresh(root, state, name, *, track_commits=False):
+    with installation.isolated(state, name, track_commits=track_commits) as (child, postgres):
         db = database(root, postgres)
         await initialize(db)
         observer = await registry.observer(db)

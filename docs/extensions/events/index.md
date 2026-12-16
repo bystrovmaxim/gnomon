@@ -147,7 +147,7 @@ The [controlled upgrade exercise](../../../packages/maxitor/maxitor-core/tests/t
 
 ## Approve the extension
 
-Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.3.0`. The numbers below are examples for a test installation.
+Review the [wheel and its digest](../../../packages/maxitor-extension-events/README.md) with the same core build that will run it. In the [complete installation profile](../../how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right), place these settings and rights under the verified entry for `events` version `1.3.0`. The numbers below match the [tested installation](../../../packages/maxitor-extension-events/README.md#measured-capacity-of-the-isolated-stand).
 
 ```yaml
 sockets:
@@ -156,12 +156,12 @@ sockets:
   worker: [deliver]
 settings:
   MAXITOR_EVENTS_MAX_BATCH: "100"
-  MAXITOR_EVENTS_MAX_PER_SECOND: "1000"
+  MAXITOR_EVENTS_MAX_PER_SECOND: "100"
   MAXITOR_EVENTS_KEEP_DELIVERED_DAYS: "7"
-  MAXITOR_EVENTS_QUEUE_ALERT_DEPTH: "1000"
-  MAXITOR_EVENTS_QUEUE_ALERT_SECONDS: "300"
-  MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT: "5"
-  MAXITOR_EVENTS_PENDING_ALERT_BYTES: "4194304"
+  MAXITOR_EVENTS_QUEUE_ALERT_DEPTH: "10"
+  MAXITOR_EVENTS_QUEUE_ALERT_SECONDS: "30"
+  MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT: "3"
+  MAXITOR_EVENTS_PENDING_ALERT_BYTES: "1048576"
 ```
 
 The host checks the full grant set. This release runs acceptance, inspection, private reads, worker delivery and the private skip operation. The private `report` operation accepts process health independently of event submission.

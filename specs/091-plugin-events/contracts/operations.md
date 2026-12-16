@@ -4,7 +4,7 @@
 
 ## Operator settings
 
-Proposed initial values below are deterministic test inputs. Phase 9 measures capacity, tunes alarms and publishes the installation's actual values. Reject missing required settings, invalid decimals, negative retention, zero limits and reused process credentials. Keep private profile settings in the extension binding and process settings in typed startup configuration.
+The values below reproduce the [measured stand](../quickstart.md#phase-9-run-on-16-december-2026). Check the same workload on the target hardware before choosing deployment limits. Reject missing required settings, invalid decimals, negative retention, zero limits and reused process credentials. Keep private profile settings in the extension binding and process settings in typed startup configuration.
 
 | Setting | Owner | Stand example and meaning |
 | --- | --- | --- |
@@ -16,13 +16,15 @@ Proposed initial values below are deterministic test inputs. Phase 9 measures ca
 | `MAXITOR_EVENTS_DEPLOYMENT` | Plugin runner | The runner supplies a release-specific deployment fingerprint only to an active SDK 2.x writer. The SDK uses the existing service key and gateway URL. |
 | `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` | Plugin installer | `60` seconds on the stand. Positive limit for pausing and confirming [outgoing events](delivery.md#upgrading-a-writer) before an upgrade. |
 | `MAXITOR_EVENTS_MAX_BATCH` | Extension profile | `100` records per submission. |
-| `MAXITOR_EVENTS_MAX_PER_SECOND` | Extension profile | `1000` records per authenticated writer per second, aggregated across processes. |
+| `MAXITOR_EVENTS_MAX_PER_SECOND` | Extension profile | `100` records per authenticated writer per second, aggregated across processes. |
 | `MAXITOR_EVENTS_KEEP_DELIVERED_DAYS` | Extension profile | `7` complete days minimum after resolution. One value for all subscribers. Cleanup also requires a closed and fully resolved partition. |
-| `MAXITOR_EVENTS_QUEUE_ALERT_DEPTH` | Extension profile | `1000` pending copies in a queue. |
-| `MAXITOR_EVENTS_QUEUE_ALERT_SECONDS` | Extension profile | `300` seconds since acceptance of the oldest unresolved event. |
-| `MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT` | Extension profile | `5` failed attempts at the same head. |
-| `MAXITOR_EVENTS_PENDING_ALERT_BYTES` | Extension profile | `4194304` outstanding bytes for a process. Set the threshold below the SDK memory limit. |
+| `MAXITOR_EVENTS_QUEUE_ALERT_DEPTH` | Extension profile | `10` pending copies in a queue. |
+| `MAXITOR_EVENTS_QUEUE_ALERT_SECONDS` | Extension profile | `30` seconds since acceptance of the oldest unresolved event. |
+| `MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT` | Extension profile | `3` failed attempts at the same head. |
+| `MAXITOR_EVENTS_PENDING_ALERT_BYTES` | Extension profile | `1048576` outstanding bytes for a process. Set the threshold below the SDK memory limit. |
 | `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` | Core web configuration | Comma-separated list of distinct platform operator account UUIDs. Empty grants no access. Never infer a platform operator from an organization role. |
+
+The extension requires all seven settings as ASCII decimal strings of at most 19 digits. The [binding](../../../packages/maxitor-extension-events/src/maxitor_events/settings.py) accepts batch sizes from 1 to 100 and pending byte warnings from 1 to 8,388,607. Retention accepts 0 to 9,223,372,036,854,775,807 days. Zero still requires a closed, fully resolved partition. Rate, queue depth, age and attempt count accept 1 to 9,223,372,036,854,775,807. All endpoints are inclusive. A process report becomes stale at 45 seconds.
 
 The SDK bounds the transient buffer at 1,024 entries and 8 MiB of canonical JSON, with at most 1 MiB per record. PostgreSQL owns the only durable queue. A stop or full buffer before commit can lose a fact. The SDK logs independent failure codes and ids. The extension enforces batch and rate limits. The worker applies retention after resolution. Validate alarm settings at startup. All warning thresholds are inclusive.
 

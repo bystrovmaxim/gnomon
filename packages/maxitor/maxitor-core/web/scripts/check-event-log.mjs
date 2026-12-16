@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir, totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
@@ -190,7 +190,8 @@ async function walk(browser, base, call, late) {
       issued.push(result.id);
       await refresh();
       await ready(issued.length);
-      const saved = Date.parse(seen.find(row => row.id === result.id).saved_at);
+      assert(seen.some(row => row.id === result.id));
+      const saved = Date.parse(result.commit);
       const visible = Date.now()-saved;
       assert(visible>=0 && visible<=5000,"More than five seconds from commit to visible row and point");
       timings.push({id:result.id, toCommitMs:saved-start, visibleMs:visible});
@@ -248,6 +249,157 @@ async function walk(browser, base, call, late) {
   }
 }
 
+async function measureView(browser, base, call, initial, live) {
+  const context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
+  const page = await context.newPage();
+  const session = await context.newCDPSession(page);
+  const cards = new Map();
+  const totals = new Set();
+  let heap = 0, sampling = false, bytes = 0, lastEntry = null, step = "open";
+  let fixture = initial;
+  const sample = async () => {
+    if (sampling) return;
+    sampling = true;
+    try {
+      const { usedSize } = await session.send("Runtime.getHeapUsage");
+      heap = Math.max(heap, usedSize);
+    } finally {
+      sampling = false;
+    }
+  };
+  const timer = setInterval(() => sample().catch(() => {}), 100);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.name));
+  page.setDefaultTimeout(90000);
+  await context.routeWebSocket("**/atlas/presence", socket => {
+    socket.send(JSON.stringify({type:"attached", follow:1}));
+    socket.send(JSON.stringify({type:"follow_state", view:1, revision:1, leader:null, readable:true}));
+  });
+  await context.route("**/api/v1/presence/bind", r => r.fulfill({json:{binding:"fixture"}}));
+  await context.route("**/p/event_log/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = url.pathname.split("/").pop();
+    assert.equal(request.method(), "GET");
+    assert(allowed.has(method));
+    const reply = await call({op:"read", path:url.pathname, params:Object.fromEntries(url.searchParams)});
+    if (reply.status !== 200) errors.push("HTTP "+reply.status);
+    else if (method === "list_event_milestones") bytes = Buffer.byteLength(reply.body);
+    else if (method === "entries") lastEntry = JSON.parse(reply.body).entries[0]?.id;
+    else if (method === "event_log_bars") {
+      totals.add(JSON.parse(reply.body).bars.reduce((sum, row) => sum + row.added, 0));
+    } else if (method === "event_milestone_card") {
+      cards.set(url.searchParams.get("id"), JSON.parse(reply.body).blocks[1].fields);
+    }
+    await route.fulfill({...reply, contentType:"application/json"}).catch(() => {
+      if (!page.isClosed()) errors.push("Unfulfilled history response");
+    });
+  });
+  const painted = async expected => {
+    const handle = await page.waitForFunction(({ count, targets, commit }) => {
+      const last = targets[2][1];
+      if (window.measuredHistory?.length !== count ||
+          !document.querySelector("time[datetime]")?.title.endsWith(last)) return false;
+      const dot = document.getElementsByClassName("mx-point-ref")[count-1];
+      if (!dot || dot.textContent !== "#"+count) return false;
+      const bars = document.querySelectorAll(".mx-bar-added");
+      if (!bars.length) return false;
+      if (commit) {
+        const point = dot.parentNode.querySelector("circle").getBoundingClientRect();
+        const bar = bars[bars.length-1].getBoundingClientRect();
+        if (bar.height <= 0 || Math.abs(bar.right - point.left - point.width/2) > 3) return false;
+      }
+      const reply = performance.getEntriesByType("resource")
+        .filter(entry => entry.name.includes("/history/list_event_milestones?")).at(-1);
+      if (!reply?.responseEnd) return false;
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const now = performance.now();
+        const saved = commit && Date.parse(commit) + Number(commit.slice(-4,-1))/1000;
+        resolve({ elapsed_ms: commit ? performance.timeOrigin + now - saved : now,
+          paint_ms: now - reply.responseEnd });
+      })));
+    }, expected, {polling:100});
+    const timing = await handle.jsonValue();
+    await handle.dispose();
+    return timing;
+  };
+  try {
+    await page.goto(base+"?measure");
+    await page.locator(".mx-pill-main").click();
+    if (live) {
+      step = "initial paint";
+      await painted(initial);
+      await page.waitForLoadState("networkidle");
+      heap = bytes = 0;
+      totals.clear();
+      await sample();
+      step = "final receipt";
+      fixture = await call({op:"finish"});
+      await page.evaluate(() => dispatchEvent(new Event("fixture-commit")));
+    }
+    step = "history paint";
+    const timing = await painted(live ? fixture : {...fixture, commit:null});
+    await sample();
+    step = "milestone identity";
+    const digest = await page.evaluate(async () => {
+      const pairs = window.measuredHistory.map(point => [point.id, point.at]);
+      const data = new TextEncoder().encode(JSON.stringify(pairs));
+      const hash = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,"0")).join("");
+    });
+    await page.waitForLoadState("networkidle");
+    assert.equal(digest, fixture.digest);
+    assert.equal(lastEntry, fixture.targets[2][0]);
+    assert(totals.has(fixture.count));
+    assert(bytes > 0 && heap > 0 && timing.elapsed_ms >= 0 && timing.paint_ms >= 0);
+    step = "cards";
+    const indices = [0, Math.floor(fixture.count/2), fixture.count-1];
+    for (const [index, [id, saved]] of fixture.targets.entries()) {
+      const position = await page.evaluate(i => {
+        const label = document.getElementsByClassName("mx-point-ref")[i];
+        const rect = label.parentNode.querySelector("circle").getBoundingClientRect();
+        return [rect.left+rect.width/2, rect.top+rect.height/2];
+      }, indices[index]);
+      await page.mouse.move(...position);
+      await page.locator(".mx-track-tip.card").getByText(saved, {exact:true}).first().waitFor();
+      for (let i=0; i<120 && !cards.has(id); i++) await delay(100);
+      assert(cards.get(id)?.some(([k, v]) => k === "Saved" && v === saved));
+    }
+    await sample();
+    assert.deepEqual(errors, []);
+    return {fixture, result:{...timing, bytes, heap_bytes:heap, complete:true, cards:true,
+      selected:fixture.targets.map(([id]) => id), digest, bar_total:fixture.count}};
+  } catch (error) {
+    return {fixture, result:{failure:error.name, step, bytes, heap_bytes:heap}};
+  } finally {
+    clearInterval(timer);
+    await context.close();
+  }
+}
+
+async function histories(browser, base, call) {
+  const samples = {};
+  let initial = await call({op:"next"});
+  for (const size of [1000,10000,100000]) {
+    assert.equal(initial.count, size-1);
+    const live = await measureView(browser, base, call, initial, true);
+    const complete = live.fixture.commit ? live.fixture : await call({op:"finish"});
+    assert.equal(complete.count, size);
+    const cold = await measureView(browser, base, call, complete, false);
+    samples[size] = {live:live.result, cold:cold.result};
+    initial = await call({op:"next"});
+  }
+  assert.deepEqual(initial.sizes,[1000,10000,100000]);
+  const { largest } = await call({op:"report",samples});
+  console.log(JSON.stringify({commit:execFileSync("git",["rev-parse","HEAD"],{cwd:repo,encoding:"utf8"}).trim(),
+    chromium:browser.version(), cpu:cpus()[0].model, memory:totalmem(), viewport:[1360,850], sample_ms:100,
+    workload:"Atlas, one signed receipt after N-1 saved versions, fresh cold context", samples, largest}));
+  assert.equal(largest,100000,"See live and cold history measurements above");
+  for (const pair of Object.values(samples)) {
+    assert(!pair.live.failure && !pair.cold.failure && pair.live.elapsed_ms <= 5000);
+  }
+}
+
 async function run() {
   const number = await port();
   const base = "http://127.0.0.1:"+number+"/";
@@ -265,10 +417,11 @@ async function run() {
     await walk(browser,base,call,false);
     assert((await call({op:"next"})).late);
     await walk(browser,base,call,true);
+    await histories(browser,base,call);
   } finally {
     await browser?.close();
     server.kill();
-    child.stdin.end(JSON.stringify({op:"stop"})+"\n");
+    if (child.exitCode===null && !child.stdin.destroyed) child.stdin.end(JSON.stringify({op:"stop"})+"\n");
     if (child.exitCode===null) await once(child,"exit");
     assert.equal(child.exitCode,0);
   }

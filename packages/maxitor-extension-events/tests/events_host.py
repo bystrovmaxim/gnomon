@@ -190,7 +190,7 @@ def fact():
 
 
 @asynccontextmanager
-async def service(database, *, credentials=None, service_key=SERVICE, resources=None, **overrides):
+async def service(database, *, credentials=None, service_key=SERVICE, resources=None, plugin_pool=None, **overrides):
     package = database["package"]
     (wheel,) = package.parent.glob("*.whl")
     reviewed = review(wheel.read_bytes())
@@ -211,13 +211,18 @@ async def service(database, *, credentials=None, service_key=SERVICE, resources=
     if resources is not None:
         resources.update(intake=intake,tokens=tokens,candidate=candidate,target=target)
     plugins = PerCallConnection(
-        factory=lambda: PluginsStorage(connection_params=database["app"]), finalize=lambda storage: storage.close()
+        factory=lambda: (
+            PluginsStorage(pool=plugin_pool)
+            if plugin_pool is not None
+            else PluginsStorage(connection_params=database["app"])
+        ),
+        finalize=lambda storage: storage.close(),
     )
     app = create_app(
         CoreSettings(session_secret="test-only"),
         resources={"event_intake": intake, "plugin_tokens": tokens, "plugins": plugins},
     )
-    async with PostgresPool(database["ext_events"], min_size=1, max_size=3) as pool, AsyncExitStack() as stack:
+    async with PostgresPool(database["ext_events"], min_size=1, max_size=4) as pool, AsyncExitStack() as stack:
         ledger = ExtensionMigrationsStorage(pool=pool)
         await ledger.open()
         stack.push_async_callback(ledger.close)

@@ -24,7 +24,7 @@ async def queued(database, db, event, *, count=3, subscribers=("io.test.reader",
 
 
 class Worker:
-    def __init__(self, database, handler, *, resolve=None):
+    def __init__(self, database, handler, *, resolve=None, pool=None):
         from maxitor.core.extension_api.delivery import TargetResult
         from maxitor_events.gateways.receiver_gateway import ReceiverGateway
 
@@ -38,12 +38,17 @@ class Worker:
 
         self.gateway = ReceiverGateway(resolve or target, transport=httpx.MockTransport(handler))
         self.database = database
+        self.pool = pool
         self.machine = EventMachine().machine
 
     async def run(self, action, params, *, worker=False):
         from maxitor_events.storage.events_storage import EventsStorage
 
-        store = EventsStorage(connection_params=self.database["ext_events"])
+        store = (
+            EventsStorage(pool=self.pool)
+            if self.pool is not None
+            else EventsStorage(connection_params=self.database["ext_events"])
+        )
         await store.open()
         try:
             connections = {"events": store}

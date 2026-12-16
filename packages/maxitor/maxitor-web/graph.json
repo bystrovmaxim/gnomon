@@ -8827,6 +8827,23 @@
       "type": "entity_relation"
     },
     {
+      "id": "maxitor.core.entities.OrganizationCoreEntity|entity_relation|event_installations",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "many",
+        "deprecated": false,
+        "description": "Enabled installation periods visible to the scoped event registry read",
+        "field_name": "event_installations",
+        "has_inverse": false,
+        "optional": false,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.entities.OrganizationCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "type": "entity_relation"
+    },
+    {
       "id": "maxitor.core.entities.OrganizationCoreEntity|entity_relation|invitations",
       "is_dag": false,
       "properties": {
@@ -11761,6 +11778,18 @@
       "type": "@check_roles"
     },
     {
+      "id": "maxitor.core.extensions.version_events_action.DispatchVersionEventsAction|@connection|maxitor.core.extensions.event_intake.EventIntakeController",
+      "is_dag": true,
+      "properties": {
+        "description": "Catalog of the active core release",
+        "key": "event_intake"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.extensions.version_events_action.DispatchVersionEventsAction",
+      "target_id": "maxitor.core.extensions.event_intake.EventIntakeController",
+      "type": "@connection"
+    },
+    {
       "id": "maxitor.core.extensions.version_events_action.DispatchVersionEventsAction|@connection|maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
       "is_dag": true,
       "properties": {
@@ -11828,6 +11857,18 @@
       "source_id": "maxitor.core.extensions.version_events_action.VersionEventsAction",
       "target_id": "maxitor.core.extensions.core_extension_role.CoreExtensionRole",
       "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.extensions.version_events_action.VersionEventsAction|@connection|maxitor.core.extensions.event_intake.EventIntakeController",
+      "is_dag": true,
+      "properties": {
+        "description": "Catalog of the active core release",
+        "key": "event_intake"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.extensions.version_events_action.VersionEventsAction",
+      "target_id": "maxitor.core.extensions.event_intake.EventIntakeController",
+      "type": "@connection"
     },
     {
       "id": "maxitor.core.extensions.version_events_action.VersionEventsAction|@connection|maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
@@ -17327,6 +17368,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
       "target_id": "maxitor.core.entities.OrganizationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.plugins.entities.PluginVersionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "target_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
       "type": "resource_entity"
     },
     {

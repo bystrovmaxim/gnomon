@@ -18,7 +18,7 @@ The installer owns the private schema `ext_events` and its migration ledger. The
 
 An id lock serializes competing attempts. An acceptance and its copies share one synchronous commit. Stable subscriber ordering prevents lock inversions. An empty match leaves no stored event body. A rollback removes all new positions for the failed decision. A retry returns the saved decision when the original writer and release match.
 
-The delivery partition key is the UTC acceptance date. The binding checks ownership and creates today's and tomorrow's partitions before readiness. Admission prepares the next day. A missing live partition causes a retryable failure when a copy needs it. The [channel](channel_codes.py), [level](level_codes.py), [refusal](reason_codes.py) and [resolution](resolution_codes.py) dictionaries keep codes private to this schema.
+The delivery partition key is the UTC acceptance date. The binding checks ownership and creates today's and tomorrow's partitions before readiness. On the first inspection of a new UTC day the intake checks both partitions again, even if the worker has been offline. Each pool remembers the checked day only after commit. A missing live partition rolls back the entire acceptance when a copy needs it. The next attempt rechecks both days and creates missing partitions before retrying the write. The [channel](channel_codes.py), [level](level_codes.py), [refusal](reason_codes.py) and [resolution](resolution_codes.py) dictionaries keep codes private to this schema.
 
 ## Delivery and retention
 

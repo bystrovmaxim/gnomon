@@ -7,7 +7,6 @@ from uuid import UUID, uuid4
 
 from maxitor.core.extension_api.events import IntakeParams, IntakeResult
 from maxitor_events.actions.route_event_action import RouteEventAction
-from maxitor_events.datamodel.events.event_acceptance import EventAcceptanceCoreEntity
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
 from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
 from maxitor_events.datamodel.events.event_refusal import EventRefusalCoreEntity
@@ -77,16 +76,15 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
                 if routes.reason == "writer_disabled":
                     routes = RoutesResult(destinations=())
             now = datetime.now(UTC)
-            await store.decide(
-                EventSubmissionCoreEntity.partial(
-                    id=params.id,
-                    writer_key=params.writer,
-                    writer_release=params.release,
-                    reason=routes.reason,
-                    created_at=now,
-                )
+            decision = EventSubmissionCoreEntity.partial(
+                id=params.id,
+                writer_key=params.writer,
+                writer_release=params.release,
+                reason=routes.reason,
+                created_at=now,
             )
             if routes.reason:
+                await store.decide(decision)
                 await store.refuse(
                     EventRefusalCoreEntity.partial(
                         id=uuid4(),
@@ -97,21 +95,22 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
                     )
                 )
                 return IntakeResult(id=params.id, reason=routes.reason)
-            acceptance = EventAcceptanceCoreEntity(
-                id=params.id, writer_key=params.writer, created_at=now, updated_at=None
-            )
-            await store.accept(acceptance)
+            acceptance = await store.accept(decision)
             record = json.loads(cast(str, params.record))
-            for destination in routes.destinations:
-                queue = await store.append_position(
+            organization = UUID(record["organization_id"])
+            heads = await store.append_positions(
+                [
                     EventQueueCoreEntity.partial(
-                        id=uuid4(),
-                        subscriber_key=destination.subscriber,
-                        organization_id=UUID(record["organization_id"]),
-                        created_at=now,
+                        id=uuid4(), subscriber_key=destination.subscriber, organization_id=organization, created_at=now
                     )
-                )
-                head = await store.head(queue, now)
+                    for destination in routes.destinations
+                ]
+            )
+            deliveries = []
+            for destination, head in zip(routes.destinations, heads, strict=True):
+                queue = head.event_queue.entity
+                if queue is None:
+                    raise ValueError("incomplete queue allocation")
                 body = {key: record[key] for key in ("id", "event", "channel", "level", "written_at")}
                 body.update(
                     writer=params.writer, position=queue.next_position - 1, acknowledged_mark=head.acknowledged_mark
@@ -121,7 +120,7 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
                     body = JournalEvent.model_validate(body).model_dump(mode="json", exclude_none=True)
                 if destination.kind == "any":
                     ReceivedAnyEvent.model_validate(body)
-                await store.enqueue(
+                deliveries.append(
                     EventDeliveryCoreEntity.partial(
                         id=uuid4(),
                         accepted_day=now.date(),
@@ -143,4 +142,5 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
                         created_at=now,
                     )
                 )
+            await store.enqueue(deliveries)
         return IntakeResult(id=params.id, reason=None)
