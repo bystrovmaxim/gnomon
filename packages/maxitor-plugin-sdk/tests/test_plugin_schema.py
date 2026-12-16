@@ -90,3 +90,10 @@ def test_a_key_must_reference_a_primary_or_unique_key() -> None:
     with pytest.raises(PluginSchemaError) as refused:
         parse_plugin_schema(VALID.replace("references: [id]", "references: [body]"))
     assert refused.value.problems == ["note_tag: a key to note must reference its primary key or a unique key"]
+
+def test_journal_position_index_cannot_name_version_service_fields():
+    schema=VALID.replace("indexes: [[item_id]]","indexes: [[queue_position]]").replace(
+        "      body:", "      queue_position: {type: bigint, nullable: false, description: Subscriber position.}\n      body:")
+    assert parse_plugin_schema(schema).tables[0].indexes == (("queue_position",),)
+    with pytest.raises(PluginSchemaError):
+        parse_plugin_schema(schema.replace("indexes: [[queue_position]]","indexes: [[valid_from_at]]"))

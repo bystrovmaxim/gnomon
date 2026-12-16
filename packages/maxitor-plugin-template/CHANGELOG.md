@@ -9,11 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-Notes now declares `sdk: 2` and uses `maxitor-plugin-sdk>=2.0,<3` in its backend. Use a core that lists SDK 2 in `plugin_sdk_majors`. The format 3 passport still publishes no events. For a core limited to SDK 1.x, keep Notes 0.18.0. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+Notes 0.19.0 requires Maxitor 4.23, SDK 2 and the events extension. Its format 5 passport offers item creation and rename events. A subscriber can read the item id and original titles. Saving the same title twice publishes one change. The text of a note stays in Notes.
 
-### Added
-
-Notes checks its event catalog and routes against the packaged contract. With recording enabled, creation and a real rename submit metadata for the verified organization through the SDK. Saving the current title again produces no event. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+Notes can also receive an accepted invitation from the core. A private organization counter increases once per event, even when the worker retries after losing the reply. The counter contains no personal data. The [receiver example](README.md) shows how the SDK commits the count and receipt together. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 0.18.1 — 2026-12-16 01:28
 

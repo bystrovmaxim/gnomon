@@ -35,6 +35,8 @@ For event declarations, use format 5 and SDK 2. The [events extension](../extens
 
 ## Three decisions in practice
 
+**An administrator selects a journal point.** [Event Log](../../packages/maxitor-plugin-event-log/README.md) checks access, then reads the versions visible at the selected time. The core draws the shared scale and requests the card. The [plugin history actions](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/history) use the same saved entries as the list. Opening a past point neither changes the source item nor replays the event.
+
 **A user saves a note.** The panel exposes the current tab mode. Notes checks the object and the core’s write decision and saves the change once. A page can then call `notify("Draft saved")`. The frame labels the card with the mounted owner. A follower sees no copy of that notice. A refused write leaves the user’s draft intact.
 
 **The leader opens a form.** The follower can see eligible live text in an accessible form. A password, one-time code or `data-follow-private` region stays hidden. Closing the form clears its passive preview. The viewer has no new record or draft. A custom canvas with no accessible element identity needs a locator or a card reader to supply that identity.

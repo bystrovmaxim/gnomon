@@ -33,6 +33,7 @@ def test_every_route_lies_under_the_plugins_path_and_the_organization() -> None:
     assert routes == {
         ("GET", "/p/notes/api/{organization}/follow-anchor"),
         ("GET", "/p/notes/api/{organization}/follow-contract"),
+        ("POST", "/p/notes/api/{organization}/events/invitation-accepted"),
         ("POST", "/p/notes/api/{organization}/items"),
         ("PATCH", "/p/notes/api/{organization}/items"),
         ("GET", "/p/notes/api/{organization}/lists/list_items"),

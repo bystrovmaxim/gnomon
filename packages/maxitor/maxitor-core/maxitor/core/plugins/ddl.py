@@ -104,6 +104,9 @@ def _versions(table: Table) -> list[str]:
     index = identifier(f"{table.name}_versions_open")
     statements.append(f"CREATE INDEX {index} ON {name} ({_names(key)}) WHERE valid_to_at IS NULL")
     statements.append(f"COMMENT ON INDEX {index} IS {literal('Finds the version of a row in force now.')}")
+    index = identifier(f"{table.name}_versions_from")
+    statements.append(f"CREATE INDEX {index} ON {name} ({_names(('organization_id', 'valid_from_at'))})")
+    statements.append(f"COMMENT ON INDEX {index} IS {literal('Finds history openings by organization and time.')}")
     return statements
 
 

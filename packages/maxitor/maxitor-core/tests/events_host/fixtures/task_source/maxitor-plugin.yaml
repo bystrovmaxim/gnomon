@@ -1,0 +1,18 @@
+passport: 5
+id: io.test.tasks
+name: task_source
+title: Tasks
+description: Test fixture for organization event delivery.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.23,<5"
+  node: ">=22"
+backend:
+  app: task_source.app:create_app
+frontend:
+  source: task_source/web
+  navigation: task_source/navigation.yaml
+dependencies:
+  - extension: events
+    version: ">=1.0,<2"

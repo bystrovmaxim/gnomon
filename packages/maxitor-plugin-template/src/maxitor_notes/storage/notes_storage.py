@@ -29,15 +29,18 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 from maxitor_plugin_sdk.core_functions import MEMBER_ORGANIZATION_SQL, change_time_sql, member_name, watermark_sql
+from maxitor_plugin_sdk.events.event_receipt_mark_core_entity import EventReceiptMarkCoreEntity
+from maxitor_plugin_sdk.events.handled_event_core_entity import HandledEventCoreEntity
+from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
 from maxitor_plugin_sdk.history import Version
 from maxitor_plugin_sdk.moments import in_force, moment_text, overlaps
 
 from aoa.action_machine.graph.core.exclude_graph_model import exclude_graph_model
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
-from aoa.action_machine.resources.postgres import PostgresStorage
 from aoa.action_machine.resources.sql import SqlStorageWrapper
 from maxitor_notes.draft_rules import PublishedNote, decide
+from maxitor_notes.entities.accepted_invitation_count import AcceptedInvitationCountCoreEntity
 from maxitor_notes.entities.item_entry_entity import ItemEntryCoreEntity
 from maxitor_notes.entities.milestone_card_entity import MilestoneCardCoreEntity
 from maxitor_notes.entities.milestone_entity import MilestoneCoreEntity
@@ -59,8 +62,8 @@ NOTES_CONNECTION_KEY = "notes"
 ITEM_ICON = "folder"
 
 @meta(description="The plugin's own schema, written as its version's user; the core reached only by its functions")
-@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteAuthorCoreEntity, RevisionCoreEntity, NoteChangeCoreEntity, NoteConflictCoreEntity, MilestoneCoreEntity, MilestoneCardCoreEntity)
-class NotesStorage(PostgresStorage):
+@entities(AcceptedInvitationCountCoreEntity, HandledEventCoreEntity, EventReceiptMarkCoreEntity, ItemEntryCoreEntity, NoteCoreEntity, NoteAuthorCoreEntity, RevisionCoreEntity, NoteChangeCoreEntity, NoteConflictCoreEntity, MilestoneCoreEntity, MilestoneCardCoreEntity)
+class NotesStorage(HandledEventsStorage):
     """
     AI-CORE-BEGIN
     ROLE: The database of the plugin ``notes``.
@@ -77,6 +80,15 @@ class NotesStorage(PostgresStorage):
     def get_wrapper_class(cls) -> type[NotesStorageWrapper]:
         """A nested action receives the wrapper: it reads and writes, but never opens or ends a transaction."""
         return NotesStorageWrapper
+
+    async def count_invitation(self, organization: UUID) -> None:
+        """Increment only after the SDK has claimed the event on this connection."""
+        await self._execute(
+            "INSERT INTO accepted_invitation_counts (id, organization_id, accepted_count, created_at) "
+            "VALUES ($1,$1,1,now()) ON CONFLICT (organization_id,id) DO UPDATE "
+            "SET accepted_count=accepted_invitation_counts.accepted_count+1,updated_at=now()",
+            (organization,),
+        )
 
     async def organization_of(self, code: str, user_id: str) -> str | None:
         """The id of the organization ``code`` if ``user_id`` is a member of it now, else ``None``."""

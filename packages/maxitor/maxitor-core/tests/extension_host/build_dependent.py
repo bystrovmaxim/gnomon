@@ -1,13 +1,11 @@
 """Fixture projects for plugin review. Build only in the disposable host folder."""
 
 import runpy
-import shutil
 
 import yaml
 
 from .build_probe import ROOT, edit, wheel
 
-NOTES = ROOT / "packages/maxitor-plugin-template"
 PLUGIN = "org.example.dependent"
 NOTES_ID = "io.github.bystrovmaxim.notes"
 
@@ -74,8 +72,17 @@ packages = ["src/dependent"]
 
 
 def notes(directory):
-    shutil.copytree(NOTES / "src", directory / "src", ignore=shutil.ignore_patterns("_web", "__pycache__"))
-    shutil.copy(NOTES / "pyproject.toml", directory)
+    """The probe-only stand needs an ordinary, SDK 1 release with no extension dependencies."""
+    project(directory)
+    source = directory / "src/dependent"
+    path = source / "maxitor-plugin.yaml"
+    passport = yaml.safe_load(path.read_bytes())
+    passport.update(passport=3, id=NOTES_ID, name="notes", title="Notes", version="0.18.0", dependencies=[])
+    path.write_text(yaml.safe_dump(passport))
+    edit(source / "navigation.yaml", "id: dependent", "id: notes")
+    edit(source / "navigation.yaml", "title: Dependent", "title: Notes")
+    edit(directory / "pyproject.toml", "stand-dependent", "maxitor-plugin-template")
+    edit(directory / "pyproject.toml", 'version = "1.0.0"', 'version = "0.18.0"')
 
 
 def build(root):
@@ -83,10 +90,10 @@ def build(root):
         project(root / name, mixed=name == "mixed")
         wheel(root / name, root / "plugins")
     notes(root / "notes")
-    wheel(NOTES, root / "plugins")
+    wheel(root / "notes", root / "plugins")
     targets = root / "targets"
     notes(targets / "notes")
-    edit(targets / "notes/src/maxitor_notes/maxitor-plugin.yaml", 'maxitor: ">=4.17,<5"', 'maxitor: ">=4.7,<5"')
+    edit(targets / "notes/src/dependent/maxitor-plugin.yaml", ">=4.21.1,<5", ">=4.7,<5")
     fixtures = runpy.run_path(str(ROOT / "packages/maxitor-plugin-sdk/tests/extension_wheels.py"))
     for number, passport in (("4.7.0", "CORE_470"), ("4.21.1", "CORE_4211")):
         data = fixtures["core"](number, passport=fixtures[passport], catalog=None)

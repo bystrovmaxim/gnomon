@@ -132,7 +132,22 @@ def test_grant_is_bound_to_review_tab_and_current_release_then_invalidates_after
         passed = world.client.post("/api/v1/gateway/pass", json=call)
         assert passed.status_code == 200, passed.text
         token = passed.json()["token"]
-        assert world.client.post(BASE + "check", json={"proof": token, "code": CODE}).status_code == 200
+        checked = world.client.post(BASE + "check", json={"proof": token, "code": CODE})
+        assert checked.status_code == 200 and "gaps" in checked.json()
+        with monkeypatch.context() as m:
+            from maxitor.core.plugins.actions import check_journal_action
+            from maxitor.core.plugins.event_preview import EventSourceSchema
+
+            async def sources(_store, organization):
+                assert organization == org
+                return [
+                    EventSourceSchema(writer="io.test.legacy",version="1.0.0",capture=False),
+                    EventSourceSchema(writer="core",version="4.23.0",capture=True),
+                ]
+
+            m.setattr(check_journal_action, "source_coverage", sources)
+            current = world.client.post(BASE + "check", json={"proof": token, "code": CODE})
+            assert current.json()["gaps"] == ["io.test.legacy"]
         tree = f"/api/v1/organizations/{CODE}"
         assert "event_log" in world.client.get(tree).json()["owners"]
         with monkeypatch.context() as m:

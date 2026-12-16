@@ -142,7 +142,7 @@ events:
       receiver: /events/created
 ```
 
-The example uses the [test writer and observer](../maxitor/maxitor-core/tests/test_event_admission.py). The current Notes template has no public offers. For your project use its own `graph.json` or the exported `event-contract.json` beside the passport. Name each writer wheel relative to the catalog. Generate the digest from the bytes under review.
+The example uses the [test writer and observer](../maxitor/maxitor-core/tests/test_event_admission.py). The [Notes passport](../maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers `ItemAddedEvent` and `ItemRenamedEvent` on `business/info`. The [observer fixture](../maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/app.py) accepts these types without importing Notes. For your project use its own `graph.json` or the exported `event-contract.json` beside the passport. Name each writer wheel relative to the catalog. Generate the digest from the bytes under review.
 
 ```bash
 python - <<'PY'
@@ -175,6 +175,10 @@ Use the [receiver guide](../../docs/extensions/events/index.md#receive-one-event
 For a PostgreSQL subscriber, the installer automatically adds `event_receipt_marks` and `handled_events` with [with_receipts](src/maxitor_plugin_sdk/plugin_schema.py). These names are reserved. Leave both tables out of `schema.yaml`. Use one [HandledEventsStorage](src/maxitor_plugin_sdk/events/handled_events_storage.py) resource for the local change and the receipt. Call [`await receive(storage, organization_id, delivery, effect)`](src/maxitor_plugin_sdk/events/handled_events.py) after authorization. The callback uses the same connection and leaves commit and rollback to the SDK. Receivers in one organization share the saved position across routes. A plugin using private storage must supply durable duplicate protection itself.
 
 With an active writer and its [handover](../../specs/091-plugin-events/contracts/delivery.md#upgrading-a-writer) enabled, wrap each affected write in `async with machine.handover.operation(str(organization_id))`. The [handover controller](src/maxitor_plugin_sdk/events/writer_handover.py) waits for operations in that organization to finish, then requires confirmation of outstanding submissions before the version switch.
+
+For a managed plugin, call `ReceiverAuthCoordinator.for_plugin(passport["id"], receiver, keys)` and use that coordinator only for the worker POST. It takes the expected release and generation from the runner. The signed organization code must match the address. The organization UUID comes from the verified identity. See [Notes registration](../maxitor-plugin-template/src/maxitor_notes/app.py) and [its atomic counter](../maxitor-plugin-template/src/maxitor_notes/actions/invitation_accepted_action.py).
+
+The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the organization journal. A current administrator and a new core check are required for each read, including a page of older events and a milestone card.
 
 ## Declaring extension requirements
 

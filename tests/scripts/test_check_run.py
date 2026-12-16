@@ -160,10 +160,15 @@ def test_only_browser_includes_the_client_build_it_needs() -> None:
 
 
 def test_only_group_packaging_keeps_the_build_and_its_smoke() -> None:
-    """The packaging selector keeps the builds of Maxitor and the plugin SDK and the install smoke that reads them."""
+    """Packaging builds Maxitor, the SDK and each example before testing their wheels."""
     runner = _runner()
     rows = {step.name: step for step in runner._select(runner.STEPS, "ci", False, "packaging", None)}
-    builds = ("Build wheel/sdist (packages/maxitor)", "Build wheel/sdist (packages/maxitor-plugin-sdk)")
+    builds = (
+        "Build wheel/sdist (packages/maxitor)",
+        "Build wheel/sdist (packages/maxitor-plugin-sdk)",
+        "Build wheel/sdist (packages/maxitor-plugin-template)",
+        "Build wheel/sdist (packages/maxitor-plugin-event-log)",
+    )
     assert set(rows) == {*builds, "Packaging wheel install smoke"}
     assert rows["Packaging wheel install smoke"].after == builds
 

@@ -2,7 +2,7 @@
 """
 The built ``maxitor`` wheel: it ships its own tree only, and a clean install of it behaves as published.
 
-The check run builds both Maxitor and its plugin SDK in their respective dist folders before this suite.
+The check run builds Maxitor, its SDK and the example plugins in their own dist folders.
 """
 
 from __future__ import annotations
@@ -21,7 +21,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Each wheel owns just one tree. AOA comes as a declared dependency, never inside either wheel.
-_DIST_TREE = {"maxitor": "maxitor/", "maxitor-plugin-sdk": "maxitor_plugin_sdk/"}
+_DIST_TREE = {"maxitor": "maxitor/", "maxitor-plugin-sdk": "maxitor_plugin_sdk/",
+              "maxitor-plugin-template": "maxitor_notes/", "maxitor-plugin-event-log": "maxitor_event_log/"}
 
 
 def _which_uv() -> str:
@@ -65,6 +66,32 @@ def test_wheel_contains_only_its_own_tree(dist_key: str) -> None:
     for name in code:
         assert not {"fixtures", "maxitor_probe"}.intersection(name.split("/")), name
         assert name.split("/")[-1] not in forbidden, name
+
+
+@pytest.mark.parametrize("dist_key", ["maxitor-plugin-template", "maxitor-plugin-event-log"])
+def test_event_plugin_wheel(tmp_path: Path, dist_key: str) -> None:
+    """Review the actual evidence and install each example by itself without application dependencies."""
+    from maxitor_plugin_sdk.events.catalog import plugin_evidence
+
+    prefix = _DIST_TREE[dist_key]
+    path = _latest_wheel(dist_key)
+    with ZipFile(path) as archive:
+        name, number, passport, contract = plugin_evidence(archive, prefix+"maxitor-plugin.yaml")
+        assert name == dist_key and number == passport["version"]
+        assert contract and contract["capture"] and len(contract["receivers"]) == 1
+        assert archive.read(prefix+"web/package-lock.json")
+        assert not any(part in n for n in archive.namelist() for part in ("/_web/", "/node_modules/", "/.next/"))
+    venv=tmp_path / "venv"
+    subprocess.run([_which_uv(),"venv",str(venv)],check=True)
+    python = _venv_python(venv)
+    subprocess.run([_which_uv(),"pip","install",f"--python={python}","--no-deps",str(path)],check=True)
+    _run_in_venv(python, f"""
+from importlib.metadata import entry_points
+from importlib.resources import files
+(point,)=entry_points(group="maxitor.plugins")
+assert point.name=={passport["name"]!r} and point.value=={prefix.rstrip("/")!r}
+assert files(point.load()).joinpath("event-contract.json").is_file()
+""")
 
 
 def test_packaged_extension_data() -> None:

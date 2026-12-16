@@ -15,6 +15,8 @@ class JournalEvent(Delivery):
     def reviewed_detail(self) -> Self:
         if self.detail is not None:
             expected = "ItemAddedEvent" if self.detail.old_title is None else "ItemRenamedEvent"
-            if self.writer != "io.github.bystrovmaxim.notes" or self.event != expected:
+            if (self.writer, self.event, self.channel, self.level) != (
+                "io.github.bystrovmaxim.notes",expected,"business","info"
+            ):
                 raise ValueError("unapproved journal detail")
         return self

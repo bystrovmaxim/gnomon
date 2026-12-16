@@ -19,7 +19,7 @@ from maxitor.graph_builder.writer import build
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTES = "io.github.bystrovmaxim.notes"
-SERVICES = ("maxitor", "maxitor-plugin-template", "plugin-installer", "plugin-runner")
+SERVICES = ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "plugin-installer", "plugin-runner")
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +36,7 @@ def exports() -> dict[str, dict[str, Any]]:
 
 def test_actions_are_local_including_internal_actions(exports: dict[str, dict[str, Any]]) -> None:
     actions = {name: {node["label"] for node in doc["nodes"] if node["type"] == "Action"} for name, doc in exports.items()}
-    for name, own in zip(SERVICES, ("ReportExtensionRefusalAction", "RenameItemAction", "TakeUpPendingAction", "TakeUpRunningAction"), strict=True):
+    for name, own in zip(SERVICES, ("ReportExtensionRefusalAction", "RenameItemAction", "OrganizationEventAction", "TakeUpPendingAction", "TakeUpRunningAction"), strict=True):
         assert [key for key, values in actions.items() if own in values] == [name]
     assert [key for key, values in actions.items() if "DeployAndInstallAction" in values] == ["plugin-installer"]
     for name, doc in exports.items():
@@ -51,6 +51,7 @@ def test_every_declared_service_action_has_one_owner(exports: dict[str, dict[str
     folders = {
         "maxitor": ("maxitor/maxitor-web/maxitor/web", "maxitor/maxitor-core/maxitor/core"),
         "maxitor-plugin-template": ("maxitor-plugin-template/src/maxitor_notes",),
+        "maxitor-plugin-event-log": ("maxitor-plugin-event-log/src/maxitor_event_log",),
         "plugin-installer": ("maxitor/tools/plugin-installer/maxitor/plugin_installer",),
         "plugin-runner": ("maxitor/tools/plugin-runner/maxitor/plugin_runner",),
     }
@@ -58,7 +59,7 @@ def test_every_declared_service_action_has_one_owner(exports: dict[str, dict[str
     for service, roots in folders.items():
         for folder in roots:
             root = packages / folder
-            package = root.parent if service == "maxitor-plugin-template" else root.parent.parent
+            package = root.parent if service.startswith("maxitor-plugin-") else root.parent.parent
             for file in root.rglob("*.py"):
                 if "_web" in file.parts:
                     continue
@@ -95,7 +96,12 @@ def test_writers_keep_local_links_and_unoffered_types(exports: dict[str, dict[st
     assert {"field", "domain_event", "@emits"} <= {edge["type"] for edge in notes["edges"]}
     release = project(notes, "0.1.0")
     assert release["producer"] == NOTES
-    assert release["capture"] and not release["events"]
+    assert release["capture"]
+    assert set(release["events"]) == {f"{NOTES}:ItemAddedEvent", f"{NOTES}:ItemRenamedEvent"}
+    assert set(release["receivers"]) == {"/events/invitation-accepted"}
+    journal = project(exports["maxitor-plugin-event-log"], "1.0.0")
+    assert journal["capture"] and not journal["events"]
+    assert set(journal["receivers"]) == {"/events/organization"}
     event = release["catalog"][f"{NOTES}:ItemRenamedEvent"]
     assert event["organization"] == "address"
     assert set(event["payload"]["required"]) == {"item_id", "old_title", "new_title"}
@@ -182,7 +188,7 @@ def test_inconsistent_declarations_fail_at_export(program: str, reason: str) -> 
 def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     out = tmp_path_factory.mktemp("wheels")
     result = {}
-    for package in ("maxitor", "maxitor-plugin-template"):
+    for package in ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log"):
         subprocess.run(["uv", "build", "--package", package, "--out-dir", str(out)], cwd=ROOT, check=True)
         wheel, = out.glob(f"{package.replace('-', '_')}-*.whl")
         result[package] = wheel
@@ -192,6 +198,7 @@ def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
 @pytest.mark.parametrize(("package", "member"), [
     ("maxitor", "maxitor/core/event-contract.json"),
     ("maxitor-plugin-template", "maxitor_notes/event-contract.json"),
+    ("maxitor-plugin-event-log", "maxitor_event_log/event-contract.json"),
 ])
 def test_built_wheel_matches_graph_and_detects_drift(
     package: str, member: str, exports: dict[str, dict[str, Any]], wheels: dict[str, Path]

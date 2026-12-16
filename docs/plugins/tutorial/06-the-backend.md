@@ -15,7 +15,7 @@
         session_id_claim="sid",
     )
     adapter = FastApiAdapter(
-        machine=ActionProductMachine(graph_coordinator=create_node_graph_coordinator()),
+        machine=writer.machine,
         auth_coordinator=OrganizationAuthCoordinator(tokens),
         title=passport["title"],
         version=passport["version"],
@@ -49,6 +49,8 @@ A missing role is answered 403; another organization's object 404, as if it did 
             return JSONResponse(status_code=404, content={"error": "not_found"})
         return JSONResponse(status_code=403, content={"error": "forbidden"})
 ```
+
+Notes uses the SDK's [EventMachine](../../extensions/events/index.md#send-an-event-from-a-plugin) for its adapter. The [worker POST](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/invitation_accepted_action.py) has a dedicated delivery coordinator. An administrator's browser token cannot call it. Worker credentials confer no page access.
 
 ## Check it
 

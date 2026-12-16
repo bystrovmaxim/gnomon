@@ -147,6 +147,16 @@ For the [history index](data-model.md#plugin-results), compare offline SQL and t
 
 ## Inspect the organization journal
 
+For the two example packages alone, run these commands at the root. The backend suites use disposable local PostgreSQL containers. They leave existing installations alone.
+
+```sh
+uv run --extra dev pytest packages/maxitor-plugin-template/tests/test_item_events.py packages/maxitor-plugin-template/tests/test_invitation_receiver.py
+uv run --extra dev pytest packages/maxitor-plugin-event-log/tests
+node --experimental-strip-types --test packages/maxitor-plugin-event-log/web/tests/event-history.test.ts
+```
+
+The [sequence test](../../packages/maxitor-plugin-event-log/tests/test_event_sequence.py) runs the packaged extension with a real queue. It captures worker requests at the HTTP boundary and sends the same envelopes to the plugin adapter with signed fixture credentials. The [journal guide](../../docs/extensions/events/index.md#read-a-saved-event-on-now) describes the corresponding UI steps.
+
 Verify the core-only installation without Notes separately. Decline the journal grant in Birch.
 
 **Four events on Now.** In a fresh Atlas fixture, enable Notes and the task source, prepare a synthetic invitation and finish setup before granting Event Log access. Approve the reviewed journal release and check scope, coverage and the empty journal. Compare the entire journal against the four typed source ids. Any extra entry fails this fixture. Keep every entry visible.

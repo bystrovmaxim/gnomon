@@ -2,6 +2,7 @@
 """A fresh copy of the template per test, so a test can break one file and see the check refuse it."""
 
 import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -43,3 +44,13 @@ def action(plugin: Path) -> Callable[[str], None]:
         (plugin / PACKAGE / "actions" / f"{name}_action.py").write_text("", encoding="utf-8")
 
     return add
+
+
+# Share the disposable host only in the workspace test suite.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "maxitor/maxitor-core/tests/events_host"))
+try:
+    from plugin_database import dsn as dsn
+    from plugin_database import postgres as postgres
+    from plugin_issuer import issuer as issuer
+finally:
+    sys.path.pop(0)

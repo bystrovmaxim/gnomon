@@ -21,6 +21,7 @@ def project(tmp_path, edges, number=4):
     shutil.copy(TEMPLATE / "pyproject.toml", tmp_path)
     path = tmp_path / FILE
     document = yaml.safe_load(path.read_text())
+    document.pop("events")
     document.update(passport=number, dependencies=edges)
     path.write_text(yaml.safe_dump(document))
     return read_plugin(tmp_path)

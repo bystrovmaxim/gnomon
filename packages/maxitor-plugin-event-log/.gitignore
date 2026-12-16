@@ -1,0 +1,5 @@
+src/maxitor_event_log/_web/
+web/.next/
+web/next-env.d.ts
+web/tsconfig.tsbuildinfo
+web/node_modules/

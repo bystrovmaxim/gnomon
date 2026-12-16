@@ -12047,6 +12047,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect|@result_checker|maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect:scope",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect:scope",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction|@access_decide|maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:signed_access_decide",
       "is_dag": false,
       "properties": {},
@@ -12101,6 +12110,15 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction|@regular_aspect|maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction",
+      "target_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect",
+      "type": "@regular_aspect"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction|@summary_aspect|maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:check_summary",
       "is_dag": false,
       "properties": {},
@@ -12152,6 +12170,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalParams",
       "target_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalParams:proof",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalResult|field|maxitor.core.plugins.actions.check_journal_action.CheckJournalResult:gaps",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalResult",
+      "target_id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalResult:gaps",
       "type": "field"
     },
     {
@@ -34703,9 +34730,29 @@
       "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:check_summary",
       "label": "check_summary",
       "properties": {
-        "description": "Reject superseded grants and recheck current membership before returning scope"
+        "description": "Recheck current approval and membership before disclosing capture gaps"
       },
       "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect",
+      "label": "scope_aspect",
+      "properties": {
+        "description": "Bind the worker generation or administrator to the signed journal scope"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:scope_aspect:scope",
+      "label": "scope",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalAction:signed_access_decide",
@@ -34748,6 +34795,17 @@
       "label": "CheckJournalResult",
       "properties": {},
       "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalResult:gaps",
+      "label": "gaps",
+      "properties": {
+        "description": "Active writers without event capture",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
     },
     {
       "id": "maxitor.core.plugins.actions.check_journal_action.CheckJournalResult:generation",

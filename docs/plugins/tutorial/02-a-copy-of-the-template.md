@@ -22,7 +22,7 @@ The passport `maxitor-plugin.yaml` is what Maxitor's installer reads from the wh
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml -->
 ```yaml
-passport: 3
+passport: 5
 
 # The global identifier: reverse domain notation, never changes.
 id: io.github.bystrovmaxim.notes
@@ -35,6 +35,28 @@ description: >
 version: 0.19.0
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
+
+requires:
+  maxitor: ">=4.23,<5"
+  node: ">=22"
+
+dependencies:
+  - extension: events
+    version: ">=1.0,<2"
+events:
+  sends:
+    - event: ItemAddedEvent
+      channels: [business]
+      levels: [info]
+    - event: ItemRenamedEvent
+      channels: [business]
+      levels: [info]
+  receives:
+    - from: core
+      events: [InvitationAcceptedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/invitation-accepted
 ```
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml -->
@@ -59,7 +81,9 @@ database:
 - `backend.app` is the factory Maxitor's runner starts; `frontend.source` is where the frontend's sources travel inside the wheel: the installer builds them with the core's own `@maxitor/panel` before it deploys the version;
 - there is no `roles` section: a plugin works with the core's roles (chapter 6).
 
-Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. The current Notes template already requires `>=4.17,<5`. Keep that stricter range. If you add these pills to an older plugin, raise its lower bound to at least 4.12.1 and build against that core. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. The current Notes template requires `>=4.23,<5` for event delivery. Keep that stricter range. If you add these pills to an older plugin, raise its lower bound to at least 4.12.1 and build against that core. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+
+When copying the template, review each event. Keep the two public offers only if your plugin emits those typed events. Keep the receiver and its counter only if your plugin acts on accepted invitations. Remove unused declarations, registrations and schema entries together. Rebuild the graph and wheel after changing the contract. See [recording and receiving events](../../extensions/events/index.md).
 
 ## Check it
 
@@ -76,7 +100,7 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.23.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.23.0 --extension events=1.3.0
 ```
 
 ```text
@@ -91,7 +115,7 @@ uv run --all-extras maxitor plugin check packages/maxitor-plugin-template \
   --core 4.21.1 --core-wheel "$OLD"
 ```
 
-Expect exit 1 with `passport must be format 2`. SDK 2 checks the supplied core before comparing the plugin files. The current Notes template uses plugin format 3. A plugin that needs a core extension can use [format 4](../compatibility.md#requiring-a-core-extension). Use [format 5](../../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) to offer or subscribe to events.
+Expect exit 1 with `passport must be format 2`. SDK 2 checks the supplied core before comparing the plugin files. Notes uses plugin format 5. A plugin that needs a core extension can use [format 4](../compatibility.md#requiring-a-core-extension). Use [format 5](../../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) to offer or subscribe to events.
 
 | Change to the second command | Expected result |
 | --- | --- |

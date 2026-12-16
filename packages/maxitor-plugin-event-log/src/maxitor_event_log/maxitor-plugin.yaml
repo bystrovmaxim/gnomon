@@ -1,0 +1,24 @@
+passport: 5
+id: io.github.bystrovmaxim.event-log
+name: event_log
+title: Event Log
+description: Events recorded for this organization by Maxitor and its enabled plugins.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.23,<5"
+  node: ">=22"
+dependencies:
+  - extension: events
+    version: ">=1.0,<2"
+events:
+  journal:
+    scope: organization
+    receiver: /events/organization
+backend:
+  app: maxitor_event_log.app:create_app
+frontend:
+  source: maxitor_event_log/web
+  navigation: maxitor_event_log/navigation.yaml
+database:
+  schema: maxitor_event_log/schema.yaml

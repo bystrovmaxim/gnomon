@@ -2,7 +2,7 @@
 
 Maxitor 4.23.0 can accept typed organization events from the core and plugins using SDK 2. The administrator installs the separate [events extension](../../../packages/maxitor-extension-events/README.md) once. A plugin can send events even if it has no database.
 
-There are two confirmations. `accepted` tells the writer that PostgreSQL recorded the decision and every matching queue entry. Later, each subscriber confirms its own result with `received`. A plugin can be offline between the two. The Event Log page follows in a later phase of [#95](https://github.com/bystrovmaxim/gnomon/issues/95). The existing Now controls stay unchanged.
+There are two confirmations. `accepted` tells the writer that PostgreSQL recorded the decision and every matching queue entry. Later, each subscriber confirms its own result with `received`. A plugin can be offline between the two. The [Event Log plugin](../../../packages/maxitor-plugin-event-log/README.md) shows saved entries on the existing Now scale.
 
 ## Send an event from a plugin
 
@@ -25,7 +25,7 @@ with organization_scope(organization_id):
 
 The logger selects the concrete event, channel and level against the reviewed wheel. It assigns one UUIDv7 and one UTC writing time. It ignores unscoped events and keeps ordinary logging active even when the extension is absent.
 
-Notes 0.19.0 has typed events for creation and rename. It has no public offers yet. The SDK therefore sends metadata alone. Here is an illustrative request body for `POST /api/v1/events/accept` after authentication.
+The [Notes 0.19.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
 
 ```json
 {
@@ -36,12 +36,15 @@ Notes 0.19.0 has typed events for creation and rename. It has no public offers y
     "event": "ItemAddedEvent",
     "channel": "business",
     "level": "info",
-    "metadata_only": true
+    "fields": {
+      "item_id": "aa4ab336-dcc8-40a0-a59f-8312f7467a6b",
+      "title": "Payments"
+    }
   }]
 }
 ```
 
-For a public offer, the `fields` object replaces `metadata_only`. The SDK and core both validate its shape, exclude sensitive values and mask email addresses. The rendered message, business action parameters and state never form part of the record. A writer cannot choose recipients.
+A rename sends `item_id`, `old_title` and `new_title`. A catalog event without an eligible public offer, such as the [task fixture](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/task_source/app.py) closing a task, sends `metadata_only: true` and omits `fields`. The SDK and core both validate its shape, exclude sensitive values and mask email addresses. The rendered message, business action parameters and state never form part of the record. A writer cannot choose recipients.
 
 ## Follow the receipt
 
@@ -78,7 +81,27 @@ For example, a subscriber enabled at 10:00 can receive an event written exactly 
 
 An organization administrator must separately approve the exact Event Log release. The writer, journal installation and current approval must all cover the writing time. A new installation or a new grant cannot import earlier events. A grant can authorize metadata for a writer that has no public offers or ordinary subscribers.
 
-The [journal action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/project_journal_event_action.py) copies the source, event name, channel, level, writing time and delivery identifiers. Only reviewed Notes creation and rename offers on `business/info` can add an item id and titles. A rename can include the prior title. The journal excludes other fields, note text and transport diagnostics. Current Notes emits metadata until it declares those public offers. Each journal copy carries its grant generation in private storage.
+The [journal action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/project_journal_event_action.py) copies the source, event name, channel, level, writing time and delivery identifiers. Only reviewed Notes creation and rename offers on `business/info` can add an item id and titles. A rename can include the prior title. The journal excludes other fields, note text and transport diagnostics. Each journal copy carries its grant generation in private storage.
+
+### Read a saved event on Now
+
+[Event Log 1.0.0](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) depends on the events extension. It can start with only core events. Each plugin enabled later joins the source set automatically. If an active writer cannot capture events, the page names the gap. An ordinary plugin that only needs Notes can instead declare the [two direct subscriptions](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml).
+
+1. Open Settings → Plugins and review Event Log for this organization. Approve the journal for the selected wheel. The administrator root page is available while that release and its grant remain active.
+2. Accept an invitation, add an item titled **Payments**, rename it to **Billing** and close a task in the example writer. The journal shows four entries with the newest first. The invitation entry carries no invitee data.
+3. Select the second point on Now. At that moment the list contains only the addition of Payments and the invitation. Reloading the address shows the same two entries. Returning to Now shows all four. Redelivery of a previously recorded id adds no row.
+4. Withdraw approval. The core closes the page and refuses stale proofs. A new grant starts a new delivery period. Events written during the gap are excluded.
+
+The [receiver](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/actions/organization_event_action.py) commits one result and its receipt together. The [version opening](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/storage/event_log_storage.py) supplies the saved time. A delayed rename keeps the original writing time for display and appears only from its saved time. The journal is read-only. Restoring the original item requires a separate action in its owning plugin.
+
+| Request under `/p/event_log/api/{organization}` | Result |
+| --- | --- |
+| `GET /entries?limit=50` | The list in descending queue order, an optional continuation and any missing sources. Pass `at` for a fixed UTC moment. Reuse a cursor only in that organization, grant and moment. |
+| `GET /history/event_log_bars` | Counts of additions over `(from_at, to_at]`. Width ranges from one second to 30 days. A rename adds an entry. |
+| `GET /history/list_event_milestones` | All points in that interval, independent of list pagination. The original event UUID identifies each point. |
+| `GET /history/event_milestone_card` | Standard text blocks for a visible `id` at optional `at`. An unknown, foreign or future entry gives 404. |
+
+Each read requires a current administrator and a fresh grant check. The [page setup](../../../packages/maxitor-plugin-event-log/web/app/%5Borg%5D/history.ts) supplies three action names and two kinds to `PanelPage.history`. The panel reads the selected moment through `useMoment()` and updates the live list on `useWatermark`. The standard scale reads the history actions. There is no separate write to Now.
 
 ### What an acceptance guarantees
 
@@ -92,15 +115,12 @@ The extension [schema guide](../../../packages/maxitor-extension-events/schema/e
 2. Bind [ReceiverAuthCoordinator](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/receiver_auth_coordinator.py) to the exact route. Resolve the organization code to its trusted UUID. Verify the core signature, subject `core:events`, sole role `events`, recipient, release, generation, organization and path before reading a receipt. The dedicated token lasts at most 60 seconds. The journal must also check the current approval on every request.
 3. Decorate the AOA action class with [`@event_receiver`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/receiver_access.py). Use the declared typed input and take the organization UUID from the verified context. Return HTTP 200 with the original id and `received: true` only after the result is durable.
 
-For a subscriber with a Maxitor database, the installer calls [with_receipts](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/plugin_schema.py) automatically when it sees `events.receives` or `events.journal`. Leave the two SDK tables out of the plugin's `schema.yaml`. Derive the plugin resource from [HandledEventsStorage](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events_storage.py). In the action, pass the opened resource, verified organization UUID, typed delivery and an asynchronous operation to [`receive`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events.py). For example, a subscriber that counts invitations could use this fragment.
+For a subscriber with a Maxitor database, the installer calls [with_receipts](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/plugin_schema.py) automatically when it sees `events.receives` or `events.journal`. Leave the two SDK tables out of the plugin's `schema.yaml`. Derive the plugin resource from [HandledEventsStorage](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events_storage.py). In the action, pass the opened resource, verified organization UUID, typed delivery and an asynchronous operation to [`receive`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events.py). For example, [Notes](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/invitation_accepted_action.py) handles a named `InvitationAcceptedEvent` by incrementing a private counter in the verified organization.
 
 ```python
 from maxitor_plugin_sdk.events.handled_events import receive
 
-async def effect():
-    await storage.increment_invitations(organization_id)
-
-return await receive(storage, organization_id, delivery, effect)
+return await receive(storage, organization, params, lambda: storage.count_invitation(organization))
 ```
 
 The resource method must use that same connection and leave the commit to the SDK. The SDK locks the organization's saved position, checks for a duplicate and commits the receipt with the change. An exception rolls both back. A repeat returns success without incrementing again. Older receipts can be retired because the saved position only moves forward. External actions such as sending mail require their own protection against repeats.

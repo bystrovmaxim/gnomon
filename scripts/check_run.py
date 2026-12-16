@@ -114,7 +114,7 @@ POLL_SECONDS = 0.05
 CLIENT_BUILD = "Maxitor client: npm ci and Vite build"
 CORE_WEB_BUILD = "Maxitor core: the Next.js application builds"
 GRAPH_WRITE = "Graph files (graph-builder write)"
-PACKAGES = ("packages/maxitor", "packages/maxitor-plugin-sdk")
+PACKAGES = ("packages/maxitor", "packages/maxitor-plugin-sdk", "packages/maxitor-plugin-template", "packages/maxitor-plugin-event-log")
 LOCAL = "local"
 CI = "ci"
 BOTH = "both"
@@ -206,12 +206,30 @@ STEPS: tuple[Step, ...] = (
         "client",
         after=(AUTO_FIX,),
     ),
-    # The plugin template's frontend builds the way the installer builds it: in this core's builder image, with its
-    # own @maxitor/panel, through its npm list, without a network — the upper bound of the template's requires.maxitor.
+    # Build the example frontends with the installed core, its panel and its npm allowlist.
     Step(
         "Plugin template: the core builds its frontend",
         'uv run maxitor plugin build packages/maxitor-plugin-template --core "$(uv run python -c'
         " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
+        "client",
+        after=(AUTO_FIX,),
+    ),
+    Step(
+        "Event Log: the core builds its frontend",
+        'uv run maxitor plugin build packages/maxitor-plugin-event-log --core "$(uv run python -c'
+        " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
+        "client",
+        after=(AUTO_FIX,),
+    ),
+    Step(
+        "Event Log: history and authorization",
+        "node --experimental-strip-types --test packages/maxitor-plugin-event-log/web/tests/*.test.ts",
+        "client",
+        after=(AUTO_FIX,),
+    ),
+    Step(
+        "Event Log: typecheck",
+        "cd packages/maxitor-plugin-event-log/web && npm ci --ignore-scripts && npm run typecheck",
         "client",
         after=(AUTO_FIX,),
     ),
@@ -307,6 +325,7 @@ STEPS: tuple[Step, ...] = (
             "maxitor/core/graph_map",
             "maxitor-plugin-sdk",
             "maxitor-plugin-template",
+            "maxitor-plugin-event-log",
             "maxitor-extension-events",
         )
     ),

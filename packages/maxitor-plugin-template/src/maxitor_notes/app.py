@@ -32,6 +32,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from maxitor_plugin_sdk.events.machine import EventMachine
 from maxitor_plugin_sdk.events.plugin_writer import verify_plugin
+from maxitor_plugin_sdk.events.receiver_auth_coordinator import ReceiverAuthCoordinator
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 from maxitor_plugin_sdk.follow_guard import FollowGuard
 from maxitor_plugin_sdk.roles import CORE_ROLES
@@ -50,6 +51,7 @@ from maxitor_notes.actions.add_note_action import AddNoteAction
 from maxitor_notes.actions.delete_note_action import DeleteNoteAction
 from maxitor_notes.actions.edit_note_action import EditNoteAction
 from maxitor_notes.actions.follow_contract_action import FollowContractAction
+from maxitor_notes.actions.invitation_accepted_action import InvitationAcceptedAction
 from maxitor_notes.actions.list_item_notes_action import ListItemNotesAction
 from maxitor_notes.actions.list_items_action import ListItemsAction
 from maxitor_notes.actions.list_note_authors_action import ListNoteAuthorsAction
@@ -64,7 +66,7 @@ from maxitor_notes.history.list_note_history_action import ListNoteHistoryAction
 from maxitor_notes.history.note_milestone_card_action import NoteMilestoneCardAction
 from maxitor_notes.notes_refusal_error import NotesRefusalError
 from maxitor_notes.organization_auth_coordinator import OrganizationAuthCoordinator
-from maxitor_notes.passport import PASSPORT, read_passport
+from maxitor_notes.passport import INVITATION_RECEIVER, PASSPORT, read_passport
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
 
 
@@ -119,6 +121,8 @@ def create_app(
     )
     writes = OrganizationAuthCoordinator(tokens, FollowGuard(keys, passport["id"]))
     prefix = f"/p/{passport['name']}/api/{{organization}}"
+    adapter.post(f"{prefix}{INVITATION_RECEIVER}", InvitationAcceptedAction, connections=connections,
+                 auth_coordinator=ReceiverAuthCoordinator.for_plugin(passport["id"], INVITATION_RECEIVER, keys))
     adapter.get(f"{prefix}/follow-anchor", ReadFollowAnchorAction, connections=connections)
     adapter.get(f"{prefix}/follow-contract", FollowContractAction)
     adapter.post(f"{prefix}/items", AddItemAction, connections=connections, auth_coordinator=writes)

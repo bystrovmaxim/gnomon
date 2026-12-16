@@ -18,7 +18,12 @@ PASSPORT = Path("src") / "maxitor_notes" / "maxitor-plugin.yaml"
 
 def _copy(tmp_path: Path) -> Path:
     copy = tmp_path / "plugin"
-    shutil.copytree(TEMPLATE, copy, ignore=shutil.ignore_patterns("node_modules", ".next", "__pycache__"))
+    shutil.copytree(TEMPLATE, copy, ignore=shutil.ignore_patterns("node_modules", ".next", "_web", "__pycache__", "dist"))
+    def legacy(passport):
+        passport.pop("events")
+        passport.update(passport=3, dependencies=[])
+
+    _rewrite(copy, legacy)
     return copy
 
 
@@ -28,7 +33,7 @@ def _rewrite(plugin: Path, change) -> None:
     (plugin / PASSPORT).write_text(yaml.safe_dump(passport), encoding="utf-8")
 
 
-def test_the_template_is_format_3_with_its_sources_and_passes(tmp_path: Path) -> None:
+def test_format_3_with_template_sources_still_passes(tmp_path: Path) -> None:
     plugin = _copy(tmp_path)
     passport = yaml.safe_load((plugin / PASSPORT).read_text(encoding="utf-8"))
     assert passport["passport"] == 3 and passport["frontend"]["source"] == "maxitor_notes/web"

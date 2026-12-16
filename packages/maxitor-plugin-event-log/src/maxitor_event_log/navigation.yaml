@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: event_log
+    attach: root
+    title: Event Log
+    icon: note
+    order: 510
+    page: /
+    roles: [administrator]
