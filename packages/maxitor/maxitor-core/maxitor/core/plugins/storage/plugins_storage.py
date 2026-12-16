@@ -16,13 +16,17 @@ write these tables and nothing else of the core. No SQL names a schema: the role
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+from uuid import UUID
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
 from maxitor.core.datamodel.plugins.channel_enum_entity import ChannelEnumEntity
+from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
 from maxitor.core.datamodel.plugins.level_enum_entity import LevelEnumEntity
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
@@ -47,12 +51,14 @@ from maxitor.core.plugins.entities import (
 from maxitor.core.plugins.event_inventory import inventory_sql
 from maxitor.core.storage.core_storage import VERSIONED, CoreStorage
 from maxitor.core.storage.deployment_guard import shared
+from maxitor.core.storage.organization_lifecycle_guard import lifecycle_lock
 from maxitor_plugin_sdk.events.journal_policy import approved
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
-from aoa.action_machine.domain import AssociationOne, CompositeMany
+from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
 
 #: Connection key under which actions receive this storage.
 PLUGINS_CONNECTION_KEY = "plugins"
@@ -110,6 +116,7 @@ def like_pattern(query: str) -> str:
 
 @meta(description="The schema plugins: the marketplace and the plugins of each organization")
 @entities(
+    EventInstallationCoreEntity, EventServiceKeyCoreEntity,
     OrganizationCoreEntity,
     PluginEventTypeCoreEntity,
     PluginEventOfferCoreEntity,
@@ -143,6 +150,10 @@ class PluginsStorage(CoreStorage):
     """
 
     versioned: ClassVar[Mapping[str, tuple[str, tuple[str, ...]]]] = PLUGIN_VERSIONED
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[SqlStorageWrapper]:
+        return EventRegistryStorageWrapper
 
     async def administration_snapshot(self, organization_id: str, section: str, at: datetime) -> list[dict[str, Any]]:
         """Read only persisted fields valid at the selected instant; never join current display values."""
@@ -280,9 +291,11 @@ class PluginsStorage(CoreStorage):
         super().__init__(**connection)
         self._selection_link = selection_link
 
-    async def deployment_guard(self) -> None:
+    async def deployment_guard(self, *, organization: str | None = None) -> None:
         """Acquire before every claim and organization or version lock in a lifecycle transaction."""
         await shared(self._require_connection())
+        if organization is not None:
+            await self.lifecycle_guard(organization, exclusive=True)
 
     async def event_inventory(self, *, writing: bool = False) -> list[dict[str, Any]]:
         """Serialize release changes with final admission and re-read all affected versions."""
@@ -627,6 +640,115 @@ class PluginsStorage(CoreStorage):
         )
         return None if row is None else dict(row)
 
+    async def lifecycle_guard(self, organization: str, *, exclusive: bool) -> None:
+        await lifecycle_lock(self._require_connection(), organization, exclusive=exclusive)
+
+    @asynccontextmanager
+    async def event_period(self, organization: str, *, activating: bool = False) -> AsyncIterator[None]:
+        """Keep both private reads and the durable decision inside one lifecycle interval."""
+        await self.begin()
+        try:
+            # Startup already owns the exclusive deployment guard on its dedicated session.
+            if not activating:
+                await self.deployment_guard()
+            await self.lifecycle_guard(organization, exclusive=False)
+            yield
+            await self.commit()
+        except BaseException:
+            await self.rollback()
+            raise
+
+    async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
+        """Read the current enabled interval through adjacent enabled versions, stopping at any gap."""
+        rows = await self._fetch(
+            """
+            WITH RECURSIVE periods AS (
+                SELECT op.id, h.valid_from_at
+                FROM organization_plugin op
+                JOIN organization_plugin_versions h ON h.id=op.id AND h.organization_id=op.organization_id
+                  AND h.plugin_version_id=op.plugin_version_id AND h.valid_to_at IS NULL
+                WHERE op.organization_id=$1 AND op.state='enabled' AND h.state='enabled'
+              UNION ALL
+                SELECT t.id, h.valid_from_at FROM periods t
+                JOIN organization_plugin_versions h ON h.id=t.id AND h.organization_id=$1
+                  AND h.valid_to_at=t.valid_from_at AND h.valid_from_at<t.valid_from_at AND h.state='enabled'
+            ), starts AS (SELECT id, min(valid_from_at) AS since FROM periods GROUP BY id)
+            SELECT op.id, p.id::text AS plugin_id, p.passport_id, v.id::text AS release, h.since,
+                   subs.subscriber, g.id AS grant_id, g.generation, g.started_at
+            FROM starts h JOIN organization_plugin op ON op.id=h.id AND op.organization_id=$1
+            JOIN plugin_version v ON v.id=op.plugin_version_id JOIN plugin p ON p.id=v.plugin_id
+            CROSS JOIN LATERAL (
+                SELECT EXISTS (SELECT 1 FROM plugin_event_subscriptions s
+                    WHERE s.plugin_version_id=v.id AND s.writer_key=$2
+                      AND ($2='core' OR EXISTS (SELECT 1 FROM plugin_dependency dep
+                           WHERE dep.plugin_version_id=v.id AND dep.passport_id=$2))) AS subscriber
+            ) subs
+            LEFT JOIN plugin_event_journals j ON j.plugin_version_id=v.id AND j.scope='organization'
+            LEFT JOIN organization_journal_grants g ON g.organization_id=op.organization_id
+                AND g.organization_plugin_id=op.id AND g.plugin_version_id=j.plugin_version_id
+                AND g.wheel_digest=v.sha256 AND g.ended_at IS NULL
+            WHERE p.passport_id=$2 OR subs.subscriber OR g.id IS NOT NULL
+            ORDER BY p.passport_id
+            """, (organization, writer),
+        )
+        result = []
+        for row in rows:
+            plugin = PluginCoreEntity.partial(id=row["plugin_id"], passport_id=row["passport_id"])
+            release = PluginVersionCoreEntity.partial(id=row["release"], plugin=AssociationOne(id=plugin.id, entity=plugin))
+            grant = None
+            if row["grant_id"]:
+                approval = OrganizationJournalGrantCoreEntity.partial(
+                    id=row["grant_id"], generation=row["generation"], started_at=row["started_at"],
+                )
+                grant = AssociationOne[OrganizationJournalGrantCoreEntity](id=approval.id, entity=approval)
+            result.append(EventInstallationCoreEntity.partial(
+                id=row["id"], since=row["since"], subscriber=row["subscriber"], grant=grant,
+                release=AssociationOne(id=release.id, entity=release),
+            ))
+        return result
+
+    async def event_rules(self, release: str, writer: str) -> list[PluginEventSubscriptionCoreEntity]:
+        rows = await self._fetch(
+            """
+            SELECT s.id, s.writer_key, s.receiver, s.receiver_schema, s.any_event, s.any_channel, s.any_level,
+               ARRAY(SELECT name FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS names,
+               ARRAY(SELECT id FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS name_ids,
+               ARRAY(SELECT channel_code FROM plugin_event_channels c WHERE c.plugin_event_subscription_id=s.id) AS channels,
+               ARRAY(SELECT level_code FROM plugin_event_levels l WHERE l.plugin_event_subscription_id=s.id) AS levels
+            FROM plugin_event_subscriptions s WHERE s.plugin_version_id=$1::text::uuid AND s.writer_key=$2 ORDER BY s.ordinal
+            """, (release, writer),
+        )
+        rules = []
+        for row in rows:
+            names = tuple(PluginEventNameCoreEntity.partial(id=key, name=name)
+                          for key, name in zip(row["name_ids"], row["names"], strict=True))
+            rules.append(PluginEventSubscriptionCoreEntity.partial(
+                id=row["id"], writer_key=row["writer_key"], receiver=row["receiver"], receiver_schema=row["receiver_schema"],
+                any_event=row["any_event"], any_channel=row["any_channel"], any_level=row["any_level"],
+                names=CompositeMany(ids=tuple(row["name_ids"]), entities=names),
+                channels=AssociationMany(ids=tuple(row["channels"])), levels=AssociationMany(ids=tuple(row["levels"])),
+            ))
+        return rules
+
+    async def event_process_key(self, process: str) -> EventServiceKeyCoreEntity | None:
+        row = await self._fetchrow("SELECT id, process_name, key_hash, revoked_at FROM event_service_keys WHERE process_name=$1", (process,))
+        return EventServiceKeyCoreEntity.partial(**row) if row else None
+
+    async def revoke_event_key(self, process: str, now: datetime) -> None:
+        await self._execute(
+            "UPDATE event_service_keys SET revoked_at=$2, updated_at=$2 WHERE process_name=$1 AND revoked_at IS NULL",
+            (process, now),
+        )
+
+    async def save_event_key(self, item: EventServiceKeyCoreEntity) -> None:
+        await self._execute(
+            """INSERT INTO event_service_keys (id,process_name,key_hash,revoked_at,created_at,updated_at)
+               VALUES ($1,$2,$3,$4,$5,$6)
+               ON CONFLICT (process_name) DO UPDATE SET key_hash=EXCLUDED.key_hash, revoked_at=EXCLUDED.revoked_at,
+               updated_at=EXCLUDED.created_at WHERE event_service_keys.key_hash<>EXCLUDED.key_hash""",
+            (item.id, item.process_name, item.key_hash, item.revoked_at, item.created_at, item.updated_at),
+        )
+
     async def event_writer(self, key_hash: str | None, release_id: str | None = None) -> PluginVersionCoreEntity | None:
         """Load one exact release and its plugin from the reviewed capture registry."""
         rows = await self._fetch(
@@ -647,8 +769,12 @@ class PluginsStorage(CoreStorage):
         )
 
     async def event_organization(self, organization: str) -> OrganizationCoreEntity | None:
-        row = await self._fetchrow("SELECT id::text FROM organization WHERE id=$1::text::uuid", (organization,))
-        return OrganizationCoreEntity.partial(id=row["id"]) if row else None
+        row = await self._fetchrow("SELECT id::text, code FROM organization WHERE id=$1::text::uuid", (organization,))
+        return OrganizationCoreEntity.partial(**row) if row else None
+
+    async def event_capture(self, release: str) -> PluginEventCaptureCoreEntity | None:
+        row = await self._fetchrow("SELECT id FROM plugin_event_captures WHERE plugin_version_id=$1::text::uuid", (release,))
+        return PluginEventCaptureCoreEntity.partial(**row) if row else None
 
     async def enabled_event_writer(self, organization: str, release: str) -> OrganizationPluginCoreEntity | None:
         row = await self._fetchrow(
@@ -683,3 +809,31 @@ class PluginsStorage(CoreStorage):
             (key_hash, code),
         )
         return None if row is None else PluginCoreEntity.partial(passport_id=row["passport_id"])
+
+
+@meta(description="Guarded event registry reads for nested actions")
+@entities(EventInstallationCoreEntity, PluginEventSubscriptionCoreEntity, PluginEventTypeCoreEntity,
+          OrganizationCoreEntity, PluginEventCaptureCoreEntity)
+class EventRegistryStorageWrapper(SqlStorageWrapper):
+    """Allow nested registry reads without handing the child transaction control."""
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[EventRegistryStorageWrapper]:
+        return cls
+
+    async def event_organization(self, organization: str) -> OrganizationCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_organization(organization)
+
+    async def event_capture(self, release: str) -> PluginEventCaptureCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_capture(release)
+
+    async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_installations(organization, writer)
+
+    async def event_rules(self, release: str, writer: str) -> list[PluginEventSubscriptionCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_rules(release, writer)
+
+    async def event_declaration(
+        self, release: str, event: str, channel: str, level: str,
+    ) -> PluginEventTypeCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_declaration(release, event, channel, level)

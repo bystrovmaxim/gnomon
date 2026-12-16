@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-16 13:57
+
+### Added
+
+An acceptance now commits every matching subscriber copy and the separately approved organization journal entry together. Each queue keeps its own positions across upgrades. Repeating an id returns the saved decision. An event with no recipients leaves no payload. On upgrade the extension finishes earlier committed records before serving new requests. Review the three socket grants and seven [profile values](../../docs/extensions/events/index.md#approve-the-extension) before activating the new wheel. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.0.0 — 2026-12-16 13:12
 
 ### Added

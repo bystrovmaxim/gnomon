@@ -8,7 +8,7 @@ Proposed initial values below are deterministic test inputs. Phase 9 measures ca
 
 | Setting | Owner | Stand example and meaning |
 | --- | --- | --- |
-| `MAXITOR_EVENTS_INSTALLER_KEY_SHA256`, `MAXITOR_EVENTS_RUNNER_KEY_SHA256`, `MAXITOR_EVENTS_WORKER_KEY_SHA256` | Core web | Phase 3 verifiers for configured core services. Supply a distinct lower-case SHA-256 hex digest of each service key, excluding the file's trailing newline. |
+| `MAXITOR_EVENTS_INSTALLER_KEY_SHA256`, `MAXITOR_EVENTS_RUNNER_KEY_SHA256`, `MAXITOR_EVENTS_WORKER_KEY_SHA256` | Core web | Verifiers synchronized into `platform.event_service_keys` on startup. Supply a distinct lower-case SHA-256 hex digest of each service key, excluding the file's trailing newline. |
 | `MAXITOR_EVENTS_CORE_URL` | Core writer processes | Internal origin for service tokens, submissions and health reports. The local default is `http://127.0.0.1:8020`. Plugins use the runner's gateway URL. |
 | `MAXITOR_EVENTS_WEB_KEY_FILE`, `MAXITOR_EVENTS_INSTALLER_KEY_FILE`, `MAXITOR_EVENTS_RUNNER_KEY_FILE`, `MAXITOR_EVENTS_WORKER_KEY_FILE` | Corresponding core process | Supply only its own private service key file. The runner passes only the plugin version's own service key to the backend. |
 | `MAXITOR_EVENTS_DEPLOYMENT` | Plugin runner | The runner supplies a release-specific deployment fingerprint only to an active SDK 2.x writer. The SDK uses the existing service key and gateway URL. |
@@ -22,7 +22,7 @@ Proposed initial values below are deterministic test inputs. Phase 9 measures ca
 | `MAXITOR_EVENTS_PENDING_ALERT_BYTES` | Extension profile | `4194304` outstanding bytes for a process. Set the threshold below the SDK memory limit. |
 | `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` | Core web configuration | Explicit list of platform operator account UUIDs. Empty grants no access. Never infer a platform operator from an organization role. |
 
-The SDK bounds the transient buffer at 1,024 entries and 8 MiB of canonical JSON, with at most 1 MiB per record. PostgreSQL owns the only durable queue. A stop or full buffer before commit can lose a fact. Phase 3 logs independent failure codes and ids. Rate, retention, threshold and operator settings above describe the planned operational controls.
+The SDK bounds the transient buffer at 1,024 entries and 8 MiB of canonical JSON, with at most 1 MiB per record. PostgreSQL owns the only durable queue. A stop or full buffer before commit can lose a fact. The SDK logs independent failure codes and ids. The extension enforces batch and rate limits now. It validates the retention and alarm settings in preparation for delivery and reporting.
 
 Use separate protected installer, runner and worker key files with a verifier provisioned by the core operator. A failing writer reports local errors independently of acceptance. In phase 6 the authenticated `POST /api/v1/events/health` operation accepts counters, last report time, pending size, age and safe failure codes for the calling process only. No user-provided writer identity, paths or event fields. Persist the last report, mark stale reporting explicitly and clear an alarm only on a healthy observation. A write failure, permanent refusal or limit rejection raises an immediate alarm. Other alarms start at the configured threshold. Show the same counts, times and stable codes on Plugins and in operational logs.
 

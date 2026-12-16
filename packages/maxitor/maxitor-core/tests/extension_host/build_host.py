@@ -74,8 +74,8 @@ def host(ordinary, folder, *, approval=False):
     replace(
         files,
         "registered_socket.py",
-        'return MappingProxyType({"events-accept": intake})',
-        'from .stand.private_read import registry\n    return MappingProxyType({"events-accept": intake, **registry()})',
+        'return MappingProxyType(_event_sockets())',
+        'from .stand.private_read import registry\n    return MappingProxyType({**_event_sockets(), **registry()})',
     )
     if approval:
         replace(files, "stand/private_read.py", 'frozenset({"version"})', 'frozenset({"version", "sdk"})')

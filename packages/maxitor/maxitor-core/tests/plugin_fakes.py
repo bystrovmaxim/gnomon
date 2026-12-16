@@ -247,7 +247,10 @@ class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
                 "row_id": row["id"] if row else None, "row_state": row["state"] if row else None,
                 "row_reason": row["reason"] if row else None}
 
-    async def deployment_guard(self) -> None:
+    async def lifecycle_guard(self, organization: str, *, exclusive: bool) -> None:
+        pass
+
+    async def deployment_guard(self, *, organization: str | None = None) -> None:
         self.guards += 1
 
     async def extension_requirements(self, version_ids):

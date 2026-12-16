@@ -147,11 +147,11 @@ def test_no_private_action_or_schema_is_visible_on_the_adapter() -> None:
 def test_catalog_and_operations_agree_in_both_directions() -> None:
     ordinary = select_core(VERSION)
     check_registry(ordinary, registered_sockets())
-    with pytest.raises(ValueError, match="events-accept"):
+    with pytest.raises(ValueError, match="core-reads"):
         check_registry(ordinary, {})
     intake = registered_sockets()["events-accept"]
     with pytest.raises(ValueError, match="events-accept"):
-        check_registry(ordinary, {"events-accept": replace(intake, operations={"accept": ROUTES[0][2]})})
+        check_registry(ordinary, {**registered_sockets(), "events-accept": replace(intake, operations={**intake.operations, "accept": ROUTES[0][2]})})
     check_registry(target(), registry())
     for build, registered in [
         (ordinary, {**registered_sockets(), **registry()}),

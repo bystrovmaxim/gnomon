@@ -124,6 +124,87 @@
       "type": "entity_field"
     },
     {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|domain|maxitor.core.domains.PlatformDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.domains.PlatformDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|entity_field|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:created_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "created_at",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:created_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|entity_field|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|entity_field|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:key_hash",
+      "is_dag": false,
+      "properties": {
+        "field_name": "key_hash",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:key_hash",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|entity_field|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:process_name",
+      "is_dag": false,
+      "properties": {
+        "field_name": "process_name",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:process_name",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|entity_field|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:revoked_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "revoked_at",
+        "ordinal": 3
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:revoked_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity|entity_field|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:updated_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "updated_at",
+        "ordinal": 5
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:updated_at",
+      "type": "entity_field"
+    },
+    {
       "id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
       "is_dag": true,
       "properties": {},
@@ -179,6 +260,85 @@
       "source_id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
       "target_id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity:is_obsolete",
       "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity|entity_field|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "id",
+        "ordinal": 0
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity|entity_field|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:since",
+      "is_dag": false,
+      "properties": {
+        "field_name": "since",
+        "ordinal": 1
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:since",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity|entity_field|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:subscriber",
+      "is_dag": false,
+      "properties": {
+        "field_name": "subscriber",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:subscriber",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity|entity_relation|grant",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "one",
+        "deprecated": false,
+        "description": "Current approved journal release",
+        "field_name": "grant",
+        "has_inverse": false,
+        "optional": true,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "target_id": "maxitor.core.datamodel.plugins.organization_journal_grant.OrganizationJournalGrantCoreEntity",
+      "type": "entity_relation"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity|entity_relation|release",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "one",
+        "deprecated": false,
+        "description": "Exact active version",
+        "field_name": "release",
+        "has_inverse": false,
+        "optional": false,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "target_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
+      "type": "entity_relation"
     },
     {
       "id": "maxitor.core.datamodel.plugins.level_enum_entity.LevelEnumEntity|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
@@ -7104,6 +7264,51 @@
       "type": "application"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.datamodel.plugins.plugin_event_capture.PluginEventCaptureCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_capture.PluginEventCaptureCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.datamodel.plugins.plugin_event_subscription.PluginEventSubscriptionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_subscription.PluginEventSubscriptionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.datamodel.plugins.plugin_event_type.PluginEventTypeCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_type.PluginEventTypeCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.entities.OrganizationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "target_id": "maxitor.core.entities.OrganizationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.platform.enabled_extension.EnabledExtensionCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -7113,12 +7318,30 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
       "is_dag": true,
       "properties": {},
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
       "target_id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -7553,6 +7776,82 @@
       "type": "EntityField"
     },
     {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "label": "EventServiceKeyCoreEntity",
+      "properties": {
+        "description": "Current verifier for one core event process.",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:created_at",
+      "label": "created_at",
+      "properties": {
+        "description": "Creation time of this record.",
+        "field_annotation": "datetime",
+        "field_type": "datetime",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "description": "Stable identity assigned before insertion.",
+        "field_annotation": "UUID",
+        "field_type": "UUID",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:key_hash",
+      "label": "key_hash",
+      "properties": {
+        "description": "SHA-256 digest of the process key.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:process_name",
+      "label": "process_name",
+      "properties": {
+        "description": "Core writer process.",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:revoked_at",
+      "label": "revoked_at",
+      "properties": {
+        "description": "Revocation time. NULL while active.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity:updated_at",
+      "label": "updated_at",
+      "properties": {
+        "description": "Last change time. NULL until the first update.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
       "id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
       "label": "ChannelEnumEntity",
       "properties": {
@@ -7636,6 +7935,49 @@
       "label": "is_obsolete",
       "properties": {
         "description": "Whether new declarations must stop using this code.",
+        "field_annotation": "bool",
+        "field_type": "bool",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "label": "EventInstallationCoreEntity",
+      "properties": {
+        "description": "A continuous enabled interval of one organization plugin",
+        "entity_kind": "core",
+        "entity_kind_label": "Core"
+      },
+      "type": "Entity"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:id",
+      "label": "id",
+      "properties": {
+        "description": "Organization installation identity",
+        "field_annotation": "UUID",
+        "field_type": "UUID",
+        "primary_key_hint": true
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:since",
+      "label": "since",
+      "properties": {
+        "description": "Earliest adjacent enabled interval",
+        "field_annotation": "datetime",
+        "field_type": "datetime",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity:subscriber",
+      "label": "subscriber",
+      "properties": {
+        "description": "A direct subscription to the authenticated writer exists",
         "field_annotation": "bool",
         "field_type": "bool",
         "primary_key_hint": false
@@ -15091,6 +15433,14 @@
       "label": "PluginRuntimeStorage",
       "properties": {
         "description": "The environment files of deployed plugin versions, one per schema, readable by their owner only"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper",
+      "label": "EventRegistryStorageWrapper",
+      "properties": {
+        "description": "Guarded event registry reads for nested actions"
       },
       "type": "Resource"
     },

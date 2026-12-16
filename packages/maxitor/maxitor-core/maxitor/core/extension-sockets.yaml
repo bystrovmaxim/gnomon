@@ -4,4 +4,14 @@ sockets:
     purpose: Submit organization events
     consumers: [events]
     capacity: 1
-    rights: [accept]
+    rights: [accept, inspect, skip, report]
+  core-reads:
+    purpose: Read scoped event contracts
+    consumers: [events]
+    capacity: 1
+    rights: [enabled-plugins, version-events]
+  worker:
+    purpose: Deliver approved events
+    consumers: [events]
+    capacity: 1
+    rights: [deliver]

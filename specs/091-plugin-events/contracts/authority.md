@@ -4,7 +4,7 @@
 
 ## Installation and startup
 
-Phase 3 registers `events-accept: [accept]` only. The approved binding supplies `maxitor.core.extension_api.events.IntakeParams` and `IntakeResult` to a single private action. The complete target profile below adds permissions as their handlers become available. Each line expresses the full requested rights for that socket. The build owns the eligible identities and capacity.
+Version 1.1.0 declares the three sockets below. The approved binding supplies typed intake and inspection actions. The core provides private reads scoped to one organization and verified releases. The worker, skip and report rights reserve the operations scheduled for phases 5 and 6. Each line expresses the full requested rights for that socket. The build owns the eligible identities and capacity.
 
 ```yaml
 sockets:
@@ -53,7 +53,7 @@ Keep the existing browser session and organization-scoped service flow. Register
 | Path and caller | Request and decision | Result |
 | --- | --- | --- |
 | `POST /api/v1/gateway/service-token` from a plugin | Preserve the existing organization request. A distinct request with `aud=maxitor` and a version service key selects a writer identity. Reject ambiguous combinations. | `sub` is the verified plugin id with a signed release identity, `roles=[service]`, `aud=maxitor`, no organization. Each submitted record supplies its own organization. |
-| Same issuer from installer, runner or events worker | Each service has a separate key in its protected process settings. During phase 3 web reads protected SHA-256 verifiers from startup configuration. Phase 4 moves managed verifiers into `platform`. Web verifies its own process key. | `sub=core`, verified source process, `roles=[service]`, `aud=maxitor`, no organization. No process may claim another's identity. |
+| Same issuer from installer, runner or events worker | Each service has a separate key in its protected process settings. Web synchronizes the operator-provided SHA-256 verifiers in `platform.event_service_keys` and checks revocation at issuance and on submission. Web verifies its own process key. | `sub=core`, verified source process, `roles=[service]`, `aud=maxitor`, no organization. No process may claim another's identity. |
 | `POST /api/v1/events/delivery-token` from worker | Verify the worker key specifically, recipient installation, exact active version and organization. Revalidate eligibility on dispatch. | `sub=core:events`, `aud=<subscriber id>`, signed recipient version, `org=<address code>`, immutable organization id and `roles=[events]`. Cache only within the exact subject, recipient, generation and organization until expiry. |
 | Internal receiver of a plugin | Validate issuer, audience, exact recipient version, expiry, subject, authenticated `EventsRole`, organization code in the path and organization identity. Use `@check_roles` and the SDK access decision. | A single delivery with no user lookup, human identity, tab or membership check. Reject account, member, ordinary service, wrong-organization and wrong-version requests. |
 

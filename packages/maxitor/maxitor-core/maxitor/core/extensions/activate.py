@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from maxitor.core.extension_api import Bind
-from maxitor.core.extension_api.events import IntakeParams, IntakeResult
+from maxitor.core.extension_api.events import InspectParams, InspectResult, IntakeParams, IntakeResult
 from maxitor.core.extensions.dispatch import Dispatch
 from maxitor.core.extensions.event_intake import EventIntakeController
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
@@ -77,9 +77,9 @@ def _context(item: Prepared) -> type[Context]:
 
 
 def _operation(
-    item: Prepared, bind: Bind[Any, Any], machine: ActionProductMachine
+    item: Prepared, bind: Bind[Any, Any], machine: ActionProductMachine, *, inspect: bool = False
 ) -> Callable[[Any], Awaitable[Any]] | None:
-    action = getattr(bind, "__maxitor_resource_action__", None)
+    action = getattr(bind, "__maxitor_inspect_action__" if inspect else "__maxitor_resource_action__", None)
     if action is None:
         return None
     package = item.candidate.package
@@ -95,7 +95,10 @@ def _operation(
     context = _context(item)
     params = ActionSchemaIntentResolver.resolve_params_type(action)
     result = ActionSchemaIntentResolver.resolve_result_type(action)
-    if item.entry.id == "events" and (params is not IntakeParams or result is not IntakeResult):
+    expected = (InspectParams, InspectResult) if inspect else (IntakeParams, IntakeResult)
+    if inspect and item.entry.id != "events":
+        raise ValueError("only events may register intake inspection")
+    if item.entry.id == "events" and (params, result) != expected:
         raise ValueError("events requires the fixed intake contract")
 
     async def close(storage: BaseResource) -> None:
@@ -116,6 +119,15 @@ def _operation(
     return run
 
 
+def _verify_events(plan: Plan, inspectors: list[Callable[[Any], Awaitable[Any]] | None]) -> None:
+    for item, inspector in zip(plan.items, inspectors, strict=True):
+        if item.entry.id == "events":
+            required = {k: v.contract.rights for k, v in plan.registry.items() if "events" in v.contract.consumers}
+            requested = {k: frozenset(v) for k, v in item.candidate.passport.sockets.items()}
+            if inspector is None or required != requested:
+                raise ValueError("incomplete events capabilities")
+
+
 async def _bind(
     plan: Plan, stack: AsyncExitStack, machines: EventMachine | None, intake: EventIntakeController | None,
 ) -> None:
@@ -130,27 +142,29 @@ async def _bind(
             {entry.id: entry.sockets for entry in plan.lock.extensions},
         )
         operations = [_operation(item, bind, machine) for item, bind in zip(plan.items, bindings, strict=True)]
+        inspectors = [_operation(item, bind, machine, inspect=True) for item, bind in zip(plan.items, bindings, strict=True)]
+        _verify_events(plan, inspectors)
     except Exception:
         raise ValueError("extension binding declarations or execution graph are invalid") from None
     for item in plan.items:
         await apply_pending(item.storage, item.entry.id, item.entry.version, item.changes, item.completed)
-    for item, bind, operation in zip(plan.items, bindings, operations, strict=True):
+    for item, bind, operation, inspector in zip(plan.items, bindings, operations, inspectors, strict=True):
         try:
-            handle = dispatch.connect(item.entry.id, settings=item.candidate.settings, resource=operation)
+            handle = dispatch.connect(item.entry.id, settings=item.candidate.settings, resource=operation, inspect=inspector)
             binding = await stack.enter_async_context(handle)
             await stack.enter_async_context(bind(binding))
             if item.entry.id == "events":
                 rights = item.entry.sockets.get("events-accept", ())
                 if intake is None or "accept" not in rights or binding.resource is None:
                     raise ValueError("approved event intake required")
-                stack.enter_context(intake.connected(binding.resource))
+                stack.enter_context(intake.connected(binding.resource, binding.inspect, binding.sockets["core-reads"]))
         except Exception:
             raise ValueError(f"{item.entry.id}: binding failed") from None
 
 
 async def _start(
     selection: Selection | None, host: ExtensionRuntime, stack: AsyncExitStack, machines: EventMachine | None,
-    intake: EventIntakeController | None,
+    intake: EventIntakeController | None, prepare: Callable[[], Awaitable[None]] | None,
 ) -> None:
     async with host.guard() as session:
         plan = await preflight(selection, host, session, stack)
@@ -159,6 +173,10 @@ async def _start(
         if plan.items:
             await _bind(plan, stack, machines, intake)
         try:
+            if intake and intake.reads is not None:
+                if prepare is None:
+                    raise ValueError("missing event startup operation")
+                await prepare()
             await host.record(session, plan.lock)
         except Exception:
             raise ValueError("extension activation failed") from None
@@ -167,17 +185,19 @@ async def _start(
 @asynccontextmanager
 async def startup(
     selection: Selection | None, host: ExtensionRuntime | None, *, machines: EventMachine | None = None,
-    intake: EventIntakeController | None = None,
+    intake: EventIntakeController | None = None, prepare: Callable[[], Awaitable[None]] | None = None,
 ) -> AsyncIterator[None]:
     """Release the guard before serving. Retire bindings before their private pools."""
     if host is None:
         if selection is not None:
             raise ValueError("configured extension deployment requires core storage")
+        if intake and intake.reads is not None and prepare is not None:
+            await prepare()
         yield
         return
     stack = AsyncExitStack()
     try:
-        await _start(selection, host, stack, machines, intake)
+        await _start(selection, host, stack, machines, intake, prepare)
         yield
     finally:
         try:

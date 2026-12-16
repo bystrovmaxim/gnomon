@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Writing an extension](tutorial/index.md) · [Socket list](../plugins/concept.md#core-extensions-and-sockets)
 
-A socket is a private operation the core offers to named extensions. Start with the caller and the smallest answer it needs. This walkthrough follows `probe-read` from its catalog entry to its refusal tests. The ordinary Maxitor build declares [event intake](events/index.md). The [test builder](../../packages/maxitor/maxitor-core/tests/extension_host/build_host.py) adds the example only to isolated wheels.
+A socket is a private operation the core offers to named extensions. Start with the caller and the smallest answer it needs. This walkthrough follows `probe-read` from its catalog entry to its refusal tests. The ordinary Maxitor build declares [three events sockets](events/index.md#approve-the-extension). The [test builder](../../packages/maxitor/maxitor-core/tests/extension_host/build_host.py) adds the example only to isolated wheels.
 
 ## 1. Name the need
 

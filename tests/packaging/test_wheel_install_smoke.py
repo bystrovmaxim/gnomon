@@ -71,7 +71,9 @@ def test_packaged_extension_data() -> None:
     with ZipFile(_latest_wheel("maxitor")) as archive:
         assert b"CREATE TABLE extension_migrations" in archive.read("maxitor/plugin_installer/extensions/extension_migrations.sql")
         catalog = archive.read("maxitor/core/extension-sockets.yaml")
-        assert b"events-accept:" in catalog and b"probe-read" not in catalog
+        assert all(key in catalog for key in (b"events-accept:", b"core-reads:", b"worker:", b"enabled-plugins", b"version-events"))
+        assert b"probe-read" not in catalog
+        assert b"CREATE TABLE event_service_keys" in archive.read("maxitor/core/migrations/platform/0004_event_service_keys.sql")
         assert not any(name.startswith("maxitor_events/") for name in archive.namelist())
     with ZipFile(_latest_wheel("maxitor-plugin-sdk")) as archive:
         for schema in ("extension-passport", "extension-profile", "core-manifest", "extensions-lock"):

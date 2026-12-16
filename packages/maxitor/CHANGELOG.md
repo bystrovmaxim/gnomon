@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-The optional `events-accept` socket connects `POST /api/v1/events/accept` to the approved `events` extension. A writer requests a short-lived credential at `POST /api/v1/gateway/service-token` with `aud=maxitor`. Configure a protected key file for each active core writer. Plugin backends reuse their own service key. The runner verifies the installed SDK major and the installer reads `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS`. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+The optional `events-accept` socket connects `POST /api/v1/events/accept` to the approved `events` extension. The core resolves each organization's active subscriptions and journal grant before confirming the new event. The [routing guide](../../docs/extensions/events/index.md) explains how enablement periods, limits and retries affect the result. A writer requests a short-lived credential at `POST /api/v1/gateway/service-token` with `aud=maxitor`. Configure a protected key file for each active core writer. Revoking a process verifier blocks even a previously issued credential. Plugin backends reuse their own service key. The runner verifies the installed SDK major and the installer reads `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS`. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
 
 ## 4.22.1 — 2026-12-16 01:28
 

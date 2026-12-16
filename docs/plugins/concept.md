@@ -59,15 +59,15 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-Maxitor 4.23.0 includes the event intake socket. An administrator must install and approve the independent extension before the service can confirm events.
+Maxitor 4.23.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.23.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. |
-| Future #95 | `core-reads` | `events` will request `version-events` and `enabled-plugins`. |
-| Future #95 | `worker` | A separate supervised process will deliver events. |
+| Maxitor 4.23.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts with `inspect` and reserves `skip` and `report` for administration and health. |
+| Maxitor 4.23.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
+| Maxitor 4.23.0 | `worker` | Only `events`, capacity 1. The `deliver` right is reserved for the supervised worker in phase 5. |
 
 In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
 

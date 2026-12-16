@@ -91,6 +91,10 @@ class ServiceTokenAction(BaseAction[ServiceParams, ServiceResult]):
         process = intake.process(key_hash)
         writer = await store.event_writer(key_hash)
         if process and not writer:
+            if process != "web":
+                verifier = await store.event_process_key(process)
+                if not verifier or verifier.revoked_at is not None or verifier.key_hash != key_hash:
+                    raise SignInRefusedError("unauthorized")
             return {"writer": "core", "release": version("maxitor"), "process": process}
         if not writer or process or writer.plugin.entity is None or writer.plugin.entity.passport_id == "core":
             raise SignInRefusedError("unauthorized")

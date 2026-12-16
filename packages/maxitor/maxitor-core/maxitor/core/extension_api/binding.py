@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from maxitor.core.extension_api.socket import Socket
 
 if TYPE_CHECKING:
+    from maxitor.core.extension_api.events import Inspect
     from pydantic import SecretStr
 
 
@@ -27,6 +28,8 @@ class Binding[Request, Reply]:
     settings: Mapping[str, str | SecretStr] = field(repr=False)
     resource: Callable[[Request], Awaitable[Reply]] | None = field(repr=False)
 
+    inspect: Inspect | None = field(default=None, repr=False)
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "sockets", MappingProxyType(dict(self.sockets)))
         object.__setattr__(self, "settings", MappingProxyType(dict(self.settings)))
@@ -35,7 +38,7 @@ class Binding[Request, Reply]:
 type Bind[Request, Reply] = Callable[[Binding[Request, Reply]], AbstractAsyncContextManager[None]]
 
 
-def resource_action[Params, Result](action: type) -> Callable[[Bind[Params, Result]], Bind[Params, Result]]:
+def resource_action[Params, Result](action: type, *, inspect: type | None = None) -> Callable[[Bind[Params, Result]], Bind[Params, Result]]:
     """Declare the single extension action served by binding.resource.
 
     Apply this decorator outside @asynccontextmanager on bind. The action must
@@ -47,6 +50,8 @@ def resource_action[Params, Result](action: type) -> Callable[[Bind[Params, Resu
         if hasattr(bind, "__maxitor_resource_action__"):
             raise ValueError("a binding may declare only one resource action")
         vars(bind)["__maxitor_resource_action__"] = action
+        if inspect is not None:
+            vars(bind)["__maxitor_inspect_action__"] = inspect
         return bind
 
     return declare

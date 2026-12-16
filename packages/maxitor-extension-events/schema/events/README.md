@@ -1,9 +1,27 @@
 # Events schema
 
-The [SQLAlchemy snapshot](event_submissions.py) describes the intake table in `ext_events`. The installer owns the namespace and the migration ledger. The extension role creates its table through the approved migration and uses a separate connection pool.
+The installer owns the private schema `ext_events` and its migration ledger. The events login creates the queue tables and daily partitions. The extension uses a dedicated pool. Core web and plugin roles have no access to the private tables. The [storage resource](../../src/maxitor_events/storage/events_storage.py) exposes complete or partial model entities.
 
-Each event id has one durable result. The database allocates a technical intake position, with gaps allowed on retries. A permanent refusal keeps its reason without event content. Only an accepted pending fact carries canonical JSON. Creation time belongs to the intake transaction. The source's writing time stays in the record.
+## From submission to subscriber copies
 
-The [entity](../../src/maxitor_events/datamodel/events/event_submission.py) describes the same fields. [EventsStorage](../../src/maxitor_events/storage/events_storage.py) returns a partial entity containing only the id, writer, release and nullable reason after commit.
+| Table | Purpose |
+| --- | --- |
+| [event_submissions](event_submissions.py) | Permanent id, writer release, decision and technical intake position. An older pending record retains its canonical body until recovery. |
+| [event_acceptances](event_acceptances.py) | A single identity and acceptance time for each accepted id, including those with zero recipients. |
+| [event_refusals](event_refusals.py) | Writer, event id and final reason, without event fields or error messages. |
+| [event_rate_windows](event_rate_windows.py) | One shared one-second allowance per authenticated writer across processes. Already confirmed ids do not consume it. |
+| [event_queues](event_queues.py) | One append counter per subscriber and organization across version changes. |
+| [event_queue_heads](event_queue_heads.py) | The first unresolved position. A worker can claim this head independently of appends. |
+| [event_deliveries](event_deliveries.py) | One immutable projection per authorized queue, plus status and scheduling fields. A journal delivery also carries the approval generation. |
+| [event_skips](event_skips.py) | The unique decision for an explicit administrative skip, reserved for the delivery phase. |
+| [event_writer_statuses](event_writer_statuses.py) | Latest process health observations, reserved for reporting. |
 
-Run [the parity check](../../tests/test_schema.py) to compare field descriptions, nullability and the packaged SQL. The [snapshot compiler](../build.py) produces the initial migration offline. Keep published migration bytes immutable when evolving this schema.
+An id lock serializes competing attempts. An acceptance and its copies share one synchronous commit. Stable subscriber ordering prevents lock inversions. An empty match leaves no stored event body. A rollback removes all new positions for the failed decision. A retry returns the saved decision when the original writer and release match.
+
+The delivery partition key is the UTC acceptance date. The binding checks ownership and creates today's and tomorrow's partitions before readiness. Admission prepares the next day. A missing live partition causes a retryable failure when a copy needs it. The [channel](channel_codes.py), [level](level_codes.py), [refusal](reason_codes.py) and [resolution](resolution_codes.py) dictionaries keep codes private to this schema.
+
+## Upgrade and verify
+
+Keep [0001](../../src/maxitor_events/migrations/0001_event_submissions.sql) byte for byte. [0002](../../src/maxitor_events/migrations/0002_events.sql) adds routing, dictionaries and the existing final refusals. Before readiness the core processes committed records in intake order. The transaction that finalizes each record also clears its staged body. Restarting repeats only unfinished work.
+
+The [snapshot compiler](../build.py) produces SQL offline. The [parity check](../../tests/test_schema.py) compares the packaged migrations, dictionary values and [entities](../../src/maxitor_events/datamodel/events/). The [upgrade test](../../tests/test_event_upgrade.py) uses a disposable PostgreSQL instance with a ledger from version 1.0.0.

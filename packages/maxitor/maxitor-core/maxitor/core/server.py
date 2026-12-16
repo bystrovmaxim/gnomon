@@ -63,6 +63,7 @@ from maxitor.core.event_writer_auth import EventWriterAuthCoordinator
 from maxitor.core.extensions.activate import startup
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, process_hashes
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
+from maxitor.core.extensions.prepare_events_action import PrepareEventsAction, PrepareParams
 from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
 from maxitor.core.gateways.mail import MAIL_CONNECTION_KEY, MailGateway, OutboxMailGateway, YandexCloudPostboxGateway
 from maxitor.core.gateways.providers import GATEWAYS
@@ -99,11 +100,14 @@ from maxitor.core.presence.pointer_access import pointer_readers
 from maxitor.core.presence.pointers import Sample, Subscription
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.write_auth import WriteAuthCoordinator
+from maxitor.core.roles import EventWriterRole
 from maxitor.core.schemas import CoreSchemas
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
 
+from aoa.action_machine.context.context import Context
+from aoa.action_machine.context.user_info import UserInfo
 from aoa.action_machine.exceptions import AuthorizationError
 from aoa.action_machine.exceptions.access_denied import AccessDenied
 from aoa.action_machine.intents.access_control import Gate
@@ -218,8 +222,14 @@ def create_app(
             runtime = extensions
             if runtime is None and settings.dsn is not None:
                 runtime = ExtensionRuntime(settings.dsn, CoreSchemas.from_environment())
-            async with startup(settings.selection, runtime, machines=writer, intake=shared[INTAKE]), writer:
+            async with startup(settings.selection, runtime, machines=writer, intake=shared[INTAKE], prepare=prepare_events), writer:
                 yield
+
+    async def prepare_events() -> None:
+        async with connection_scope({PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY]}) as opened:
+            assert opened is not None
+            caller = Context(user=UserInfo(user_id="core", roles=(EventWriterRole,)))
+            await writer.machine.run(caller, PrepareEventsAction(), PrepareParams(), {**opened, INTAKE: shared[INTAKE]})
 
     def open_storage() -> BaseResource:
         return CoreStorage(pool=pools["core"])

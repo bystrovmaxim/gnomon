@@ -9,7 +9,8 @@ from importlib.metadata import version
 from typing import Any
 
 from maxitor.core.errors import CoreRefusalError
-from maxitor.core.extension_api.events import Intake, IntakeParams, IntakeResult
+from maxitor.core.extension_api import Socket
+from maxitor.core.extension_api.events import Inspect, InspectParams, InspectResult, Intake, IntakeParams, IntakeResult
 from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 
@@ -42,6 +43,8 @@ def process_hashes(writer: WriterSettings | None) -> dict[str, str]:
 class EventIntakeController(BaseController):
     def __init__(self, verifiers: Mapping[str, str]) -> None:
         self._handler: Intake | None = None
+        self._inspect: Inspect | None = None
+        self._reads: Socket | None = None
         self._verifiers = dict(verifiers)
         self._catalog: dict[str, Any] = {}
 
@@ -53,19 +56,36 @@ class EventIntakeController(BaseController):
         return "EventIntakeController()"
 
     @contextmanager
-    def connected(self, handler: Intake) -> Iterator[None]:
+    def connected(self, handler: Intake, inspector: Inspect | None = None, reads: Socket | None = None) -> Iterator[None]:
         if self._handler is not None:
             raise ValueError("duplicate events binding")
         release = select_core(version("maxitor")).writer
         if release is None:
             raise ValueError("core release lacks event evidence")
         self._catalog = release.contract["catalog"]
-        self._handler = handler
+        self._handler, self._inspect, self._reads = handler, inspector, reads
         try:
             yield
         finally:
-            self._handler = None
+            self._handler = self._inspect = self._reads = None
             self._catalog.clear()
+
+    @property
+    def reads(self) -> Socket | None:
+        return self._reads
+
+    async def inspect(self, request: InspectParams) -> InspectResult:
+        self.require_live()
+        inspector = self._inspect
+        if inspector is None:
+            return InspectResult(receipts=(), limited=False)
+        try:
+            result = await inspector(request)
+        except Exception:
+            raise IntakeUnavailableError("events_unavailable") from None
+        if inspector is not self._inspect or any(item.id not in request.ids for item in result.receipts):
+            raise IntakeUnavailableError("events_unavailable")
+        return result
 
     def core_event(self, name: str) -> dict[str, Any] | None:
         return self._catalog.get("core:" + name)

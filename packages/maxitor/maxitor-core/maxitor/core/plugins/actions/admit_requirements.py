@@ -124,6 +124,7 @@ async def lifecycle(
     try:
         await store.deployment_guard()
         identity = (await administered(connections, code, account_id))["id"]
+        await store.lifecycle_guard(identity, exclusive=True)
         when = await store.organization_lock(identity)
         organization = await administered(connections, code, account_id)
         if organization["id"] != identity:

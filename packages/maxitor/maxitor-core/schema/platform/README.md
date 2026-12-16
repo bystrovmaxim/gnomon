@@ -9,8 +9,9 @@ startup leaves the current record alone.
 
 1. `enabled_extensions` is the core table for the most recent successful activation of each identity.
 2. `enabled_extension_versions` is the history table for the validity periods of each core row.
+3. [event_service_keys](event_service_keys.py) stores one distinct SHA-256 verifier per configured installer, runner or events worker. Only core web synchronizes these rows. Removing a verifier revokes that process. Restarting with an unchanged digest preserves any existing revocation. A distinct replacement digest rotates the key. Both token issuance and submission check the current verifier.
 
-The serving core supplies these facts from the selected lock. This domain has
+The serving core supplies activation records from the selected lock. This domain has
 no outgoing references. The plugins domain reads the current table through its
 view after both tables and their indexes exist. Extension-owned business data
 stays in the private schemas.

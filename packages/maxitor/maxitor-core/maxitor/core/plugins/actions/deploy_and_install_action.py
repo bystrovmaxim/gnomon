@@ -124,7 +124,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
 
         async def work() -> str:
             nonlocal wrote_env, schema_name, reason
-            await store.deployment_guard()
+            await store.deployment_guard(organization=params.organization_id)
             if not await store.try_claim(f"install:{params.row_id}"):
                 return "busy"
             pending = await store.row(params.organization_id, params.row_id)
@@ -242,7 +242,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
         """A rollback releases the original claim. Reacquire it before recording a build failure."""
 
         async def work() -> str:
-            await store.deployment_guard()
+            await store.deployment_guard(organization=params.organization_id)
             if not await store.try_claim(f"install:{params.row_id}"):
                 return "busy"
             if not _same_request(row, await store.row(params.organization_id, params.row_id)):

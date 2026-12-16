@@ -63,7 +63,20 @@ The [Notes exercise](../../packages/maxitor-plugin-template/tests/test_event_rec
 
 **After commit.** The [PostgreSQL exercise](../../packages/maxitor-extension-events/tests/test_postgres_intake.py) submits three records to the actual core API. Expect `accepted`, `refused` with `unknown_organization`, then `accepted`. The middle row has no body. After service restart and concurrent retries the same three decisions remain. Four concurrent first attempts with the same new id store a single row. A deferred error at commit returns HTTP 503, leaves no receipt and permits a later retry.
 
-A writer can confirm Atlas while later Birch requests remain. The proof requires the same live process generation, writer, organization and switch attempt. A lost request prevents certification. Routing follows in phase 4, installer handover in phase 5 and health reporting in phase 6.
+A writer can confirm Atlas while later Birch requests remain. The proof requires the same live process generation, writer, organization and switch attempt. A lost request prevents certification. Installer handover follows in phase 5 and health reporting in phase 6.
+
+## Phase 4 routing and recovery
+
+Use the [wheel review](../../packages/maxitor-extension-events/README.md) and [operator example](../../docs/extensions/events/index.md#approve-the-extension) for version 1.1.0. The extension test command above also runs the phase 4 scenarios. Run the core authority checks in a separate interpreter.
+
+```bash
+python -m pytest -c pyproject.toml -q packages/maxitor/maxitor-core/tests/test_{events_binding,events_schema,event_writer_access}.py
+python packages/maxitor/maxitor-core/tests/event_registry_postgres.py
+```
+
+The [acceptance test](../../packages/maxitor-extension-events/tests/test_event_acceptance.py) verifies that a duplicate mixed batch consumes only two positions per subscriber. Detaching today's partition causes a 503 and leaves both counters unchanged. The [period tests](../../packages/maxitor-extension-events/tests/test_event_periods.py) cover simultaneous readers, exclusive transitions, version continuity, gaps and a changing subscriber set within a batch. The [journal checks](../../packages/maxitor-extension-events/tests/test_journal_details.py) use fixture offers for Notes and a core event with its own organization. Neither a delivery worker nor a running demonstration plugin is required.
+
+The following installation walkthrough is for the later end-to-end stand.
 
 ## Prepare the isolated installation
 
@@ -75,9 +88,9 @@ export HOST=packages/maxitor/maxitor-core/tests/events_host/stand.py
 uv run --extra dev python "$HOST" prepare --root "$RUN_DIR"
 export CORE_VERSION="$(cat "$RUN_DIR/core-version")"
 export PATH="$RUN_DIR/host/bin:$PATH"
-maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.0.0-py3-none-any.whl" --core "$CORE_VERSION"
-maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.0.0 --event-catalog "$RUN_DIR/catalog.json"
-maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.0.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor extension check "$RUN_DIR/wheels/maxitor_extension_events-1.1.0-py3-none-any.whl" --core "$CORE_VERSION"
+maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --extension events=1.1.0 --event-catalog "$RUN_DIR/catalog.json"
+maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.1.0 --event-catalog "$RUN_DIR/catalog.json"
 ```
 
 Expect all three checks to accept the selected releases. The host wrapper runs commands in the isolated installation as the proper service account. The generated complete profile includes the actual manifest and wheel hashes. Setup prepares the selection. The driver starts the core and waits for activation before starting the supervised `maxitor-core worker events` process.

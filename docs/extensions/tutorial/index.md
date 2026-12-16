@@ -30,7 +30,7 @@ cd "$PROJECT"
 mkdir -p src/maxitor_probe/migrations "$RUN_DIR/wheels/tutorial"
 ```
 
-Look for `Clean visit` and the loopback URL. The driver stops the core after that visit. Its installed reviewer and `$TARGET` use the same test build. `$ORDINARY` has the same version and declares only `events-accept`. The `probe-read` socket requires the test build. The driver also builds reference wheels for its own tests. Every profile below uses **your** wheel in `wheels/tutorial/`.
+Look for `Clean visit` and the loopback URL. The driver stops the core after that visit. Its installed reviewer and `$TARGET` use the same test build. `$ORDINARY` has the same version and declares the three [events sockets](../events/index.md#approve-the-extension). The `probe-read` socket requires the test build. The driver also builds reference wheels for its own tests. Every profile below uses **your** wheel in `wheels/tutorial/`.
 
 ## 2. Declare the package and the permission
 

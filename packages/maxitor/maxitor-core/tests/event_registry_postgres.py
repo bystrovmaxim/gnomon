@@ -83,6 +83,11 @@ def _run(upgrade: bool) -> str:
                     f"BEGIN; SET LOCAL search_path TO {CoreSchemas().search_path(folder)};\n{path.read_text()}\nCOMMIT;"
                 )
         assert sql("SELECT count(*) FROM plugin_event_captures;") == "0"
+        assert sql("""
+            SELECT has_table_privilege('maxitor_core','event_service_keys','UPDATE')
+               AND NOT has_table_privilege('maxitor_installer','event_service_keys','SELECT')
+               AND NOT has_table_privilege('maxitor_plugin','event_service_keys','SELECT');
+        """) == "t"
         assert sql("SELECT count(*) FROM plugin_version;") == str(int(upgrade))
         assert (
             sql("""

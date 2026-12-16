@@ -5,6 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+from events_host import database as database
 from maxitor_plugin_sdk.extensions.wheel import review
 
 

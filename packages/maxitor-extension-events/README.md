@@ -1,6 +1,6 @@
 # Maxitor events extension
 
-This optional wheel provides durable event intake for Maxitor 4.23.0. The entry point `maxitor_events:bind` supplies a private AOA action through the approved `events-accept` socket. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
+This optional wheel provides durable event intake for Maxitor 4.23.0. The entry point `maxitor_events:bind` supplies private AOA actions for receipt inspection and atomic routing. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
 
 ## Review the wheel
 
@@ -13,7 +13,7 @@ uv build --wheel --package maxitor --out-dir "$out"
 maxitor extension check "$out"/maxitor_extension_events-*.whl --core 4.23.0 --core-wheel "$out"/maxitor-4.23.0-*.whl
 ```
 
-The check reports `maxitor-extension-events id=events version=1.0.0 core=4.23.0`, the SHA-256 of the wheel and the single request `events-accept.accept`. Review the [passport](src/maxitor_events/maxitor-extension.yaml), [graph](graph.json) and [migration](src/maxitor_events/migrations/0001_event_submissions.sql) before approving a profile. The [standard installer](../../docs/extensions/tutorial/index.md) provisions the private role, schema and migration ledger. The core activates the handler only for the approved extension.
+The check reports `maxitor-extension-events id=events version=1.1.0 core=4.23.0`, the SHA-256 of the wheel, seven settings and the requests on three sockets. Compare the result with the [operator profile](../../docs/extensions/events/index.md#approve-the-extension). Review the [passport](src/maxitor_events/maxitor-extension.yaml), [graph](graph.json) and [migrations](src/maxitor_events/migrations/) before approving a profile. The [standard installer](../../docs/extensions/tutorial/index.md) provisions the private role, schema and migration ledger. The core activates the handler only for the approved extension.
 
 ## Configure writers
 
@@ -21,4 +21,4 @@ Give each active core process a separate owner-only service key file. The web pr
 
 ## Check the database boundary
 
-Run `python -m pytest -c pyproject.toml -q packages/maxitor-extension-events/tests` with Docker available. The tests build the wheel, load its registered entry point and apply the [schema](schema/events/README.md) in disposable PostgreSQL 16. They verify restart, concurrent submission, failed commits, writer isolation and ordinary role permissions.
+Run `python -m pytest -c pyproject.toml -q packages/maxitor-extension-events/tests` with Docker available. The tests build the wheel, load its registered entry point and apply the [schema](schema/events/README.md) in disposable PostgreSQL 16. They cover fresh installation, staged recovery, isolation, key rotation, concurrent retries, approval periods, subscription matching, per-writer limits and rollback when a partition is missing.
