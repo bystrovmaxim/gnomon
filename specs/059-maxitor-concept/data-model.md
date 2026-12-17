@@ -1,7 +1,7 @@
 <!-- translated-from: data-model.ru_draft.md @ 2026-11-08T19:33:25Z (filesystem mtime; draft is gitignored, no git history) · sha256:d039e3f48ad4 -->
 # Maxitor concept: data model
 
-The model is written as code, not as a picture. It is AOA entities in [model/boundary_model.py](model/boundary_model.py), and the code will later be built around them. All of this is design, so the whole model lives in the specification folder, not in the packages' code. The model's graph is built by the same standard mechanism as the graphs of the demo and Maxitor: the script [model/build_graph.py](model/build_graph.py) writes it to [model/graph.json](model/graph.json), and Maxitor shows it. The `model` folder is a component with its own [version.toml](model/version.toml), so the graph has a version and the graph history reads it.
+The AOA entities in [model/enterprise_model.py](model/enterprise_model.py) describe the proposed design. [model/build_graph.py](model/build_graph.py) builds [model/graph.json](model/graph.json) for Maxitor to display. Graph history reads the model version from [version.toml](model/version.toml).
 
 Every term from the [dictionary](terms.md) that names a thing Maxitor stores becomes an entity. A term that is a rule becomes a constraint next to the entities it concerns.
 
@@ -16,15 +16,15 @@ The model is split into four AOA domains, and every domain is a plugin. An AOA d
 | Domain | What it holds | Depends on | Entities |
 |---|---|---|---|
 | `organization` | The core: who works in Maxitor and what they may work with | nothing | `OrganizationCoreEntity`, `UserCoreEntity`, `BoundaryCoreEntity` |
-| `backbone` | The boundary's backbone: business areas and their stages | `organization` | `BusinessAreaCoreEntity`, `StageCoreEntity` |
+| `backbone` | The boundary's ordered business areas | `organization` | `BusinessAreaCoreEntity` |
 | `landscape` | The boundary's C4 landscape | `organization`, `backbone` | `SoftwareSystemCoreEntity`, `SoftwareSystemKindEnumEntity`, `DigitalProductSpecEntity`, `ExternalSystemSpecEntity`, `ContainerCoreEntity`, `InterfaceCoreEntity` |
-| `story_map` | The boundary's story map and the plans of its stories | all three | `StoryMapCoreEntity`, `ReleaseSliceCoreEntity`, `InitiativeCoreEntity`, `InitiativeKindEnumEntity`, `UserStoryCoreEntity`, `PlanStepCoreEntity` |
+| `story_map` | The map, its stages, slices, initiatives, stories and plans | all three | `StoryMapCoreEntity`, `StoryMapStageCoreEntity`, `ReleaseSliceCoreEntity`, `InitiativeCoreEntity`, `InitiativeKindEnumEntity`, `UserStoryCoreEntity`, `PlanStepCoreEntity` |
 
-Dependencies run one way only: a dependent plugin knows its masters, and a master knows nothing about the plugins that depend on it. In the model this is a rule about links: a link from an entity of a dependent plugin to an entity of a master is one-way (`AssociationOne` with `NoInverse()`), and the master has no field pointing back. Inside one plugin links are two-way as usual. So the boundary does not list its business areas, containers, Software Systems, initiatives or map; the user does not list what they own outside the core; a stage does not list its stories; a container does not list the steps done in it. What a master "has" in a dependent plugin is read from the dependent side.
+Links between plugins follow the direction of the dependency. A stage in `story_map` points to its business area in `backbone` through `AssociationOne` with `NoInverse()`. To find the stages of an area, query the story map by `business_area`. The same rule applies to the plan steps that reference a container in `landscape`.
 
-The boundary lives in `organization`: it is the frame every other plugin hangs its data on, and users' access is set on it. The backbone — business areas and their stages — belongs to the boundary directly: it is what defines the boundary's edge, and the map in `story_map` shows the backbone of its boundary rather than owning it.
+The boundary in `organization` determines access. Each business area belongs to a boundary. The story map for that boundary combines the business areas from `backbone` with its own stages.
 
-Every entity names the resource that stores it (`@entity(resource=...)`), and the resource names the domain. There are four storages, one per plugin, and all of them sit on one data source, `CatalogDataSource`: one PostgreSQL database for every plugin, a schema per plugin inside it. The model is a design, so the storages are stubs without methods for now.
+Each entity declares its domain with `@entity(domain=...)`. The four storage classes list their entities with `@entities(...)`. Each represents a separate schema in the shared PostgreSQL database. The design supplies no storage methods.
 
 ## Entities and links
 
@@ -35,9 +35,7 @@ erDiagram
     UserCoreEntity }o--o{ BoundaryCoreEntity : "granted_boundaries (association)"
     UserCoreEntity |o--o{ BoundaryCoreEntity : "owner"
     BusinessAreaCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
-    BusinessAreaCoreEntity ||--o{ StageCoreEntity : "stages (composition)"
     BusinessAreaCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
-    StageCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     SoftwareSystemCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
     ContainerCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
     ContainerCoreEntity }o--|| BusinessAreaCoreEntity : "business_area (one-way)"
@@ -50,13 +48,15 @@ erDiagram
     ContainerCoreEntity ||--o{ InterfaceCoreEntity : "published_interfaces (composition)"
     ContainerCoreEntity }o--o{ InterfaceCoreEntity : "used_interfaces (association)"
     StoryMapCoreEntity ||--|| BoundaryCoreEntity : "boundary (one-way)"
+    StoryMapStageCoreEntity }o--|| BusinessAreaCoreEntity : "business_area (one-way)"
+    StoryMapStageCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     StoryMapCoreEntity ||--o{ ReleaseSliceCoreEntity : "release_slices (composition)"
     ReleaseSliceCoreEntity |o--o{ UserStoryCoreEntity : "release_slice"
     ReleaseSliceCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     InitiativeCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
     InitiativeCoreEntity }o--|| UserCoreEntity : "author (one-way)"
     InitiativeCoreEntity |o--o{ UserStoryCoreEntity : "initiative"
-    UserStoryCoreEntity }o--|| StageCoreEntity : "stage (one-way)"
+    UserStoryCoreEntity }o--|| StoryMapStageCoreEntity : "stage / user_stories"
     UserStoryCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     UserStoryCoreEntity }o--o| SoftwareSystemCoreEntity : "software_system (one-way)"
     UserStoryCoreEntity ||--o{ PlanStepCoreEntity : "plan_steps (composition)"
@@ -75,8 +75,8 @@ erDiagram
 | `InitiativeStateEntity` + `InitiativeLifecycle` | **Initiative lifecycle** | active and blocked, plus the terminal removed state required by AOA | State |
 | `InitiativeKindEnumEntity` | initiative kinds | `pr_faq` (PR/FAQ) | Enumeration |
 | `BusinessAreaCoreEntity` | **Business area** | `id`, `name`, `position`, `boundary`, `owner` | Core |
-| `StageCoreEntity` | **Stage** | `id`, `name`, `position`, `owner` | Core |
-| `UserStoryCoreEntity` | **User story** | `id`, `title`, `text`, `position`, `status`, `owner`, `software_system`, `release_slice`, `initiative` | Core |
+| `StoryMapStageCoreEntity` | **Story map stage** | `id`, `name`, `position`, `business_area`, `user_stories`, `owner` | Core |
+| `UserStoryCoreEntity` | **User story** | `id`, `title`, `text`, `position`, `status`, `stage`, `owner`, `software_system`, `release_slice`, `initiative` | Core |
 | `UserStoryStateEntity` + `UserStoryLifecycle` | **User story lifecycle** | six states and the moves between them | State |
 | `PlanStepCoreEntity` | **Plan step** | `id`, `title`, `text`, `position`, `status`, `container` | Core |
 | `PlanStepStateEntity` + `PlanStepLifecycle` | **Plan step lifecycle** | `todo` (not done, initial) → `done` (done, final) | State |
@@ -89,7 +89,7 @@ erDiagram
 
 The table lists the fields that set an entity apart. Besides them, every entity has two shared fields; see "Creation and change dates".
 
-A link inside one plugin is two-way (`Inverse`): the map sees its release slices, and a slice sees its map. A link from a dependent plugin to a master is one-way (`NoInverse`, marked "one-way" on the diagram): the map knows its boundary, and the boundary does not know the map; a story knows its stage, and the stage does not know its stories. A user sees only what lies in the core: `owned_boundaries` and `granted_boundaries`. What they own in the other plugins and which initiatives they created is read from those plugins by their `owner` or `author` field.
+Within `story_map`, `UserStoryCoreEntity.stage` and `StoryMapStageCoreEntity.user_stories` form a two-way association using `Inverse`. The stage's links to its business area and owner cross domain boundaries and use `NoInverse`. A user's `owned_boundaries` and `granted_boundaries` are local to the core. Other plugins record ownership and authorship in their own `owner` and `author` fields.
 
 ## Rules
 
@@ -134,7 +134,7 @@ A link inside one plugin is two-way (`Inverse`): the map sees its release slices
 ### Story map
 
 - A boundary has exactly one map, and every map belongs to exactly one boundary. So the link is a one-to-one composition.
-- A business area belongs to the boundary directly (a one-way link from the `backbone` plugin to the core), and a stage to its business area (composition). Both stay Core. The map does not own the backbone: it shows the backbone of its boundary.
+- Each story map stage references exactly one business area. The area's boundary determines the stage's map. Both stages and business areas are core entities in their respective domains.
 - Business areas, stages, release slices and user stories are ordered. A business area's `position` sets its place on the backbone from left to right, a stage's — its place inside the business area from left to right, a release slice's — the slice's place from top to bottom. A story's `position` is its priority inside the "stage × release slice" cell from top to bottom. So priority and slice never contradict each other.
 
 ### Release slices
@@ -221,7 +221,7 @@ Why two levels of linking instead of one: neither follows from the other. A stor
 |---|---|---|
 | `ContainerCoreEntity` | it has no plan steps (`plan_steps`) and nobody uses its interfaces (`consumers`) | remove the steps or the links, then delete |
 | `SoftwareSystemCoreEntity` | it has no stories (`user_stories`) | move the stories to another Software System |
-| `StageCoreEntity`, `ReleaseSliceCoreEntity` | they have no stories | move the stories |
+| `StoryMapStageCoreEntity`, `ReleaseSliceCoreEntity` | they have no stories | move the stories |
 | `BusinessAreaCoreEntity` | it has no stages | delete or move the stages |
 | `PlanStepCoreEntity` | always: nothing refers to a step | — |
 | `UserStoryCoreEntity`, `InitiativeCoreEntity` | never | reject: `rejected` is a final state of their lifecycle |
@@ -325,7 +325,7 @@ cd /Users/bystrovmaxim/PythonDev/gnomon/specs/059-maxitor-concept/model && uv ru
 
 View the graph: start `design-preview`, `maxitor` and `maxitor-client` from `.claude/launch.json` and open the ERD of the domain you need:
 
-- organization: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=boundary_model.OrganizationDomain`
-- backbone: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=boundary_model.BackboneDomain`
-- story_map: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=boundary_model.StoryMapDomain`
-- landscape: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=boundary_model.LandscapeDomain`
+- organization: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.OrganizationDomain`
+- backbone: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.BackboneDomain`
+- story_map: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.StoryMapDomain`
+- landscape: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.LandscapeDomain`

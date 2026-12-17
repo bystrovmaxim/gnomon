@@ -1,4 +1,4 @@
-# specs/059-maxitor-concept/model/boundary_model.py
+# specs/059-maxitor-concept/model/enterprise_model.py
 """
 The data model of the Maxitor concept, written as AOA entities.
 
@@ -15,20 +15,18 @@ Every domain is a plugin, and the plugins depend on each other in one direction 
 
     organization            the core; depends on nothing
         ▲
-    backbone                business areas and stages; depends on organization
+    backbone                business areas of the boundary
         ▲
     landscape               the C4 landscape; depends on organization and backbone
         ▲
-    story_map               the map and its stories; depends on all three
+    story_map               the map, stages and stories depend on all three
 
 A dependent plugin knows its masters, and a master knows nothing about those that depend
 on it. In the model this is a rule about links: a link from a dependent entity to a
 master entity is one-way — ``AssociationOne[...]`` with ``NoInverse()`` — and the
-master has no field pointing back. Inside one plugin links are two-way as usual. So the
-boundary does not list its business areas, containers or map; the user does not list
-what they own outside the core; a stage does not list its stories; a container does
-not list the steps done in it. What a master "has" in a dependent plugin is read from
-the dependent side.
+master has no field pointing back. Within a plugin, links run both ways. A stage
+links to its business area across plugins. The story map can navigate from a stage
+to its stories and from a story back to its stage.
 
 ::
 
@@ -42,9 +40,7 @@ the dependent side.
 
     BackboneDomain — the backbone of the map; depends on organization
         BusinessAreaCoreEntity * ──► 1 BoundaryCoreEntity   the upper level of the backbone, in order; owner 0..1
-            └── stages: StageCoreEntity *                      the lower level of the backbone, in order; owner 0..1
         BusinessAreaCoreEntity * ──► 0..1 UserCoreEntity       owner
-        StageCoreEntity * ──► 0..1 UserCoreEntity              owner
 
     LandscapeDomain — the C4 landscape; depends on organization and backbone
         SoftwareSystemCoreEntity * ──► 1 BoundaryCoreEntity   the top C4 level
@@ -61,7 +57,9 @@ the dependent side.
     StoryMapDomain — the map and its stories; depends on organization, backbone and landscape
         StoryMapCoreEntity 1 ──► 1 BoundaryCoreEntity   exactly one map per boundary
             └── release_slices: ReleaseSliceCoreEntity *   horizontal slices from top to bottom; owner 0..1
-        UserStoryCoreEntity * ──► 1 StageCoreEntity        the stage the story lies under; it can move under another
+        StoryMapStageCoreEntity * ──► 1 BusinessAreaCoreEntity  stages ordered within the area
+        StoryMapStageCoreEntity * ──► 0..1 UserCoreEntity       owner
+        UserStoryCoreEntity * ── stage ── 1 StoryMapStageCoreEntity    a story can move to another stage
             └── plan_steps: PlanStepCoreEntity *             plan steps in order (composition)
         UserStoryCoreEntity * ──► 0..1 SoftwareSystemCoreEntity   where the requirement arises
         UserStoryCoreEntity * ── release_slice ── 0..1 ReleaseSliceCoreEntity       which slice it is planned for
@@ -73,9 +71,8 @@ the dependent side.
 
 The AOA domains here are parts of Maxitor itself, not business areas on a boundary's
 map. The boundary lives in OrganizationDomain: it is the frame every other plugin hangs
-its data on, and users' access is set on it. The backbone — business areas and stages —
-belongs to the boundary directly: it is what defines the boundary's edge, and
-the map in StoryMapDomain shows the backbone of its boundary rather than owning it.
+its data on, and users' access is set on it. BackboneDomain stores the business areas
+of the boundary. StoryMapDomain groups its stages under those business areas.
 
 Every entity names its domain, and each plugin's storage names the entities it keeps
 (``@entities(...)``); a storage has no domain and there is no data source. The four storages
@@ -145,10 +142,10 @@ class OrganizationDomain(BaseDomain):
 
 
 class BackboneDomain(BaseDomain):
-    """The backbone of the boundary's map: business areas and their stages. Depends on organization."""
+    """The business areas of a boundary. Depends on organization."""
 
     name = "backbone"
-    description = "The backbone of the boundary: business areas and their stages, which define the boundary's edge"
+    description = "The ordered business areas that define the boundary's edge"
 
 
 class LandscapeDomain(BaseDomain):
@@ -162,7 +159,7 @@ class StoryMapDomain(BaseDomain):
     """The boundary's story map: user stories under the backbone, their plans and initiatives. Depends on all other plugins."""
 
     name = "story_map"
-    description = "The boundary's user story map: release slices, initiatives, user stories and their plan steps"
+    description = "The boundary's story map with stages, release slices, initiatives, user stories and plan steps"
 
 
 @entity(
@@ -364,49 +361,10 @@ class BusinessAreaCoreEntity(BaseCoreEntity):
         NoInverse(),
     ] = Field(description="The boundary whose backbone this area is part of; the core does not list its areas")
 
-    stages: Annotated[
-        CompositeMany[StageCoreEntity],
-        Inverse(StageCoreEntity, "business_area"),
-    ] = Field(description="The lower level of the backbone inside this area, from left to right")
-
     owner: Annotated[
         AssociationOne[UserCoreEntity] | None,
         NoInverse(),
     ] = Field(default=None, description="The user who owns the area; empty until an owner is appointed")
-
-    created_at: datetime = Field(description="When the record was created")
-    updated_at: datetime | None = Field(
-        default=None, description="When the record last changed; empty if it has not changed yet"
-    )
-
-
-@entity(
-    description="The lower level of the backbone: a step inside a business area",
-    domain=BackboneDomain,
-)
-class StageCoreEntity(BaseCoreEntity):
-    """
-    AI-CORE-BEGIN
-    ROLE: A step inside one business area; user stories lie under it.
-    CONTRACT: Belongs to exactly one business area and has its place in order from left to right.
-        The stage does not know its stories: they live in the story map plugin, which depends on
-        the backbone, and point at the stage one way.
-    AI-CORE-END
-    """
-
-    id: str = Field(description="Stage id")
-    name: str = Field(description="Stage name")
-    position: int = Field(description="Place inside the business area, counting from the left", ge=0)
-
-    business_area: Annotated[
-        AssociationOne[BusinessAreaCoreEntity],
-        Inverse(BusinessAreaCoreEntity, "stages"),
-    ] = Field(description="The business area this stage is a step of")
-
-    owner: Annotated[
-        AssociationOne[UserCoreEntity] | None,
-        NoInverse(),
-    ] = Field(default=None, description="The user who owns the stage; empty until an owner is appointed")
 
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(
@@ -666,9 +624,8 @@ class StoryMapCoreEntity(BaseCoreEntity):
     ROLE: The only user story map of one boundary.
     CONTRACT: Belongs to exactly one boundary; a boundary has exactly one map. The boundary does
         not know its map: the story map plugin depends on the core, not the other way round.
-    INVARIANTS: The map shows the backbone of its boundary — business areas and their stages from
-        the backbone plugin — but does not own it: the backbone belongs to the boundary. What the map
-        owns is its release slices.
+    INVARIANTS: The map displays its stages under the business areas of its boundary.
+        The map owns its release slices.
     AI-CORE-END
     """
 
@@ -687,6 +644,45 @@ class StoryMapCoreEntity(BaseCoreEntity):
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(
         default=None, description="When the record last changed; empty if it has not changed yet"
+    )
+
+
+@entity(
+    description="A stage of the story map within one business area",
+    domain=StoryMapDomain,
+)
+class StoryMapStageCoreEntity(BaseCoreEntity):
+    """
+    AI-CORE-BEGIN
+    ROLE: A stage groups user stories on the map.
+    CONTRACT: Each stage references one business area. Its position orders it from left to
+        right within that area. The area's boundary determines which map displays the stage.
+    INVARIANTS: A story can move between stages without changing its identity.
+    AI-CORE-END
+    """
+
+    id: str = Field(description="Stage id")
+    name: str = Field(description="Stage name")
+    position: int = Field(description="Place inside the business area, counting from the left", ge=0)
+
+    business_area: Annotated[
+        AssociationOne[BusinessAreaCoreEntity],
+        NoInverse(),
+    ] = Field(description="The business area this stage appears under")
+
+    user_stories: Annotated[
+        AssociationMany[UserStoryCoreEntity],
+        Inverse(UserStoryCoreEntity, "stage"),
+    ] = Field(description="The stories currently placed under this stage")
+
+    owner: Annotated[
+        AssociationOne[UserCoreEntity] | None,
+        NoInverse(),
+    ] = Field(default=None, description="The user responsible for this stage, if appointed")
+
+    created_at: datetime = Field(description="When the record was created")
+    updated_at: datetime | None = Field(
+        default=None, description="When the record last changed, if ever"
     )
 
 
@@ -869,10 +865,8 @@ class UserStoryCoreEntity(BaseCoreEntity):
     """
     AI-CORE-BEGIN
     ROLE: One user story under a stage on the map.
-    CONTRACT: At any moment lies under exactly one stage. Moved under another stage, it stays the
-        same story: the link to the stage is a one-way association from the story, and the stage,
-        which lives in the backbone plugin, does not know its stories. Points to zero or one Software
-        System — the digital product or external system where the requirement arises. On mob
+    CONTRACT: A story belongs to exactly one stage at a time and keeps its identity when moved.
+        It may point to the Software System where the requirement arises. On mob
         elaboration it is split into plan steps, and each step points to its container. The state
         follows UserStoryLifecycle.
     INVARIANTS: The steps' containers do not have to belong to the story's Software System: a story of
@@ -891,9 +885,9 @@ class UserStoryCoreEntity(BaseCoreEntity):
     status: UserStoryLifecycle = Field(description="The story's state: from an idea to done or rejected")
 
     stage: Annotated[
-        AssociationOne[StageCoreEntity],
-        NoInverse(),
-    ] = Field(description="The stage the story lies under; the backbone does not list the stories of a stage")
+        AssociationOne[StoryMapStageCoreEntity],
+        Inverse(StoryMapStageCoreEntity, "user_stories"),
+    ] = Field(description="The current stage of this story on the map")
 
     owner: Annotated[
         AssociationOne[UserCoreEntity] | None,
@@ -998,13 +992,13 @@ OrganizationCoreEntity.model_rebuild()
 UserCoreEntity.model_rebuild()
 BoundaryCoreEntity.model_rebuild()
 BusinessAreaCoreEntity.model_rebuild()
-StageCoreEntity.model_rebuild()
 ContainerCoreEntity.model_rebuild()
 InterfaceCoreEntity.model_rebuild()
 SoftwareSystemCoreEntity.model_rebuild()
 DigitalProductSpecEntity.model_rebuild()
 ExternalSystemSpecEntity.model_rebuild()
 StoryMapCoreEntity.model_rebuild()
+StoryMapStageCoreEntity.model_rebuild()
 ReleaseSliceCoreEntity.model_rebuild()
 InitiativeCoreEntity.model_rebuild()
 UserStoryCoreEntity.model_rebuild()
@@ -1020,10 +1014,10 @@ class OrganizationStorage(BaseStorage):
     """Stores the core: organizations, users and boundaries; the design never opens it."""
 
 
-@meta(description="Stores the backbone: business areas and stages")
-@entities(BusinessAreaCoreEntity, StageCoreEntity)
+@meta(description="Stores the business areas of a boundary")
+@entities(BusinessAreaCoreEntity)
 class BackboneStorage(BaseStorage):
-    """Stores the backbone: business areas and stages; the design never opens it."""
+    """Stores the business areas of a boundary."""
 
 
 @meta(description="Stores the landscape: Software Systems, containers and interfaces")
@@ -1032,7 +1026,15 @@ class LandscapeStorage(BaseStorage):
     """Stores the landscape: Software Systems, containers and interfaces; the design never opens it."""
 
 
-@meta(description="Stores the story map: slices, initiatives, stories and steps")
-@entities(StoryMapCoreEntity, ReleaseSliceCoreEntity, InitiativeKindEnumEntity, InitiativeCoreEntity, UserStoryCoreEntity, PlanStepCoreEntity)
+@meta(description="Stores the map, stages, slices, initiatives, stories and plan steps")
+@entities(
+    StoryMapCoreEntity,
+    StoryMapStageCoreEntity,
+    ReleaseSliceCoreEntity,
+    InitiativeKindEnumEntity,
+    InitiativeCoreEntity,
+    UserStoryCoreEntity,
+    PlanStepCoreEntity,
+)
 class StoryMapStorage(BaseStorage):
-    """Stores the story map: slices, initiatives, stories and steps; the design never opens it."""
+    """Stores the map, stages, slices, initiatives, stories and plan steps."""

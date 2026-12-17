@@ -1,5 +1,13 @@
 <!-- Sync Impact Report
-  Version change 1.10.0 → 1.11.0 (MINOR).
+  Version change 1.11.0 → 1.12.0 (MINOR).
+  Rule 43 requires each scenario step to be implemented in its own aspect
+  and covers action-specific helpers, including pure functions and callbacks.
+  Rule 44 specifies how aspects share intermediate results. Rule 46 assigns
+  reusable operations to actions and external access to resources. Rule 65
+  distinguishes general technical calls from scenario logic.
+  No titles changed. No sections were added or removed. No deferred items.
+
+  Version 1.11.0 (1.10.0 → 1.11.0, MINOR).
   Rule 57 in Authentication distinguishes roles granted through a JWT role
   registry from internal roles granted only by trusted application code.
   Both kinds of roles use the same action access checks.
@@ -618,30 +626,42 @@ an ordinary table.
     model (`Result`); extra fields MUST NOT be accepted. The intermediate state
     of a step lives in an explicit `state` and does not leave the action.
 
-43. **The logic of an action is a pipeline of aspects.** Complex action logic
-    MUST be laid out as aspects — pipeline steps run strictly top to bottom,
-    without branches and side exits. Arbitrary functions or methods MUST NOT be
-    created for business logic: every step is an aspect. An aspect is not
-    inherited into the pipeline: the machine builds steps only from what is
-    declared in the action itself.
+43. **The logic of an action is a pipeline of aspects.** Each distinct step
+    of a scenario MUST be implemented directly in its own aspect. The machine
+    runs the aspects declared on the action itself in order, from top to
+    bottom, without branches or side exits in the pipeline. Inherited methods
+    do not add steps to the pipeline.
 
-44. **An action keeps no state.** Inside an action, fields and properties MUST
-    NOT be used for storing intermediate state: the state is passed explicitly
-    between aspects through `state`. The logic of aspects and their methods MUST
-    NOT use global variables — only what comes from the parameters and the
-    state.
+    An action MUST NOT delegate any part of a step to a helper written for
+    that action. This includes free functions in any module, nested functions,
+    lambdas, public or private methods, static or class methods and helper
+    classes. The prohibition applies even when the helper is pure or is
+    passed as a callback. Rules 46 and 65 govern reuse and technical calls.
+
+    **Check.** A reviewer MUST be able to follow the entire scenario by
+    reading the aspects in order. An aspect that delegates its decisions
+    to a helper fails this check.
+
+44. **An action keeps no state.** Values local to a step MUST stay in that
+    aspect. Intermediate results needed by later aspects MUST pass explicitly
+    through `state`. Action fields, properties, closures and global variables
+    MUST NOT carry state between steps or calls. Each aspect MUST obtain its
+    inputs through the declared channels in rule 65.
 
 45. **Dependencies are declared and resolved.** Everything external to an
     action MUST be declared in its header (`@depends`) and obtained through
     `box`; the machine MUST NOT hand out an undeclared dependency. The events of
     an action are written through `box`, not around it.
 
-46. **Choosing between an action, an aspect and a resource.** The form of the
-    logic MUST be chosen by signs, not by taste: long-lived state or transport
-    logic → a resource; logic living only inside one scenario → an aspect; a
-    self-contained operation used in several places, with its own input and
-    output and a separate check → an action. One MUST start with an aspect;
-    when an aspect repeats in two places, an action is extracted.
+46. **Choosing between an action, an aspect and a resource.** Start each
+    scenario step as an aspect of the action that owns it. When a business
+    step recurs in two places, extract the shared operation into a separate
+    action with its own `Params`, `Result` and tests. Each caller MUST declare
+    it with `@depends` and invoke it through `box`.
+
+    Access to stores and external systems, long-lived state and transport
+    operations belong in declared resources. Business decisions MUST stay
+    in the action's aspects (rule 27).
 
 ## Adapters
 
@@ -872,27 +892,29 @@ an ordinary table.
     and a declared key resolves on a request.
 
 65. **An action is isolated: global variables are forbidden, constants are
-    allowed.** An action MUST get data only through declared channels: input
-    parameters, the state of earlier steps, declared dependencies, links and the
-    declared context. Reading a **global variable** — a mutable module-level
-    value: an accumulator, a registry, a cache, a counter, a singleton object, a
-    shared mutable structure — MUST NOT occur in action code: it is an input
-    around the declared channels, it can be neither declared, nor seen in the
-    graph, nor substituted at the boundary.
-    Reading a **constant** — a module-level value that is immutable in fact —
-    MUST be allowed: a constant carries no state and does not change between
-    calls. The sign of a constant is the immutability of the value, not the
-    name and not a mark at declaration: the language gives no immutable names,
-    and the ban rests on the value itself.
-    Allowed access to shared names: types, classes, enumerations, errors,
-    declarations and pure functions without state of their own. Calling a
-    function behind which a shared mutable variable stands is reading that
-    variable.
-    The rule applies to the whole action: aspects of every kind, input and
-    result models and their checks; it extends and strengthens rule 44.
-    Check: a walk over the action code finds the reading of a module-level name
-    with a mutable value and names the action, the method and the name; a value
-    of an immutable type does not fail the check.
+    allowed.** An action MUST obtain data only through its input parameters,
+    the state of earlier steps, declared dependencies, links and declared
+    context. These constraints apply to all aspects, input and result models
+    and their checks.
+
+    An action MUST NOT read mutable module-level values, including registries,
+    caches, counters, accumulators, singletons and shared mutable structures.
+    Indirect access through a function or class is also a read. Such inputs
+    bypass the declarations and cannot be seen in the graph or substituted
+    at the boundary.
+
+    An action MAY use types, classes, enumerations, errors, declarations
+    and constants. A constant MUST be immutable in fact, regardless of its
+    name or annotation. Rule 51 governs its placement.
+
+    Aspects MAY use built-in operations, standard library calls and
+    general-purpose pure technical functions. A function that implements
+    any part of the scenario is subject to rule 43 even if it is pure.
+    Shared business steps follow rule 46.
+
+    **Check.** A walk over the action code MUST identify each read of mutable
+    global state by action, method and name. Immutable values MUST pass this
+    check. Review calls separately for compliance with rule 43.
 
 ## Connections in routes
 
@@ -996,4 +1018,4 @@ an ordinary table.
 - The sources of truth about the data structure are the constitution, `specs/`
   and `schema/`. There are no others.
 
-**Version**: 1.11.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-14
+**Version**: 1.12.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-17
