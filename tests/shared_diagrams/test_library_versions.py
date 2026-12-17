@@ -98,24 +98,24 @@ def test_graphs_must_have_different_drawings(report):
         check_comparison(report)
 
 
-def test_only_the_renderer_changes_and_rolls_back_exactly(tmp_path):
+def test_only_the_renderer_changes_and_rolls_back_exactly(tmp_path, diagram_release):
     web = tmp_path / "web"
     original = ROOT / "packages/maxitor-plugin-diagram-a/web"
     for item in (LOCK, "package-lock.json", "package.json", "app/[org]/DiagramPage.tsx"):
         (web / item).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original / item, web / item)
-    shutil.copytree(original / VENDOR, web / VENDOR)
+    shutil.copytree(diagram_release, web / VENDOR)
     check_release(web, R1)
     before = {p.relative_to(web): p.read_bytes() for p in web.rglob("*") if p.is_file()}
     candidate = tmp_path / "r2"
-    prepare_r2(original / VENDOR, candidate)
+    prepare_r2(diagram_release, candidate)
     stage(web, candidate, R2)
     assert (web / LOCK).read_bytes() == R2.read_bytes() != R1.read_bytes()
     assert json.loads(R2.read_bytes())["contract"] == json.loads(R1.read_bytes())["contract"]
     for path, content in before.items():
         if path.name != LOCK and not path.is_relative_to(VENDOR):
             assert (web / path).read_bytes() == content
-    stage(web, original / VENDOR, R1)
+    stage(web, diagram_release, R1)
     assert {p.relative_to(web): p.read_bytes() for p in web.rglob("*") if p.is_file()} == before
     (candidate / "src/erd/erdLayout.worker.ts").write_text("// changed after review\n")
     with pytest.raises(subprocess.CalledProcessError):

@@ -63,6 +63,7 @@ def test_independent_distributions(name, tmp_path):
         web = root / "web"
         viewer = web / "vendor" / RELEASE.name
         assert (web / pin.name).read_bytes() == pin.read_bytes()
+        assert (viewer / "release.json").read_bytes() == (RELEASE / "release.json").read_bytes()
         assert {p.relative_to(viewer).as_posix() for p in viewer.rglob("*") if p.is_file()} == set(files) | {"release.json"}
         for path, digest in files.items():
             assert hashlib.sha256((viewer / path).read_bytes()).hexdigest() == digest

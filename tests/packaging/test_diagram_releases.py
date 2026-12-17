@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -20,70 +19,56 @@ def verify(package: Path, pin: Path = PIN) -> bool:
     ).returncode == 0
 
 
-@pytest.fixture
-def candidate(tmp_path: Path) -> Path:
-    result = tmp_path / PACKAGE.name
-    result.mkdir()
-    manifest = json.loads((PACKAGE / "release.json").read_text())
-    for path, _ in manifest["files"] + [["release.json", None]]:
-        target = result / path
-        target.parent.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(PACKAGE / path, target)
-    return result
-
-
-def test_exact_content_and_external_pin(candidate: Path) -> None:
-    manifest = json.loads((candidate / "release.json").read_text())
+def test_exact_content_and_external_pin(diagram_release: Path) -> None:
+    manifest = json.loads((diagram_release / "release.json").read_text())
     files = manifest.pop("files")
     assert files == sorted(files)
     assert len(files) == len({name for name, _ in files})
     encoded = json.dumps(files, ensure_ascii=False, separators=(",", ":")).encode()
     assert manifest["sha256"] == hashlib.sha256(encoded).hexdigest()
     assert manifest == json.loads(PIN.read_text())
-    assert verify(candidate)
+    assert verify(diagram_release)
 
 
 @pytest.mark.parametrize("mutation", ["changed", "asset", "missing", "extra", "unsafe", "symlink", "duplicate", "self-approved"])
-def test_reject_modified_release(candidate: Path, mutation: str) -> None:
-    source = candidate / "src/index.ts"
+def test_reject_modified_release(diagram_release: Path, mutation: str) -> None:
+    source = diagram_release / "src/index.ts"
     if mutation in ("changed", "self-approved"):
         source.write_text("// changed\n")
     if mutation == "self-approved":
-        subprocess.run(["node", PACKAGE / "scripts/release.mjs", "--write", candidate], check=True)
-        own = json.loads((candidate / "release.json").read_text())
+        subprocess.run(["node", PACKAGE / "scripts/release.mjs", "--write", diagram_release], check=True)
+        own = json.loads((diagram_release / "release.json").read_text())
         del own["files"]
-        (candidate / "renderer.lock.json").write_text(json.dumps(own))
-        assert not verify(candidate, candidate / "renderer.lock.json")
+        (diagram_release / "renderer.lock.json").write_text(json.dumps(own))
+        assert not verify(diagram_release, diagram_release / "renderer.lock.json")
     elif mutation == "asset":
-        worker = candidate / "src/erd/erdLayout.worker.ts"
+        worker = diagram_release / "src/erd/erdLayout.worker.ts"
         worker.write_bytes(worker.read_bytes() + b"\n// altered after approval\n")
     elif mutation == "missing":
         source.unlink()
     elif mutation == "extra":
-        (candidate / "src/added.css").touch()
+        (diagram_release / "src/added.css").touch()
     elif mutation == "symlink":
-        target = candidate.parent / "outside"
+        target = diagram_release.parent / "outside"
         source.rename(target)
         source.symlink_to(target)
     elif mutation in ("unsafe", "duplicate"):
-        release = candidate / "release.json"
+        release = diagram_release / "release.json"
         data = json.loads(release.read_text())
         data["files"].append(["../escape", "0" * 64] if mutation == "unsafe" else data["files"][0])
         release.write_text(json.dumps(data))
-    assert not verify(candidate)
+    assert not verify(diagram_release)
 
 
-def test_clean_examples_reproduce_the_reviewed_release(tmp_path: Path) -> None:
-    expected = (PACKAGE / "release.json").read_bytes()
-    for name in ("a", "b"):
-        staged = ROOT / f"packages/maxitor-plugin-diagram-{name}/web/vendor" / PACKAGE.name
-        clean = shutil.copytree(staged, tmp_path / name, symlinks=True)
-        assert verify(clean)
-        manifest = clean / "release.json"
-        manifest.unlink()
-        subprocess.run(["node", PACKAGE / "scripts/release.mjs", "--write", clean], check=True)
-        assert manifest.read_bytes() == expected
-        assert verify(clean)
+@pytest.mark.parametrize("name", ["a", "b"])
+def test_clean_examples_reproduce_the_reviewed_release(diagram_release: Path, name: str) -> None:
+    pin = ROOT / f"packages/maxitor-plugin-diagram-{name}/web/renderer.lock.json"
+    assert verify(diagram_release, pin)
+    manifest = diagram_release / "release.json"
+    manifest.unlink()
+    subprocess.run(["node", PACKAGE / "scripts/release.mjs", "--write", diagram_release], check=True)
+    assert manifest.read_bytes() == (PACKAGE / "release.json").read_bytes()
+    assert verify(diagram_release)
 
 
 def test_each_drawing_has_a_single_implementation() -> None:

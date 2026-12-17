@@ -75,6 +75,11 @@ jobs:
         with:
           submodules: true
 
+      - name: Fetch the two pinned graph revisions for the diagram tests
+        run: |
+          jq -er '.conditions.graphs | keys[]' specs/092-shared-diagrams/reference.json |
+            xargs git fetch --no-tags --no-recurse-submodules --depth=1 -- origin
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -138,6 +143,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: true
+
+      - name: Fetch the two pinned graph revisions for the diagram tests
+        run: |
+          jq -er '.conditions.graphs | keys[]' specs/092-shared-diagrams/reference.json |
+            xargs git fetch --no-tags --no-recurse-submodules --depth=1 -- origin
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
