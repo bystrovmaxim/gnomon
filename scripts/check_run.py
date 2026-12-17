@@ -113,6 +113,7 @@ STOP_GRACE_SECONDS = 5.0
 POLL_SECONDS = 0.05
 CLIENT_BUILD = "Maxitor client: npm ci and Vite build"
 CORE_WEB_BUILD = "Maxitor core: the Next.js application builds"
+TEMPLATE_BUILD = "Plugin template: the core builds its frontend"
 GRAPH_WRITE = "Graph files (graph-builder write)"
 PACKAGES = (
     "packages/maxitor",
@@ -222,7 +223,7 @@ STEPS: tuple[Step, ...] = (
     ),
     # Build the example frontends with the installed core, its panel and its npm allowlist.
     Step(
-        "Plugin template: the core builds its frontend",
+        TEMPLATE_BUILD,
         'uv run maxitor plugin build packages/maxitor-plugin-template --core "$(uv run python -c'
         " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
         "client",
@@ -234,6 +235,8 @@ STEPS: tuple[Step, ...] = (
         " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
         "client",
         after=(AUTO_FIX,),
+        # Both commands replace the same builder-image directory before hashing it.
+        not_during=(TEMPLATE_BUILD,),
     ),
     Step(
         "Event Log: history and authorization",
