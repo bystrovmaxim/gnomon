@@ -2,6 +2,13 @@
 
 How-to guides for Maxitor and its tools. Each package also has its own README: [Maxitor](../packages/maxitor/README.md), [`graph-builder`](../packages/maxitor/tools/graph-builder/README.md), [`repo-graph-port`](../packages/maxitor/tools/repo-graph-port/README.md), [Maxitor core](../packages/maxitor/maxitor-core/README.md), [`maxitor-plugin-sdk`](../packages/maxitor-plugin-sdk/README.md) and the [Open Gnomon Protocol](../packages/open-gnomon-protocol/README.md).
 
+## Diagrams
+
+- [Set up the shared graph viewer and run the five examples](../packages/gnomon-graph-viewer/docs/setup.md)
+- [Drawing API, payloads and defaults](../packages/gnomon-graph-viewer/docs/api.md)
+- [Connect a plugin to Now, the camera, Follow and cards](../packages/gnomon-graph-viewer/docs/maxitor.md)
+- [Add a diagram family to the library](../packages/gnomon-graph-viewer/docs/adding-a-diagram.md)
+
 ## Plugins
 
 - [The plugin concept](plugins/concept.md) — what a Maxitor plugin is and how it lives in the core: the passport, compatibility, delivery, the database, one sign-in, the frame, rooms, the lifecycle, the rules, and an example plugin.

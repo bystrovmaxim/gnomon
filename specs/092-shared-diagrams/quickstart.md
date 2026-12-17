@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Expected evidence](contracts/verification.md)
 
-This guide defines the acceptance run for implementation. Steps 1 through 5 cover the reference, the existing viewer and the two test plugins. The full timing comparison follows in phase 5.
+This guide defines the acceptance run for implementation. Steps 1 through 5 cover the reference, the existing viewer and the two test plugins. See the [measured results and performance exception](verification.md) for the completed five pairs. Step 6 verifies the distributed guide.
 
 ## 1. Prepare the reference in a clean checkout
 
@@ -72,6 +72,8 @@ These two examples are temporary. [Transfer their checks to real consumers](cont
 bash scripts/core-stand.sh up
 ```
 
+In another terminal run `(cd packages/maxitor/maxitor-core/web && npm ci --ignore-scripts)` if you run the browser checks from a separate checkout. Set `MAXITOR_STAND_OUTBOX` to the running stand's absolute `.core-stand/outbox` path and use its actual loopback port. Keep local mail enabled.
+
 Open [local Maxitor](http://localhost:3000) in the demo organization as its administrator. Open Plugins and the marketplace. Confirm that Diagrams A and Diagrams B each have an install action and neither is enabled automatically. Install A alone, walk the five families, then install B and repeat. On another fresh local demo instance start with B alone. Inspect the production-profile catalog offline. Neither diagram plugin should be listed.
 
 Open the examples as an ordinary member. Use Now to choose either revision and compare them. Select `accepted_user` and click blank space. Expect one selection and one clear. Both plugins show the same data and standard tools. No additional viewer service, package installation or session is needed.
@@ -119,10 +121,13 @@ By default the command builds both wheels. To use the [reviewed pair](plugin-che
 
 Expect `Verified R1/R1, R2/R1 and R1/R1` followed by the evidence path. Check `comparison.json` and the twelve ERD screenshots against the [phase 4 results](delivery.md). Image digests are compared within a run for each graph revision. The [build comparison](contracts/delivery.md#independent-library-builds) requires one build of B and rejects a changed drawing asset before bundling.
 
-## 6. Check the guide in phase 6
+## 6. Verify the published guide and examples
 
-The planned `guide` command will run the documented examples and compare their output with the guide. Require complete public API coverage and zero broken internal links.
+Follow [the setup guide](../../packages/gnomon-graph-viewer/docs/setup.md) from the repository root. After the Python setup in step 1, the following commands need the neighboring panel and tokens packages and the two checked-in graph snapshots. The stand can be stopped for this step.
 
 ```bash
+(cd packages/gnomon-graph-viewer && npm ci --ignore-scripts)
 .venv/bin/python tests/shared_diagrams/check-diagrams.py guide
 ```
+
+Expect `Guide verified`. The check covers the three public entries, operation results, setting defaults, local links and the invitation walkthrough. It verifies the npm archive in a temporary directory, type-checks the examples and runs them plus the lifecycle and region tests against the packed sources. Compare the six outcomes with the [expected results](../../packages/gnomon-graph-viewer/docs/setup.md#expected-results). The installed browser journeys in steps 3–4 exercise the actual Maxitor shell.

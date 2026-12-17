@@ -396,9 +396,42 @@ def check_panels(args: argparse.Namespace) -> None:
                         str(getattr(args, "cycles", 20))], check=True, env=env)
 
 
+def check_guide() -> None:
+    """Exercise the shipped examples with the repository's locked tools and the same fixture as A and B."""
+    package = ROOT / "packages/gnomon-graph-viewer"
+    modules = package / "node_modules"
+    if not (modules / ".bin/vitest").is_file():
+        raise RuntimeError("Run npm ci --ignore-scripts in packages/gnomon-graph-viewer first")
+    subprocess.run([sys.executable, "-m", "pytest", "-q", "-s", "tests/scripts/test_diagram_guide.py"],
+                   cwd=ROOT, check=True)
+    with TemporaryDirectory(prefix="diagram-guide-") as scratch:
+        packed = subprocess.check_output(
+            ["npm", "pack", "--ignore-scripts", "--json", "--pack-destination", scratch], cwd=package,
+        )
+        archive = Path(scratch) / json.loads(packed)[0]["filename"]
+        with tarfile.open(archive) as bundle:
+            bundle.extractall(scratch, filter="data")
+        shipped = Path(scratch) / "package"
+        for entry in [package / "README.md", *sorted((package / "docs").rglob("*"))]:
+            if entry.is_file() and not entry.name.endswith(".ru_draft.md"):
+                relative = entry.relative_to(package)
+                if (shipped / relative).read_bytes() != entry.read_bytes():
+                    raise ValueError(f"Different guide content in the package at {relative}")
+        (shipped / "node_modules").symlink_to(modules, target_is_directory=True)
+        (shipped / "tests").mkdir()
+        for name in ("lifecycle.test.ts", "contract.test.ts"):
+            shutil.copyfile(package / "tests" / name, shipped / "tests" / name)
+        env = dict(os.environ, DIAGRAM_FIXTURE=str(HERE / "resources/diagrams.json.gz"))
+        subprocess.run([modules / ".bin/tsc", "-p", "docs/examples/tsconfig.json"], cwd=shipped, check=True)
+        subprocess.run([modules / ".bin/vitest", "run", "--environment", "jsdom", "docs/examples", "tests"],
+                       cwd=shipped, env=env, check=True)
+    print("Guide verified")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("guide", help="Check documentation and run the packed examples")
     baseline = commands.add_parser("baseline")
     baseline.add_argument("--ref", required=True)
     baseline.add_argument("--out", type=Path, required=True)
@@ -423,6 +456,9 @@ def main() -> None:
         if name == "isolation":
             demo.add_argument("--cycles", type=int, default=20)
     args = parser.parse_args()
+    if args.command == "guide":
+        check_guide()
+        return
     if args.command in {"plugins", "isolation", "follow"}:
         check_panels(args)
         return

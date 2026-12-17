@@ -1,4 +1,4 @@
-# Phase 5 · Shared diagrams in the viewer and installed plugins
+# Shared diagrams in the viewer and installed plugins
 
 [Specification](spec.md) · [Checks](contracts/verification.md) · [Run locally](quickstart.md) · [All paired measurements](measurements.csv)
 
@@ -132,4 +132,24 @@ The command compared 142 operations, reported six over budget and one lost targe
 | `verify-d710af49/timing/verdict.json` | `61cd997bba2472581700210c5354076363be16410409287d963888cd113e19e4` |
 | `verify-d710af49/agreed/verdict.json` | `ee1ede8831fad8ac10ec75c4b0f517e0f49f31477daf6be3372a00c2e9600d41` |
 
-The [parity tests](../../tests/shared_diagrams/test_parity.py), [verdict tests](../../tests/shared_diagrams/test_measurements.py) and [check runner tests](../../tests/scripts/test_check_run.py) passed all 87 cases locally. Rounding away a small breach caused only the boundary test to fail. Ignoring an additional captured property caused only its comparison test to fail. The restored checks passed. Ruff and the TypeScript check for the plugin browser scenarios passed. The existing CI test group selects the automated checks. Browser motion and machine-specific timings remain local. SC-007 belongs to phase 6.
+The [parity tests](../../tests/shared_diagrams/test_parity.py), [verdict tests](../../tests/shared_diagrams/test_measurements.py) and [check runner tests](../../tests/scripts/test_check_run.py) passed all 87 cases locally. Rounding away a small breach caused only the boundary test to fail. Ignoring an additional captured property caused only its comparison test to fail. The restored checks passed. Ruff and the TypeScript check for the plugin browser scenarios passed. The existing CI test group selects the automated checks. Browser motion and machine-specific timings remain local.
+
+## Distributed guide and examples
+
+**Phase 6 · SC-007 passed on 2026-12-18.** We used a clean local clone of `e928afc1` outside the working tree, the pinned AOA sources, locked Python and npm dependencies and the phase 6 guide and checks. The [walkthrough](quickstart.md#6-verify-the-published-guide-and-examples) uses Node 22.23.1, npm 11.11.1 and Python 3.12.4. The [package guide](../../packages/gnomon-graph-viewer/docs/setup.md) lists the remaining prerequisites.
+
+| Check | Observed result |
+| --- | --- |
+| Public entries | The TypeScript compiler found 70 names at the root, 18 in panel and 10 in workspace. The [API reference](../../packages/gnomon-graph-viewer/docs/api.md) covers all 87 distinct names, including the type-only exports. The internal source wildcard is documented separately. |
+| Documentation tests | Five passed. All 14 reader operations and results, 27 setting defaults, six expected outcomes and the invitation extension walkthrough were checked. All 74 internal links resolved. |
+| Distributed examples | The guide runner unpacked the npm archive outside the clone. TypeScript passed. Vitest passed the six examples and seven lifecycle and region tests against the packed sources. The fixture came from the same captured data as A and B. The locked development dependencies and the two existing test files came from the clean checkout. |
+| Installation and drawing | The local Chromium run installed the two reviewed 1.0.5 packages separately and together through the marketplace in fresh organizations. All ten journeys passed with 212 successful reads and zero requests to the viewer. Both packages passed navigation, fit, pinch, retry and restricted reads. |
+| Follow and resizing | Both plugins passed the three-reader checks, including phone and split views, loss of access, reconnect and Stop. Of 32 input positions each, followers saw 14 in A and 13 in B. The maximum sampled pointer error was below 0.000031 CSS pixels and pan error below 0.000046 CSS pixels. These are spatial errors on delivered samples. The transport combined intermediate positions. |
+| Two regions | All 20 cycles returned to zero active workers and four resize observers. No stale read replaced the current diagram. |
+| Independent build and restore | A used 1.0.7 → 1.0.8 → 1.0.7 while B kept one 1.0.7 build. All twelve images matched the corresponding revision in the [earlier build comparison](delivery.md#what-the-pages-drew). The SHA-256 of this run's comparison.json was `38273bd52c53b871a498a5e49ca29fc558a789f7364d40909d2bcedd57a350fe`. |
+
+The jsdom examples isolate Maxitor's shell. The installed tests used the real shell and local mail on the existing loopback stand. Each browser command created disposable organizations and used temporary profiles. The user's existing two plugin installations stayed in place.
+
+In the disposable clone we removed the name `createRegion`, removed the LR default, broke a camera link, changed the expected map area count and changed the reader name in the extension walkthrough, one edit at a time. Each edit failed its own test while the other four passed. Disabling selection clearing in the interaction example separately failed one Vitest case and left the other twelve passing. We restored the example. The full guide command with the original sources ended with `Guide verified`.
+
+The examples live in `docs/examples`, already included in the package. The renderer source, contract, release digest and external pins still match the phase 5 build. The seven SC-006 exceptions above remain recorded.

@@ -1,6 +1,6 @@
 # How to add a diagram family
 
-[Package overview](../README.md) · [Drawing API](../src/index.ts)
+[Package overview](../README.md) · [Drawing API](api.md) · [Run the examples](setup.md)
 
 Use this guide when changing the library itself. A plugin selects a supported drawing and supplies data through its own authorized reader. The supported families are compiled into a package release. Installing a plugin does not register a new renderer in other applications.
 
@@ -44,7 +44,7 @@ Expose a new route or sidebar choice only in hosts that need it. The host owns s
 
 ## 4. Verify and release
 
-Start with [the lifecycle fixture](../tests/lifecycle.test.ts) and [the region tests](../tests/contract.test.ts). From the package directory run the example.
+Start with the [invitation example](examples/families.tsx) and its [executable checks](examples/guide.test.tsx). In the source checkout, run the existing fixture and contract tests from the package directory.
 
 ```sh
 npm test -- tests/lifecycle.test.ts tests/contract.test.ts
@@ -54,4 +54,4 @@ Expect both Dot directions to contain the same entry and outcomes. The marked ex
 
 For a new family add the equivalent fixture and browser journey. Cover an empty result, denial, a retry, a saved link, One, Diff and both halves of a comparison at desktop and phone widths. Check the actual worker or asset when one is needed. Run the package checks and the host's existing journeys.
 
-Choose a compatible release version and update the package metadata and lock together. Run `node scripts/release.mjs --write` in the package directory. Review the manifest and the printed identity before updating the consuming application's external pin. Verify it with the command in the [package overview](../README.md), rebuild the consumer and open its saved link. Each plugin adopts the new version independently.
+Update the [API reference](api.md) and extend the example and coverage checks for each new operation and option. Choose a compatible release version and update the package metadata and lock together. Run `node scripts/release.mjs --write` in the package directory. Review the manifest and the printed identity before updating the consuming application's external pin. Follow the [upgrade and rollback procedure](setup.md#change-one-consumer). Verify it with the command in the [package overview](../README.md), rebuild the consumer and open its saved link. Each plugin adopts the new version independently.
