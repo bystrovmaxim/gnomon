@@ -2,7 +2,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSvgPanZoom } from "./useSvgPanZoom";
+import { useSvgPanZoom } from "gnomon-graph-viewer/source/erd/hooks/useSvgPanZoom.ts";
 
 /** A viewport and its panner, bound the way every Graphviz viewer binds them. */
 function Viewer() {

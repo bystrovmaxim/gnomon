@@ -1,7 +1,7 @@
 // src/components/navigation/LeftSidebar/LeftSidebar.tsx
 import { readSidebarMemory, writeSidebarMemory } from "@/lib/sidebarMemory";
 import FilterListIcon from "@mui/icons-material/FilterList";
-import { useChangedPages } from "./hooks/useChangedPages";
+import { useChangedPages, type ComparedRevisions } from "./hooks/useChangedPages";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { SwitchServiceIcon } from "./SwitchServiceIcon";
@@ -18,11 +18,11 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useEffect, useMemo, useState } from "react";
-import type { DiagramSelection } from "@/model/diagramSelection";
-import type { NodeRow, SidebarPayload } from "@/model/sidebar";
-import { ERD_DIFF_COLOUR, ERD_DIFF_SIGN } from "@/lib/buildDotSource";
+import type { DiagramSelection } from "gnomon-graph-viewer/source/model/diagramSelection.ts";
+import type { NodeRow, SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
+import { ERD_DIFF_COLOUR, ERD_DIFF_SIGN } from "gnomon-graph-viewer/source/lib/buildDotSource.ts";
 import { prefetchMapEngine } from "@/lib/prefetch/mapPrefetch";
-import { prefetchErdGraphviz } from "@/lib/prefetch/erdGraphviz";
+import { prefetchErdGraphviz } from "gnomon-graph-viewer/source/lib/prefetch/erdGraphviz.ts";
 import { buildSidebarGroupedMaps, diagramSelectionForRow, sortNodes } from "@/lib/sidebarNavigation";
 import { SIDEBAR_SURFACE } from "@/lib/layoutConstants";
 import { useSidebarCollapse } from "@/components/layout/MainLayout/SidebarCollapseContext";
@@ -118,7 +118,7 @@ type LeftSidebarProps = {
   /** True while the page waits for a busy server before retrying its reads. */
   busy: boolean;
   /** Two versions are compared: the panel can narrow to what changed (spec 044). */
-  comparing?: boolean;
+  comparison?: ComparedRevisions;
 };
 
 function selectionKey(sel: DiagramSelection): string {
@@ -193,7 +193,7 @@ export function LeftSidebar({
   reloading,
   reloadError,
   busy,
-  comparing = false,
+  comparison,
 }: LeftSidebarProps) {
   const { collapsed, toggleCollapsed, setCollapsed } = useSidebarCollapse();
   const theme = useTheme();
@@ -207,8 +207,9 @@ export function LeftSidebar({
   const [ownChangedOnly, setChangedOnly] = useState(memory.changedOnly);
   // A follower's panel is the followed person's, the switch and the branches alike (spec 029, FR-010).
   const changedOnly = useShownPanel(ownChangedOnly, setChangedOnly, (panels) => panels.narrow ?? false, (own) => ({ narrow: own }));
+  const comparing = Boolean(comparison);
   const narrowing = comparing && changedOnly;
-  const shownSidebar = useChangedPages(sidebar, narrowing);
+  const shownSidebar = useChangedPages(sidebar, changedOnly ? comparison : undefined);
   // Two versions with one graph leave nothing to narrow to: the panel stands empty, with its mark for that.
   const nothingChanged = narrowing && shownSidebar !== null && shownSidebar !== sidebar && shownSidebar.level2_nodes.length === 0;
   const group = useMemo(() => (shownSidebar ? buildSidebarGroupedMaps(shownSidebar) : null), [shownSidebar]);

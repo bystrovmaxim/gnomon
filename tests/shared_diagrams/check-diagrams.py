@@ -1,4 +1,4 @@
-"""Capture the original production viewer, without checking out or editing the user's files."""
+"""Capture or compare production viewers without checking out or editing the user's files."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any
 
 import uvicorn
@@ -27,6 +27,7 @@ from reference_contract import (
     ENGINES,
     LIMITS,
     MANIFEST,
+    VIEWS,
     check_matrix,
     check_samples,
     checked_protocol,
@@ -35,6 +36,7 @@ from reference_contract import (
     sha,
 )
 from reference_source import BASE, PINS, ROOT, WEB, history
+from viewer_comparison import compare, reviewed_index
 
 HERE = Path(__file__).resolve().parent
 CLIENT = WEB / "client"
@@ -223,19 +225,92 @@ def summarize(out: Path) -> None:
     print(f"Validated {len(rows)} viewer cases. Reference: {out / 'reference.json'}")
 
 
+def warm_map(config: dict[str, Any]) -> None:
+    """Reproduce the reference Follow run's first read of B, before opening history A."""
+    import http.client
+    from urllib.parse import urlencode, urlsplit
+
+    front = urlsplit(config["front"])
+    query = urlencode({"source": config["data"] + "/viewer.json"})
+    connection = http.client.HTTPConnection("127.0.0.1", front.port, timeout=30)
+    try:
+        for _ in range(150):
+            connection.request("GET", "/api/v1/map/overview?" + query)
+            response = connection.getresponse()
+            if response.status != 200:
+                raise RuntimeError(f"Failed to prepare B: {response.status}")
+            if json.load(response)["state"] == "ready":
+                return
+            time.sleep(0.2)
+        raise TimeoutError("Preparing the pinned map")
+    finally:
+        connection.close()
+
+
+def viewer(scratch: Path, out: Path, reference: Path, engines: list[str], views: list[str]) -> None:
+    """Build the working sources with just the dependencies a clean consumer installs."""
+    reviewed_index(reference)
+    package = Path("packages/gnomon-graph-viewer")
+    for path in (WEB, package, Path("packages/maxitor-tokens"), BROWSER):
+        shutil.copytree(
+            ROOT / path, scratch / path,
+            ignore=shutil.ignore_patterns("node_modules", "dist", ".vite", "__pycache__", ".pytest_cache", "static"),
+        )
+    graph = Path("packages/maxitor/tools/repo-graph-port/graph.json")
+    (scratch / graph).parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / graph, scratch / graph)
+    client = scratch / CLIENT
+    subprocess.run(["node", scratch / package / "scripts/release.mjs", "--check", client / "renderer.lock.json"], check=True)
+    subprocess.run(["npm", "ci", "--prefer-offline", "--no-audit", "--no-fund", "--ignore-scripts"], cwd=client, check=True)
+    subprocess.run(["npx", "--no-install", "vite", "build", "--outDir", "../maxitor/web/static"], cwd=client, check=True)
+    (scratch / "node_modules").symlink_to(client / "node_modules", target_is_directory=True)
+    cli = ["node", scratch / BROWSER / "run.ts"]
+    conditions = json.loads(MANIFEST.read_text())["conditions"]
+    current = json.loads(subprocess.check_output([*cli, "environment"], input=b"{}", cwd=client))
+    for key in ("versions", "node", "headless", "flags", "settings", "screens"):
+        if current[key] != conditions[key]:
+            raise ValueError(f"Changed reference condition: {key}")
+    with preview(scratch, out) as config:
+        config["verifyWorker"] = True
+        if "map" in views:
+            warm_map(config)
+
+        def run(engine: str) -> None:
+            subprocess.run([*cli, "viewer", engine, *views], cwd=client, input=json.dumps(config), text=True, check=True)
+
+        with ThreadPoolExecutor(max_workers=len(engines)) as pool:
+            list(pool.map(run, engines))
+    result = compare(reference, out, engines, views)
+    write(out / "comparison.json", result)
+    subprocess.run(["node", scratch / BROWSER / "differences.ts", reference, out], cwd=client, check=True)
+    print(f"Compared {result['cases']} viewer cases in {out}")
+    if result["changes"] or result["images"]:
+        raise SystemExit(f"Review {len(result['changes'])} changed records and {len(result['images'])} images in comparison.json")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["baseline"])
-    parser.add_argument("--ref", required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    baseline = commands.add_parser("baseline")
+    baseline.add_argument("--ref", required=True)
+    baseline.add_argument("--out", type=Path, required=True)
+    current = commands.add_parser("viewer")
+    current.add_argument("--reference", type=Path, required=True)
+    current.add_argument("--out", type=Path)
+    current.add_argument("--engine", nargs="+", choices=ENGINES, default=list(ENGINES))
+    current.add_argument("--view", nargs="+", choices=VIEWS, default=list(VIEWS))
     args = parser.parse_args()
-    require_revision(args.ref)
-    out = args.out.resolve()
+    if args.command == "baseline":
+        require_revision(args.ref)
+    out = args.out.resolve() if args.out else Path(mkdtemp(prefix="gnomon-comparison-")).resolve()
     out.mkdir(mode=0o700, parents=True, exist_ok=True)
     if any(out.iterdir()):
         parser.error("Use an empty evidence folder. Existing evidence is immutable.")
     with TemporaryDirectory(prefix="gnomon-baseline-") as scratch:
-        capture(Path(scratch).resolve(), out)
+        if args.command == "viewer":
+            viewer(Path(scratch).resolve(), out, args.reference.resolve(), args.engine, args.view)
+        else:
+            capture(Path(scratch).resolve(), out)
 
 
 if __name__ == "__main__":

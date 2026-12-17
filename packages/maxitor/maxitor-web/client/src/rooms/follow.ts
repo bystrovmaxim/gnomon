@@ -17,8 +17,8 @@
  * it shows as ``focus``, at most ten times a second, and the server passes it to its followers only.
  */
 import { useCallback, useEffect, useRef } from "react";
-import { isZoomWheel } from "@/lib/wheelGesture";
-import { viewportOf, type DiagramViewport, type Point } from "@/rooms/coordinates";
+import { isZoomWheel } from "gnomon-graph-viewer/source/lib/wheelGesture.ts";
+import { viewportOf, type DiagramViewport, type Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import type { DiagramSurface } from "@/rooms/diagramSurface";
 import { focusToSend, followedParticipant, sameFocus, setFollowTarget, subscribeFocus, type FocusState } from "@/rooms/focusStore";
 import { screenOfParticipant, subscribePointers, viewportOfHalfA, viewportOfParticipant } from "@/rooms/pointerStore";

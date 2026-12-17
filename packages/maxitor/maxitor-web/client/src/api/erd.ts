@@ -1,6 +1,6 @@
 // src/api/erd.ts
 import { graphFetch, type GraphRead } from "@/api/client";
-import type { DomainQualnamesPayload, EntityKindsPayload, ErdDomainPayload, ErdDomainsBatchPayload } from "@/model/erd";
+import type { DomainQualnamesPayload, EntityKindsPayload, ErdDomainPayload, ErdDomainsBatchPayload } from "gnomon-graph-viewer/source/model/erd.ts";
 
 /** Matches ``GET /api/v1/list-domains`` / ``ListDomainsAction``. */
 export async function listDomains(read?: GraphRead): Promise<DomainQualnamesPayload> {

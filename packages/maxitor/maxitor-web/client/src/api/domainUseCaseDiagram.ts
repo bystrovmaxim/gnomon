@@ -1,6 +1,6 @@
 // src/api/domainUseCaseDiagram.ts
 import { graphFetch, type GraphRead } from "@/api/client";
-import type { DomainUseCaseDiagramPayload } from "@/model/domainUseCaseDiagram";
+import type { DomainUseCaseDiagramPayload } from "gnomon-graph-viewer/source/model/domainUseCaseDiagram.ts";
 
 /** ``GET /api/v1/domain-use-case-diagram`` — UML use-case slice for one Domain interchange id. */
 export async function fetchDomainUseCaseDiagram(domainId: string | null, read?: GraphRead): Promise<DomainUseCaseDiagramPayload> {

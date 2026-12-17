@@ -1,13 +1,12 @@
+import { useEffect, useId, useMemo } from "react";
+import { Diagram, type DiagramInput, type DiagramSelection } from "gnomon-graph-viewer";
+import { useHalf, type Half } from "gnomon-graph-viewer/panel";
+import { viewerReader } from "@/api/diagramReader";
+import { viewerWorkspace } from "@/api/viewerWorkspace";
+import { followedScreen } from "@/rooms/follow";
 // src/components/pages/DiagramWorkspacePage/DiagramWorkspacePage.tsx
 import Box from "@mui/material/Box";
-import type { DiagramSelection } from "@/model/diagramSelection";
-import { ErdViewer } from "@/components/diagrams/ErdViewer";
 import { SideBySide } from "@/components/diagrams/SideBySide";
-import type { Half } from "@/lib/half";
-import { MapViewer } from "@/components/diagrams/MapViewer";
-import { LifecycleFsmViewer } from "@/components/diagrams/LifecycleFsmViewer";
-import { EventsExplorer } from "@/components/diagrams/EventsExplorer";
-import { UseCaseDiagramViewer } from "@/components/diagrams/UseCaseDiagramViewer";
 
 /** Same dot grid as ``ErdGraphvizCanvas`` — empty workspace before any diagram is chosen. */
 const EMPTY_WORKSPACE_SX = {
@@ -19,7 +18,11 @@ const EMPTY_WORKSPACE_SX = {
   backgroundSize: "20px 20px",
 } as const;
 
+const workspace = { ...viewerWorkspace, followedScreen };
+
 type DiagramWorkspacePageProps = {
+  generation: number;
+  revisions?: { a: string | null; b: string | null };
   diagram: DiagramSelection | null;
   /** Go to the ERD of all domains, for a browser that cannot draw the map. */
   onOpenErd?: () => void;
@@ -30,19 +33,29 @@ type DiagramWorkspacePageProps = {
 };
 
 /** The viewer of ``diagram``, or the empty surface. */
-function DiagramOf({ diagram, onOpenErd, onOpenDiagram }: Pick<DiagramWorkspacePageProps, "diagram" | "onOpenErd" | "onOpenDiagram">) {
-  if (diagram?.kind === "interchange_graph") return <MapViewer key="full-graph" onOpenErd={onOpenErd} />;
-  if (diagram?.kind === "erd") return <ErdViewer key={diagram.qualifier ?? "all"} selection={diagram} />;
-  if (diagram?.kind === "lifecycle_fsm") return <LifecycleFsmViewer key={diagram.lifecycle_graph_node_id} lifecycleGraphNodeId={diagram.lifecycle_graph_node_id} />;
-  if (diagram?.kind === "use_case") return <UseCaseDiagramViewer key={diagram.domain_qualifier} domainId={diagram.domain_qualifier} />;
-  if (diagram?.kind === "use_case_all") return <UseCaseDiagramViewer key="all" domainId={null} />;
-  if (diagram?.kind === "events") return <EventsExplorer key={diagram.domain_qualifier} domainId={diagram.domain_qualifier} onOpen={onOpenDiagram} />;
-  if (diagram?.kind === "events_all") return <EventsExplorer key="all" domainId={null} onOpen={onOpenDiagram} />;
+function DiagramOf({ diagram, onOpenErd, onOpenDiagram, generation, revisions }: DiagramWorkspacePageProps) {
+  const instance = useId();
+  const side = useHalf()?.side;
+  const binding = useMemo(() => {
+    if (!diagram) return null;
+    const before = revisions?.a;
+    const after = revisions?.b ?? "live";
+    const input: DiagramInput = {
+      version: 1, source: "viewer", generation, scope: diagram, instance, region: side ?? "main",
+      revisions: !before ? { mode: "one", revision: after } :
+        side ? { mode: "split", side, before, after } : { mode: "diff", before, after },
+    };
+    return { input, read: viewerReader(input) };
+  }, [diagram, generation, instance, side, revisions?.a, revisions?.b]);
+  if (binding) return <Diagram {...binding} workspace={workspace} onOpen={onOpenDiagram} onOpenErd={onOpenErd} />;
   return <Box sx={EMPTY_WORKSPACE_SX} aria-label="Diagram workspace" />;
 }
 
 /** Central workspace: full graph, ERD, use-case, lifecycle, or empty dotted surface from sidebar selection. */
-export function DiagramWorkspacePage({ diagram, onOpenErd, onOpenDiagram, halves = null }: DiagramWorkspacePageProps) {
+export function DiagramWorkspacePage({ diagram, onOpenErd, onOpenDiagram, halves = null, generation, revisions }: DiagramWorkspacePageProps) {
+  // Flipping a phone comparison unmounts one half before the other can reuse its warm layout worker.
+  useEffect(() => diagram?.kind === "erd" ? workspace.layoutClient.acquire() : undefined, [diagram?.kind]);
+  const drawing = <DiagramOf generation={generation} revisions={revisions} diagram={diagram} onOpenErd={onOpenErd} onOpenDiagram={onOpenDiagram} />;
   return (
     <Box
       sx={{
@@ -55,13 +68,7 @@ export function DiagramWorkspacePage({ diagram, onOpenErd, onOpenDiagram, halves
         overflow: "hidden",
       }}
     >
-      {halves ? (
-        <SideBySide a={halves.a} b={halves.b}>
-          <DiagramOf diagram={diagram} onOpenErd={onOpenErd} onOpenDiagram={onOpenDiagram} />
-        </SideBySide>
-      ) : (
-        <DiagramOf diagram={diagram} onOpenErd={onOpenErd} onOpenDiagram={onOpenDiagram} />
-      )}
+      {halves ? <SideBySide a={halves.a} b={halves.b}>{drawing}</SideBySide> : drawing}
     </Box>
   );
 }

@@ -8,7 +8,7 @@ PURPOSE
 
 The kinds a viewer shows and what they are called come from the graph. The only
 place in Maxitor allowed to name AOA's kind words is the client's icon dictionary
-(``client/src/lib/icons/entity_kind_glyphs.ts``), which decides pictures and nothing
+(``gnomon-graph-viewer/src/lib/icons/entity_kind_glyphs.ts``), which decides pictures and nothing
 else. This scan fails on a kind word compared with, or keyed by, an entity kind
 anywhere else — the way ``entity.get("entity_kind") == "enum"`` once chose which
 cards are dictionaries.
@@ -20,7 +20,8 @@ import re
 from pathlib import Path
 
 _PACKAGE = Path(__file__).resolve().parents[1]
-_ALLOWED = _PACKAGE / "client/src/lib/icons/entity_kind_glyphs.ts"
+_DRAWING = _PACKAGE.parents[1] / "gnomon-graph-viewer/src"
+_ALLOWED = _DRAWING / "lib/icons/entity_kind_glyphs.ts"
 _WORDS = ("core", "assoc", "detail", "spec", "enum", "state")
 _WORD = "|".join(_WORDS)
 # A kind word used as a kind: compared with ``entity_kind`` (either side) on one line.
@@ -33,7 +34,7 @@ _KIND_USE = re.compile(
 def _sources() -> list[Path]:
     """Maxitor's own server and client sources, built assets excluded."""
     server = [p for p in (_PACKAGE / "maxitor/web").rglob("*.py") if "static" not in p.parts]
-    client = [p for p in (_PACKAGE / "client/src").rglob("*") if p.suffix in {".ts", ".tsx"} and ".test." not in p.name]
+    client = [p for folder in (_PACKAGE / "client/src", _DRAWING) for p in folder.rglob("*") if p.suffix in {".ts", ".tsx"} and ".test." not in p.name]
     return server + client
 
 
@@ -45,7 +46,7 @@ def test_no_source_names_a_kind_word_as_a_kind() -> None:
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if _KIND_USE.search(line):
-                found.append(f"{path.relative_to(_PACKAGE)}:{number}: {line.strip()}")
+                found.append(f"{path.relative_to(_PACKAGE.parents[1])}:{number}: {line.strip()}")
     assert found == []
 
 

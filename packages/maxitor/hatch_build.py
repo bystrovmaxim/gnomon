@@ -8,6 +8,7 @@ sdist finds them already in place.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,7 +17,10 @@ from typing import Any
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 #: Each package of the core's library and the files of it a build needs.
-LIBRARY = {"maxitor-panel": ("package.json", "src"), "maxitor-tokens": ("package.json", "index.ts", "tokens.css")}
+LIBRARY = {
+    "maxitor-panel": ("package.json", "src"),
+    "maxitor-tokens": ("package.json", "index.ts", "tokens.css", "status-disks.js", "status-disks.d.ts"),
+}
 #: Where the library lies inside the installed package.
 TARGET = "maxitor/core/plugins/builder/lib"
 
@@ -30,6 +34,8 @@ class LibraryHook(BuildHookInterface):
             return
         self._event_contract(build_data)
         packages = Path(self.root).parent
+        if self.target_name == "sdist" and (packages / "gnomon-graph-viewer").is_dir():
+            self._drawing_sources(packages, build_data["force_include"])
         # The sdist keeps the parts' own folders; the wheel maps maxitor-core/ to the package's root.
         prefix = "maxitor-core/" if self.target_name == "sdist" else ""
         for folder, names in LIBRARY.items():
@@ -37,6 +43,34 @@ class LibraryHook(BuildHookInterface):
                 source = packages / folder / name
                 if source.exists():
                     build_data["force_include"][str(source)] = f"{prefix}{TARGET}/{folder}/{name}"
+
+    def _drawing_sources(self, packages: Path, include: dict[str, str]) -> None:
+        """Keep the viewer's local npm dependencies inside the source archive."""
+        self._client_files = tempfile.TemporaryDirectory()
+        drawing = "gnomon-graph-viewer"
+        for folder, names in {
+            drawing: (
+                "package.json", "package-lock.json", "tsconfig.json", "version.toml", "src", "scripts", "release.json",
+                "README.md", "docs", "tests", "CHANGELOG.md",
+            ),
+            "maxitor-tokens": LIBRARY["maxitor-tokens"],
+        }.items():
+            for name in names:
+                source = packages / folder / name
+                if folder == "maxitor-tokens":
+                    # The plugin builder also includes the same file under its private library path.
+                    source = Path(shutil.copyfile(source, Path(self._client_files.name) / f"tokens-{name}"))
+                include[str(source)] = f"maxitor-web/{folder}/{name}"
+
+        # The two siblings are next to client/ in the sdist. Keep their own sources and pins byte-identical.
+        for name in ("package.json", "package-lock.json"):
+            source = Path(self.root) / "maxitor-web" / "client" / name
+            contents = source.read_text(encoding="utf-8")
+            for package in (drawing, "maxitor-tokens"):
+                contents = contents.replace(f"../../../{package}", f"../{package}")
+            staged = Path(self._client_files.name) / name
+            staged.write_text(contents, encoding="utf-8")
+            include[str(staged)] = f"maxitor-web/client/{name}"
 
     def _event_contract(self, build_data: dict[str, Any]) -> None:
         """Generate once in the checkout. A wheel from the sdist already has the reviewed evidence."""

@@ -12,7 +12,7 @@ const event = "event:maxitor.core.events.InvitationAcceptedEvent";
 export const layouts = ["gv-dot-lr", "gv-dot-tb", "gv-neato", "gv-fdp", "gv-circo"];
 export const screens = [{ width: 1600, height: 900 }, { width: 375, height: 812 }];
 export const settings = { locale: "en-US", timezoneId: "UTC", deviceScaleFactor: 1, colorScheme: "light" as const };
-export type Input = { front: string; history: string; a: string; b: string; out: string; data: string };
+export type Input = { front: string; history: string; a: string; b: string; out: string; data: string; verifyWorker?: boolean };
 const queries: Record<string, Record<string, string>> = {
   map: { view: "full-graph" },
   domain: { view: "domain-erd", domain },
@@ -239,6 +239,8 @@ export async function journey(browser: Browser, input: Input, engine: string, vi
   mkdirSync(join(input.out, "reads"), { recursive: true });
   const page = await browser.newPage({ ...settings, viewport });
   page.setDefaultTimeout(6500);
+  const workers = new Set<string>();
+  if (input.verifyWorker) page.on("worker", worker => workers.add(worker.url()));
   const reads = recordReads(page, input.out);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -265,6 +267,9 @@ export async function journey(browser: Browser, input: Input, engine: string, vi
     await page.goto(input.front + "/?" + params, { timeout: 30000 });
     const first = await shot("original");
     assert.equal(first.panes.length, panes);
+    if (input.verifyWorker && (name === "domain" || /^(logical|physical)-/.test(name))) {
+      assert([...workers].some(url => /\/erdLayout\.worker-[^/]+\.js$/.test(url)), "ERD did not start the packaged layout worker");
+    }
     if (name === "roles" || name === "system") {
       assert(first.panes.every(p => p.objects.some(o => /AccountRole->.*AcceptInvitationAction/.test(o.key ?? ""))));
     }

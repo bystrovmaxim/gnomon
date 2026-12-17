@@ -1,6 +1,6 @@
 // src/api/sidebar.ts
 import { GraphReadError, graphFetch, type GraphRead } from "@/api/client";
-import type { SidebarPayload } from "@/model/sidebar";
+import type { SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 
 /** Matches FastAPI handler ``get_sidebar`` → ``GET /api/sidebar``; ``read`` reads another version than the tab's (spec 038). */
 export async function getSidebar(read?: GraphRead): Promise<SidebarPayload> {

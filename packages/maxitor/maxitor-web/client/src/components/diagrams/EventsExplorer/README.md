@@ -1,5 +1,7 @@
 # EventsExplorer
 
+The drawing files listed here live in [`gnomon-graph-viewer/src/events`](../../../../../../../gnomon-graph-viewer/src/events). Maxitor supplies the [reader](../../../api/diagramReader.ts).
+
 **Role:** The events explorer (spec 055), shown for the Events pages of all domains and of one domain. The screen starts with one layer — every domain, every event or every action that emits, as the mode pill says — and the reader opens the graph link by link through ports. Graphviz `dot` places the nodes; the explorer draws its own nodes and lines at those places, and moves and zooms with ERD's pan and zoom.
 
 ## Public exports

@@ -13,8 +13,8 @@
  */
 
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { buildDotSource, setErdPaint, type ErdEntity, type ErdGraphPayload, type ErdGraphvizLayout } from "../src/lib/buildDotSource.ts";
-import { erdCompose } from "../src/lib/erdCompose.ts";
+import { buildDotSource, setErdPaint, type ErdEntity, type ErdGraphPayload, type ErdGraphvizLayout } from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
+import { erdCompose } from "../../../../gnomon-graph-viewer/src/lib/erdCompose.ts";
 
 let failures = 0;
 

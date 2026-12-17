@@ -20,6 +20,8 @@ htmlcov/
 .ruff_cache/
 
 # The Maxitor client
+packages/gnomon-graph-viewer/node_modules/
+packages/gnomon-graph-viewer/dist/
 packages/maxitor/maxitor-web/client/node_modules/
 packages/maxitor/maxitor-web/client/.vite/
 packages/maxitor/maxitor-web/maxitor/web/static/

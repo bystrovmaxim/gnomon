@@ -12,10 +12,10 @@
  */
 
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { buildDotSource, buildErdDot, ERD_CARD_RADIUS, ERD_CARD_STROKE, ERD_TABLE_MIN_WIDTH_PT, type ErdGraphPayload } from "../src/lib/buildDotSource.ts";
-import { containNodeFills } from "../src/lib/containNodeFills.ts";
-import { drawErdCards, HEADER_INSET_PT, placeKindIcons } from "../src/lib/erdPostPass.ts";
-import { kindGlyphSvg } from "../src/lib/icons/entity_kind_glyphs.ts";
+import { buildDotSource, buildErdDot, ERD_CARD_RADIUS, ERD_CARD_STROKE, ERD_TABLE_MIN_WIDTH_PT, type ErdGraphPayload } from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
+import { containNodeFills } from "../../../../gnomon-graph-viewer/src/lib/containNodeFills.ts";
+import { drawErdCards, HEADER_INSET_PT, placeKindIcons } from "../../../../gnomon-graph-viewer/src/lib/erdPostPass.ts";
+import { kindGlyphSvg } from "../../../../gnomon-graph-viewer/src/lib/icons/entity_kind_glyphs.ts";
 
 let failures = 0;
 

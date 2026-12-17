@@ -26,6 +26,7 @@ export { DiffCard, shownValue, type ChangedPart, type Difference, type DiffTarge
 export { StatusIcon } from "./compare/StatusIcon";
 export { StatusDisk } from "./compare/StatusDisk";
 export { VersionsBetween, type Between } from "./compare/VersionsBetween";
-export { CHANGE_SIGN, changeFilterRows, changeLines, countsOf, nextChange, stepperText, type Change, type ChangeEntry, type ChangeLine } from "./compare/changes";
+export { CHANGE_SIGN, changeFilterRows } from "@maxitor/tokens";
+export { changeLines, countsOf, nextChange, stepperText, type Change, type ChangeEntry, type ChangeLine } from "./compare/changes";
 
 export { Button, type ButtonProps } from "./content/Button";

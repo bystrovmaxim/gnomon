@@ -1,3 +1,4 @@
+import { ViewerTestPage } from "@/api/ViewerTestPage";
 // src/rooms/focus.test.tsx
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { cardFor,
   useShownPanel,
   type FocusState,
 } from "@/rooms/focusStore";
-import { elementRefOf, elementsOf, placeLabel, tooltipOf, useGraphvizFocus } from "@/rooms/graphvizFocus";
+import { elementRefOf, elementsOf, placeLabel, tooltipOf, useGraphvizFocus } from "gnomon-graph-viewer/source/shared/graphvizFocus.ts";
 import type { RoomState } from "@/rooms/roomStore";
 
 const ERD = "view=domain-erd";
@@ -112,7 +113,7 @@ describe("a Graphviz drawing's hover", () => {
     root.querySelector("g.node")!.addEventListener("mouseenter", () => entered.push("table"));
     root.querySelector("#a_fn0_1")!.addEventListener("mouseenter", () => entered.push("row"));
     root.querySelector("#a_fn0_1")!.addEventListener("mouseleave", () => entered.push("row left"));
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     expect(entered).toEqual(["table", "row"]);
     act(() => setFollowTarget(null));
     expect(entered.at(-1)).toBe("row left");
@@ -124,7 +125,7 @@ describe("a Graphviz drawing's hover", () => {
     setFollowTarget("anna");
     const root = drawing();
     root.querySelector("#a_fn0_1")!.getBoundingClientRect = () => ({ left: window.innerWidth + 50, top: 10, bottom: 20, right: 0, width: 0, height: 10, x: 0, y: 0, toJSON: () => ({}) });
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     act(() => vi.advanceTimersByTime(600));
     const label = document.querySelector<HTMLElement>("[data-follow-tooltip]")!;
     expect(label.style.display).toBe("block");
@@ -134,7 +135,7 @@ describe("a Graphviz drawing's hover", () => {
 
   it("takes the native tooltip off the drawing, keeping its text (spec 038)", () => {
     const root = drawing();
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     const link = root.querySelector("a")!;
     expect(link.getAttribute("xlink:title")).toBeNull();
     expect(link.getAttribute("data-tooltip")).toBe("customer_id: str");
@@ -142,7 +143,7 @@ describe("a Graphviz drawing's hover", () => {
 
   it("quiets a node's and a line's <title>, which the browser shows over a frame, yet still reads them", () => {
     const root = drawing();
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     const titles = [...root.querySelectorAll("title")];
     expect(titles.map((title) => title.textContent)).toEqual(["Orders", "Orders->Customers"]);
     expect(titles.every((title) => title.namespaceURI !== "http://www.w3.org/2000/svg")).toBe(true);
@@ -153,7 +154,7 @@ describe("a Graphviz drawing's hover", () => {
   it("leaves a control's hint native — the ERD's fold control says Fold — while quieting the element titles (spec 068)", () => {
     const root = drawing();
     root.querySelector("g.node")!.insertAdjacentHTML("beforeend", '<g role="button" class="erd-fold-control"><title>Fold</title></g>');
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     const hint = root.querySelector(".erd-fold-control > title")!;
     expect([hint.namespaceURI, hint.textContent]).toEqual(["http://www.w3.org/2000/svg", "Fold"]);
     expect(root.querySelector("g.node > title")!.namespaceURI).not.toBe("http://www.w3.org/2000/svg");
@@ -182,7 +183,7 @@ describe("a Graphviz drawing's hover", () => {
     const root = drawing();
     const table = root.querySelector("g.node")!;
     table.getBoundingClientRect = () => ({ left: 100, top: 200, right: 220, bottom: 320, width: 120, height: 120, x: 100, y: 200, toJSON: () => null });
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     hoverTrusted(root.querySelector("#a_fn0_1 text")!);
     act(() => vi.advanceTimersByTime(600));
     expect(document.querySelector<HTMLElement>("[data-own-tooltip]")!.style.top).toBe("326px");
@@ -196,7 +197,7 @@ describe("a Graphviz drawing's hover", () => {
 
   it("takes it off a drawing placed after the hook ran, as the viewer places its SVG", async () => {
     const root = drawing();
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     root.innerHTML = '<svg><g class="node"><title>Orders</title><g id="a_ft0_1"><a xlink:title="int"><text>int</text></a></g></g></svg>';
     await Promise.resolve();
     expect(root.querySelector("a")!.getAttribute("xlink:title")).toBeNull();
@@ -206,7 +207,7 @@ describe("a Graphviz drawing's hover", () => {
   it("shows your own hover's tooltip as the app's label, drawn as a follower's is", () => {
     vi.useFakeTimers();
     const root = drawing();
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     hoverTrusted(root.querySelector("#a_fn0_1 text")!);
     expect(focusToSend(ERD).hover).toEqual({ kind: "row", id: "fn0_1" });
     act(() => vi.advanceTimersByTime(600));
@@ -222,7 +223,7 @@ describe("a Graphviz drawing's hover", () => {
     vi.useFakeTimers();
     const root = drawing();
     root.querySelector("#a_fn0_1 a")!.setAttribute("xlink:title", " ");
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     hoverTrusted(root.querySelector("#a_fn0_1 text")!);
     act(() => vi.advanceTimersByTime(600));
     expect(document.querySelector<HTMLElement>("[data-own-tooltip]")!.style.display).toBe("none");
@@ -234,7 +235,7 @@ describe("a Graphviz drawing's hover", () => {
     const root = drawing();
     const entered: string[] = [];
     root.querySelector("g.node")!.addEventListener("mouseenter", () => entered.push("table"));
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     expect(entered).toEqual([]);
   });
 });
@@ -269,7 +270,7 @@ describe("a resource contour's hover (spec 064)", () => {
 
   it("is sent to followers and replayed on the follower's contour", () => {
     const root = contoured();
-    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     hoverTrusted(root.querySelector('g[id="rc:shop.OrdersResource"] text')!);
     expect(focusToSend(ERD).hover).toEqual(ORDERS);
     clearFocus();
@@ -280,7 +281,7 @@ describe("a resource contour's hover (spec 064)", () => {
     const follower = contoured();
     const entered: string[] = [];
     follower.querySelector('g[id="rc:shop.OrdersResource"]')!.addEventListener("mouseenter", () => entered.push("contour"));
-    renderHook(() => useGraphvizFocus(follower, "svg-1", ERD, "table"));
+    renderHook(() => useGraphvizFocus(follower, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
     expect(entered).toEqual(["contour"]);
   });
 });
@@ -314,7 +315,7 @@ describe("a folded box and a bundle in a room (spec 068)", () => {
       const entered: string[] = [];
       root.querySelector("#node1")!.addEventListener("mouseenter", () => entered.push("box"));
       root.querySelector("#rb0")!.addEventListener("mouseenter", () => entered.push("bundle"));
-      renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"));
+      renderHook(() => useGraphvizFocus(root, "svg-1", ERD, "table"), { wrapper: ViewerTestPage });
       expect(entered).toEqual([hover.kind === "table" ? "box" : "bundle"]);
     }
   });

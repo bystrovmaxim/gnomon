@@ -133,16 +133,16 @@ def test_no_row_of_the_left_panel_names_an_erd_of_a_data_source_or_a_resource() 
 
 
 #: The client's source, and the files whose page settings each page shares (spec 028, FR-030).
-_CLIENT = Path(__file__).resolve().parents[1] / "client" / "src"
+_CLIENT = Path(__file__).resolve().parents[3] / "gnomon-graph-viewer" / "src"
 _EVERY_PAGE = ("lib/useGraphvizChangeStepping.ts", "lib/halfPicking.ts")
 _VIEWERS = {
-    "domain-erd": ("components/diagrams/ErdViewer/ErdViewer.tsx", "components/diagrams/ErdViewer/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx", "lib/erdResourceSettings.ts"),
-    "use-case": ("components/diagrams/UseCaseDiagramViewer/UseCaseDiagramViewer.tsx",),
-    "use-case-all": ("components/diagrams/UseCaseDiagramViewer/UseCaseDiagramViewer.tsx",),
-    "lifecycle-fsm": ("components/diagrams/LifecycleFsmViewer/LifecycleFsmViewer.tsx",),
-    "events": ("components/diagrams/EventsExplorer/EventsExplorer.tsx",),
-    "events-all": ("components/diagrams/EventsExplorer/EventsExplorer.tsx",),
-    "full-graph": ("components/diagrams/MapViewer/MapViewer.tsx",),
+    "domain-erd": ("erd/ErdViewer.tsx", "erd/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx", "lib/erdResourceSettings.ts"),
+    "use-case": ("use-cases/UseCaseDiagramViewer.tsx",),
+    "use-case-all": ("use-cases/UseCaseDiagramViewer.tsx",),
+    "lifecycle-fsm": ("lifecycle/LifecycleFsmViewer.tsx",),
+    "events": ("events/EventsExplorer.tsx",),
+    "events-all": ("events/EventsExplorer.tsx",),
+    "full-graph": ("map/MapViewer.tsx",),
 }
 
 

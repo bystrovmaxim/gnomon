@@ -14,10 +14,10 @@
 
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { JSDOM } from "jsdom";
-import { buildDotSource, ERD_CARD_RADIUS, ERD_CARD_STROKE, setErdPaint, type ErdEntity, type ErdGraphPayload } from "../src/lib/buildDotSource.ts";
-import { containNodeFills } from "../src/lib/containNodeFills.ts";
-import { addContourHitAreas, addEdgeHitAreas, bindLineHover, drawErdCards } from "../src/lib/erdPostPass.ts";
-import { copyId, physicalDrawing } from "../src/lib/erdViews.ts";
+import { buildDotSource, ERD_CARD_RADIUS, ERD_CARD_STROKE, setErdPaint, type ErdEntity, type ErdGraphPayload } from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
+import { containNodeFills } from "../../../../gnomon-graph-viewer/src/lib/containNodeFills.ts";
+import { addContourHitAreas, addEdgeHitAreas, bindLineHover, drawErdCards } from "../../../../gnomon-graph-viewer/src/lib/erdPostPass.ts";
+import { copyId, physicalDrawing } from "../../../../gnomon-graph-viewer/src/lib/erdViews.ts";
 
 let failures = 0;
 

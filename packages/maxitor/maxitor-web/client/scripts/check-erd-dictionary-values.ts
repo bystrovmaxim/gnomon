@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { buildDotSource, type ErdValue } from "../src/lib/buildDotSource.ts";
+import { buildDotSource, type ErdValue } from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
 
 const dot = buildDotSource({
   entities: [

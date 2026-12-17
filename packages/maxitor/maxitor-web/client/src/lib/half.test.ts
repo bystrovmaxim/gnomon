@@ -1,8 +1,8 @@
 // src/lib/half.test.ts
 import { describe, expect, it } from "vitest";
-import { drawnOn, settingOfHalf, svgOfHalf, writesForPair, type Half } from "@/lib/half";
+import { drawnOn, settingOfHalf, svgOfHalf, writesForPair, type Half } from "gnomon-graph-viewer/source/lib/half.ts";
 
-const half = (side: "a" | "b"): Half => ({ side, read: { source: side, key: "" }, name: side });
+const half = (side: "a" | "b"): Half => ({ side, name: side });
 
 describe("a half", () => {
   it("keeps its layout mode under its own name and shares every other setting", () => {

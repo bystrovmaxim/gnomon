@@ -206,6 +206,10 @@ STEPS: tuple[Step, ...] = (
     # Do not chase it; the steps below stay green with it in the log.
     Step(CLIENT_BUILD, f"({CLIENT} && npm ci && npm run build)", "client", after=(AUTO_FIX,)),
     _client("Maxitor client: unit tests", "npm test"),
+    _client(
+        "Gnomon graph viewer: type checks and unit tests",
+        "cd ../../../gnomon-graph-viewer && npm ci --ignore-scripts --no-audit --no-fund && npm run check && npm test",
+    ),
     # The core's Next.js application: its pages and server code compile and typecheck. Its browser check needs
     # the local stand (scripts/core-stand.sh) and runs by hand: web/scripts/check-core.mjs.
     Step(

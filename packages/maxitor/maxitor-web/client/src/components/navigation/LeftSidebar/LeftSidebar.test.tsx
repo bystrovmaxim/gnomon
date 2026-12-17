@@ -1,7 +1,7 @@
 // src/components/navigation/LeftSidebar/LeftSidebar.test.tsx
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { NodeRow, SidebarPayload } from "@/model/sidebar";
+import type { NodeRow, SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 import { SidebarCollapseProvider } from "@/components/layout/MainLayout/SidebarCollapseContext";
 import { LeftSidebar } from "./LeftSidebar";
 

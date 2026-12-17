@@ -1,6 +1,6 @@
 // src/lib/sidebarNavigation.ts
-import type { DiagramSelection } from "@/model/diagramSelection";
-import type { NodeRow, SidebarGroupedMaps, SidebarPayload } from "@/model/sidebar";
+import type { DiagramSelection } from "gnomon-graph-viewer/source/model/diagramSelection.ts";
+import type { NodeRow, SidebarGroupedMaps, SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 
 /** ERD uses ``GET /api/v1/list-domains`` and ``GET /api/v1/list-entities``; the full graph reads ``GET /api/v1/map/overview`` and ``/map/area``. */
 export function diagramSelectionForRow(row: NodeRow): DiagramSelection | null {

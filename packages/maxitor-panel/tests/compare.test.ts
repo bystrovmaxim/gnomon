@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { changeFilterRows, changeLines, countsOf, nextChange, stepperText } from "../src/compare/changes.ts";
+import { changeFilterRows } from "../../maxitor-tokens/index.ts";
+import { changeLines, countsOf, nextChange, stepperText } from "../src/compare/changes.ts";
 import { milestoneActions } from "../src/shell/address.ts";
 
 const entries = [

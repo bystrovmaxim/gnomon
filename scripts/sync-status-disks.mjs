@@ -50,7 +50,7 @@ export function checkStatusDisks(write = false) {
     if (/<circle[^\n]*<text[^\n]*\$\{SIGN\[/.test(outside)) problems.push(`${name}: a hand-drawn status badge`);
     if (source.includes("statusDiskUri(") && !source.includes(BEGIN)) problems.push(`${name}: missing production disks`);
   }
-  const paths = ["packages/maxitor-panel/src", "packages/maxitor-plugin-template/web", "packages/maxitor/maxitor-core/web", "packages/maxitor/maxitor-web/client/src", "specs"];
+  const paths = ["packages/gnomon-graph-viewer/src", "packages/maxitor-panel/src", "packages/maxitor-plugin-template/web", "packages/maxitor/maxitor-core/web", "packages/maxitor/maxitor-web/client/src", "specs"];
   for (const folder of paths) {
     for (const name of globSync(`${folder}/**/*.{css,tsx,ts,js,html}`, { cwd: ROOT, exclude: ["**/node_modules/**", "**/.next/**"] })) {
       const source = readFileSync(resolve(ROOT, name), "utf8");

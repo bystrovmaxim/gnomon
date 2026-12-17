@@ -36,7 +36,7 @@ async function environment() {
   console.log(JSON.stringify({ versions, node: process.version, headless: true, flags, settings, screens, cases, conditions }));
 }
 
-const [command, id] = process.argv.slice(2);
+const [command, id, ...selected] = process.argv.slice(2);
 if (command === "environment") await environment();
 else if (command === "viewer") {
   const engine = id as Engine;
@@ -46,6 +46,7 @@ else if (command === "viewer") {
       const results = [];
       for (const { name, mode } of cases) {
         const key = [engine, viewport.width, name, mode].join("/");
+        if (selected.length && !selected.includes(name) && !selected.includes([viewport.width, name, mode].join("/"))) continue;
         try {
           results.push(await journey(browser, input, engine, viewport, name, mode));
         } catch (error) {
@@ -54,7 +55,7 @@ else if (command === "viewer") {
         }
       }
       console.log(engine, viewport.width, results.length, "cases");
-      writeFileSync(join(input.out, engine, viewport.width + ".json"), JSON.stringify(results));
+      if (results.length) writeFileSync(join(input.out, engine, viewport.width + ".json"), JSON.stringify(results));
     }
   } finally { await browser.close(); }
 } else if (command === "measure") {

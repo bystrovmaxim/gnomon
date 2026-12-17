@@ -1,6 +1,6 @@
 // src/api/lifecycleFiniteAutomaton.ts
 import { graphFetch, type GraphRead } from "@/api/client";
-import type { LifecycleFiniteAutomatonPayload } from "@/model/lifecycleFiniteAutomaton";
+import type { LifecycleFiniteAutomatonPayload } from "gnomon-graph-viewer/source/model/lifecycleFiniteAutomaton.ts";
 
 /** ``GET /api/v1/lifecycle-finite-automaton`` — template FSM for one interchange Lifecycle vertex id, of the given version or the open one. */
 export async function fetchLifecycleFiniteAutomaton(lifecycleGraphNodeId: string, read?: GraphRead): Promise<LifecycleFiniteAutomatonPayload> {

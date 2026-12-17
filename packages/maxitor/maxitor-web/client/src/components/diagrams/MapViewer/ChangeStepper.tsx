@@ -7,8 +7,8 @@ import Popper from "@mui/material/Popper";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PillArrow, PillChevron, PillDivider, pillSx } from "@/components/history/VersionButton";
 import { changeLines, useChangeStepping, type ChangeLine } from "@/lib/changeStepping";
-import { MARK_LOOK } from "@/lib/erdDiffCard";
-import { nextChange } from "@/lib/mapDiff";
+import { MARK_LOOK } from "gnomon-graph-viewer/source/lib/erdDiffCard.ts";
+import { nextChange } from "gnomon-graph-viewer/source/lib/mapDiff.ts";
 import { changeStepOfKey } from "@/lib/stepKeys";
 import { useMirroredFocus, useShownPanel, type ChangeListState } from "@/rooms/focusStore";
 

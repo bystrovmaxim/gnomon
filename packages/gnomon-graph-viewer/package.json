@@ -1,0 +1,53 @@
+{
+  "name": "gnomon-graph-viewer",
+  "version": "1.0.0",
+  "description": "Interactive diagrams for Gnomon graphs",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./panel": "./src/panel.ts",
+    "./source/*": "./src/*"
+  },
+  "files": [
+    "src",
+    "docs",
+    "scripts/release.mjs",
+    "release.json",
+    "version.toml",
+    "tsconfig.json",
+    "package-lock.json"
+  ],
+  "scripts": {
+    "test": "vitest run --environment jsdom",
+    "check": "tsc --noEmit",
+    "release": "node scripts/release.mjs --write"
+  },
+  "dependencies": {
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
+    "@hpcc-js/wasm-graphviz": "1.21.5",
+    "@mui/icons-material": "6.5.0",
+    "@mui/material": "6.5.0",
+    "@sigma/node-border": "4.0.0",
+    "@sigma/node-image": "4.0.1",
+    "graphology": "0.26.0",
+    "sigma": "4.0.4",
+    "@maxitor/tokens": "file:../maxitor-tokens"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "jsdom": "29.1.1",
+    "typescript": "5.7.3",
+    "vite": "6.4.2",
+    "vitest": "4.1.12"
+  }
+}

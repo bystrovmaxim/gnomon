@@ -8,7 +8,7 @@
  * person scrolled. The receiver finds its own element of that name and puts the pointer at the same offset; without
  * one the pointer is not drawn.
  */
-import type { Point } from "@/rooms/coordinates";
+import type { Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 
 /** The attribute that names a panel's frame. */
 export const POINTER_FRAME_ATTR = "data-pointer-frame";

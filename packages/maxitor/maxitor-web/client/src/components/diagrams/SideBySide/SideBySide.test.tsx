@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SideBySide } from "@/components/diagrams/SideBySide";
-import { useHalf, type Half } from "@/lib/half";
+import { useHalf, type Half } from "gnomon-graph-viewer/source/lib/half.ts";
 
-const half = (side: "a" | "b"): Half => ({ side, read: { source: side, key: "" }, name: `v-${side}` });
+const half = (side: "a" | "b"): Half => ({ side, name: `v-${side}` });
 
 function Shows() {
   const shown = useHalf();

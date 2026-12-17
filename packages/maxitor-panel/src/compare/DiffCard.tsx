@@ -8,7 +8,8 @@
 import { CardsContext } from "../content/AnchoredCards";
 import { useContext, useEffect, useRef, useState } from "react";
 
-import { CHANGE_SIGN, type Change } from "./changes";
+import { CHANGE_SIGN } from "@maxitor/tokens";
+import { type Change } from "./changes";
 import { besideBox } from "./place";
 import { StatusIcon } from "./StatusIcon";
 

@@ -6,7 +6,7 @@ import { setActiveSource } from "@/api/client";
 
 // The real diagram engines pull WebGL and the Graphviz wasm at import time. The map viewer is
 // replaced by a stand-in that still performs its read, so the test sees the first diagram request.
-vi.mock("@/components/diagrams/MapViewer", async () => {
+vi.mock("gnomon-graph-viewer/source/map/index.ts", async () => {
   const { useEffect } = await import("react");
   const { mapOverview } = await import("@/api/map");
   return {
@@ -18,9 +18,9 @@ vi.mock("@/components/diagrams/MapViewer", async () => {
     },
   };
 });
-vi.mock("@/components/diagrams/ErdViewer", () => ({ ErdViewer: () => null }));
-vi.mock("@/components/diagrams/LifecycleFsmViewer", () => ({ LifecycleFsmViewer: () => null }));
-vi.mock("@/components/diagrams/UseCaseDiagramViewer", () => ({ UseCaseDiagramViewer: () => null }));
+vi.mock("gnomon-graph-viewer/source/erd/index.ts", () => ({ ErdViewer: () => null }));
+vi.mock("gnomon-graph-viewer/source/lifecycle/index.ts", () => ({ LifecycleFsmViewer: () => null }));
+vi.mock("gnomon-graph-viewer/source/use-cases/index.ts", () => ({ UseCaseDiagramViewer: () => null }));
 
 const SOURCE = "https://service.test/graph-json";
 const EMPTY_SIDEBAR = { level1_nodes: [], level2_diagrams: [], level2_nodes: [], level3_diagrams: [] };

@@ -1,2 +1,2 @@
-export { HalfNote } from "./HalfNote";
+export { HalfNote } from "gnomon-graph-viewer/source/shared/HalfNote.tsx";
 export { SideBySide } from "./SideBySide";

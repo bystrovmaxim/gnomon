@@ -38,7 +38,14 @@ Save the output path, hashes, screenshots, traces and existing gaps before extra
 
 ## 2. Check the existing viewer
 
-During phase 2 repeat only the relevant reference journey after each move, beginning with the invitation lifecycle. Use the full comparison and the five matched pairs in phase 5.
+During phase 2 repeat only the relevant reference journey after each move, beginning with the invitation lifecycle. Use the full comparison and the five matched pairs in phase 5. A focused phase 2 check uses an empty output folder and a subset of the original journeys.
+
+```bash
+python3 tests/shared_diagrams/check-diagrams.py viewer --reference "$DIAGRAM_EVIDENCE" --out "$(mktemp -d)" \
+  --engine chromium --view status system events map logical-gv-dot-lr physical-gv-fdp
+```
+
+The command reports differences with a nonzero exit. Inspect `comparison.json`, the changed records and each `.diff.png` alongside the two originals. Preserve the reference. For the full verification run use the commands below.
 
 ```bash
 python3 tests/shared_diagrams/check-diagrams.py viewer --reference "$DIAGRAM_EVIDENCE"

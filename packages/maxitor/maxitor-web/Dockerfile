@@ -5,9 +5,11 @@
 # ``external/aoa`` — no ``aoa-*`` package ever comes from PyPI.
 
 FROM node:22-alpine AS client-build
-WORKDIR /client
-COPY packages/maxitor/maxitor-web/client/package.json packages/maxitor/maxitor-web/client/package-lock.json ./
-RUN npm ci
+WORKDIR /repo/packages/maxitor/maxitor-web/client
+COPY packages/maxitor-tokens/ /repo/packages/maxitor-tokens/
+COPY packages/gnomon-graph-viewer/ /repo/packages/gnomon-graph-viewer/
+COPY packages/maxitor/maxitor-web/client/package.json packages/maxitor/maxitor-web/client/package-lock.json packages/maxitor/maxitor-web/client/renderer.lock.json ./
+RUN node ../../../gnomon-graph-viewer/scripts/release.mjs --check renderer.lock.json && npm ci --ignore-scripts
 COPY packages/maxitor/maxitor-web/client/ ./
 RUN npm run build
 
@@ -20,7 +22,7 @@ COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 COPY external/aoa/packages ./external/aoa/packages
 RUN uv sync --frozen --no-dev --package maxitor --extra web
-COPY --from=client-build /client/dist ./packages/maxitor/maxitor-web/maxitor/web/static
+COPY --from=client-build /repo/packages/maxitor/maxitor-web/client/dist ./packages/maxitor/maxitor-web/maxitor/web/static
 ENV MAXITOR_API_HOST=0.0.0.0
 ENV MAXITOR_API_PORT=8101
 ENV PATH="/repo/.venv/bin:$PATH"

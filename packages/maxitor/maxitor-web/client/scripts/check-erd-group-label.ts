@@ -1,6 +1,6 @@
 /** Verify that a specialization group names its dictionary once, from the server's payload. */
 import assert from "node:assert/strict";
-import { buildDotSource } from "../src/lib/buildDotSource.ts";
+import { buildDotSource } from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
 
 const entities = [
   { id: "shop.FirstSpecEntity", label: "FirstSpecEntity", fields: [] },

@@ -8,7 +8,7 @@
  */
 import { useEffect } from "react";
 import { surfaceOfHalf, type DiagramSurface } from "@/rooms/diagramSurface";
-import { viewportOf, type DiagramViewport, type Point } from "@/rooms/coordinates";
+import { viewportOf, type DiagramViewport, type Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import { inFrame } from "@/rooms/pointerFrames";
 import type { ClientMessage } from "@/rooms/protocol";
 import { POINTER_RATE, VIEWPORT_RATE, throttle } from "@/rooms/throttle";

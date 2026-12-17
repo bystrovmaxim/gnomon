@@ -6,7 +6,7 @@ import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import SchemaOutlinedIcon from "@mui/icons-material/SchemaOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import type { ReactElement } from "react";
-import type { NodeRow } from "@/model/sidebar";
+import type { NodeRow } from "gnomon-graph-viewer/source/model/sidebar.ts";
 
 /** Slightly smaller than MUI ``small`` so row text stays visually dominant. */
 const ICON_SX = { fontSize: 16, opacity: 0.88 } as const;

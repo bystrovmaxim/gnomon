@@ -3,7 +3,7 @@ import Box from "@mui/material/Box";
 import ButtonBase, { type ButtonBaseProps } from "@mui/material/ButtonBase";
 import Tooltip from "@mui/material/Tooltip";
 import { forwardRef, type ReactNode } from "react";
-import { nothingChanged, type DiagramCounts } from "@/lib/erdDiff";
+import { nothingChanged, type DiagramCounts } from "gnomon-graph-viewer/source/lib/erdDiff.ts";
 
 export type VersionButtonProps = {
   /** The name of the version shown: ``Live``, ``#147`` (its pull request), ``#57`` (its place in the history). */

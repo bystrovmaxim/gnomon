@@ -35,10 +35,10 @@ The seven phases follow [the plan](plan.md#implementation-sequence). Each checkb
 
 ### Shared foundations
 
-- [ ] T008 [P] Test the [typed boundary](contracts/viewer.md) in `packages/gnomon-graph-viewer/tests/contract.test.ts`. Cover immutable inputs, authorized reads, explicit source, scope, ordered revisions, local notices, silent host commands and failures.
-- [ ] T009 [P] Test the [release inputs](contracts/delivery.md#release-inputs-and-checks) in `tests/packaging/test_diagram_releases.py`. Reject a changed, missing, extra or unsafe file and a self-approved digest.
-- [ ] T010 Create `packages/gnomon-graph-viewer/package.json`, its npm lock, `tsconfig.json` and `version.toml`. Use one host React runtime, typed drawing and panel entries and lazy engines. Generate the source and asset digest in `packages/gnomon-graph-viewer/scripts/release.mjs`.
-- [ ] T011 Define the typed input, family readers, commands, notifications, failures and release identity in `packages/gnomon-graph-viewer/src/index.ts`. Add each family's concrete types with its first use.
+- [X] T008 [P] Test the [typed boundary](contracts/viewer.md) in `packages/gnomon-graph-viewer/tests/contract.test.ts`. Cover immutable inputs, authorized reads, explicit source, scope, ordered revisions, local notices, silent host commands and failures.
+- [X] T009 [P] Test the [release inputs](contracts/delivery.md#release-inputs-and-checks) in `tests/packaging/test_diagram_releases.py`. Reject a changed, missing, extra or unsafe file and a self-approved digest.
+- [X] T010 Create `packages/gnomon-graph-viewer/package.json`, its npm lock, `tsconfig.json` and `version.toml`. Use one host React runtime, typed drawing and panel entries and lazy engines. Generate the source and asset digest in `packages/gnomon-graph-viewer/scripts/release.mjs`.
+- [X] T011 Define the typed input, family readers, commands, notifications, failures and release identity in `packages/gnomon-graph-viewer/src/index.ts`. Add each family's concrete types with its first use.
 
 ### User Story 1 · Trace the invitation in the existing viewer (P1)
 
@@ -46,25 +46,25 @@ The seven phases follow [the plan](plan.md#implementation-sequence). Each checkb
 
 #### Bind the host, then move one family at a time
 
-- [ ] T012 [US1] Test saved URLs, settings, reader calls and comparison order in `packages/maxitor/maxitor-web/client/src/api/diagramReader.test.ts`. Include reversed and identical pairs, original values, a retained-ID rename and absent change kinds.
-- [ ] T013 [US1] Connect the viewer in `packages/maxitor/maxitor-web/client/src/api/diagramReader.ts`. Pin the local package in the client npm lock and `packages/maxitor/maxitor-web/client/renderer.lock.json`. Keep routing, current sessions and network decisions in the viewer.
-- [ ] T014 [US1] Bind one drawing region in `packages/gnomon-graph-viewer/src/shared/Diagram.tsx`. Keep focus, selection, bounds and camera local. Share comparison and tool logic as families adopt it. Reuse `StatusDisk`, `StatusIcon` and `changeFilterRows`.
-- [ ] T015 [US1] Pin the invitation lifecycle in `packages/gnomon-graph-viewer/tests/lifecycle.test.ts`. Compare the initial state, `sent` to `accepted`, marks, outcomes and both Dot directions.
-- [ ] T016 [US1] Move `LifecycleFsmViewer` to `packages/gnomon-graph-viewer/src/lifecycle/LifecycleFsmViewer.tsx`. Switch only the lifecycle entry in `packages/maxitor/maxitor-web/client/src/components/pages/DiagramWorkspacePage/DiagramWorkspacePage.tsx` and replay T015 and its saved link.
+- [X] T012 [US1] Test saved URLs, settings, reader calls and comparison order in `packages/maxitor/maxitor-web/client/src/api/diagramReader.test.ts`. Include reversed and identical pairs, original values, a retained-ID rename and absent change kinds.
+- [X] T013 [US1] Connect the viewer in `packages/maxitor/maxitor-web/client/src/api/diagramReader.ts`. Pin the local package in the client npm lock and `packages/maxitor/maxitor-web/client/renderer.lock.json`. Keep routing, current sessions and network decisions in the viewer.
+- [X] T014 [US1] Bind one drawing region in `packages/gnomon-graph-viewer/src/shared/Diagram.tsx`. Keep focus, selection, bounds and camera local. Share comparison and tool logic as families adopt it. Reuse `StatusDisk`, `StatusIcon` and `changeFilterRows`.
+- [X] T015 [US1] Pin the invitation lifecycle in `packages/gnomon-graph-viewer/tests/lifecycle.test.ts`. Compare the initial state, `sent` to `accepted`, marks, outcomes and both Dot directions.
+- [X] T016 [US1] Move `LifecycleFsmViewer` to `packages/gnomon-graph-viewer/src/lifecycle/LifecycleFsmViewer.tsx`. Switch only the lifecycle entry in `packages/maxitor/maxitor-web/client/src/components/pages/DiagramWorkspacePage/DiagramWorkspacePage.tsx` and replay T015 and its saved link.
 
 **First working increment** · The lifecycle comes from the package. The other four drawings still use their original paths.
 
-- [ ] T017 [US1] Cover system and domain actors, `AccountRole`, `AcceptInvitationAction`, four layouts, one-hop links and directions in `packages/gnomon-graph-viewer/tests/use-cases.test.ts`.
-- [ ] T018 [US1] Move both use-case entry points to `packages/gnomon-graph-viewer/src/use-cases/UseCaseDiagramViewer.tsx`. Check the production actor asset and both viewer paths.
-- [ ] T019 [US1] Pin domain, event and action roots, method ports, fields, counts and expansion in `packages/gnomon-graph-viewer/tests/events.test.ts`.
-- [ ] T020 [US1] Move the existing event explorer and view model to `packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx`. Verify `holds` and `emits` and the supported controls.
-- [ ] T021 [US1] Test all ten layout and grouping combinations, field ports, the three invitation edges, frames, folds, missing storage, worker errors and repaint without layout in `packages/gnomon-graph-viewer/tests/erd.test.ts`.
-- [ ] T022 [US1] Move ERD to `packages/gnomon-graph-viewer/src/erd/ErdViewer.tsx` with its layout helpers and `erdLayout.worker.ts`. Keep lazy Graphviz, fresh FDP, the post-pass and existing determinism checks.
-- [ ] T023 [US1] Test progressive overview, area and union reads, zoom return, eviction, culling and positions in `packages/gnomon-graph-viewer/tests/map.test.ts`. Reject an eager whole-map read.
-- [ ] T024 [US1] Move the existing Sigma map to `packages/gnomon-graph-viewer/src/map/MapViewer.tsx` and `packages/gnomon-graph-viewer/src/map/mapEngine.ts`. Verify the existing viewer camera, overlays, levels, controls and retained views.
-- [ ] T025 [US1] Retarget `packages/maxitor/maxitor-web/client/scripts/check-layout-determinism.ts`, affected probes and `scripts/sync-status-disks.mjs`. Supply the locked package to `packages/maxitor/maxitor-web/Dockerfile` and `.github/workflows/publish.yml`. Check clean Vite builds, worker loading and one source per family. Wire the `viewer --reference` comparison into `tests/shared_diagrams/check-diagrams.py`.
+- [X] T017 [US1] Cover system and domain actors, `AccountRole`, `AcceptInvitationAction`, four layouts, one-hop links and directions in `packages/gnomon-graph-viewer/tests/use-cases.test.ts`.
+- [X] T018 [US1] Move both use-case entry points to `packages/gnomon-graph-viewer/src/use-cases/UseCaseDiagramViewer.tsx`. Check the production actor asset and both viewer paths.
+- [X] T019 [US1] Pin domain, event and action roots, method ports, fields, counts and expansion in `packages/gnomon-graph-viewer/tests/events.test.ts`.
+- [X] T020 [US1] Move the existing event explorer and view model to `packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx`. Verify `holds` and `emits` and the supported controls.
+- [X] T021 [US1] Test all ten layout and grouping combinations, field ports, the three invitation edges, frames, folds, missing storage, worker errors and repaint without layout in `packages/gnomon-graph-viewer/tests/erd.test.ts`.
+- [X] T022 [US1] Move ERD to `packages/gnomon-graph-viewer/src/erd/ErdViewer.tsx` with its layout helpers and `erdLayout.worker.ts`. Keep lazy Graphviz, fresh FDP, the post-pass and existing determinism checks.
+- [X] T023 [US1] Test progressive overview, area and union reads, zoom return, eviction, culling and positions in `packages/gnomon-graph-viewer/tests/map.test.ts`. Reject an eager whole-map read.
+- [X] T024 [US1] Move the existing Sigma map to `packages/gnomon-graph-viewer/src/map/MapViewer.tsx` and `packages/gnomon-graph-viewer/src/map/mapEngine.ts`. Verify the existing viewer camera, overlays, levels, controls and retained views.
+- [X] T025 [US1] Retarget `packages/maxitor/maxitor-web/client/scripts/check-layout-determinism.ts`, affected probes and `scripts/sync-status-disks.mjs`. Supply the locked package to `packages/maxitor/maxitor-web/Dockerfile` and `.github/workflows/publish.yml`. Check clean Vite builds, worker loading and one source per family. Wire the `viewer --reference` comparison into `tests/shared_diagrams/check-diagrams.py`.
 
-**Checkpoint** · The current viewer alone covers every original entry point. Server preparation, APIs, graph format and room behavior remain unchanged.
+**Checkpoint** · The current viewer alone covers every original entry point. See the [phase 2 results and image review](viewer-check.md). Server preparation, APIs, graph format and room behavior remain unchanged.
 
 ## Phase 3 · Two small Maxitor plugins
 
@@ -156,9 +156,9 @@ The seven phases follow [the plan](plan.md#implementation-sequence). Each checkb
 
 **Goal** · A Maxitor developer, plugin author or maintainer can run the examples using the distributed materials and documented prerequisites.
 
-- [ ] T067 Check the public API inventory, internal links and expected example results in `tests/scripts/test_diagram_guide.py`. Fail if a symbol, default or result is missing. Connect the `guide` check in `tests/shared_diagrams/check-diagrams.py`.
+- [ ] T067 Check the public API inventory, internal links and expected example results in `tests/scripts/test_diagram_guide.py`. Check the extension walkthrough against the actual lifecycle entry, reader, component and tests. Fail if a symbol, default or result is missing. Connect the `guide` check in `tests/shared_diagrams/check-diagrams.py`.
 - [ ] T068 [P] Link the guide from `packages/gnomon-graph-viewer/README.md` and `docs/README.md`. Document prerequisites, tested combinations, setup, viewer integration, manual demo installs, exact library pins, compatibility, migration and how to restore a prior library version in `packages/gnomon-graph-viewer/docs/setup.md`.
-- [ ] T069 [P] Describe all public inputs, family data, options, defaults, authorized readers, results, commands, notices, errors and recovery in `packages/gnomon-graph-viewer/docs/api.md`.
+- [ ] T069 [P] Describe all public inputs, family data, options, defaults, authorized readers, results, commands, notices, errors and recovery in `packages/gnomon-graph-viewer/docs/api.md`. Verify and ship [how to add a diagram family](../../packages/gnomon-graph-viewer/docs/adding-a-diagram.md) from typed scope and reads through interaction, tests, release and consumer pin. Use the invitation lifecycle as the worked example.
 - [ ] T070 [P] Cover permissions, Now, comparison, camera, Follow, cards, keyboard access, focus, styling, icons, workers, assets, cleanup and troubleshooting in `packages/gnomon-graph-viewer/docs/maxitor.md`.
 - [ ] T071 [P] Include runnable examples and expected results in `packages/gnomon-graph-viewer/examples/families.tsx` and `packages/gnomon-graph-viewer/examples/interactions.tsx`. Reuse the test plugins for all five families, selection, permissions, Now, Follow, camera, resizing, two regions, invalid input, retry and cleanup.
 - [ ] T072 Follow [the clean walkthrough](quickstart.md) with the distributed packages, examples and tests outside the checkout. Verify normal installation, the T061 library builds and `guide`. Record coverage and results in `specs/092-shared-diagrams/verification.md`.

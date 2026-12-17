@@ -48,7 +48,7 @@
  * an old view, no fit to its own screen and then a glide — and the follower must never be told its pointers
  * are off.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
@@ -1008,6 +1008,7 @@ function seconds(since: number): string {
 /** Serve, start Maxitor, lay out everywhere, compare. */
 async function main(): Promise<void> {
   const started = Date.now();
+  execFileSync(process.execPath, [join(CLIENT, "node_modules/gnomon-graph-viewer/scripts/release.mjs"), "--check", join(CLIENT, "renderer.lock.json")]);
   const graphJson = gunzipSync(readFileSync(FIXTURE));
   const apiPort = await freePort();
   const front = await startFrontServer(graphJson, () => apiPort);

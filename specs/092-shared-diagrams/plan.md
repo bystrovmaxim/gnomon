@@ -21,7 +21,7 @@ The [tasks](tasks.md) follow the seven phases of [#145](https://github.com/bystr
 | 3 · Examples | Show one lifecycle in A. Add the other views, stage the same example in B, then check manual installs, Now, Follow and independent regions. | A and B work alone and together with the viewer server off. |
 | 4 · Library versions | Build A and B with R1. Rebuild A with R2, then again with R1. | The examples load R1/R1 → R2/R1 → R1/R1. B is built once. Both graph revisions stay fixed. |
 | 5 · Verification | Compare the final viewer with the reference in three engines. Measure five matched production pairs per condition. | Every difference is reviewed. Each timing passes independently. |
-| 6 · Guide | Ship the full API guide and runnable examples. Run the documented two-plugin exercise from distributed materials outside the checkout. | Every public item is covered. Examples give the expected results and all internal links resolve. |
+| 6 · Guide | Ship the full API guide, a walkthrough for adding a diagram family and runnable examples. Run the documented two-plugin exercise from distributed materials outside the checkout. | Every public item is covered. Examples give the expected results and all internal links resolve. |
 | 7 · Release | Check generated graphs, versions, locks and evidence. Finish with the release article. | Tested artifacts and final pins agree. |
 
 ## Design boundaries

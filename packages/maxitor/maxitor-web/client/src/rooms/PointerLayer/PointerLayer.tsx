@@ -1,5 +1,5 @@
 // src/rooms/PointerLayer/PointerLayer.tsx
-import type { Side } from "@/lib/half";
+import type { Side } from "gnomon-graph-viewer/source/lib/half.ts";
 import { surfaceOfHalf } from "@/rooms/diagramSurface";
 import Box from "@mui/material/Box";
 import { keyframes } from "@mui/system";
@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { Avatar } from "@/rooms/Circles/Avatar";
 import type { DiagramSurface } from "@/rooms/diagramSurface";
 import { inkOn } from "@/rooms/initials";
-import type { Point } from "@/rooms/coordinates";
+import type { Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import { clientInFrame } from "@/rooms/pointerFrames";
 import { currentClicks, currentPointers, subscribePointers, type PointerFrame, type RemotePointer } from "@/rooms/pointerStore";
 import type { Participant } from "@/rooms/protocol";
