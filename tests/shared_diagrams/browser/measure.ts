@@ -161,6 +161,11 @@ async function follow(browser: Browser, input: Input, stress: boolean) {
       }
       await leader.waitForTimeout(1500);
     }
+    if (stress) {
+      combined.raw.tables = await Promise.all([leader, follower].map(tab =>
+        tab.locator('g.graph g[id^="a_hd"]').count()));
+      assert.deepEqual(combined.raw.tables, [1020, 1020], "Incomplete ERD in Follow");
+    }
     const sample: Sample = { values: {}, raw: {} };
     await gestures(leader, follower, sample, label === "map", stress ? true : null);
     for (const [key, value] of Object.entries(sample.values)) combined.values[label + "." + key] = value;

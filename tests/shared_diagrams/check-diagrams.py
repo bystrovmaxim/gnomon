@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -22,6 +23,7 @@ from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any
 
 import uvicorn
+from measurements import PAIRS, assess, assess_saved, schedule, validate_run
 from reference_contract import (
     CONDITIONS,
     ENGINES,
@@ -91,17 +93,18 @@ class LocalFiles(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def preview(scratch: Path, out: Path) -> Iterator[dict[str, Any]]:
+def preview(scratch: Path, out: Path, *, state: Path | None = None) -> Iterator[dict[str, Any]]:
     web = scratch / WEB
+    state = state or scratch
     sys.path.insert(0, str(web))
     with history(web) as info:
-        os.environ.update(MAXITOR_PUBLIC_PORT=info["port"], MAXITOR_MAP_CACHE=str(scratch / "map-cache"))
+        os.environ.update(MAXITOR_PUBLIC_PORT=info["port"], MAXITOR_MAP_CACHE=str(state / "map-cache"))
         from maxitor.web.api import app as api
 
         if not Path(api.__file__).resolve().is_relative_to(web):
             raise ValueError("Viewer server is not the archive")
         # Serve only the generated graphs and the unmodified B blob.
-        sources = scratch / "sources"
+        sources = state / "sources"
         sources.mkdir()
         (sources / "viewer.json").symlink_to(web / "graph.json")
         for file in (out / "inputs").glob("*.json"):
@@ -247,9 +250,8 @@ def warm_map(config: dict[str, Any]) -> None:
         connection.close()
 
 
-def viewer(scratch: Path, out: Path, reference: Path, engines: list[str], views: list[str]) -> None:
+def candidate_build(scratch: Path) -> Path:
     """Build the working sources with just the dependencies a clean consumer installs."""
-    reviewed_index(reference)
     package = Path("packages/gnomon-graph-viewer")
     for path in (WEB, package, Path("packages/maxitor-tokens"), BROWSER):
         shutil.copytree(
@@ -264,6 +266,12 @@ def viewer(scratch: Path, out: Path, reference: Path, engines: list[str], views:
     subprocess.run(["npm", "ci", "--prefer-offline", "--no-audit", "--no-fund", "--ignore-scripts"], cwd=client, check=True)
     subprocess.run(["npx", "--no-install", "vite", "build", "--outDir", "../maxitor/web/static"], cwd=client, check=True)
     (scratch / "node_modules").symlink_to(client / "node_modules", target_is_directory=True)
+    return client
+
+
+def viewer(scratch: Path, out: Path, reference: Path, engines: list[str], views: list[str]) -> None:
+    reviewed_index(reference)
+    client = candidate_build(scratch)
     cli = ["node", scratch / BROWSER / "run.ts"]
     conditions = json.loads(MANIFEST.read_text())["conditions"]
     current = json.loads(subprocess.check_output([*cli, "environment"], input=b"{}", cwd=client))
@@ -286,6 +294,87 @@ def viewer(scratch: Path, out: Path, reference: Path, engines: list[str], views:
     print(f"Compared {result['cases']} viewer cases in {out}")
     if result["changes"] or result["images"]:
         raise SystemExit(f"Review {len(result['changes'])} changed records and {len(result['images'])} images in comparison.json")
+
+
+def measure(scratch: Path, out: Path, reference: Path) -> None:
+    """Run alternating production builds on one server implementation with private, cold caches."""
+    index_files = reviewed_index(reference)
+    frozen = json.loads(MANIFEST.read_text())
+    lock = frozen["conditions"]
+    originals = {k: v for k, v in index_files.items() if k.startswith(("production/", "inputs/"))}
+    for name, digest in originals.items():
+        if sha(reference / name) != digest:
+            raise ValueError(f"Modified measurement input: {name}")
+    if sha(reference / "package-lock.json") != lock["packageLock"] or hashlib.sha256(
+        subprocess.check_output(["git", "show", f"{BASE}:uv.lock"], cwd=ROOT)
+    ).hexdigest() != lock["uvLock"]:
+        raise ValueError("Original dependency lock mismatch")
+
+    client = candidate_build(scratch)
+    cli = ["node", scratch / BROWSER / "run.ts"]
+    static = client.parent / "maxitor/web/static"
+    production = out / "production"
+    shutil.move(static, production)
+    shutil.copytree(reference / "inputs", out / "inputs")
+    sources = {"reference": reference / "production", "candidate": production}
+
+    def digests(folder: Path) -> dict[str, str]:
+        return {p.relative_to(folder).as_posix(): sha(p) for p in sorted(folder.rglob("*")) if p.is_file()}
+
+    artifacts = {side: digests(path) for side, path in sources.items()}
+    if {"production/" + k: v for k, v in artifacts["reference"].items()} != frozen["evidence"]["artifacts"]:
+        raise ValueError("Reference production files changed")
+    if sha(client.parent / "graph.json") != PINS[1][1]:
+        raise ValueError("Wrong viewer graph")
+    write(out / "artifacts.json", artifacts)
+    # Both builds use one copy of the probes and server. The extracted client and two new
+    # packages changed the project locks. Pin these separately from the historical build.
+    expected = {**lock, "packageLock": sha(ROOT / CLIENT / "package-lock.json"), "uvLock": sha(ROOT / "uv.lock")}
+    protocol = {
+        "environment": expected, "originalLocks": {key: lock[key] for key in ("packageLock", "uvLock")},
+        "server": {str(p.relative_to(client.parent)): sha(p) for p in sorted((client.parent / "maxitor").rglob("*.py"))},
+        "probes": {name: sha(client / "scripts" / name) for name in SCRIPTS} | digests(scratch / BROWSER),
+        "artifacts": sha(out / "artifacts.json"), "pairs": PAIRS, "limits": LIMITS,
+    }
+    write(out / "protocol.json", protocol)
+    protocol_hash = sha(out / "protocol.json")
+
+    def verify() -> None:
+        versions = json.loads(subprocess.check_output([*cli, "environment"], input=b"{}", cwd=client))
+        checked_protocol(BASE, environment(client, versions, out), expected)
+
+    runs = []
+    for pair, side in schedule():
+        step = out / f"{pair}-{side}"
+        step.mkdir()
+        shutil.copytree(sources[side], static)
+        if digests(static) != artifacts[side]:
+            raise ValueError(f"Changed production assets for {side}")
+        build_id = json.loads((static / "build.json").read_text())["build"]
+        run = {"pair": pair, "position": 1 + len(runs) % 2, "side": side, "build": build_id,
+               "conditions": protocol_hash, "path": step.name}
+        write(step / "run.json", run)
+        verify()
+        with TemporaryDirectory(dir=scratch) as state, preview(scratch, out, state=Path(state)) as config:
+            config["out"] = str(step)
+            for condition in CONDITIONS:
+                print(f"Pair {pair}/{PAIRS} {side} {build_id} {condition}", flush=True)
+                subprocess.run([*cli, "measure", condition], input=json.dumps(config), text=True, cwd=client, check=True)
+        verify()
+        samples = {name: json.loads((step / f"{name}.json").read_text()) for name in CONDITIONS}
+        validate_run(samples)
+        runs.append({**run, "samples": samples})
+        shutil.rmtree(static)
+    result = assess(runs, frozen["misses"])
+    result["runs"] = [{key: value for key, value in row.items() if key != "samples"} for row in runs]
+    report_timings(out, result)
+
+
+def report_timings(out: Path, result: dict[str, Any]) -> None:
+    write(out / "verdict.json", result)
+    print(f"Compared {len(result['results'])} operations, {len(result['slower'])} slower medians under {out}")
+    if not result["passed"]:
+        raise SystemExit(f"{len(result['overBudget'])} operations over budget and {len(result['lostTargets'])} lost targets")
 
 
 def check_panels(args: argparse.Namespace) -> None:
@@ -318,6 +407,13 @@ def main() -> None:
     current.add_argument("--out", type=Path)
     current.add_argument("--engine", nargs="+", choices=ENGINES, default=list(ENGINES))
     current.add_argument("--view", nargs="+", choices=VIEWS, default=list(VIEWS))
+    timing = commands.add_parser("measure")
+    timing.add_argument("--reference", type=Path, required=True)
+    timing.add_argument("--out", type=Path)
+    timing.add_argument("--pairs", type=int, choices=[PAIRS], required=True)
+    assessment = commands.add_parser("assess")
+    assessment.add_argument("--samples", type=Path, required=True)
+    assessment.add_argument("--out", type=Path)
     versions = commands.add_parser("library-versions")
     versions.add_argument("--wheels", type=Path, help="Use an existing pair of reviewed wheels")
     versions.add_argument("--out", type=Path)
@@ -336,6 +432,9 @@ def main() -> None:
     out.mkdir(mode=0o700, parents=True, exist_ok=True)
     if any(out.iterdir()):
         parser.error("Use an empty evidence folder. Existing evidence is immutable.")
+    if args.command == "assess":
+        report_timings(out, assess_saved(args.samples.resolve()))
+        return
     if args.command == "library-versions":
         import asyncio
 
@@ -345,7 +444,9 @@ def main() -> None:
             asyncio.run(compare_releases(Path(scratch).resolve(), out, args.wheels))
         return
     with TemporaryDirectory(prefix="gnomon-baseline-") as scratch:
-        if args.command == "viewer":
+        if args.command == "measure":
+            measure(Path(scratch).resolve(), out, args.reference.resolve())
+        elif args.command == "viewer":
             viewer(Path(scratch).resolve(), out, args.reference.resolve(), args.engine, args.view)
         else:
             capture(Path(scratch).resolve(), out)

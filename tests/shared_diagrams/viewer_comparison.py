@@ -53,6 +53,10 @@ def compare(reference: Path, out: Path, engines: list[str], views: list[str]) ->
             if older != newer:
                 changes[name] = {"missing": list((older - newer).elements()), "extra": list((newer - older).elements())}
         elif a != b:
-            changes[name] = [key for key in a if a[key] != b.get(key)] if isinstance(a, dict) else ["order"]
+            if isinstance(a, dict) and isinstance(b, dict):
+                changes[name] = [key for key in dict.fromkeys([*a, *b])
+                                 if key not in a or key not in b or a[key] != b[key]]
+            else:
+                changes[name] = ["order"]
     return {"cases": len(cases), "files": len(files), "screenshots": sum(p.endswith(".png") for p in files),
             "images": images, "changes": changes}

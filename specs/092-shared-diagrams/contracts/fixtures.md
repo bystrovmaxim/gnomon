@@ -2,6 +2,8 @@
 
 [Plan](../plan.md) · [Drawing API](viewer.md) · [Panel](panel.md) · [Delivery](delivery.md)
 
+Diagrams A and B are temporary test packages. When the real diagram plugins are available, move the installation, independent library, permission and collaboration checks to those consumers. Then remove A and B from the demo marketplace and the repository. Keep the production drawing library independent of both examples.
+
 ## Plugin identities and privileges
 
 | Package | Passport ID | Short name | Marketplace label |

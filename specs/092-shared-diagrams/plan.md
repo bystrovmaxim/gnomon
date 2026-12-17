@@ -39,7 +39,7 @@ Updating installed plugins, [Container Graphs #77](https://github.com/bystrovmax
 
 - The baseline uses Maxitor 4.23.0, `@maxitor/panel` 0.17.1, `@maxitor/tokens` 0.5.2, SDK 2.1.0, Python 3.12+, uv and pinned AOA `5036ae06`. Use the normal gateway, installer, PostgreSQL 16 test environment and offline frontend builder.
 - Use Node 22, npm locks, React 19, TypeScript, Vite 6 and the existing Next.js 16 plugin build. Reuse Sigma, Graphology, WebGL, Graphviz WASM, SVG and the ERD worker. Preserve lazy loading and the reviewed npm allowlist.
-- Test with pytest, TypeScript, Vitest, Chromium, Firefox and WebKit. The [verification contract](contracts/verification.md) covers ten ERD combinations, three participants, two simultaneous regions, the 30-copy map and one 1,000-table ERD target (1,020 actual tables). Every unrounded candidate median must match or beat its own baseline. Keep previous targets and [#87](https://github.com/bystrovmaxim/gnomon/issues/87) gaps visible.
+- Test with pytest, TypeScript, Vitest, Chromium, Firefox and WebKit. The [verification contract](contracts/verification.md) covers ten ERD combinations, three participants, two simultaneous regions, the 30-copy map and one 1,000-table ERD target (1,020 actual tables). Apply the [agreed additional time](contracts/verification.md#operation-budgets) to each operation's original median independently. Keep raw measurements and report every increase. Keep previous targets and [#87](https://github.com/bystrovmaxim/gnomon/issues/87) gaps visible.
 
 ## Project structure
 

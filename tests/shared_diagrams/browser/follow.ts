@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Page } from "playwright";
 import { account, code, frame, install, start, url } from "./demo.ts";
+import { checkMotion } from "./motion.ts";
 import { openView } from "./controls.ts";
 import { A } from "./plugins.ts";
 
@@ -73,6 +74,7 @@ async function feedback(anna: Page, boris: Page) {
   await frame(anna).locator('[data-card-source="personal"]').waitFor();
   await frame(boris).locator('[data-card-source="leader"]').waitFor();
   await frame(boris).locator(".mx-peer-pointer:visible").first().waitFor();
+  await checkMotion(anna,mark,target);
   await mark.click();
   await pane(anna).locator("[data-selected]").waitFor();
   await pane(boris).locator("[data-mx-leader-selection]").waitFor();
@@ -227,6 +229,7 @@ export async function follow() {
     await stop(boris).waitFor();
     const last = boris.url();
     await anna.locator(".mx-tree-button[aria-label=Back]").click();
+    await anna.waitForURL(url => url.pathname === new URL(workspace).pathname);
     await anna.locator(".mx-tree-foot .mx-node").first().click();
     await anna.locator(".mx-tree-scroll .mx-node", {hasText:"Users"}).click();
     await anna.waitForURL(u => u.pathname.endsWith("/core/settings/users"));
@@ -235,6 +238,7 @@ export async function follow() {
     assert(await stop(boris).isVisible());
     console.log("Passed administrative page denial");
     await anna.locator(".mx-tree-button[aria-label=Back]").click();
+    await anna.waitForURL(url => url.pathname === new URL(workspace).pathname);
     await select(anna, "B");
     await boris.waitForURL(u => u.pathname.endsWith("/diagram_b"));
     await drawings(anna, boris, "B");

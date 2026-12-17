@@ -58,9 +58,15 @@ For `InvitationAcceptedEvent`, verify the same five fields in both revisions —
 
 Expect all [viewer and timing gates](contracts/verification.md) to pass individually. Inspect every changed image. Stop the temporary viewer and deny requests to it for the plugin exercises.
 
+Keep the machine on AC power and let the browser comparison finish before starting the measurements. Set `--out` to a new directory to choose where the runner writes the results. Each of five pairs runs the original and the candidate with separate cold caches. The candidate goes first in pairs 2 and 4. Inspect `protocol.json`, `artifacts.json`, then each run's raw evidence and `verdict.json`. An [operation over budget](contracts/verification.md#operation-budgets) or a lost target returns a nonzero status. The report lists every slower median as well. An incomplete series has no verdict. Keep it for diagnosis. To apply the current budgets to a completed series without changing its raw evidence or earlier verdict, run the following command with the directory containing its original report.
+
+```bash
+python3 tests/shared_diagrams/check-diagrams.py assess --samples "$MEASUREMENTS" --out "$(mktemp -d)"
+```
+
 ## 3. Install the examples by hand
 
-Use a fresh disposable local demo with its own database, ports and state. Check that the standard local targets are unused before starting it. Preserve any existing demo.
+These two examples are temporary. [Transfer their checks to real consumers](contracts/fixtures.md) before retirement. Use a fresh disposable local demo with its own database, ports and state. Check that the standard local targets are unused before starting it. Preserve any existing demo.
 
 ```bash
 bash scripts/core-stand.sh up
@@ -77,6 +83,8 @@ In the application-wide use case view, choose **Collapse all boundaries**. Click
 In the map, scroll through all 20 node types. Search for **Action**, then clear the search. Check both logical and physical ERDs, the controls with **Boundary** turned off in use cases and the **1-hop** switch in single-domain views where supported.
 
 ## 4. Check Follow and isolation
+
+The local Follow check moves the pointer across the same lifecycle state in two viewports, then pans the diagram. Compare the displayed marker with the matching source input relative to the state. Compare camera positions from each canvas origin in CSS pixels. The log reports how many positions the observer saw, the corresponding delays and the largest spatial errors. The sender can combine successive positions. Equal final coordinates alone do not prove continuous motion.
 
 Open three independent browser profiles in the same organization. Anna leads on desktop, Boris follows on a phone-sized screen and Vera stays independent. Follow the [panel exercise](contracts/panel.md). Verify the three invitation connections separately. Change filters, reveal the other pane, try temporary exploration, return and change the active tab. Reconnect within the normal Follow window and check that the correct view returns. Stop Follow and check independent use.
 

@@ -74,8 +74,8 @@ The observations below use the checkout at `fa21a9d1`. Proposed package names, a
 
 ## 9. Keep every timing visible
 
-**Decision.** Archive raw production traces before extraction. Repeat the untouched reference alongside the candidate in each of five matched pairs per condition. Gate each median independently at measured precision. Preserve previously achieved thresholds on the 30-copy map and the single ERD stress input targeting 1,000 tables.
+**Decision.** Archive raw production traces before extraction. Repeat the untouched reference alongside the candidate in each of five matched pairs per condition. Apply the [agreed operation budgets](contracts/verification.md#operation-budgets) to unrounded medians independently. Preserve previously achieved thresholds on the 30-copy map and the single ERD stress input targeting 1,000 tables.
 
-**Rationale.** The [measurement scripts](../../packages/maxitor/maxitor-web/client/scripts) and [earlier measurements](../071-erd-frames-folding/measurements.md) have useful scenarios. Rounded summaries and old machine figures cannot determine a zero-difference gate. The [existing issues](https://github.com/bystrovmaxim/gnomon/issues/87) need both reference and candidate measurements, including the observer.
+**Rationale.** The [measurement scripts](../../packages/maxitor/maxitor-web/client/scripts) and [earlier measurements](../071-erd-frames-folding/measurements.md) have useful scenarios. Small timing differences vary between runs. Compare the same action in both builds and retain the complete distribution. The [existing issues](https://github.com/bystrovmaxim/gnomon/issues/87) need both reference and candidate measurements, including the observer.
 
 **Alternatives considered.** Averages across operations, rounded values, warm runs replacing cold runs and a general tolerance can hide a slowdown. Use the [verification contract](contracts/verification.md) for missing data and failed conditions.

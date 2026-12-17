@@ -81,6 +81,14 @@ def test_ci_checks_drops_browser_and_packaging() -> None:
     assert "Graph files (graph-builder check)" in names
 
 
+def test_ci_checks_diagram_evidence_without_running_gpu_timings() -> None:
+    """Keep the comparison and verdict tests in the ordinary checks job."""
+    runner = _runner()
+    steps = runner._select(runner.STEPS, "ci", False, None, "packaging")
+    assert sum("pytest tests/shared_diagrams" in step.command for step in steps) == 1
+    assert not any("check-diagrams.py measure" in step.command for step in steps)
+
+
 EXAMPLES = "Examples: scripts, notebooks, pages, links"
 
 

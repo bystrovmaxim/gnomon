@@ -353,8 +353,9 @@ STEPS: tuple[Step, ...] = (
             "maxitor-extension-events",
         )
     ),
+    # Include the viewer comparison and paired timing verdict tests. Production GPU timings run separately.
     Step(
-        "Pytest shared diagram plugins",
+        "Pytest shared diagrams, plugins and measurement gates",
         "uv run --extra dev pytest tests/shared_diagrams -v",
         "tests",
         after=(AUTO_FIX,),
