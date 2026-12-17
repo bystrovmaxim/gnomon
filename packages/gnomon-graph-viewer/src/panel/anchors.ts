@@ -29,7 +29,7 @@ export function originFor(input: DiagramInput, status?: DiffStatus): Origin {
 /** Raw graph IDs stay in the mounted reader. Room messages carry only opaque occurrences. */
 export function createAnchors() {
   const aliases = new Map<string, Ref>();
-  const cards = new Map<string, { title: string; element: Element }>();
+  const cards = new Map<string, { title: string; element: Element; inline: boolean }>();
   let pair = "";
   let comparison: CompareResult | undefined;
   function remember<K extends Operation>(revisions: string, kind: K, result: ResultFor<K>) {
@@ -81,11 +81,12 @@ export function createAnchors() {
   const readCard = (key: string) => {
     const record = cards.get(key);
     if (!record?.element.isConnected || !record.element.getClientRects().length) return null;
-    return { title: record.title };
+    return record.inline ? { title: record.title, inline: true } : { title: record.title };
   };
   function bind(input: DiagramInput, surface: DiagramSurface) {
     const root = surface.element;
     let live = true;
+    const inline = ["interchange_graph", "erd", "events", "events_all"].includes(input.scope.kind);
     const pending = new WeakSet<Element>();
     const add = async (node: Element, ref?: Ref) => {
       if (pending.has(node) || node.hasAttribute("data-room-anchor")) return;
@@ -97,7 +98,7 @@ export function createAnchors() {
       if (!live || !root.contains(node)) return;
       const previous = cards.get(key);
       if (previous?.element.isConnected && previous.element !== node) return;
-      cards.set(key, { element: node, title: ref.title });
+      cards.set(key, { element: node, title: ref.title, inline });
       node.setAttribute("data-room-anchor", key);
       node.removeAttribute("data-follow-private");
     };
@@ -124,13 +125,13 @@ export function createAnchors() {
     const overlay = document.createElementNS(svgNS, "svg");
     const visible = new Map<string, SVGElement>();
     if (surface.projectVisible) {
-      overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+      overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4";
       overlay.setAttribute("role", "presentation");
       root.append(overlay);
     }
     const stop = surface.projectVisible?.(targets => {
       const keep = new Set<string>();
-      for (const { target, bounds, start, end } of targets) {
+      for (const { target, bounds, start, end, bundle } of targets) {
         keep.add(target.id);
         let node = visible.get(target.id);
         if (!node) {
@@ -139,7 +140,7 @@ export function createAnchors() {
           node.style.cssText = start ? "pointer-events:stroke;stroke:transparent;stroke-width:6" : "pointer-events:fill;fill:transparent";
           if (start) overlay.prepend(node); else overlay.append(node);
           visible.set(target.id, node);
-          void add(node, aliases.get(target.id));
+          if (!bundle) void add(node, aliases.get(target.id));
         }
         const values = start && end ? { x1: start.x, x2: end.x, y1: start.y, y2: end.y }
           : { cx: bounds.x + bounds.width / 2, cy: bounds.y + bounds.height / 2, r: bounds.width / 2 };

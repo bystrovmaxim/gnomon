@@ -8,7 +8,7 @@ import { createHoverCards } from "../lib/hoverCardsOn";
 import { settingOfHalf, useHalf } from "../lib/half";
 import { createFocus } from "./focusStore";
 import { createSurfaces } from "./diagramSurface";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { FilterSection } from "../components/ui/ErdFilterPanel";
 import type { Settings } from "../contract";
 
@@ -50,7 +50,10 @@ export function createWorkspace(host?: Host, onLocalSettings?: (values: Settings
   }
   return {
     panel: false,
+    changePersonalCards: null as ((enabled: boolean) => void) | null,
+    ToolbarSlot: null as ComponentType<{ children?: ReactNode }> | null,
     FilterSlot: null as ComponentType<DrawingFilters> | null,
+    zoomControls: null as { zoomIn(): void; zoomOut(): void } | null,
     fit: null as (() => void) | null,
     ...createFocus(), ...createSurfaces(), ...createSteps(), ...createCounts(), ...createPicking(),
     ...createHoverCards(Boolean(host)), applySettings,

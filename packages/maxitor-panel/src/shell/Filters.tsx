@@ -56,14 +56,16 @@ function CalendarMark() {
 
 export function Filters({ sections, query, write }: { sections: FilterSection[]; query: Query; write: Write }) {
   const painting = sections.filter((section): section is ChoiceFilter => (section.kind ?? "choice") === "choice" && Boolean((section as ChoiceFilter).paints));
-  const paint = chosen(query[PAINT], painting[0]?.param ?? "", painting.map((section) => section.param));
+  const illustrated = sections.some(section => "rows" in section && section.rows.some(row => row.iconSrc));
+  const defaultPaint = painting.find(section => section.defaultPaint)?.param ?? painting[0]?.param ?? "";
+  const paint = chosen(query[PAINT], defaultPaint, painting.map((section) => section.param));
   const [open, setOpen] = useState(() => Math.max(0, sections.findIndex((section) => section.param === paint)));
   const [folded, setFolded] = useState(true);
   const on = filtersOn(sections.map((section) => section.param), query);
   const panel = useRef<HTMLElement>(null);
   return (
     <>
-      <aside ref={panel} className={`mx-filters${folded ? " folded" : ""}`} aria-label="Filters" data-shell="filters" onWheel={(event) => event.stopPropagation()}>
+      <aside ref={panel} className={`mx-filters${illustrated ? " illustrated" : ""}${folded ? " folded" : ""}`} aria-label="Filters" data-shell="filters" onWheel={(event) => event.stopPropagation()}>
         {!folded ? <div className="mx-filters-scrim" onClick={() => setFolded(true)} /> : null}
         <button type="button" className="mx-filters-button" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
           Filters{on ? <span className="mx-count">{on}</span> : null}
@@ -93,7 +95,7 @@ export function Filters({ sections, query, write }: { sections: FilterSection[];
                   title={`Paint by ${section.title}`}
                   className={section.param === paint ? "on" : ""}
                   onClick={() => {
-                    write(PAINT, writeChoice(section.param, painting[0].param));
+                    write(PAINT, writeChoice(section.param, defaultPaint));
                     setOpen(sections.indexOf(section));
                   }}
                 >
@@ -122,7 +124,7 @@ function Choice({ section, listed, write }: { section: ChoiceFilter; listed: str
   const keys = section.rows.map((row) => row.key);
   const on = filterOn(listed, keys);
   const long = section.rows.length > 8;
-  const { rows, more } = visibleRows(section.rows, search, unfolded);
+  const { rows, more } = visibleRows(section.rows, search, section.showAll || unfolded);
   return (
     <div className="mx-filter-rows">
       {long ? (
@@ -140,7 +142,9 @@ function Choice({ section, listed, write }: { section: ChoiceFilter; listed: str
           className={`mx-filter-row${on.has(row.key) ? "" : " off"}${row.absent ? " absent" : ""}`}
           onClick={() => write(section.param, toggleFilter(listed, keys, row.key))}
         >
-          {SIGNS.has(row.mark ?? "") ? (
+          {row.iconSrc?.startsWith("data:image/svg+xml") ? (
+            <img className="mx-filter-symbol" src={row.iconSrc} alt="" />
+          ) : SIGNS.has(row.mark ?? "") ? (
             <StatusDisk fill={colourOf(row.colour)} sign={row.mark!} />
           ) : (
             <StatusDisk fill={colourOf(row.colour)} sign={row.mark ?? ""} size={9} />
@@ -149,7 +153,7 @@ function Choice({ section, listed, write }: { section: ChoiceFilter; listed: str
         </button>
       ))}
       {more ? <button type="button" className="mx-filter-more" onClick={() => setUnfolded(true)}>{more} more</button> : null}
-      {long && unfolded && !search ? <button type="button" className="mx-filter-more" onClick={() => setUnfolded(false)}>Show fewer</button> : null}
+      {long && !section.showAll && unfolded && !search ? <button type="button" className="mx-filter-more" onClick={() => setUnfolded(false)}>Show fewer</button> : null}
       {search && rows.length === 0 ? <div className="mx-filter-note">No {section.title.toLowerCase()} matches</div> : null}
     </div>
   );

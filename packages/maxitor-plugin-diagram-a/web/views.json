@@ -1,0 +1,116 @@
+{
+  "/applications/erd": {
+    "kind": "erd",
+    "qualifier": null
+  },
+  "/applications/events": {
+    "kind": "events_all"
+  },
+  "/applications/map": {
+    "kind": "interchange_graph"
+  },
+  "/applications/use-cases": {
+    "kind": "use_case_all"
+  },
+  "/core-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.web.model.core.core_domain.CoreDomain"
+  },
+  "/core-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.web.model.core.core_domain.CoreDomain"
+  },
+  "/diagrams-domain/erd": {
+    "kind": "erd",
+    "qualifier": "maxitor.web.model.diagrams.diagrams_domain.DiagramsDomain"
+  },
+  "/diagrams-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.web.model.diagrams.diagrams_domain.DiagramsDomain"
+  },
+  "/diagrams-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.web.model.diagrams.diagrams_domain.DiagramsDomain"
+  },
+  "/extension-access-domain/erd": {
+    "kind": "erd",
+    "qualifier": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain"
+  },
+  "/extension-access-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain"
+  },
+  "/extension-access-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.core.extensions.extension_access_domain.ExtensionAccessDomain"
+  },
+  "/organization-domain/erd": {
+    "kind": "erd",
+    "qualifier": "maxitor.core.domains.OrganizationDomain"
+  },
+  "/organization-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.core.domains.OrganizationDomain"
+  },
+  "/organization-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.core.domains.OrganizationDomain"
+  },
+  "/organization-domain/invitation-core-entity": {
+    "kind": "lifecycle_fsm",
+    "lifecycle_graph_node_id": "maxitor.core.entities.InvitationCoreEntity:lifecycle:status",
+    "host_entity_interchange_id": "maxitor.core.entities.InvitationCoreEntity"
+  },
+  "/organization-domain/user-core-entity": {
+    "kind": "lifecycle_fsm",
+    "lifecycle_graph_node_id": "maxitor.core.entities.UserCoreEntity:lifecycle:status",
+    "host_entity_interchange_id": "maxitor.core.entities.UserCoreEntity"
+  },
+  "/platform-domain/erd": {
+    "kind": "erd",
+    "qualifier": "maxitor.core.domains.PlatformDomain"
+  },
+  "/platform-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.core.domains.PlatformDomain"
+  },
+  "/platform-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.core.domains.PlatformDomain"
+  },
+  "/plugins-domain/erd": {
+    "kind": "erd",
+    "qualifier": "maxitor.core.plugins.plugins_domain.PluginsDomain"
+  },
+  "/plugins-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.core.plugins.plugins_domain.PluginsDomain"
+  },
+  "/plugins-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.core.plugins.plugins_domain.PluginsDomain"
+  },
+  "/plugins-domain/organization-plugin-core-entity": {
+    "kind": "lifecycle_fsm",
+    "lifecycle_graph_node_id": "maxitor.core.plugins.entities.OrganizationPluginCoreEntity:lifecycle:state",
+    "host_entity_interchange_id": "maxitor.core.plugins.entities.OrganizationPluginCoreEntity"
+  },
+  "/plugins-domain/plugin-core-entity": {
+    "kind": "lifecycle_fsm",
+    "lifecycle_graph_node_id": "maxitor.core.plugins.entities.PluginCoreEntity:lifecycle:state",
+    "host_entity_interchange_id": "maxitor.core.plugins.entities.PluginCoreEntity"
+  },
+  "/plugins-domain/plugin-version-core-entity": {
+    "kind": "lifecycle_fsm",
+    "lifecycle_graph_node_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity:lifecycle:state",
+    "host_entity_interchange_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity"
+  },
+  "/rooms-domain/use-cases": {
+    "kind": "use_case",
+    "domain_qualifier": "maxitor.web.model.rooms.rooms_domain.RoomsDomain"
+  },
+  "/rooms-domain/events": {
+    "kind": "events",
+    "domain_qualifier": "maxitor.web.model.rooms.rooms_domain.RoomsDomain"
+  }
+}

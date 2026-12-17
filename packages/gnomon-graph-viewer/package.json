@@ -1,6 +1,6 @@
 {
   "name": "gnomon-graph-viewer",
-  "version": "1.0.0",
+  "version": "1.0.7",
   "description": "Interactive diagrams for Gnomon graphs",
   "license": "Apache-2.0",
   "type": "module",

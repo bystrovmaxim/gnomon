@@ -282,7 +282,7 @@ function LinkList({ links }: { links: readonly CardLink[] }) {
  */
 export function ElementCard({ subject, newer, onEnter, onLeave, onClose }: ElementCardProps) {
   const { fetchElementCard, diffing, region } = useReads();
-  const { isFollowing, reportPanels, useShownPanel } = useWorkspace();
+  const { panel, isFollowing, reportPanels, useShownPanel } = useWorkspace();
   const [read, setRead] = useState<ElementCardRead | null>(null);
   const [failed, setFailed] = useState(false);
   const [answered, setAnswered] = useState(subject.nodeId === null);
@@ -372,6 +372,7 @@ export function ElementCard({ subject, newer, onEnter, onLeave, onClose }: Eleme
       aria-label={`About ${title}`}
       elevation={0}
       data-testid="element-card"
+      data-card-source={panel ? "personal" : undefined}
       ref={cardRef}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}

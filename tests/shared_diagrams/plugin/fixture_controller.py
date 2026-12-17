@@ -14,6 +14,8 @@ from typing import Any
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
 
+from .pages import PAGE_FAMILIES
+
 FIXTURE = "diagrams"
 ROOT = Path(__file__).parent
 PAIRED = frozenset(("changes", "compare", "inside", "differences"))
@@ -99,7 +101,7 @@ class FixtureController(BaseController):
             raise DiagramRefusalError(404)
         return group[key]
 
-    def readable(self, user: str, anchor: str, at: str | None) -> bool:
+    def readable(self, user: str, anchor: str, at: str | None, page: str) -> bool:
         try:
             point = self.point(user, at)
         except DiagramRefusalError:
@@ -109,6 +111,8 @@ class FixtureController(BaseController):
         region, identity = anchor[2:18], anchor[19:]
         index = resources()["anchors"]
         if anchor[18] != ":" or region not in index["regions"]:
+            return False
+        if page != "/" and PAGE_FAMILIES.get(page) != index["regions"][region][0]:
             return False
         entry = index["targets"].get(identity)
         return bool(entry and point in entry[0] and all(self.allowed(user, p) for p in entry[0]))

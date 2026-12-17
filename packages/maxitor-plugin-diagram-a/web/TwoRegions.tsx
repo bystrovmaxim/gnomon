@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanelRouter, useTabReadOnly } from "@maxitor/panel";
+import { destination } from "./links";
 import { memo, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { type PanelWorkspace } from "./vendor/gnomon-graph-viewer/src/panel/index";
@@ -12,7 +14,14 @@ export const Drawing = memo(function Drawing({ input, workspace, active }: {
   input: DiagramInput; workspace: PanelWorkspace; active: boolean;
 }) {
   const read = useMemo(() => diagramReader(input.source, workspace), [input.source, workspace]);
-  return <DiagramPanel input={input} read={read} workspace={workspace} active={active} />;
+  const router = usePanelRouter();
+  const readOnly = useTabReadOnly();
+  function open(scope: DiagramInput["scope"]) {
+    const path = destination(scope);
+    if (!readOnly && path) router.push({ path, query: {} });
+  }
+  return <DiagramPanel input={input} read={read} workspace={workspace} active={active}
+    onOpen={open} onOpenErd={() => open({ kind: "erd", qualifier: null })} />;
 });
 
 /** Only enabled by the isolation exercise. Both readers use the same page and data. */

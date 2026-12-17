@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Page } from "playwright";
 import { account, code, frame, install, start, url } from "./demo.ts";
+import { openView } from "./controls.ts";
 import { A } from "./plugins.ts";
 
 const workspace = url + "/w/" + code("both");
@@ -113,7 +114,7 @@ async function revokeComparison(anna: Page, boris: Page, name: string) {
     await route.fulfill({status:403,json:{error:"unavailable"}}).catch(() => {});
   });
   try {
-    await frame(anna).getByRole("radio", {name:"Use cases",exact:true}).click();
+    await openView(anna, "roles");
     await frame(boris).getByRole("alert").filter({hasText:"unavailable"}).waitFor();
     assert(denied > 0);
     assert(await stop(boris).isVisible());
@@ -121,7 +122,7 @@ async function revokeComparison(anna: Page, boris: Page, name: string) {
     const stale = '[data-room-anchor], [data-card-source], [data-mx-leader-selection], [data-selected], g.node';
     assert.equal(await frame(boris).locator(stale).count(),0);
   } finally { await boris.unroute(api); }
-  await frame(anna).getByRole("radio", {name:"Lifecycle",exact:true}).click();
+  await openView(anna, "status");
   await node(boris).waitFor();
   await leave(boris);
   console.log("Passed loss of the second grant during Follow", name);
@@ -164,22 +165,22 @@ async function drawings(anna: Page, boris: Page, name: string) {
   await denyRecord(anna, boris);
   await feedback(anna, boris);
   await explore(anna, boris);
-  for (const [label, selector] of [
-    ["Use cases", 'g.node[data-room-anchor] title'],
-    ["Events", "[data-box][data-room-anchor]"],
-    ["ERD", "g.edge[data-room-anchor]"],
-    ["Map", "[data-layout-hash] canvas"],
+  for (const [family, selector] of [
+    ["roles", 'g.node[data-room-anchor] title'],
+    ["events", "[data-box][data-room-anchor]"],
+    ["domain", "g.edge[data-room-anchor]"],
+    ["map", "[data-layout-hash] canvas"],
   ]) {
-    await frame(anna).getByRole("radio", {name: label, exact:true}).click();
+    await openView(anna, family);
     for (const page of [anna, boris]) {
-      await frame(page).locator('[data-shell="layers"]').getByRole("radio", {name:label,checked:true}).waitFor();
+      await page.waitForURL(url => url.pathname === new URL(anna.url()).pathname);
       await pane(page).locator(selector).first().waitFor({state:"attached"});
       assert.equal(await frame(page).locator('[data-shell="bar"]').count(), 1);
     }
     await wait(250);
     await agree(anna, boris);
     assert(await stop(boris).isVisible());
-    console.log("Passed", name, label);
+    console.log("Passed", name, family);
   }
 }
 
@@ -225,6 +226,7 @@ export async function follow() {
     await until(async () => disconnect !== drop, "Presence did not reconnect");
     await stop(boris).waitFor();
     const last = boris.url();
+    await anna.locator(".mx-tree-button[aria-label=Back]").click();
     await anna.locator(".mx-tree-foot .mx-node").first().click();
     await anna.locator(".mx-tree-scroll .mx-node", {hasText:"Users"}).click();
     await anna.waitForURL(u => u.pathname.endsWith("/core/settings/users"));

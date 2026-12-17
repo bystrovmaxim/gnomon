@@ -1,9 +1,280 @@
 navigation: 4
 nodes:
-  - id: diagram_a
-    attach: root
-    title: Diagrams A
-    icon: note
-    order: 520
-    page: /
-    roles: [member]
+- id: diagram_a
+  attach: root
+  title: Diagrams A
+  icon: graph
+  order: 520
+  page: /
+  roles:
+  - member
+  opens: enter
+  children:
+  - id: applications
+    title: Applications
+    icon: branch
+    order: 1
+    roles:
+    - member
+    opens: expand
+    children:
+    - id: applications.erd
+      title: ERD all domains view
+      icon: entity-view
+      order: 1
+      page: /applications/erd
+      roles:
+      - member
+    - id: applications.events
+      title: Events all domains view
+      icon: events
+      order: 2
+      page: /applications/events
+      roles:
+      - member
+    - id: applications.map
+      title: Full graph view
+      icon: graph
+      order: 3
+      page: /applications/map
+      roles:
+      - member
+    - id: applications.use-cases
+      title: Use case all domains view
+      icon: use-cases
+      order: 4
+      page: /applications/use-cases
+      roles:
+      - member
+  - id: domains
+    title: Domains
+    icon: branch
+    order: 2
+    roles:
+    - member
+    opens: expand
+    children:
+    - id: core-domain
+      title: CoreDomain
+      icon: branch
+      order: 1
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: core-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 1
+        page: /core-domain/use-cases
+        roles:
+        - member
+      - id: core-domain.events
+        title: Events view
+        icon: events
+        order: 2
+        page: /core-domain/events
+        roles:
+        - member
+    - id: diagrams-domain
+      title: DiagramsDomain
+      icon: branch
+      order: 2
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: diagrams-domain.erd
+        title: Entity domain view
+        icon: entity-view
+        order: 1
+        page: /diagrams-domain/erd
+        roles:
+        - member
+      - id: diagrams-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 2
+        page: /diagrams-domain/use-cases
+        roles:
+        - member
+      - id: diagrams-domain.events
+        title: Events view
+        icon: events
+        order: 3
+        page: /diagrams-domain/events
+        roles:
+        - member
+    - id: extension-access-domain
+      title: ExtensionAccessDomain
+      icon: branch
+      order: 3
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: extension-access-domain.erd
+        title: Entity domain view
+        icon: entity-view
+        order: 1
+        page: /extension-access-domain/erd
+        roles:
+        - member
+      - id: extension-access-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 2
+        page: /extension-access-domain/use-cases
+        roles:
+        - member
+      - id: extension-access-domain.events
+        title: Events view
+        icon: events
+        order: 3
+        page: /extension-access-domain/events
+        roles:
+        - member
+    - id: organization-domain
+      title: OrganizationDomain
+      icon: branch
+      order: 4
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: organization-domain.erd
+        title: Entity domain view
+        icon: entity-view
+        order: 1
+        page: /organization-domain/erd
+        roles:
+        - member
+      - id: organization-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 2
+        page: /organization-domain/use-cases
+        roles:
+        - member
+      - id: organization-domain.events
+        title: Events view
+        icon: events
+        order: 3
+        page: /organization-domain/events
+        roles:
+        - member
+      - id: organization-domain.invitation-core-entity
+        title: InvitationCoreEntity lifecycle view
+        icon: lifecycle
+        order: 4
+        page: /organization-domain/invitation-core-entity
+        roles:
+        - member
+      - id: organization-domain.user-core-entity
+        title: UserCoreEntity lifecycle view
+        icon: lifecycle
+        order: 5
+        page: /organization-domain/user-core-entity
+        roles:
+        - member
+    - id: platform-domain
+      title: PlatformDomain
+      icon: branch
+      order: 5
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: platform-domain.erd
+        title: Entity domain view
+        icon: entity-view
+        order: 1
+        page: /platform-domain/erd
+        roles:
+        - member
+      - id: platform-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 2
+        page: /platform-domain/use-cases
+        roles:
+        - member
+      - id: platform-domain.events
+        title: Events view
+        icon: events
+        order: 3
+        page: /platform-domain/events
+        roles:
+        - member
+    - id: plugins-domain
+      title: PluginsDomain
+      icon: branch
+      order: 6
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: plugins-domain.erd
+        title: Entity domain view
+        icon: entity-view
+        order: 1
+        page: /plugins-domain/erd
+        roles:
+        - member
+      - id: plugins-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 2
+        page: /plugins-domain/use-cases
+        roles:
+        - member
+      - id: plugins-domain.events
+        title: Events view
+        icon: events
+        order: 3
+        page: /plugins-domain/events
+        roles:
+        - member
+      - id: plugins-domain.organization-plugin-core-entity
+        title: OrganizationPluginCoreEntity lifecycle view
+        icon: lifecycle
+        order: 4
+        page: /plugins-domain/organization-plugin-core-entity
+        roles:
+        - member
+      - id: plugins-domain.plugin-core-entity
+        title: PluginCoreEntity lifecycle view
+        icon: lifecycle
+        order: 5
+        page: /plugins-domain/plugin-core-entity
+        roles:
+        - member
+      - id: plugins-domain.plugin-version-core-entity
+        title: PluginVersionCoreEntity lifecycle view
+        icon: lifecycle
+        order: 6
+        page: /plugins-domain/plugin-version-core-entity
+        roles:
+        - member
+    - id: rooms-domain
+      title: RoomsDomain
+      icon: branch
+      order: 7
+      roles:
+      - member
+      opens: expand
+      children:
+      - id: rooms-domain.use-cases
+        title: Use case view
+        icon: use-cases
+        order: 1
+        page: /rooms-domain/use-cases
+        roles:
+        - member
+      - id: rooms-domain.events
+        title: Events view
+        icon: events
+        order: 2
+        page: /rooms-domain/events
+        roles:
+        - member

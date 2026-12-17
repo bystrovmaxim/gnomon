@@ -43,7 +43,7 @@ def test_exact_content_and_external_pin(candidate: Path) -> None:
     assert verify(candidate)
 
 
-@pytest.mark.parametrize("mutation", ["changed", "missing", "extra", "unsafe", "symlink", "duplicate", "self-approved"])
+@pytest.mark.parametrize("mutation", ["changed", "asset", "missing", "extra", "unsafe", "symlink", "duplicate", "self-approved"])
 def test_reject_modified_release(candidate: Path, mutation: str) -> None:
     source = candidate / "src/index.ts"
     if mutation in ("changed", "self-approved"):
@@ -54,6 +54,9 @@ def test_reject_modified_release(candidate: Path, mutation: str) -> None:
         del own["files"]
         (candidate / "renderer.lock.json").write_text(json.dumps(own))
         assert not verify(candidate, candidate / "renderer.lock.json")
+    elif mutation == "asset":
+        worker = candidate / "src/erd/erdLayout.worker.ts"
+        worker.write_bytes(worker.read_bytes() + b"\n// altered after approval\n")
     elif mutation == "missing":
         source.unlink()
     elif mutation == "extra":
@@ -68,6 +71,19 @@ def test_reject_modified_release(candidate: Path, mutation: str) -> None:
         data["files"].append(["../escape", "0" * 64] if mutation == "unsafe" else data["files"][0])
         release.write_text(json.dumps(data))
     assert not verify(candidate)
+
+
+def test_clean_examples_reproduce_the_reviewed_release(tmp_path: Path) -> None:
+    expected = (PACKAGE / "release.json").read_bytes()
+    for name in ("a", "b"):
+        staged = ROOT / f"packages/maxitor-plugin-diagram-{name}/web/vendor" / PACKAGE.name
+        clean = shutil.copytree(staged, tmp_path / name, symlinks=True)
+        assert verify(clean)
+        manifest = clean / "release.json"
+        manifest.unlink()
+        subprocess.run(["node", PACKAGE / "scripts/release.mjs", "--write", clean], check=True)
+        assert manifest.read_bytes() == expected
+        assert verify(clean)
 
 
 def test_each_drawing_has_a_single_implementation() -> None:

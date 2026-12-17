@@ -9,7 +9,7 @@
 | `maxitor-plugin-diagram-a` | `io.github.bystrovmaxim.diagram-a` | `diagram_a` | Diagrams A |
 | `maxitor-plugin-diagram-b` | `io.github.bystrovmaxim.diagram-b` | `diagram_b` | Diagrams B |
 
-Use two standard SDK 2 packages, separate `maxitor.plugins` entry points, passport format 5, navigation format 4 and history format 2. Give each one read-only diagram page, the same family selector and the same two revisions. Use the [plugin template](../../../packages/maxitor-plugin-template) and its normal discovery, health, frontend validation and wheel checks. Neither plugin depends on the other. No application database, public event offer, subscription or business extension is required.
+Use two standard SDK 2 packages, separate `maxitor.plugins` entry points, passport format 5, navigation format 4 and history format 2. Both packages expose the same read-only views in the native Applications and Domains tree and the same two revisions. Each selected view opens a single diagram page. Use the [plugin template](../../../packages/maxitor-plugin-template) and its normal discovery, health, frontend validation and wheel checks. Neither plugin depends on the other. No application database, public event offer, subscription or business extension is required.
 
 An administrator installs each plugin separately. Every active organization member, including an administrator, can open either revision and compare them once enabled. No per-revision setting is added to the demo. Restrict data only in the automated negative scenarios.
 
@@ -30,7 +30,7 @@ Repeat setup before manual installation and verify the same two active offers an
 Each plugin follows the [standard layout](../../../packages/maxitor-plugin-event-log/web/app/layout.tsx) and the [SDK frontend check](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/frontend.py).
 
 1. The plugin's `web/app/layout.tsx` renders one `PanelDocument` per frame with `build` set to the plugin version. Its `web/app/[org]/page.tsx` renders one `PanelPage` directly or through a sibling component it imports directly. Keep the existing SDK check unchanged.
-2. The plugin composes the page. It connects the family selector, authorized readers and native history to the example. The `gnomon-graph-viewer/panel` adapter supplies the drawing, canvas bindings and typed controls and handlers for the standard `PanelPage` slots. It renders neither page wrapper. Maxitor retains its [native controls, camera, history and Follow](panel.md).
+2. The plugin composes the page. It connects the selected tree route, authorized readers and native history to the example. The `gnomon-graph-viewer/panel` adapter supplies the drawing, canvas bindings and typed controls and handlers for the standard `PanelPage` slots. It renders neither page wrapper. Maxitor retains its [native controls, camera, history and Follow](panel.md).
 3. Verify one document, one page and one set of controls in each frame in One, Diff and Side by side. Two diagrams in one frame share that page. Only the active region supplies tools and publishes frames. Moving focus switches the bindings without resetting either diagram.
 
 ## Fixed input

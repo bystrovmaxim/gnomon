@@ -1,26 +1,29 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
-import { PanelPage, useMoment, usePanelQuery, type PageHistory } from "@maxitor/panel";
+import { PanelPage, useMoment, usePanelPath, usePanelQuery, type PageHistory } from "@maxitor/panel";
 import { release, type DiagramInput } from "../../vendor/gnomon-graph-viewer/src";
-import { createPanelWorkspace, diagramLayers, type DiagramChoice, useDiagramControls, revisionsFor, useDiagramPage } from "../../vendor/gnomon-graph-viewer/src/panel/index";
+import { createPanelWorkspace, useDiagramControls, revisionsFor, useDiagramPage } from "../../vendor/gnomon-graph-viewer/src/panel/index";
 import { Drawing, TwoRegions } from "../../TwoRegions";
+import { scopeAt } from "../../links";
 import { api } from "./reader";
 
-const entity = "maxitor.core.entities.InvitationCoreEntity";
-const scope = { kind: "lifecycle_fsm", lifecycle_graph_node_id: entity + ":lifecycle:status", host_entity_interchange_id: entity } as const;
-
-const domain = "maxitor.core.domains.OrganizationDomain";
-const choices: DiagramChoice[] = [
-  { value: "status", label: "Lifecycle", scope },
-  { value: "roles", label: "Use cases", scope: { kind: "use_case", domain_qualifier: domain } },
-  { value: "events", label: "Events", scope: { kind: "events", domain_qualifier: domain } },
-  { value: "domain", label: "ERD", scope: { kind: "erd", qualifier: domain } },
-  { value: "map", label: "Map", scope: { kind: "interchange_graph" } },
-];
+// Bookmarks from the first release still open the corresponding view.
+const bookmarks = new Map([
+  ["status", "/organization-domain/invitation-core-entity"],
+  ["roles", "/organization-domain/use-cases"],
+  ["events", "/organization-domain/events"],
+  ["domain", "/organization-domain/erd"],
+  ["map", "/applications/map"],
+]);
 
 // Report the native shell on the first commit, before loading any browser drawing.
 export function DiagramPage({ organization }: { organization: string }) {
+  const page = useDiagramContent(organization, "/");
+  return <PanelPage {...page} />;
+}
+
+export function useDiagramContent(organization: string, initialPath: string) {
   const instance = useId();
   const { at, against, side } = useMoment();
   const revisions = useMemo(() => revisionsFor({ at, against, side, milestone: null }), [at, against, side]);
@@ -28,17 +31,22 @@ export function DiagramPage({ organization }: { organization: string }) {
   const two = query.regions === "two";
   const [focused, activate] = useState("main");
   const region = two ? focused : "main";
-  const { choice, layers } = diagramLayers(choices, query.diagram);
+  const bookmark = bookmarks.has(query.diagram) ? query.diagram : "status";
+  const current = usePanelPath();
+  const path = scopeAt(current) ? current : initialPath;
+  const target = scopeAt(path);
+  const scope = target ?? scopeAt(bookmarks.get(bookmark)!)!;
+  const prefix = target ? path.slice(1).replaceAll("/", "-") : bookmark;
   const main = useMemo(() => ({
-    input: { version: 1, instance, region: "main", source: organization, scope: choice.scope, revisions, generation: 0 } satisfies DiagramInput,
-    workspace: createPanelWorkspace(choice.value),
-  }), [choice, instance, organization, revisions]);
+    input: { version: 1, instance, region: "main", source: organization, scope, revisions, generation: 0 } satisfies DiagramInput,
+    workspace: createPanelWorkspace(prefix),
+  }), [scope, prefix, instance, organization, revisions]);
   const second = useMemo(() => ({
     input: { ...main.input, region: "second" },
-    workspace: createPanelWorkspace(choice.value + "-second"),
-  }), [main, choice]);
+    workspace: createPanelWorkspace(prefix + "-second"),
+  }), [main, prefix]);
   const { workspace } = region === "second" ? second : main;
-  const controls = useDiagramControls(workspace, choice.scope, revisions);
+  const controls = useDiagramControls(workspace, scope, revisions);
   const stepper = useDiagramPage(workspace, revisions);
   const [pair, setPair] = useState<boolean | null>(null);
   useEffect(() => {
@@ -57,10 +65,12 @@ export function DiagramPage({ organization }: { organization: string }) {
     compare: pair ? ["diff", "side_by_side"] : [],
     kinds: { snapshot: { tone: "blue", look: "filled", lead: "solid", term: "Revision", def: "One captured graph revision." } },
   }), [pair]);
-  return <PanelPage readCard={workspace.anchors.readCard} {...controls} layers={layers} title="Diagrams A" history={pair === null ? null : history} stepper={stepper}>
+  const children = (
     <div data-renderer={release.version} data-sha256={release.sha256} style={{ position: "relative", height: "100dvh" }}>
       {two ? <TwoRegions main={main} second={second} region={region} activate={activate} />
-        : <Drawing key={choice.value} {...main} active />}
+        : <Drawing key={prefix} {...main} active />}
     </div>
-  </PanelPage>;
+  );
+  return { ...controls, children, readCard: workspace.anchors.readCard,
+    title: "Diagrams A", history: pair === null ? null : history, stepper };
 }

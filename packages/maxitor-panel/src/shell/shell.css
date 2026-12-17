@@ -28,6 +28,8 @@
 /* A row switched off fades whole; a row with nothing of its kind on the page keeps its disk and fades its label only. */
 .mx-filter-row.off { opacity: 0.42; }
 .mx-filter-row.absent .mx-filter-label { opacity: var(--mx-absent); }
+.mx-filter-symbol { flex: none; width: var(--mx-badge); height: var(--mx-badge); }
+.mx-filters.illustrated .mx-filter-label { font-weight: normal; }
 .mx-filter-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-filter-note { font-size: var(--mx-text-sm); color: var(--mx-faint); padding-bottom: var(--mx-space-4); }
 .mx-disk { box-sizing: border-box; width: var(--mx-badge); height: var(--mx-badge); border-radius: var(--mx-radius-round); flex-shrink: 0; border: var(--mx-line-width) solid var(--mx-line); display: inline-flex; align-items: center; justify-content: center; color: var(--mx-on-ink); font-size: var(--mx-text-badge); font-weight: var(--mx-weight-heavy); }
@@ -48,19 +50,29 @@ button.mx-filter-row.field { cursor: pointer; }
 .mx-paint { display: flex; justify-content: center; gap: var(--mx-space-3); padding: var(--mx-space-3) 0; border-top: var(--mx-line-width) solid var(--mx-line-2); margin: 0 calc(var(--mx-filter-pad) * -1); }
 .mx-paint button { width: var(--mx-icon-sm); height: var(--mx-icon-sm); border-radius: var(--mx-radius-round); border: var(--mx-line-width) solid var(--mx-line-3); background: var(--mx-surface); padding: 0; cursor: pointer; }
 .mx-paint button.on { background: var(--mx-ink); border-color: var(--mx-ink); }
+/* The drawing legend uses connected stops. Each has a larger hit area than its visible dot. */
+.mx-filters.illustrated .mx-paint { margin: 0; gap: var(--mx-space-1); }
+.mx-filters.illustrated .mx-paint button { position: relative; display: grid; place-items: center; width: var(--mx-icon); height: var(--mx-icon-lg); background: none; border: none; }
+.mx-filters.illustrated .mx-paint button:not(:last-child)::before { content: ""; position: absolute; left: 50%; width: calc(100% + var(--mx-space-1)); height: var(--mx-line-width); background: var(--mx-line-3); }
+.mx-filters.illustrated .mx-paint button span { position: relative; box-sizing: border-box; width: var(--mx-space-3); height: var(--mx-space-3); border-radius: var(--mx-radius-round); background: var(--mx-surface); border: var(--mx-line-width) solid var(--mx-line-3); }
+.mx-filters.illustrated .mx-paint button.on span { width: var(--mx-space-4); height: var(--mx-space-4); background: var(--mx-ink-3); box-shadow: 0 0 0 var(--mx-space-1) var(--mx-line); }
+.mx-bar-tools { display: flex; align-items: center; gap: var(--mx-space-3); flex-wrap: wrap; }
+.mx-bar-tools:empty { display: none; }
+.mx-bar.drawing .mx-bar-value { min-width: 3.1em; line-height: 1; }
+.mx-bar.drawing .mx-bar-sections { margin-left: var(--mx-space-2); }
 
 /* the bottom bar: bottom left and flat, as maxitor-web's ZoomToolbar — zoom in, out, fit and the percentage, then
    the page's sections behind hairlines */
 .mx-bar { left: var(--mx-space-5); bottom: var(--mx-space-5); padding: var(--mx-space-1) 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
-.mx-bar button { width: var(--mx-bar-button); height: var(--mx-bar-button); border: 0; border-radius: var(--mx-radius-md); background: transparent; color: var(--mx-muted); font-size: var(--mx-text-lg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.mx-bar button:hover:not(:disabled) { background: var(--mx-hover); color: var(--mx-ink); }
-.mx-bar button.on, .mx-bar button.on:hover { color: var(--mx-palette-blue); background: transparent; }
-.mx-bar button:disabled { opacity: 0.4; cursor: default; }
+.mx-bar button:not(:where(.mx-bar-tools *)) { width: var(--mx-bar-button); height: var(--mx-bar-button); border: 0; border-radius: var(--mx-radius-md); background: transparent; color: var(--mx-muted); font-size: var(--mx-text-lg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.mx-bar button:not(:where(.mx-bar-tools *)):hover:not(:disabled) { background: var(--mx-hover); color: var(--mx-ink); }
+.mx-bar button:not(:where(.mx-bar-tools *)).on, .mx-bar button:not(:where(.mx-bar-tools *)).on:hover { color: var(--mx-palette-blue); background: transparent; }
+.mx-bar button:not(:where(.mx-bar-tools *)):disabled { opacity: 0.4; cursor: default; }
 .mx-bar-value { min-width: var(--mx-bar-button); text-align: center; font-size: var(--mx-text-sm); color: var(--mx-muted); font-variant-numeric: tabular-nums; padding: 0 var(--mx-space-3) 0 var(--mx-space-2); user-select: none; }
 .mx-bar-sections, .mx-bar-group, .mx-bar-more { display: inline-flex; align-items: center; gap: var(--mx-space-1); }
 .mx-bar-hairline { width: var(--mx-line-width); height: var(--mx-bar-hairline); background: var(--mx-line); margin: 0 var(--mx-space-1); }
 .mx-bar-more { display: none; position: relative; }
-.mx-bar-menu { position: absolute; bottom: calc(100% + var(--mx-space-3)); right: 0; z-index: var(--mx-layer-shell-pop); display: inline-flex; align-items: center; gap: var(--mx-space-1); padding: var(--mx-space-1); background: var(--mx-surface); border: var(--mx-line-width) solid var(--mx-line); border-radius: var(--mx-radius-md); box-shadow: var(--mx-shadow-pop); }
+
 
 /* the page's actions: top right */
 .mx-actions { top: var(--mx-space-5); right: var(--mx-space-5); display: flex; gap: var(--mx-space-3); }
@@ -71,7 +83,16 @@ button.mx-filter-row.field { cursor: pointer; }
   .mx-layer-pill.with-labels > button { min-height: var(--mx-action-height-phone); }
 }
 
+/* Keep a wide family selector clear of the illustrated legend in a narrow pane. */
+@media (min-width: 521px) and (max-width: 690px) {
+  .mx-filters.illustrated + .mx-layer-rail .mx-layer-pill { left: calc(50% + var(--mx-filter-width) / 2); }
+  .mx-bar.drawing .mx-bar-tools { gap: var(--mx-space-1); }
+}
+
 @media (max-width: 520px) {
+  .mx-filters.illustrated.folded { top: calc(var(--mx-space-5) + var(--mx-tree-row-phone)); }
+  .mx-filters.illustrated.folded:has(+ .mx-layer-rail) { top: calc(var(--mx-space-5) * 2 + var(--mx-tree-row-phone) * 2); }
+  .mx-layer-pill.with-labels { max-width: calc(100% - var(--mx-space-5) * 2); overflow-x: auto; }
   .mx-filters { width: auto; max-height: none; overflow: visible; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
   .mx-filters:not(.folded) .mx-filters-body { box-sizing: border-box; }
   .mx-filters-button { display: inline-flex; align-items: center; gap: var(--mx-space-3); height: var(--mx-control); padding: 0 var(--mx-space-5); border: var(--mx-line-width) solid var(--mx-line); border-radius: var(--mx-radius-round); background: var(--mx-surface); font-size: var(--mx-text-md); cursor: pointer; }
@@ -84,8 +105,12 @@ button.mx-filter-row.field { cursor: pointer; }
   .mx-filters-scrim { display: block; position: fixed; inset: 0; background: var(--mx-scrim); }
   .mx-filters:not(.folded) .mx-filter-row, .mx-filters:not(.folded) .mx-filter-input { font-size: var(--mx-text-md); }
   .mx-bar.folds > .mx-bar-sections { display: none; }
+  .mx-bar.folds > .mx-bar-menu { position: absolute; bottom: calc(100% + var(--mx-space-3)); right: 0; z-index: var(--mx-layer-shell-pop); display: inline-flex; align-items: center; gap: var(--mx-space-1); padding: var(--mx-space-1); background: var(--mx-surface); border: var(--mx-line-width) solid var(--mx-line); border-radius: var(--mx-radius-md); box-shadow: var(--mx-shadow-pop); }
+  .mx-bar.drawing.folds > .mx-bar-menu { right: auto; left: 0; width: max-content; max-width: calc(100vw - var(--mx-space-6) * 2); flex-wrap: wrap; }
+  .mx-bar.drawing.folds .mx-bar-tools { max-width: 100%; }
+  .mx-bar.drawing.folds .mx-bar-tools > [aria-hidden] { display: none; }
   .mx-bar.folds > .mx-bar-more { display: inline-flex; }
-  .mx-bar button { width: var(--mx-tree-row-phone); height: var(--mx-tree-row-phone); }
+  .mx-bar button:not(:where(.mx-bar-tools *)) { width: var(--mx-tree-row-phone); height: var(--mx-tree-row-phone); }
   .mx-empty-state { margin: var(--mx-space-5); }
   /* above the bottom bar, which takes the whole bottom row of a phone */
   .mx-actions { top: auto; bottom: calc(var(--mx-space-5) + var(--mx-tree-row-phone) + var(--mx-space-3)); }

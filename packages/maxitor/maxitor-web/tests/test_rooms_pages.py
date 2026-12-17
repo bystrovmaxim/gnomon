@@ -44,6 +44,7 @@ from maxitor.web.model.rooms.pages import SETTINGS, page_key, page_keys, setting
         (page_key("lifecycle-fsm", node="n", host="h"), "paint", "kinds"),
         (page_key("lifecycle-fsm", node="n", host="h"), "paint_diff", "changes"),
         (page_key("use-case-all"), "boundaries_folded", True),
+        (page_key("use-case-all"), "boundaries_except", ["players.PlayerDomain"]),
         (page_key("use-case", domain="players"), "boundaries_folded", False),
         (page_key("events-all"), "mode", "actions"),
         (page_key("events-all"), "layout", "dot_tb"),
@@ -76,6 +77,7 @@ def test_every_setting_a_viewer_sends_is_accepted(page: str, name: str, value: o
         # Spec 071: a lifecycle is its own base, with no 1-hop.
         (page_key("lifecycle-fsm", node="n", host="h"), "one_hop", True),
         (page_key("use-case-all"), "boundaries_folded", "yes"),
+        (page_key("use-case-all"), "boundaries_except", True),
     ],
 )
 def test_names_and_values_the_viewers_do_not_send_are_refused(page: str, name: str, value: object) -> None:

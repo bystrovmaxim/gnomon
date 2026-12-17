@@ -55,7 +55,7 @@ export type LifecycleFsmViewerProps = {
 };
 
 export function LifecycleFsmViewer({ lifecycleGraphNodeId }: LifecycleFsmViewerProps) {
-  const { panel, setDiffCounts, useDiffNames } = useWorkspace();
+  const { setDiffCounts, useDiffNames, panel } = useWorkspace();
   const reads = useReads();
   const diffing = reads.diffing;
   const load = useCallback(() => (diffing ? loadLifecycleDiff(reads, lifecycleGraphNodeId) : loadLifecycle(reads, lifecycleGraphNodeId)), [reads, diffing, lifecycleGraphNodeId]);
@@ -253,7 +253,7 @@ export function LifecycleFsmViewer({ lifecycleGraphNodeId }: LifecycleFsmViewerP
       {data != null ? (
         <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, minWidth: 0 }}>
           <Box sx={GRID_SX}>
-            {half?.side !== "b" && (kindRows.length > 1 || changeRows.length > 0) ? (
+            {(panel || half?.side !== "b") && (kindRows.length > 1 || changeRows.length > 0) ? (
               <ErdFilterPanel
                 domainRows={[]}
                 withDomains={false}
@@ -321,7 +321,7 @@ export function LifecycleFsmViewer({ lifecycleGraphNodeId }: LifecycleFsmViewerP
             {cardTarget && card && <DiffCard target={cardTarget} newer={diffNames?.b ?? "B"} at={card.at} onClose={() => setCard(null)} />}
 
             <ZoomToolbar zoomPct={zoomPct} onZoomIn={zoomIn} onZoomOut={zoomOut} onFit={fitToContainer}>
-              {!panel && <><Box
+              <Box
                 component="span"
                 aria-hidden
                 sx={{ width: "1px", height: "22px", bgcolor: "rgba(15, 23, 42, 0.12)", flexShrink: 0, mx: "2px" }}
@@ -361,7 +361,7 @@ export function LifecycleFsmViewer({ lifecycleGraphNodeId }: LifecycleFsmViewerP
                     </Box>
                   </Tooltip>
                 </ToggleButton>
-              </ToggleButtonGroup></>}
+              </ToggleButtonGroup>
             </ZoomToolbar>
           </Box>
         </Box>

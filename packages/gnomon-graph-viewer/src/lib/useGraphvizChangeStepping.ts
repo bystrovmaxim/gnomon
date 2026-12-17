@@ -79,21 +79,24 @@ export function useGraphvizChangeStepping({ changes, pannerRef, viewportRef, pan
     },
     [cellOf, viewportRef],
   );
+  // Publishing a step rerenders the page. Subscribe only to the stable camera
+  // methods so that the fresh panZoom snapshot cannot publish the same step again.
+  const { getScale, setScale, centreOnClient } = panZoom;
   const goToChange = useCallback(
     (index: number) => {
       setPosition(index);
       setCard(null);
       if (half && !cellOf(index)) return;
-      if (panZoom.getScale() < STEP_SCALE) panZoom.setScale(STEP_SCALE);
+      if (getScale() < STEP_SCALE) setScale(STEP_SCALE);
       const cell = cellOf(index)?.getBoundingClientRect();
-      if (cell) panZoom.centreOnClient(cell.left + cell.width / 2, cell.top + cell.height / 2);
+      if (cell) centreOnClient(cell.left + cell.width / 2, cell.top + cell.height / 2);
       const element = half ? cellOf(index) : null;
       const ref = element ? elementRefOf(element, nodeKind) : null;
       // A step is a click: it selects in both; the card stands in B, or in A for what only A has (spec 044, FR-014).
       if (ref) setSelected(portable ? portable.toIdentity(ref) : ref);
       if (half?.side !== "a" || changesRef.current[index]?.status === "removed") showCard(index);
     },
-    [cellOf, half, nodeKind, panZoom, portable, setSelected, showCard],
+    [cellOf, half, nodeKind, getScale, setScale, centreOnClient, portable, setSelected, showCard],
   );
   const mirrorChange = useCallback(
     (index: number | null, open: boolean) => {

@@ -46,20 +46,23 @@ export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: Z
   useLayoutEffect(() => {
     if (!workspace.panel) return;
     workspace.fit = onFit;
-    return () => { workspace.fit = null; };
-  }, [workspace, onFit]);
+    workspace.zoomControls = { zoomIn: onZoomIn, zoomOut: onZoomOut };
+    return () => { workspace.fit = null; workspace.zoomControls = null; };
+  }, [workspace, onFit, onZoomIn, onZoomOut]);
   const pctLabel = typeof zoomPct === "number" ? `${zoomPct}%` : zoomPct;
   const theme = useTheme();
   // 44px meets common min touch-target guidance; the tighter 30px ghost style stays on desktop/mouse.
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const btnSx = zoomBtnSx(isMobile ? 44 : 30);
+  const Slot = workspace.ToolbarSlot;
+  if (Slot) return <Slot>{children}</Slot>;
   return (
     <Box
       role="toolbar"
       aria-label="View controls"
       sx={{
         position: "absolute",
-        bottom: workspace.panel ? 56 : 10,
+        bottom: 10,
         left: 10,
         zIndex: 40,
         display: "flex",
@@ -75,7 +78,7 @@ export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: Z
         p: "2px 0",
       }}
     >
-      {!workspace.panel && <Box sx={{ display: "flex", alignItems: "center", gap: "2px" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: "2px" }}>
         <Button variant="text" disableRipple onClick={onZoomIn} aria-label="Zoom in" sx={btnSx}>
           +
         </Button>
@@ -101,7 +104,7 @@ export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: Z
         >
           {pctLabel}
         </Typography>
-      </Box>}
+      </Box>
       {children}
     </Box>
   );

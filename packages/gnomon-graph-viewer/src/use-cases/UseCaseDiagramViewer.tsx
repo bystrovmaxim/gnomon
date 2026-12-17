@@ -25,6 +25,7 @@ import {
 } from "../erd/parts/ErdGraphvizCanvas/layoutEngineGlyphs";
 import { ErdFilterPanel, type ErdFilterRow } from "../components/ui/ErdFilterPanel";
 import { OneHopToggle } from "../components/ui/OneHopToggle";
+import { DOMAIN_CONTOUR_ID_PREFIX } from "../lib/buildDotSource";
 import { addFrameIcons } from "../lib/erdPostPass";
 import { CollapseFramesButton } from "../components/ui/ZoomToolbar";
 import { ZoomToolbar } from "../components/ui/ZoomToolbar";
@@ -38,9 +39,9 @@ import { HalfNote } from "../shared/HalfNote";
 import { svgOfHalf, useHalf, writesForPair } from "../lib/half";
 import { useHalfPicking } from "../lib/halfPicking";
 import { nothingChanged } from "../lib/erdDiff";
-import { changeRowsFor, changeDiskUri, statusDiskUri } from "../lib/erdFilterPresence";
+import { changeRowsFor, changeDiskUri } from "../lib/erdFilterPresence";
 import { defaultPaint, paintSettingName, paintSource, type PaintSection } from "../lib/erdPaint";
-import { svgDataUriForInterchangeDomainLegend } from "../lib/icons";
+import { svgDataUriForGraphNodeIcon, svgDataUriForInterchangeDomainLegend } from "../lib/icons";
 import { filterUseCaseDiagramByDomains } from "../lib/filterUseCaseDiagramByDomains";
 import { loadGraphvizWasmFor } from "../lib/prefetch/erdGraphviz";
 import { postProcessGraphvizSvgDom } from "../lib/sanitizeGraphvizSvgOverlays";
@@ -111,7 +112,7 @@ export type UseCaseDiagramViewerProps = {
 };
 
 export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
-  const { setDiffCounts, useDiffNames } = useWorkspace();
+  const { setDiffCounts, useDiffNames, panel, isFollowing } = useWorkspace();
   const reads = useReads();
   const diffing = reads.diffing;
   // Every page reads the use cases of all domains: a domain's page takes its scope from them, and its 1-hop neighbours,
@@ -130,6 +131,7 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
   const [boundary, setBoundary] = usePageSetting("boundary", true);
   /** The boundaries folded into one box each: the use cases hidden, only the links between the domains drawn. */
   const [boundariesFolded, setBoundariesFolded] = usePageSetting<boolean>("boundaries_folded", false);
+  const [exceptions, setExceptions] = usePageSetting<string[]>("boundaries_except", []);
 
   /** Boundary on forces hierarchical dot ranks; preserve neato/fdp in ``layoutPreset`` for when Boundary turns off. */
   const layoutForBundler = useMemo((): UseCaseDiagramLayoutPreset => {
@@ -210,6 +212,23 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
   const diffNames = useDiffNames();
   const changes = useMemo(() => (pairDrawn && counts && !nothingChanged(counts) ? useCaseChanges(pairDrawn) : []), [pairDrawn, counts]);
 
+  const foldedDomains = useMemo(() => {
+    const except = new Set(exceptions);
+    return new Set(domainKeyList.filter(key => boundariesFolded !== except.has(key)));
+  }, [domainKeyList, boundariesFolded, exceptions]);
+  const allFolded = drawn?.actions.length ? drawn.actions.every(action => foldedDomains.has(action.domain_id)) : boundariesFolded;
+  const toggleBoundary = useCallback((id: string) => {
+    if (isFollowing() || !domainKeyList.includes(id)) return;
+    const next = new Set(exceptions);
+    if (!next.delete(id)) next.add(id);
+    setExceptions(domainKeyList.filter(key => next.has(key)));
+  }, [isFollowing, domainKeyList, exceptions, setExceptions]);
+  const toggleAllDomains = () => {
+    if (isFollowing()) return;
+    setBoundariesFolded(!allFolded);
+    if (exceptions.length) setExceptions([]);
+  };
+
   const bundle = useMemo(
     () =>
       drawn != null
@@ -217,10 +236,10 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
             drawn,
             presetToRankdir(layoutForBundler),
             { roleActorImageUrl: useCaseRoleActorUrl },
-            { boundary, foldedAll: boundariesFolded, layoutEngine: presetToLayoutEngine(layoutForBundler), paint: paintSection === "domains" ? "domains" : "changes" },
+            { boundary, foldedDomains, layoutEngine: presetToLayoutEngine(layoutForBundler), paint: paintSection === "domains" ? "domains" : "changes" },
           )
         : null,
-    [drawn, layoutForBundler, boundary, boundariesFolded, paintSection],
+    [drawn, layoutForBundler, boundary, foldedDomains, paintSection],
   );
 
   const graphvizEngineForBundle = useMemo(
@@ -275,7 +294,7 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
   const elementRows: ErdFilterRow[] = USE_CASE_ELEMENTS.map((element) => ({
     key: element,
     label: element.charAt(0).toUpperCase() + element.slice(1),
-    iconSrc: statusDiskUri(IDLE_DISK, ""),
+    iconSrc: svgDataUriForGraphNodeIcon(IDLE_DISK, element === "actions" ? "Action" : "Role"),
     on: !offElements.has(element),
     absent: (filtered?.[element].length ?? 0) === 0,
   }));
@@ -320,9 +339,9 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
   useGraphvizFocus(pannerRef.current, svgMarkup, useCurrentPage(), "node");
   const ownData = useMemo(() => (half && data ? useCaseOfSide(data, half.side) : null), [half, data]);
   const halfNote = useHalfPicking({ pannerRef, viewportRef, centreOnClient: panZoom.centreOnClient, drawing: svgMarkup, nodeKind: "node", holds: (ref) => (ownData ? useCaseHolds(ownData, ref) : false) });
-  // A new graph, another layout mode, Boundary switched or every boundary folded or unfolded make another picture: it
+  // A new graph, another layout mode, Boundary switched or a boundary folded or unfolded make another picture: it
   // fits again. A filter or new colours keep the camera where the person put it (spec 071, FR-018).
-  const shape = `${layoutForBundler}|${boundary}|${boundary && boundariesFolded}`;
+  const shape = `${layoutForBundler}|${boundary}|${boundary && JSON.stringify([...foldedDomains])}`;
   const prevDrawingRef = useRef<{ data: unknown; shape: string } | null>(null);
   useLayoutEffect(() => {
     const previous = prevDrawingRef.current;
@@ -409,35 +428,65 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
 
   useEffect(() => {
     const panner = pannerRef.current;
-    if (!panner || !drawn || !diffing) return;
-    // A press that moved is a pan, not a click.
-    let press: { x: number; y: number } | null = null;
+    if (!panner || !drawn || !svgMarkup) return;
+    const controls = new Map<Element, string>();
+    for (const frame of panner.querySelectorAll<SVGGElement>("g.node[id^='dc:'], g.cluster[id^='dc:']")) {
+      const id = frame.id.slice(DOMAIN_CONTOUR_ID_PREFIX.length);
+      const folded = frame.classList.contains("node");
+      // The whole box opens. Only the title closes a frame, leaving its contents free for selection and pan.
+      const control = folded ? frame : frame.querySelector<SVGElement>("text");
+      if (!control) continue;
+      controls.set(control, id);
+      control.style.cursor = "pointer";
+      control.setAttribute("role", "button");
+      control.setAttribute("aria-label", (folded ? "Expand " : "Collapse ") + (rowLabels[id] ?? id));
+      control.setAttribute("aria-expanded", String(!folded));
+      control.setAttribute("tabindex", "0");
+    }
+    const domainAt = (target: EventTarget | null) => target instanceof Element
+      ? controls.get(target.closest('[aria-expanded]') ?? target) : undefined;
+    const onKey = (event: KeyboardEvent) => {
+      const id = domainAt(event.target);
+      if (!id || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) toggleBoundary(id);
+    };
+    let press: { x: number; y: number; pointer: number; domain?: string } | null = null;
     const onDown = (event: PointerEvent) => {
-      press = { x: event.clientX, y: event.clientY };
+      press = event.isPrimary && event.button === 0
+        ? { x: event.clientX, y: event.clientY, pointer: event.pointerId, domain: domainAt(event.target) } : null;
     };
     const onUp = (event: PointerEvent) => {
       const started = press;
       press = null;
-      if (!started || Math.hypot(event.clientX - started.x, event.clientY - started.y) > CLICK_SLOP_PX) return;
+      if (!started || started.pointer !== event.pointerId || Math.hypot(event.clientX - started.x, event.clientY - started.y) > CLICK_SLOP_PX) return;
+      if (started.domain) {
+        if (domainAt(event.target) === started.domain) toggleBoundary(started.domain);
+        return;
+      }
+      if (!diffing) return;
       const id = useCaseIdAt(event.target as Element | null, drawn);
       const box = viewportRef.current?.getBoundingClientRect();
       const target = id ? useCaseCard(drawn, id) : null;
       if (target && box) openCard(target, cardPlace(box, event.clientX - box.left + 8, event.clientY - box.top + 8));
     };
+    panner.addEventListener("keydown", onKey);
     panner.addEventListener("pointerdown", onDown);
     panner.addEventListener("pointerup", onUp);
     return () => {
+      panner.removeEventListener("keydown", onKey);
       panner.removeEventListener("pointerdown", onDown);
       panner.removeEventListener("pointerup", onUp);
     };
-  }, [pannerRef, viewportRef, drawn, diffing, openCard]);
+  }, [pannerRef, viewportRef, drawn, diffing, openCard, toggleBoundary, rowLabels, svgMarkup, svgRenderVersion]);
 
   return (
     <DiagramShell loading={loading} error={error}>
       {data != null ? (
         <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, minWidth: 0 }}>
           <Box sx={GRID_SX}>
-            {half?.side !== "b" && (
+            {(panel || half?.side !== "b") && (
               <ErdFilterPanel
               domainRows={domainRows}
               kindRows={elementRows}
@@ -548,7 +597,7 @@ export function UseCaseDiagramViewer({ domainId }: UseCaseDiagramViewerProps) {
                 sx={{ width: "1px", height: "22px", bgcolor: "rgba(15, 23, 42, 0.12)", flexShrink: 0, mx: "2px" }}
               />
               <OneHopToggle checked={boundary} onChange={setBoundary} label="Boundary" />
-              {boundary && <CollapseFramesButton collapsed={boundariesFolded} onClick={() => setBoundariesFolded(!boundariesFolded)} />}
+              {boundary && <CollapseFramesButton collapsed={allFolded} onClick={toggleAllDomains} />}
               {domainId !== null && <OneHopToggle checked={includeOneHop} onChange={setIncludeOneHop} />}
             </ZoomToolbar>
           </Box>

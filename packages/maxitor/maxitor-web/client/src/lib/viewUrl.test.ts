@@ -23,6 +23,13 @@ describe("the view in the address (spec 038)", () => {
     expect(paramsToView(new URLSearchParams("")).settings).toEqual({});
   });
 
+  it("keeps one use-case domain open when the other boundaries are folded", () => {
+    const settings = { boundaries_folded: true, boundaries_except: ["shop.BillingDomain"] };
+    const params = viewToParams(settings);
+    expect(params).toEqual({ boundaries_folded: "1", boundaries_except: "shop.BillingDomain" });
+    expect(paramsToView(new URLSearchParams(params))).toEqual({ settings });
+  });
+
   it("carries the resources switched off, Boundary and the paint by resource (spec 061)", () => {
     const settings = { disabled_resources: ["shop.BillingDatabase"], boundary: false, paint: "resources" };
     const params = viewToParams(settings);

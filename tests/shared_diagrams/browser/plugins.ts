@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Page, Route } from "playwright";
+import { checkBar, checkControls, checkNavigation, openView } from "./controls.ts";
 import { account, code, frame, install, start, url } from "./demo.ts";
 
 export const families = ["status", "roles", "events", "domain", "map"];
@@ -24,9 +25,9 @@ async function drawing(page: Page, name: string, family: string, mode: string) {
     assert.equal(await pane.locator(".mx-shell").count(),1);
     assert.equal(await pane.locator(".mx-canvas").count(),1);
     assert.equal(await pane.locator('[data-shell="bar"]').count(),1);
-    assert.equal(await pane.locator('[data-shell="layers"]').count(),1);
+    assert.equal(await pane.locator('[data-shell="layers"]').count(),0);
     assert.equal(await pane.locator("[data-diagram-region]").count(),1);
-    assert.equal(await pane.getByTestId("hover-cards").count(),0);
+    assert.equal(await pane.getByTestId("hover-cards").count(),["domain","events","map"].includes(family) ? 1 : 0);
     const stepper = pane.locator("[data-stepper]");
     if (!mode.includes("mode=") || (split && side === 0)) assert.equal(await stepper.count(), 0);
     else if (family === "roles") {
@@ -115,7 +116,7 @@ async function pinch(page: Page) {
     const end = Number(await canvas.getAttribute("data-zoom"));
     assert(Math.abs(end - start * 66/120) < 0.002, "Pinch stopped early or applied twice: " + end);
     assert.equal(await canvas.locator("[data-selected]").count(),0);
-    await frame(page).getByRole("button",{name:"Fit",exact:true}).click();
+    await frame(page).getByRole("button",{name:"Fit to window",exact:true}).click();
     await wait(480);
     assert.equal(Number(await canvas.getAttribute("data-zoom")), start);
   } finally { await session.detach(); }
@@ -124,20 +125,19 @@ async function pinch(page: Page) {
 async function standalone(page: Page, name: string) {
   await page.goto(base(name,name));
   const pane = frame(page);
-  const labels = ["Lifecycle", "Use cases", "Events", "ERD", "Map"];
   for (const [index, family] of families.entries()) {
-    const layer = pane.locator('[data-shell="layers"]').getByRole("radio",{name:labels[index],exact:true});
-    if (index) await layer.click();
-    await pane.locator('[data-shell="layers"]').getByRole("radio",{name:labels[index],checked:true}).waitFor();
+    await openView(page,family);
+    // Tree navigation updates the host URL before the new canvas replaces the old one.
     await pane.locator(selectors[family]).first().waitFor({state:"attached"});
+    await checkBar(pane,family);
     if (!index) {
       await wait(260);
       await pinch(page);
-      await pane.getByRole("radio",{name:"Top to bottom",exact:true}).click();
-      await page.waitForURL(u => u.searchParams.get("status-layout") === "tb");
+      await pane.getByRole("button",{name:"Dot — top to bottom",exact:true}).click();
+      await page.waitForURL(u => u.searchParams.get("organization-domain-invitation-core-entity-layout") === "tb");
     }
   }
-  console.log("Passed standalone layers, pinch and fit",name);
+  console.log("Passed standalone tree, pinch and fit",name);
 }
 
 async function restricted(page: Page, name: string) {
@@ -207,11 +207,15 @@ export async function verifyPlugins() {
       async route => { problem.push("Viewer request"); await route.abort(); });
     for (const name of ["a","b"]) {
       await standalone(admin,name);
+      await checkNavigation(page, frame(page), base(name));
       for (const family of families) {
         console.log("Opening",name,family);
         for (const mode of ["","&at="+A, "&mode=diff&from="+A, "&mode=side_by_side&from="+A]) {
           await drawing(page,name,family,mode);
-          if (mode === "") await move(page,family === "status");
+          if (mode === "") {
+            await checkControls(page, frame(page), family);
+            await move(page,family === "status");
+          }
         }
         console.log("Passed",name,family);
       }

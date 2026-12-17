@@ -300,7 +300,7 @@ export function MapViewer({ onOpenErd }: { onOpenErd?: () => void }) {
           </Box>
         )}
         <HalfNote text={note} />
-        {rows && drawable && half?.side !== "b" && (
+        {rows && drawable && (workspace.panel || half?.side !== "b") && (
           <ErdFilterPanel
             domainRows={rows.domainRows}
             kindRows={rows.typeRows}

@@ -6,6 +6,7 @@ export const PHONE_BAR_ITEMS = 3;
 
 /** How many buttons a section takes in the bar. */
 export function itemsOf(section: BarSection): number {
+  if (section.kind === "drawing") return section.items;
   if (section.kind === "choice") return section.options.length;
   if (section.kind === "button") return section.items.length;
   return 1;

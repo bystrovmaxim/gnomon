@@ -54,6 +54,10 @@ export function useCanvasOrNull(): CanvasApi | null {
 /** A renderer that owns its projection (for example WebGL) receives absolute cameras instead of a CSS matrix. */
 export type CanvasProjection = {
   range: ZoomRange;
+  /** Keep a drawing's zoom steps and label independent from its room coordinates. */
+  displayZoom?(): number;
+  zoomIn?(): void;
+  zoomOut?(): void;
   encode(zoom: number): number;
   decode(zoom: number): number;
   apply(camera: Camera): void;
@@ -289,20 +293,22 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   useEffect(() => {
     if (!active) return;
     shell?.setZoom({
-      zoom: camera.zoom,
+      zoom: projection?.displayZoom?.() ?? camera.zoom,
       zoomIn: () => {
         personal.current = true;
         touched.current = true;
+        if (projection?.zoomIn) return projection.zoomIn();
         setCamera((was) => zoomAround(was, middle(), ZOOM_STEP, range));
       },
       zoomOut: () => {
         personal.current = true;
         touched.current = true;
+        if (projection?.zoomOut) return projection.zoomOut();
         setCamera((was) => zoomAround(was, middle(), 1 / ZOOM_STEP, range));
       },
       fit: () => { personal.current = true; fitTo(); },
     });
-  }, [camera.zoom, fitTo, middle, shell, active, range]);
+  }, [camera.zoom, fitTo, middle, shell, active, range, projection]);
   useEffect(() => { if (active) return () => shell?.setZoom(null); }, [shell, active]);
 
   return (

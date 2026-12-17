@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Expected evidence](contracts/verification.md)
 
-This guide defines the acceptance run for implementation. The current repository commands below can prepare the reference. The example listings and `check-diagrams.py` test commands are planned outputs. The steps below are acceptance checks, with the full timing comparison reserved for phase 5.
+This guide defines the acceptance run for implementation. Steps 1 through 5 cover the reference, the existing viewer and the two test plugins. The full timing comparison follows in phase 5.
 
 ## 1. Prepare the reference in a clean checkout
 
@@ -27,7 +27,7 @@ git show ed08652af9b75876c76ade18638f2253a3070126:packages/maxitor/maxitor-web/g
 git show a438beaa427d452da370222c35a4da4901ad451b:packages/maxitor/maxitor-web/graph.json | shasum -a 256
 ```
 
-Expect hashes beginning `ffea872f` and `cffe7191` respectively. Require the full digests in the manifest. From the feature checkout use the planned test runner with the untouched reference source. It owns the temporary port, viewer server and production preview it starts. Freeze the conditions and statistic for each operation before capture.
+Expect hashes beginning `ffea872f` and `cffe7191` respectively. Require the full digests in the manifest. From the feature checkout use the test runner with the untouched reference source. It owns the temporary port, viewer server and production preview it starts. Freeze the conditions and statistic for each operation before capture.
 
 ```bash
 export DIAGRAM_EVIDENCE="$(mktemp -d)"
@@ -70,6 +70,12 @@ Open [local Maxitor](http://localhost:3000) in the demo organization as its admi
 
 Open the examples as an ordinary member. Use Now to choose either revision and compare them. Select `accepted_user` and click blank space. Expect one selection and one clear. Both plugins show the same data and standard tools. No additional viewer service, package installation or session is needed.
 
+Use the Maxitor navigation tree in each plugin. Under **Domains → OrganizationDomain**, open the entity, use case, event and two lifecycle views. Under **Applications**, switch between the cross-domain views. The active tree item follows links from hover cards. Check that each view has a single bottom toolbar with zoom, fit and the controls for that drawing.
+
+In the application-wide use case view, choose **Collapse all boundaries**. Click the colored **OrganizationDomain** box. Its actions should appear while the other six domains stay folded. Click its heading to fold it again. With the box focused, press Enter to open it and Space on the heading to close it. Dragging a box should pan the canvas without opening it. **Expand all boundaries** restores the full view. Check the Actions and Roles icons under **Elements**.
+
+In the map, scroll through all 20 node types. Search for **Action**, then clear the search. Check both logical and physical ERDs, the controls with **Boundary** turned off in use cases and the **1-hop** switch in single-domain views where supported.
+
 ## 4. Check Follow and isolation
 
 Open three independent browser profiles in the same organization. Anna leads on desktop, Boris follows on a phone-sized screen and Vera stays independent. Follow the [panel exercise](contracts/panel.md). Verify the three invitation connections separately. Change filters, reveal the other pane, try temporary exploration, return and change the active tab. Reconnect within the normal Follow window and check that the correct view returns. Stop Follow and check independent use.
@@ -87,12 +93,15 @@ See the [phase 3 results](plugin-check.md) for the tested artifacts, role checks
 
 ## 5. Compare the library versions in the two examples
 
-Use the distributed example sources, their locks, the approved R1 and R2 drawing library inputs, fixture data and the test entry point in a clean directory outside the checkout. The following planned check uses the normal frontend build. It leaves the demo untouched.
+From the repository root, use the prerequisites from step 1 with Docker running. The comparison uses the normal frontend builder and Chromium. It creates temporary directories outside the checkout. It needs no running Maxitor stand, database or marketplace installation.
 
 ```bash
-python3 check-diagrams.py library-versions
-python3 check-diagrams.py guide
+.venv/bin/python -m pytest -q tests/packaging/test_diagram_releases.py tests/shared_diagrams/test_library_versions.py
+export VERSION_EVIDENCE="$(mktemp -d)"
+.venv/bin/python tests/shared_diagrams/check-diagrams.py library-versions --out "$VERSION_EVIDENCE"
 ```
+
+By default the command builds both wheels. To use the [reviewed pair](plugin-check.md), append `--wheels /path/to/wheels` with one wheel per example. The command checks both checksums before use. Each run requires an empty evidence directory. The local R2 build adds an attribute to ERD links so the browser can verify that the new drawing code ran.
 
 | Build step | Library loaded in A | Library loaded in B |
 | --- | --- | --- |
@@ -100,6 +109,12 @@ python3 check-diagrams.py guide
 | Change A's library pin and rebuild A | R2 | R1 |
 | Restore A's original pin and rebuild A | R1 | R1 |
 
-Follow the [build comparison](contracts/delivery.md#independent-library-builds). Verify the library digest loaded by each page and the drawings for both graph revisions. B uses the same output throughout. The integrity check rejects a changed drawing asset before bundling.
+Expect `Verified R1/R1, R2/R1 and R1/R1` followed by the evidence path. Check `comparison.json` and the twelve ERD screenshots against the [phase 4 results](delivery.md). Image digests are compared within a run for each graph revision. The [build comparison](contracts/delivery.md#independent-library-builds) requires one build of B and rejects a changed drawing asset before bundling.
 
-Run the documented examples and compare their output with the guide. Require complete public API coverage and zero broken internal links.
+## 6. Check the guide in phase 6
+
+The planned `guide` command will run the documented examples and compare their output with the guide. Require complete public API coverage and zero broken internal links.
+
+```bash
+.venv/bin/python tests/shared_diagrams/check-diagrams.py guide
+```

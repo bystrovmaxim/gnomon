@@ -9,7 +9,7 @@ export { momentFrom } from "./moment";
 export { MaxitorCanvas, useCanvas, type CanvasProjection, type Locator } from "./canvas/MaxitorCanvas";
 export type { Bounds, Camera, Insets, Point } from "./canvas/camera";
 export { Card } from "./content/Card";
-export { useSharedDialog, useSharedDialogFields, useSharedDialogInputs } from "./content/AnchoredCards";
+export { usePersonalCards, usePersonalCardsEnabled, useSharedDialog, useSharedDialogFields, useSharedDialogInputs } from "./content/AnchoredCards";
 export { Dialog } from "./content/Dialog";
 export { EmptyState } from "./content/EmptyState";
 export { PersonDisk, personColour } from "./content/PersonDisk";

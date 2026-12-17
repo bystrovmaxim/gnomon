@@ -42,6 +42,8 @@ def test_follow_requires_both_origins_on_every_probe(plugin, pair):
     for invalid in (changed, token(pair, removed, "after"), token(pair, added, "before"), "d:" + "0" * 64):
         probe(invalid, A, False)
     probe(keys[0], A, False, "/other")
+    probe(keys[0], A, False, "/organization-domain/erd")
+    probe(keys[0], A, True, "/applications/map")
     for side, revision in zip("ab", pair, strict=True):
         query = {"mode": "diff", "at": DATA["points"][after], "against": DATA["points"][before],
                  "family": "interchange_graph", "side": side, "key": changed, "op": "card"}

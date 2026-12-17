@@ -34,6 +34,9 @@ export function projectionFor(workspace: Workspace, surface: DiagramSurface | nu
   return {
     range, active, encode: z => frameZoom(z, range), decode: z => drawingZoom(z, range),
     fit: () => workspace.fit?.(),
+    displayZoom: surface?.displayZoom,
+    zoomIn: () => workspace.zoomControls?.zoomIn(),
+    zoomOut: () => workspace.zoomControls?.zoomOut(),
     apply(camera) {
       if (!surface || applying) return;
       const size = surface.element.getBoundingClientRect();

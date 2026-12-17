@@ -954,7 +954,7 @@ export function ErdGraphvizCanvas({
           backgroundSize: "20px 20px",
         }}
       >
-        {domainRows.length > 0 && half?.side !== "b" && (
+        {domainRows.length > 0 && (panel || half?.side !== "b") && (
           <ErdFilterPanel
             domainRows={domainRows}
             kindRows={kindRows}

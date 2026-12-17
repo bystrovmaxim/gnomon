@@ -242,6 +242,33 @@ describe("the use cases' boundaries (spec 071)", () => {
     expect(dot).not.toContain("a_a_Pay");
   });
 
+  it("opens only Money, keeps its two roles and routes Store's links to the visible use cases", () => {
+    const { dot } = buildDomainUseCaseDotBundle(data, "LR", { roleActorImageUrl: "actor.svg" }, {
+      boundary: true, foldedDomains: new Set(["Store"]),
+    });
+    expect(dot).toContain('id="dc:Money";');
+    expect(dot).toContain('domain_1 [id="dc:Store" shape=box');
+    expect(dot).not.toContain("a_a_Order");
+    expect(dot).toContain("r_r_Clerk -> a_a_Pay");
+    expect(dot).toContain("r_r_Clerk -> a_a_Refund");
+    expect(dot).toContain("r_r_Senior -> r_r_Clerk");
+    expect(dot).toContain("a_a_Pay -> a_a_Refund");
+    expect(dot).toContain("domain_1 -> a_a_Pay");
+    expect(dot).toContain("domain_1 -> a_a_Refund");
+    expect(dot).not.toContain("domain_0");
+  });
+
+  it("folds only Money and combines two links from the same visible action", () => {
+    const { dot } = buildDomainUseCaseDotBundle(data, "TB", { roleActorImageUrl: "actor.svg" }, {
+      boundary: true, foldedDomains: new Set(["Money"]),
+    });
+    expect(dot).toContain('id="dc:Store";');
+    expect(dot).not.toContain("a_a_Pay");
+    expect(dot.match(/r_r_Clerk -> domain_0/g)).toHaveLength(1);
+    expect(dot).toMatch(/a_a_Order -> domain_0 \[dir=none[^\]]*label="×2"/);
+    expect(dot).not.toContain("domain_0 -> domain_0");
+  });
+
   it("with Boundary off nothing is folded, whatever the fold switch says", () => {
     const dot = build(false, true);
     expect(dot).not.toContain('id="dc:');

@@ -318,6 +318,9 @@ def main() -> None:
     current.add_argument("--out", type=Path)
     current.add_argument("--engine", nargs="+", choices=ENGINES, default=list(ENGINES))
     current.add_argument("--view", nargs="+", choices=VIEWS, default=list(VIEWS))
+    versions = commands.add_parser("library-versions")
+    versions.add_argument("--wheels", type=Path, help="Use an existing pair of reviewed wheels")
+    versions.add_argument("--out", type=Path)
     for name in ("plugins", "isolation", "follow"):
         demo = commands.add_parser(name)
         demo.add_argument("--local-demo", default=os.getenv("MAXITOR_STAND_URL", "http://localhost:3000"))
@@ -333,6 +336,14 @@ def main() -> None:
     out.mkdir(mode=0o700, parents=True, exist_ok=True)
     if any(out.iterdir()):
         parser.error("Use an empty evidence folder. Existing evidence is immutable.")
+    if args.command == "library-versions":
+        import asyncio
+
+        from releases import compare_releases
+
+        with TemporaryDirectory(prefix="gnomon-releases-") as scratch:
+            asyncio.run(compare_releases(Path(scratch).resolve(), out, args.wheels))
+        return
     with TemporaryDirectory(prefix="gnomon-baseline-") as scratch:
         if args.command == "viewer":
             viewer(Path(scratch).resolve(), out, args.reference.resolve(), args.engine, args.view)

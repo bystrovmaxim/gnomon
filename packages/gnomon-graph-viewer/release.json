@@ -1,16 +1,16 @@
 {
   "name": "gnomon-graph-viewer",
-  "version": "1.0.0",
+  "version": "1.0.7",
   "contract": 1,
-  "sha256": "7fb3ffb8a3a975d4cfada56089ccc76d8e5c130ad3fd2ed2fc16523fa2d6b64c",
+  "sha256": "7414cc7039bfd36aaba7498a479b08c3ab4a01ee01309b8170f7c8ee84ded3a0",
   "files": [
     [
       "package-lock.json",
-      "f53fbd0b284ad55edbdb3b8b99e3f4a49c8569a0e17afecdb8fbdf351cf1d2c0"
+      "2575a2db4af6400ba9e2f5c7c04c9514d5e3ea79759d9996a7766da30647bddb"
     ],
     [
       "package.json",
-      "aeb228d7fefb26394cdb3bc3b8f497bf2d08f5d5f55833c03d2411a5562fab87"
+      "af4b8eb41b44be9723be448485b96aaffcb2b9263c86c484143dc057ad82bb11"
     ],
     [
       "src/assets/useCaseRoleActor.svg",
@@ -58,11 +58,11 @@
     ],
     [
       "src/components/ui/ZoomToolbar/ToolbarIcons.tsx",
-      "c4c46817bcc3ff68d5a7610c84b0ea8dd92159d96c9a902134389102f35c62af"
+      "20a8739e67c53530571df4f7063a6e90a8b80798e7e7f25ab72beb71097f78f0"
     ],
     [
       "src/components/ui/ZoomToolbar/ZoomToolbar.tsx",
-      "040dd439ab6a88dcc9554cf15b5bb843c2a4a0935ad7a36d6c21697daf3635b3"
+      "fd7922d7ba53393cf8b5ed40967ccf8450ca3bab7501c3dc0e7395db1e93a619"
     ],
     [
       "src/components/ui/ZoomToolbar/index.ts",
@@ -94,7 +94,7 @@
     ],
     [
       "src/erd/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx",
-      "c56d27bff467182980a61f43b55efc5824014363cf82ae145cedf32288103fd2"
+      "767bdcf20b959aa6b8b8ceb66934ad7de4d6d759a21534c85a639506292dbb9d"
     ],
     [
       "src/erd/parts/ErdGraphvizCanvas/ErdModelPill.tsx",
@@ -110,7 +110,7 @@
     ],
     [
       "src/events/EventsExplorer.tsx",
-      "a59886224656d2a91eb68cd0949bdd15a348e8b42de4347134a78bebbe9de72c"
+      "c642c3cc30672e55614b6208fc37d95bc9d1aa395a864a0321d21e2228a89492"
     ],
     [
       "src/events/ExplorerNode.tsx",
@@ -134,7 +134,7 @@
     ],
     [
       "src/lib/buildDomainUseCaseDotSource.ts",
-      "386b558fc1f15bbdb6f1526046a5f437ffd3337f81138c491bea760d4cd8b6c2"
+      "1d304ef8da2e3b3b8228b7e10c76df6266f913e86bf3ac83624de3b251eece2b"
     ],
     [
       "src/lib/buildDotSource.test.ts",
@@ -338,7 +338,7 @@
     ],
     [
       "src/lib/frameTitles.test.ts",
-      "ca1c1978fc953af516bc4bbdb717dd9317070087f21faf604a799281b3e48319"
+      "63a04eea33e70e3e693fad267cee24a61e8f80ef637be9b328ee6311c0cd6855"
     ],
     [
       "src/lib/freshGraph.ts",
@@ -494,7 +494,7 @@
     ],
     [
       "src/lib/useGraphvizChangeStepping.ts",
-      "db403ba705b31e70a2bc1db217c269a9ddf30d9eeee6917702714c9d16b40ab6"
+      "ca4757260ab13783f51ad8da79043652022d103681ec8f0af6164b71746b1cfc"
     ],
     [
       "src/lib/useHoverCard.ts",
@@ -518,7 +518,7 @@
     ],
     [
       "src/lifecycle/LifecycleFsmViewer.tsx",
-      "def798793386dae34b92ff9d8a1091cf4cf9c876ffae954800bcfe588ea479b2"
+      "8f25cc938e5e28e1c44296bcb270a6a9322b11e5aa55a92f6298bae4cac613be"
     ],
     [
       "src/lifecycle/index.ts",
@@ -526,7 +526,7 @@
     ],
     [
       "src/map/MapViewer.tsx",
-      "55b8815b254bb4db7e75163234f4775e4af031b2c02a1d89152ab826049802bf"
+      "c4b41f351400d681b6678ec3d3caa53257100eb9763d417ca854ccb011dc07ed"
     ],
     [
       "src/map/areas.ts",
@@ -538,7 +538,7 @@
     ],
     [
       "src/map/mapEngine.ts",
-      "30a69ecaf80803bff019a6e4ce83ea26526cac085ff1ef40d156f82dcd5a4530"
+      "9974760c717f4ef4db7eda0cfd835053719773f2c1e48f46aafffe161a915889"
     ],
     [
       "src/model/compare.ts",
@@ -578,15 +578,15 @@
     ],
     [
       "src/panel/DiagramPanel.tsx",
-      "8b4c5f60ddf6bf6fb25affdd4dad5fe2d5da08a582f99f9f62deb76bcc8c66a0"
+      "e7bc4e4e9f6b03ac1852291844e3d39be264a245bb87278513fabbfdea4feb57"
     ],
     [
       "src/panel/anchors.ts",
-      "483828329a5658e5fad9ee2fe0c782082fc09b98a9be0510e76882f4865b4521"
+      "dc9817f38f1d82e93f3118e13c4fee89d95ee0680446c9bfd41b7cfc1337feeb"
     ],
     [
       "src/panel/camera.ts",
-      "3789d376cda0a18685f913073941e6c674323ba389244dd0750196a1821efa76"
+      "8e10de01e1ace391a33b510431aaef0c3f062bb69e8ac8c41dbb6152f920a808"
     ],
     [
       "src/panel/index.ts",
@@ -594,7 +594,7 @@
     ],
     [
       "src/panel/tools.tsx",
-      "e2c5663e86cca58018d47c2e89563453381a4595e4fe982194456034d82509ea"
+      "580d6dce40e1303a66daf593f271b95f3dde7ed55c995e9bb698593aa7dda6dd"
     ],
     [
       "src/shared/Diagram.tsx",
@@ -618,7 +618,7 @@
     ],
     [
       "src/shared/ElementCard/ElementCard.tsx",
-      "296dbf3376f62cfd586fa78c6f5be126dd7a084e5819e09596f302ab75c4dfce"
+      "63e41b54d81d281f1e48a043b9dbb738e34b9f59fb7d8992a45677b4feef29f2"
     ],
     [
       "src/shared/ElementCard/LifecycleMiniature.tsx",
@@ -642,7 +642,7 @@
     ],
     [
       "src/shared/diagramSurface.ts",
-      "cd0b8d9fb0851af3e85471fc6513728dc68dbcb0896e494f0d7933172444da6b"
+      "c94c3ebb34e97e859d76e78ce4bee568de2f98c4de1ab92fb88e5d9549e3325a"
     ],
     [
       "src/shared/focusStore.ts",
@@ -662,11 +662,11 @@
     ],
     [
       "src/shared/workspace.ts",
-      "9de0e5a4bb52bb9e904a587c645d34c1f21d30800c1ccf413069e97906d76628"
+      "ab4dddf342fade8410913aab85e6f45035bc0e74e5051685d0e99a44a1eca92e"
     ],
     [
       "src/use-cases/UseCaseDiagramViewer.tsx",
-      "07bcc7be854684609c299046e43992e3970b20e8dc521556c5e4e9d4d99729f7"
+      "1e8c0a09cfa908976516a233164c1d47bf9f2ae747a441136caef8c53f7bb094"
     ],
     [
       "src/use-cases/index.ts",

@@ -261,11 +261,25 @@ export class MapEngine {
         if (node && this.shows(node)) this.onClickNode(node);
         else if (!event.target.closest("button, a, input, [data-map-edge]")) this.onClickStage(event.clientX - rect.left, event.clientY - rect.top);
       }, { signal });
+      // Only the native canvas moves the camera. Forward hits above the WebGL
+      // layers to the same node, link and bundle handlers as the viewer.
+      const leave = () => {
+        if (this.hoveredLink || this.onBundle) this.onLeaveBundle();
+        if (this.hovered) this.onHover(null);
+      };
       elements.stage.addEventListener("pointerover", event => {
-        if (!(event.target instanceof Element) || this.workspace.isFollowing()) return;
+        if (event.pointerType === "touch" || this.workspace.isFollowing() || !(event.target instanceof Element)) return;
+        leave();
+        if (event.buttons) return;
         const node = event.target.getAttribute("data-map-node");
-        this.onHover(node && this.shows(node) ? node : null);
+        const edge = event.target.getAttribute("data-map-edge");
+        if (node && this.shows(node)) this.onHover(node);
+        if (edge && this.graph.hasEdge(edge)) {
+          const rect = elements.stage.getBoundingClientRect();
+          this.onHoverBundle(edge, event.clientX - rect.left, event.clientY - rect.top);
+        }
       }, { signal });
+      elements.stage.addEventListener("pointerleave", leave, { signal });
     } else elements.stage.addEventListener("wheel", (event) => this.onWheel(event), { capture: true, passive: false, signal: this.listening.signal });
     this.sigma.on("afterRender", () => this.drawCanvases());
     this.sigma.on("enterNode", ({ node }) => this.onHover(node));
@@ -382,9 +396,10 @@ export class MapEngine {
           if (!box.width || !box.height) return update(targets);
           const visible = new Map<string, { x: number; y: number }>();
           this.graph.forEachNode((id, node) => {
-            if (node.centre || !this.shows(id)) return;
+            if (!node.centre && !this.shows(id)) return;
             const point = this.sigma.graphToViewport({ x: node.x, y: node.y });
             visible.set(id, point);
+            if (node.centre) return;
             const radius = Math.max(3, node.size / camera.ratio);
             const { x, y } = point;
             if (x < -radius || x > box.width + radius || y < -radius || y > box.height + radius) return;
@@ -392,11 +407,11 @@ export class MapEngine {
           });
           this.graph.forEachEdge((id, edge, a, b) => {
             const start = visible.get(a), end = visible.get(b);
-            if (!start || !end || edge.bundle || this.edgeLook(id, edge).visibility === "hidden") return;
+            if (!start || !end || this.edgeLook(id, edge).visibility === "hidden") return;
             const x = Math.min(start.x, end.x), y = Math.min(start.y, end.y);
             const width = Math.abs(start.x - end.x), height = Math.abs(start.y - end.y);
             if (x + width < 0 || y + height < 0 || x > box.width || y > box.height) return;
-            targets.push({ target: { kind: "edge", id }, start, end, bounds: new DOMRect(x, y, width, height) });
+            targets.push({ target: { kind: "edge", id }, start, end, bundle: Boolean(edge.bundle), bounds: new DOMRect(x, y, width, height) });
           });
           update(targets);
         };
@@ -410,7 +425,7 @@ export class MapEngine {
         const node = this.graph.getNodeAttributes(target.id);
         const { x, y } = this.sigma.graphToViewport({ x: node.x, y: node.y });
         if (x < 0 || y < 0 || x > box.width || y > box.height) return null;
-        const radius = this.graph.getNodeAttribute(target.id, "size") ?? 1;
+        const radius = Math.max(3, this.graph.getNodeAttribute(target.id, "size") / camera.ratio);
         return new DOMRect(box.left + x - radius, box.top + y - radius, radius * 2, radius * 2);
       },
       hitTest: (x, y) => {
@@ -421,7 +436,7 @@ export class MapEngine {
           if (attributes.centre || !this.shows(id)) return;
           const point = this.sigma.graphToViewport({ x: attributes.x, y: attributes.y });
           const distance = Math.hypot(point.x - x + box.left, point.y - y + box.top);
-          if (distance < nearest && distance <= attributes.size) {
+          if (distance < nearest && distance <= Math.max(3, attributes.size / camera.ratio)) {
             result = { kind: "node", id };
             nearest = distance;
           }
@@ -449,6 +464,7 @@ export class MapEngine {
       },
       zoomTolerance: ROOM_ZOOM_TOLERANCE,
       yUp: true,
+      displayZoom: () => this.zoom(),
       limits: { min: ROOM_ZOOM / Math.max(40, this.fitRatio * 1.5), max: ROOM_ZOOM / CLOSEST_RATIO },
       view: () => ({ ...middle(), zoom: ROOM_ZOOM / camera.ratio }),
       restore: (view) => {

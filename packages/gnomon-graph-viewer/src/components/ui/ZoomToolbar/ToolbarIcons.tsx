@@ -49,11 +49,10 @@ export function CollapseFramesButton({ collapsed, onClick }: { collapsed: boolea
 
 /** Switch the cards on and off; on at first. */
 export function HoverCardsButton() {
-  const { panel, useHoverCardsOn, setHoverCardsOn } = useWorkspace();
-  const on = useHoverCardsOn();
-  if (panel) return null;
+  const workspace = useWorkspace();
+  const on = workspace.useHoverCardsOn();
   return (
-    <IconButton label={on ? "Hide cards on hover" : "Show cards on hover"} on={on} testId="hover-cards" onClick={() => setHoverCardsOn(!on)}>
+    <IconButton label={on ? "Hide cards on hover" : "Show cards on hover"} on={on} testId="hover-cards" onClick={() => (workspace.changePersonalCards ?? workspace.setHoverCardsOn)(!on)}>
       <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H11l-3.5 3.5V17h-2A1.5 1.5 0 0 1 4 15.5z" />
       <path d="M8 9h8M8 12.5h5" />
     </IconButton>

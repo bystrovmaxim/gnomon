@@ -1490,7 +1490,7 @@ dev = [
 
 [[package]]
 name = "maxitor-plugin-diagram-a"
-version = "1.0.0"
+version = "1.0.5"
 source = { editable = "packages/maxitor-plugin-diagram-a" }
 dependencies = [
     { name = "aoa-action-machine", extra = ["jwt"] },
@@ -1511,7 +1511,7 @@ requires-dist = [
 
 [[package]]
 name = "maxitor-plugin-diagram-b"
-version = "1.0.0"
+version = "1.0.5"
 source = { editable = "packages/maxitor-plugin-diagram-b" }
 dependencies = [
     { name = "aoa-action-machine", extra = ["jwt"] },

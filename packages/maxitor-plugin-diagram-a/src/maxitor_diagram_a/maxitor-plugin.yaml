@@ -3,7 +3,7 @@ id: io.github.bystrovmaxim.diagram-a
 name: diagram_a
 title: Diagrams A
 description: Explore and compare two revisions of the example graph in five diagram views.
-version: 1.0.0
+version: 1.0.5
 sdk: 2
 requires:
   maxitor: ">=4.23,<5"

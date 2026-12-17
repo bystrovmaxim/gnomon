@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useState } from "react";
-import { ChangeStepper, MaxitorCanvas, useCounts, useTabReadOnly, type MomentContext } from "@maxitor/panel";
+import { ChangeStepper, MaxitorCanvas, useCounts, usePersonalCards, useTabReadOnly, type MomentContext } from "@maxitor/panel";
 import { Diagram, type DiagramProps } from "../shared/Diagram";
 import { HalfProvider } from "../lib/half";
 import type { DiagramSurface } from "../shared/diagramSurface";
@@ -31,10 +31,10 @@ export function useDiagramPage(workspace: Workspace, revisions: Revisions) {
 }
 
 export function createPanelWorkspace(prefix = "diagram") {
-  const page = createWorkspace();
+  const page = createWorkspace(undefined, values => binding.writeSettings?.(values));
+  const binding = panelControls(page, prefix);
   page.panel = true;
-  page.setHoverCardsOn(false);
-  return panelControls(page, prefix);
+  return binding;
 }
 
 export function DiagramPanel({ active = true, ...props }: Omit<DiagramProps, "workspace"> & { active?: boolean; workspace?: PanelWorkspace }) {
@@ -46,6 +46,15 @@ export function DiagramPanel({ active = true, ...props }: Omit<DiagramProps, "wo
   const side = revisions.mode === "split" ? revisions.side : null;
   const half = useMemo(() => side ? { side, name: side.toUpperCase() } : null, [side]);
   const readOnly = useTabReadOnly();
+  const cards = usePersonalCards();
+  const enabled = cards?.enabled ?? true;
+  useLayoutEffect(() => {
+    workspace.changePersonalCards = cards?.setEnabled ?? null;
+    return () => { workspace.changePersonalCards = null; };
+  }, [workspace, cards]);
+  useLayoutEffect(() => {
+    workspace.setHoverCardsOn(enabled && !readOnly);
+  }, [workspace, enabled, readOnly]);
   useLayoutEffect(() => {
     workspace.setFollowTarget(readOnly ? "panel" : null);
   }, [readOnly, workspace]);

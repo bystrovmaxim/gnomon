@@ -41,5 +41,5 @@ class ReadFollowAnchorAction(BaseAction[ReadFollowAnchorParams, ReadFollowAnchor
         self, params: ReadFollowAnchorParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
     ) -> ReadFollowAnchorResult:
         store = cast(FixtureController, connections[FIXTURE])
-        allowed = params.page == "/" and store.readable(str(ctx.get(Ctx.User.user_id)), params.anchor, params.at)
+        allowed = store.readable(str(ctx.get(Ctx.User.user_id)), params.anchor, params.at, params.page)
         return ReadFollowAnchorResult(readable=allowed)

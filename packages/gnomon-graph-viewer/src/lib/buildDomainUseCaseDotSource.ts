@@ -148,6 +148,8 @@ export type DomainUseCaseDotLayoutOptions = {
   paint?: "changes" | "domains";
   /** The boundaries folded into one box each: the use cases hidden, only the links between the domains drawn (spec 071). */
   foldedAll?: boolean;
+  /** Domains kept as boxes when only part of the diagram is open. */
+  foldedDomains?: ReadonlySet<string>;
 };
 
 /** The class Graphviz writes on what a comparison leaves unchanged; the viewer fades it. */
@@ -251,26 +253,26 @@ export function buildDomainUseCaseDotBundle(
   // domain's colour, as the ERD titles its domain frames. Folded, a boundary is one box: its use cases are hidden and
   // the links that leave it are drawn from the box. Folding needs boundaries: with Boundary off nothing is folded.
   const domains = [...new Set(actions.map((action) => action.domain_id))];
-  const folded = boundary && layout?.foldedAll === true;
+  const folded = new Set(domains.filter(id => boundary && (layout?.foldedAll || layout?.foldedDomains?.has(id))));
   const firstOf = (domainId: string) => actions.find((action) => action.domain_id === domainId);
   const domainColour = (domainId: string) => firstOf(domainId)?.accent_color ?? "#64748b";
   const domainTitle = (domainId: string, at: number, below?: string[]) =>
     frameTitleLabel({ kind: "domain", slot: at, name: firstOf(domainId)?.domain_short_label ?? domainId, disk: domainColour(domainId), ink: domainColour(domainId), tooltip: domainId, fontSize: 13, below, pad: below ? 0 : 4 });
   const domainNode = (domainId: string) => `domain_${domains.indexOf(domainId)}`;
 
-  if (folded) {
+  if (boundary && (domains.length > 1 || folded.size)) {
     domains.forEach((domainId, at) => {
-      const mine = actions.filter((action) => action.domain_id === domainId);
-      const changed = mine.filter((action) => action.diff !== undefined && action.diff !== "unchanged").length;
-      const below = [`<FONT POINT-SIZE="9" COLOR="#64748b">${mine.length} use case${mine.length === 1 ? "" : "s"}</FONT>`];
-      if (changed > 0) below.push(`<FONT POINT-SIZE="9" COLOR="${ERD_DIFF_COLOUR.changed}"><B>${ERD_DIFF_SIGN.changed} ${changed} changed</B></FONT>`);
-      // The box carries the domain frame's id, so hover, rooms and checks read it as the boundary it stands for.
-      lines.push(
-        `  ${domainNode(domainId)} [id="${dotEscAttr(`${DOMAIN_CONTOUR_ID_PREFIX}${domainId}`)}" shape=box style="rounded,filled" fillcolor="#ffffff" color="${domainColour(domainId)}" penwidth=1.4 margin="0.18,0.12" tooltip="${dotEscAttr(domainId)}" label=<${domainTitle(domainId, at, below)}>];`,
-      );
-    });
-  } else if (boundary && domains.length > 1) {
-    domains.forEach((domainId, at) => {
+      if (folded.has(domainId)) {
+        const mine = actions.filter((action) => action.domain_id === domainId);
+        const changed = mine.filter((action) => action.diff !== undefined && action.diff !== "unchanged").length;
+        const below = [`<FONT POINT-SIZE="9" COLOR="#64748b">${mine.length} use case${mine.length === 1 ? "" : "s"}</FONT>`];
+        if (changed > 0) below.push(`<FONT POINT-SIZE="9" COLOR="${ERD_DIFF_COLOUR.changed}"><B>${ERD_DIFF_SIGN.changed} ${changed} changed</B></FONT>`);
+        // The box carries the domain frame's id, so hover, rooms and checks read it as the boundary it stands for.
+        lines.push(
+          `  ${domainNode(domainId)} [id="${dotEscAttr(`${DOMAIN_CONTOUR_ID_PREFIX}${domainId}`)}" shape=box style="rounded,filled" fillcolor="#ffffff" color="${domainColour(domainId)}" penwidth=1.4 margin="0.18,0.12" tooltip="${dotEscAttr(domainId)}" label=<${domainTitle(domainId, at, below)}>];`,
+        );
+        return;
+      }
       lines.push(`  subgraph cluster_scope_${at} {`);
       // The frame's id says which domain it stands for, so the room and the checks read it as an ERD frame (spec 071).
       lines.push(`    id="${dotEscAttr(`${DOMAIN_CONTOUR_ID_PREFIX}${domainId}`)}";`);
@@ -318,17 +320,24 @@ export function buildDomainUseCaseDotBundle(
   // two domains become one line between their boxes, counted; a link inside one box is hidden with the box's use cases.
   const roleToBox = new Set<string>();
   const between = new Map<string, { from: string; to: string; count: number }>();
+  const endNode = (id: string) => {
+    const domain = home.get(id);
+    return domain !== undefined && folded.has(domain) ? domainNode(domain) : domainUseCaseDotNodeId("a", id);
+  };
   for (const e of edges) {
     const ek = e.edge_kind;
-    if (folded && ek !== "role_generalization") {
+    const boxedSource = folded.has(home.get(e.source_id) ?? "");
+    const boxedTarget = folded.has(home.get(e.target_id) ?? "");
+    if (ek !== "role_generalization" && (boxedSource || boxedTarget)) {
       if (ek === "association") {
         const domainId = home.get(e.source_id);
         if (domainId !== undefined) roleToBox.add(`${domainUseCaseDotNodeId("r", e.target_id)} -> ${domainNode(domainId)}`);
         continue;
       }
-      const from = home.get(e.source_id);
-      const to = home.get(e.target_id);
-      if (from === undefined || to === undefined || from === to) continue;
+      if (!home.has(e.source_id) || !home.has(e.target_id)) continue;
+      const from = endNode(e.source_id);
+      const to = endNode(e.target_id);
+      if (from === to) continue;
       const key = [from, to].sort().join("\u0000");
       const pair = between.get(key) ?? { from, to, count: 0 };
       pair.count += 1;
@@ -362,7 +371,7 @@ export function buildDomainUseCaseDotBundle(
 
   for (const link of roleToBox) lines.push(`  ${link} [style=solid penwidth=1 arrowhead=vee];`);
   for (const pair of between.values()) {
-    lines.push(`  ${domainNode(pair.from)} -> ${domainNode(pair.to)} [dir=none penwidth=1 color="#94a3b8"${pair.count > 1 ? ` label="×${pair.count}" fontsize=9 fontcolor="#334155"` : ""}];`);
+    lines.push(`  ${pair.from} -> ${pair.to} [dir=none penwidth=1 color="#94a3b8"${pair.count > 1 ? ` label="×${pair.count}" fontsize=9 fontcolor="#334155"` : ""}];`);
   }
 
   lines.push("}");
