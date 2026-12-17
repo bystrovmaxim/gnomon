@@ -56,6 +56,7 @@ import { connect } from "node:net";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 import { chromium, firefox, webkit } from "playwright";
@@ -673,7 +674,7 @@ async function inkOfDiagram(tab: BrowserTab): Promise<number> {
     return true;
   }, null);
   try {
-    const camera = await waitInPage(tab, cameraInPage, null, HASH_TIMEOUT_MS, "the diagram");
+    const camera = await readCamera(tab, "the diagram");
     const image = decodePng(await tab.screenshot());
     const scale = image.width / camera.inner;
     // A few pixels in from the edge, past the frame a follower's screen wears.
@@ -750,15 +751,24 @@ async function restingCamera(follower: BrowserTab): Promise<Awaited<ReturnType<t
   return camera;
 }
 
-function readCamera(tab: BrowserTab) {
-  return waitInPage(tab, cameraInPage, null, HASH_TIMEOUT_MS, "the follower's diagram");
+async function readCamera(tab: BrowserTab, what = "the follower's diagram") {
+  const camera = await waitInPage(tab, cameraInPage, null, HASH_TIMEOUT_MS, what);
+  if (!camera) throw new Error("No camera on " + what);
+  return camera;
 }
 
 /**
  * The leader opens a room, the follower joins and follows; then the leader goes to each page and zooms in,
  * and the follower is measured against it there.
  */
-async function followEveryDiagram(openLead: () => Promise<BrowserTab>, openFollow: () => Promise<BrowserTab>, front: string, source: string, pages: Target[]): Promise<PageFollow[]> {
+export async function followEveryDiagram(
+  openLead: () => Promise<BrowserTab>,
+  openFollow: () => Promise<BrowserTab>,
+  front: string,
+  source: string,
+  pages: Target[],
+  measure?: (page: Target) => Promise<void>,
+): Promise<PageFollow[]> {
   const leader = await openLead();
   const follower = await openFollow().catch(async (error: unknown) => {
     await leader.close();
@@ -769,10 +779,17 @@ async function followEveryDiagram(openLead: () => Promise<BrowserTab>, openFollo
 
     const outcomes: PageFollow[] = [];
     for (const page of pages) {
-      const same = await goTo(leader, follower, page);
+      // The first page is already open. Reopening it produces no new hash to wait for.
+      const same = page === pages[0] && measure
+        ? (await leader.evaluate(hashInPage, null)) === (await follower.evaluate(hashInPage, null))
+        : await goTo(leader, follower, page);
+      if (measure) {
+        await restingCamera(follower);
+        await measure(page);
+      }
       await leader.evaluate(clickButtonInPage, "Zoom in");
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-      const a = await waitInPage(leader, cameraInPage, null, HASH_TIMEOUT_MS, "the leader's diagram");
+      const a = await readCamera(leader, "the leader's diagram");
       const b = await restingCamera(follower);
       const [leaderInk, followerInk] = [await inkOfDiagram(leader), await inkOfDiagram(follower)];
       outcomes.push({
@@ -930,7 +947,7 @@ async function everyChangeInOneFrame(openLead: () => Promise<BrowserTab>, openFo
 }
 
 /** Whether a follower drew a page as its leader did. */
-function followFits(outcome: PageFollow): boolean {
+export function followFits(outcome: PageFollow): boolean {
   const zoomFits = outcome.zoomOff <= ZOOM_TOLERANCE;
   return outcome.same && zoomFits && outcome.apartPx <= POINTER_TOLERANCE_PX && (outcome.inkShare === null || outcome.inkShare >= FOLLOW_INK_SHARE);
 }
@@ -1142,7 +1159,7 @@ async function main(): Promise<void> {
   process.exit(ok ? 0 : 1);
 }
 
-main().catch((error: unknown) => {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
   process.exit(1);
 });
