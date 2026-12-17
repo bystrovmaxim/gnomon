@@ -1,5 +1,15 @@
 # Changelog of @maxitor/panel
 
+## 0.18.0 — 2026-12-18 02:04
+
+### Added
+
+Pages with a drawing can pass a `CanvasProjection` to `MaxitorCanvas` to share pan, zoom and fit through the panel. A drawing section puts its controls in the existing bottom bar. Use `useTabReadOnly` and `usePersonalCards` to respect Follow and the reader's card preference.
+
+### Changed
+
+`changeFilterRows` keeps the sign of every change kind visible, including absent kinds. Existing imports from `@maxitor/panel` still work.
+
 ## 0.17.1 — 2026-12-14 17:41
 
 The frame can give group pointers the same palette colours as the people in its header. Selection outlines, edge markers, click rings and editor focus use the shared design tokens. Window previews omit fully transparent backgrounds. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

@@ -171,9 +171,11 @@ The seven phases follow [the plan](plan.md#implementation-sequence). Each checkb
 
 ## Phase 7 · Prepare the release
 
-- [ ] T073 Verify the generated graphs against `graph-builder.toml`. If service definitions changed, regenerate with `./update-graphs.sh` after focused tests. Leave the AOA pin and fixed graph inputs unchanged.
-- [ ] T074 Verify all affected `version.toml` levels, plugin passports, npm and Python locks and exact consumer pins. Rebuild and recheck changed artifacts only. Match all seven acceptance results to the final artifacts in `specs/092-shared-diagrams/verification.md`.
-- [ ] T075 Finalize `packages/gnomon-graph-viewer/CHANGELOG.md` and affected package changelogs. Write one plain-language release article in `docs/CHANGELOG.md` last.
+- [X] T073 Verify the generated graphs against `graph-builder.toml`. If service definitions changed, regenerate with `./update-graphs.sh` after focused tests. Leave the AOA pin and fixed graph inputs unchanged.
+- [X] T074 Verify all affected `version.toml` levels, plugin passports, npm and Python locks and exact consumer pins. Rebuild and recheck changed artifacts only. Match all seven acceptance results to the final artifacts in `specs/092-shared-diagrams/verification.md`.
+- [X] T075 Finalize `packages/gnomon-graph-viewer/CHANGELOG.md` and affected package changelogs. Write one plain-language release article in `docs/CHANGELOG.md` last.
+
+[Release evidence](verification.md#release-checks) · The two example releases and the reviewed drawing package keep their original identities.
 
 **Checkpoint** · Show the diff and wait for explicit commit or publication instructions. Follow the repository's PR and browser rules on the authorized push.
 

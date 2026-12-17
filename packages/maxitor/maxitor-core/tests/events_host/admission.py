@@ -26,7 +26,8 @@ def cli(root):
         assert result.returncode == code, (args[0], code, result.returncode, (result.stdout + result.stderr)[-350:])
 
     count = 0
-    for explicit, version, code in ((None, "4.23.0", 0), (core, "4.23.0", 0), (old, "4.22.0", 1)):
+    current = (root / "core-version").read_text().strip()
+    for explicit, version, code in ((None, current, 0), (core, current, 0), (old, "4.22.0", 1)):
         target = ["--core", version] + (["--core-wheel", explicit] if explicit else [])
         run(["extension", "check", extension, *target], code)
         count += 1

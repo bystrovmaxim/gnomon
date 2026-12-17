@@ -50,7 +50,7 @@ export default defineConfig({
   },
   resolve: {
     preserveSymlinks: true,
-    dedupe: ["react", "react-dom", "@emotion/react", "@emotion/styled", "@mui/material"],
+    dedupe: ["react", "react-dom", "@emotion/react", "@emotion/styled", "@mui/material", "@mui/icons-material"],
     alias: {
       "@": path.join(clientRoot, "src"),
     },

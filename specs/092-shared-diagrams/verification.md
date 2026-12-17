@@ -153,3 +153,43 @@ The jsdom examples isolate Maxitor's shell. The installed tests used the real sh
 In the disposable clone we removed the name `createRegion`, removed the LR default, broke a camera link, changed the expected map area count and changed the reader name in the extension walkthrough, one edit at a time. Each edit failed its own test while the other four passed. Disabling selection clearing in the interaction example separately failed one Vitest case and left the other twelve passing. We restored the example. The full guide command with the original sources ended with `Guide verified`.
 
 The examples live in `docs/examples`, already included in the package. The renderer source, contract, release digest and external pins still match the phase 5 build. The seven SC-006 exceptions above remain recorded.
+
+## Release checks
+
+**Phase 7 · 2026-12-18.** The version check against `fa21a9d1` identified three missing increases. The proposed tree passed the version rules from the same version-gate revision used by CI. The repository root opts out of a bump.
+
+| Level | Base | Prepared release |
+| --- | --- | --- |
+| Maxitor | 4.23.0 | 4.24.0 |
+| Viewer component | 1.30.0 | 1.31.0 |
+| Core web component | 1.22.0 | 1.22.1 |
+| Panel | 0.17.1 | 0.18.0 |
+| Tokens | 0.5.2 | 0.6.0 |
+| Drawing library | New | 1.0.7, contract 1 |
+| Diagrams A and B, each package and its web component | New | 1.0.5, passport 5, SDK 2 |
+| Concept model carried on the branch | 0.3.0 | 0.4.0 |
+
+### Release inputs
+
+- The [graph configuration](../../graph-builder.toml) reproduced all ten saved service graphs. No rewrite was necessary. AOA stayed at `5036ae06`. The [two graph revisions](contracts/fixtures.md#fixed-input) and their prepared example data stayed fixed.
+- The Python lock resolved 99 packages. All five npm projects installed from their locks. The reviewed renderer and plugin locks retain the original 0.5.2 metadata for local token links. Each clean install resolved tokens 0.6.0. The panel resolved to 0.18.0 where required. Only the tokens version metadata and release notes changed after the UI checks.
+- The production Vite and Next builds completed. Installing library development dependencies beside the viewer had bundled Close and ExpandMore twice and added 222 bytes to the main JavaScript file. Sharing the MUI icon package in the [Vite config](../../packages/maxitor/maxitor-web/client/vite.config.ts) removed the duplicate. With and without the development dependencies, all six output files matched the original measured files after replacing only the randomized build identifier and generated asset filenames. The CSS and ERD worker matched byte for byte without replacements.
+- All 23 graph and distribution checks passed. An isolated local admission run exercised the 4.24.0 wheel on a fresh installation and an upgrade from 4.22.0. Its 13 CLI checks passed. The version tests now read the actual current wheel version and retain the separate 4.22.0 baseline.
+
+### Acceptance evidence
+
+| Criterion | Release match |
+| --- | --- |
+| SC-001 · Existing viewer | The three-browser comparison above covers the same drawing output. The release build and a build with the library's development dependencies both reproduced it. |
+| SC-002 · Follow | The two installed plugins and the panel implementation are unchanged since the three-reader run. See [the motion results](#motion-on-two-screens). |
+| SC-003 · Reuse | Rebuilding each plugin directly produced the reviewed wheel digest below. Both use the same verified 1.0.7 sources, controls and worker. |
+| SC-004 · Isolation | The tested region and cleanup code is unchanged. The [20-cycle run](#distributed-guide-and-examples) returned to its original worker and observer counts. |
+| SC-005 · Independent builds | The [build comparison](delivery.md) used the same R1 pins. Each wheel rebuilt from a source distribution had the same 209 paths as its direct build. Only the order of lines in the wheel's RECORD differed. The reviewed digests apply to the direct builds. |
+| SC-006 · Performance | The original measurements and the maintainer's exception remain specific to `0b93a5e97475`. Production output `85b6c8f036bc` and development-dependency output `45a6f406c838` matched its executable content as described above. No new timing claim or change to the seven recorded failures. |
+| SC-007 · Guide | The [published examples](../../packages/gnomon-graph-viewer/docs/setup.md#expected-results), API, reader and walkthrough code are unchanged. The setup guide records the final host versions. |
+
+| Reviewed input | SHA-256 |
+| --- | --- |
+| Renderer 1.0.7 in the viewer, A and B | `7414cc7039bfd36aaba7498a479b08c3ab4a01ee01309b8170f7c8ee84ded3a0` |
+| Diagrams A 1.0.5 | `80edc7e2e66f327c6142e33b5e0d71674d983e5486e9a03236e4ff1754bf121a` |
+| Diagrams B 1.0.5 | `38e85cb19e728432f8602a3f2f1a7434507ec34e5d7d55debb7033c85b55d814` |

@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-18] — Explore the same graph together in Maxitor
+
+In the graph viewer, open the application-wide use case diagram, collapse the domains and select **OrganizationDomain**. Its actions appear while the other domains stay folded. You can inspect a single area without losing your place in the larger graph. A colleague using **Follow** sees which domain you opened and where you point.
+
+To try this in a plugin, install **Diagrams A** or **Diagrams B** from the local demo marketplace. Both contain two revisions of the same example. Under **Domains → OrganizationDomain**, open the entity diagram. Choose **Diff** on the **Now** scale and select `accepted_user` on the invitation. Follow the line to `UserCoreEntity` to see how the model links an invitation to the person who accepted it. Open the invitation lifecycle to see how its status changes.
+
+The viewer and both examples use the same [drawing library](../packages/gnomon-graph-viewer/README.md) for maps, entity relationships, use cases, lifecycles and events. Each plugin supplies the data its reader may see and chooses its own library version. The [plugin guide](../packages/gnomon-graph-viewer/docs/maxitor.md) shows how to connect a drawing to Maxitor's existing navigation, time scale and shared camera.
+
 ## [2026-12-17] — See who changed a note in Maxitor
 
 An organization administrator can now install [Event Log](extensions/events/journal.md) from the marketplace and see new activity from the core and enabled plugins in one place. Open a Notes edit to see who saved it, which note changed and which item contained it. Notes keeps the draft text private. Move the existing Now scale back to see what the journal had saved by then. Returning to Now shows the latest entries. Looking back leaves the note untouched.

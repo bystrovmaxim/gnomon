@@ -1,5 +1,11 @@
 # Changelog of @maxitor/tokens
 
+## 0.6.0 — 2026-12-18 02:04
+
+### Added
+
+`CHANGE_SIGN` and `changeFilterRows` give diagrams and Maxitor panels the same four change signs. For example, `changeFilterRows(["added"])` keeps the removed row marked `−` with `absent` set to true.
+
 ## 0.5.2 — 2026-11-19 18:20
 
 `--mx-text-count` supplies the existing 11px administration count size to shared pill tabs, so adopting the core control preserves typography in the live pages and standalone mockups.

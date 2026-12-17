@@ -17,7 +17,6 @@ from .runtime import initialize, setup
 BUNDLE = ROOT / "bundle"
 BASELINE = ROOT / "baseline"
 OLD = "4.22.0"
-CURRENT = "4.23.0"
 
 
 def resolve(package, expected):
@@ -46,7 +45,7 @@ def resolve(package, expected):
         return sdk
 
 
-def refuse():
+def refuse(current):
     before = (inventory(), LOCK.read_bytes(), os.readlink(LINK))
     for wrong in ("legacy", "socket"):
         profile = runner.profile("events.yaml")
@@ -77,13 +76,16 @@ def refuse():
         runner.write("refuse.yaml", profile)
         command(["maxitor", "setup", "--profile", ROOT / "refuse.yaml"], code=1, env=runner.installer_env())
         assert before == (inventory(), LOCK.read_bytes(), os.readlink(LINK))
-        assert runner.passport()["version"] == CURRENT
+        assert runner.passport()["version"] == current
 
 
 def verify():
     info = runner.passport()
     installed = Path(__import__("maxitor.core", fromlist=["core"]).__file__).parent / "maxitor-core.yaml"
-    with ZipFile(next(BUNDLE.glob("maxitor-*.whl"))) as wheel:
+    (core,) = BUNDLE.glob("maxitor-*.whl")
+    current = core.name.split("-")[1]
+    assert version("maxitor") == current
+    with ZipFile(core) as wheel:
         assert installed.read_bytes() == wheel.read("maxitor/core/maxitor-core.yaml")
     assert info == dict(yaml.safe_load(installed.read_bytes()), version=version("maxitor"))
     assert version("maxitor-plugin-sdk") == "2.1.0"
@@ -97,7 +99,7 @@ def verify():
     ):
         assert not value("SELECT has_table_privilege($1::name,$2::text,'SELECT')", role, table)
     matrix = {}
-    for release, sdk in ((OLD, "1.11.0"), (CURRENT, "2.1.0")):
+    for release, sdk in ((OLD, "1.11.0"), (current, "2.1.0")):
         for extra in ("core", "plugins"):
             package = f"maxitor[{extra}]=={release}"
             matrix[package] = resolve(package, sdk)
@@ -109,7 +111,7 @@ def verify():
         matrix[project] = resolve(project, sdk)
     resolve("maxitor-plugin-template==0.21.0 maxitor-plugin-sdk==1.11.0", None)
     resolve("maxitor-plugin-template==0.18.0 maxitor-plugin-sdk==2.1.0", None)
-    refuse()
+    refuse(current)
     print(json.dumps(dict(passport=info, resolved=matrix, refused=["format 1", "missing skip"], isolated=True)))
 
 

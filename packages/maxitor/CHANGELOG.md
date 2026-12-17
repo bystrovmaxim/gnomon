@@ -5,6 +5,16 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.24.0 — 2026-12-18 02:04
+
+### Added
+
+The local demo marketplace offers **Diagrams A** and **Diagrams B** as separate installations. Each lets members open two graph revisions, compare them with Now and follow another reader. The core web gateway keeps the organization in the URL when a plugin loads a diagram worker.
+
+### Changed
+
+In the viewer, open one collapsed use case domain without expanding the others. Click its heading or use Enter or Space to fold it again. Rooms share the individual exceptions through `boundaries_except`. Existing saved links keep their diagram and comparison order.
+
 ## 4.23.0 — 2026-12-16 02:06
 
 ### Breaking

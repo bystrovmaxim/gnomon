@@ -16,8 +16,11 @@ Use a checkout containing the two fixture commits and the pinned AOA submodule. 
 | --- | --- |
 | Library source and tests | Node 22.23.1, npm 11.11.1, TypeScript 5.9.3, React and React DOM 19.2.6, Vitest 4.1.12 |
 | Existing viewer | Vite 6.4.2, React 19.2.6, TypeScript 5.7.3 |
-| Diagrams A and B | Plugin wheels 1.0.5, Next.js 16.4.6, React 19.3.1, panel 0.18.0, tokens 0.5.2 |
+| Diagrams A and B | Plugin wheels 1.0.5, Next.js 16.4.6, React 19.3.1 and panel 0.18.0 |
+| Maxitor 4.24.0 | Viewer 1.31.0, core web 1.22.1 and tokens 0.6.0 |
 | Repository checks | Python 3.12, uv, Playwright 1.64.1 and its Chromium build. Docker and a local PostgreSQL 16 stand for installed checks. |
+
+The renderer and example locks record the local tokens package as 0.5.2 at the time of their original builds. These are local file references. A clean install in this checkout resolves 0.6.0. Maxitor supplies its own tokens and panel packages during plugin installation. The tokens source used in the diagram tests is unchanged. Keep the reviewed locks with their releases.
 
 Run from the repository root. The guide check itself needs no running database, browser or network once dependencies are installed.
 
@@ -47,7 +50,7 @@ These checks cover the data and callback contract in jsdom. Use the installed ch
 
 ## Connect the existing viewer
 
-The viewer's `packages/maxitor/maxitor-web/client/package.json` resolves the local source package. Its Vite config preserves symlinks, shares React, Emotion and MUI and runs the [release check](../scripts/release.mjs) against `client/renderer.lock.json`. Keep the drawing sources and tokens available to the build. From the repository root run the following.
+The viewer's `packages/maxitor/maxitor-web/client/package.json` resolves the local source package. Its Vite config preserves symlinks, shares React, Emotion, MUI and its icon modules and runs the [release check](../scripts/release.mjs) against `client/renderer.lock.json`. Keep the drawing sources and tokens available to the build. From the repository root run the following.
 
 ```sh
 (cd packages/maxitor/maxitor-web/client && npm ci && npm run build)
