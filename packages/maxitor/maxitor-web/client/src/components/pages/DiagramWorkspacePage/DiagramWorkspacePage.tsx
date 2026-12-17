@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo } from "react";
 import { Diagram, type DiagramInput, type DiagramSelection } from "gnomon-graph-viewer";
-import { useHalf, type Half } from "gnomon-graph-viewer/panel";
+import { useHalf, type Half } from "gnomon-graph-viewer/workspace";
 import { viewerReader } from "@/api/diagramReader";
 import { viewerWorkspace } from "@/api/viewerWorkspace";
 import { followedScreen } from "@/rooms/follow";

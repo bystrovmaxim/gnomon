@@ -41,13 +41,15 @@ export function watchGroupPointers(
   const abort = new AbortController();
 
   function scene() {
-    return doc.querySelector<HTMLElement>(".mx-canvas-scene");
+    return doc.querySelector<HTMLElement>('.mx-canvas[data-active-projection="true"] > .mx-canvas-scene')
+      ?? doc.querySelector<HTMLElement>(".mx-canvas:not([data-active-projection]) > .mx-canvas-scene");
   }
   function location(): AnchorPoint | null {
     if (!pointer) return null;
     const {x, y} = pointer;
     const target = doc.elementFromPoint(x, y);
     if (!target || target.closest('[data-follow-private], [data-private], input[type=password], [autocomplete=one-time-code]')) return null;
+    if (target.closest('.mx-canvas[data-active-projection="false"]')) return null;
     const record = target.closest(`[${ANCHOR_ATTRIBUTE}]`);
     if (record) {
       const anchor = record.getAttribute(ANCHOR_ATTRIBUTE);

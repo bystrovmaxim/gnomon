@@ -17,6 +17,7 @@ import { svgClientToDiagram, svgDiagramToClient, type Point } from "./coordinate
 export type SavedView = { x: number; y: number; zoom: number };
 
 export type DiagramSurface = {
+  projectVisible?(update: (targets: Array<{ target: Target; bounds: DOMRect; end?: Point; start?: Point }>) => void): () => void;
   hitTest?(x: number, y: number): Target | null;
   locate?(target: Target): DOMRect | null;
   /** The viewer's element: it carries ``data-layout-hash`` and holds the pointer overlay. */
@@ -33,6 +34,7 @@ export type DiagramSurface = {
   zoomTolerance?: number;
   /** Whether the diagram's y grows upward, against the screen's, as a map's does. */
   yUp?: boolean;
+  limits?: { min: number; max: number };
 };
 
 /** The surface of each half, and under ``null`` the one of a page with no halves. */

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { WorkspaceContext } from "gnomon-graph-viewer/panel";
+import { WorkspaceContext } from "gnomon-graph-viewer/workspace";
 import { viewerWorkspace } from "./viewerWorkspace";
 
 /** Test the drawing hooks against the same page instance as the viewer's room adapters. */

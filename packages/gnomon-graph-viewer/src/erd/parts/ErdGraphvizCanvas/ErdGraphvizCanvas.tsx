@@ -6,7 +6,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type SVGProps } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type SVGProps } from "react";
 import { useSvgLayoutPair } from "../../../lib/useSvgLayoutHash";
 import { useSvgDiagramSurface } from "../../../shared/diagramSurface";
 import { useGraphvizFocus } from "../../../shared/graphvizFocus";
@@ -25,6 +25,7 @@ import {
   erdGraphvizEngine,
   setErdPaint,
   erdEdgeId,
+  erdCellId,
   type ErdEntity,
   type ErdGraphPayload,
   type ErdGroup,
@@ -196,7 +197,8 @@ export function ErdGraphvizCanvas({
   onIncludeOneHopChange,
   oneHopAvailable,
 }: ErdGraphvizCanvasProps) {
-  const { layoutClient } = useWorkspace();
+  const { layoutClient, panel } = useWorkspace();
+  const clipScope = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   useEffect(() => layoutClient.acquire(), [layoutClient]);
   const { setDiffCounts, useDiffNames, isFollowing, mirroredFocus, reportHover } = useWorkspace();
   const [svgMarkup, setSvgMarkup] = useState("");
@@ -659,7 +661,8 @@ export function ErdGraphvizCanvas({
     // The markup is placed here, not through ``dangerouslySetInnerHTML``: React re-applied that prop on
     // every render of the canvas (a zoom click is enough) and replaced the SVG, so the size, the table
     // hover and every listener bound below were lost on the drawing the user actually sees.
-    panner.innerHTML = svgOfHalf(svgMarkup, half);
+    const markup = svgOfHalf(svgMarkup, half);
+    panner.innerHTML = panel ? markup.replaceAll("erd-fill-clip-", "erd-fill-clip-" + clipScope + "-") : markup;
     placedMarkupRef.current = svgMarkup;
 
     const ac = new AbortController();
@@ -678,6 +681,18 @@ export function ErdGraphvizCanvas({
       }
 
       postProcessGraphvizSvgDom(svg);
+      if (panel) {
+        // The displayed indices can change on filtering or folding. Keep the graph's identity.
+        drawnData.relations?.forEach((line, index) => {
+          if (!line.source_field) return;
+          const path = svg.getElementById(erdEdgeId(index));
+          path?.setAttribute("data-erd-edge", line.source + "|entity_relation|" + line.source_field);
+        });
+        drawnData.entities.forEach((entity, table) => entity.fields?.forEach((field, row) => {
+          const name = svg.getElementById("a_" + erdCellId.fieldName(table, row));
+          if (!field.foreign_key) name?.setAttribute("data-erd-field", entity.id + ":" + field.name);
+        }));
+      }
       // The stand-ins become the paint's colours, and are remembered for the next repaint (#85).
       paintIndexRef.current = indexPaint(svg);
       paintDrawing(svg, paintIndexRef.current, paintColoursRef.current);

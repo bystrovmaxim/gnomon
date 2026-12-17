@@ -288,6 +288,25 @@ def viewer(scratch: Path, out: Path, reference: Path, engines: list[str], views:
         raise SystemExit(f"Review {len(result['changes'])} changed records and {len(result['images'])} images in comparison.json")
 
 
+def check_panels(args: argparse.Namespace) -> None:
+    """Run against the installed packages. Keep temporary sessions outside the evidence."""
+    directory = ROOT / "packages/maxitor/maxitor-core/web/node_modules"
+    if not (directory / "playwright").is_dir():
+        raise RuntimeError("Start the local Maxitor stand first")
+    with TemporaryDirectory(prefix="diagram-readers-") as temp:
+        home = Path(temp)
+        (home / "node_modules").symlink_to(directory, target_is_directory=True)
+        shutil.copytree(HERE / "browser", home / "browser")
+        env = dict(os.environ)
+        env["MAXITOR_STAND_URL"] = args.local_demo
+        env.setdefault("MAXITOR_STAND_OUTBOX", str(ROOT / ".core-stand/outbox"))
+        env.setdefault("DEMO_PRIVATE", str(home))
+        pin = ROOT / "packages/maxitor-plugin-diagram-a/web/renderer.lock.json"
+        env["DRAWING_DIGEST"] = json.loads(pin.read_bytes())["sha256"]
+        subprocess.run(["node", "--experimental-strip-types", home / "browser/demo-check.ts", args.command,
+                        str(getattr(args, "cycles", 20))], check=True, env=env)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -299,7 +318,15 @@ def main() -> None:
     current.add_argument("--out", type=Path)
     current.add_argument("--engine", nargs="+", choices=ENGINES, default=list(ENGINES))
     current.add_argument("--view", nargs="+", choices=VIEWS, default=list(VIEWS))
+    for name in ("plugins", "isolation", "follow"):
+        demo = commands.add_parser(name)
+        demo.add_argument("--local-demo", default=os.getenv("MAXITOR_STAND_URL", "http://localhost:3000"))
+        if name == "isolation":
+            demo.add_argument("--cycles", type=int, default=20)
     args = parser.parse_args()
+    if args.command in {"plugins", "isolation", "follow"}:
+        check_panels(args)
+        return
     if args.command == "baseline":
         require_revision(args.ref)
     out = args.out.resolve() if args.out else Path(mkdtemp(prefix="gnomon-comparison-")).resolve()

@@ -1,5 +1,6 @@
 // src/components/ui/ZoomToolbar/ZoomToolbar.tsx
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
+import { useWorkspace } from "../../../shared/workspace";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -41,6 +42,12 @@ function zoomBtnSx(size: number) {
 
 /** Zoom +/−/fit cluster for use inside a ``position: relative`` graph viewport. */
 export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: ZoomToolbarProps) {
+  const workspace = useWorkspace();
+  useLayoutEffect(() => {
+    if (!workspace.panel) return;
+    workspace.fit = onFit;
+    return () => { workspace.fit = null; };
+  }, [workspace, onFit]);
   const pctLabel = typeof zoomPct === "number" ? `${zoomPct}%` : zoomPct;
   const theme = useTheme();
   // 44px meets common min touch-target guidance; the tighter 30px ghost style stays on desktop/mouse.
@@ -52,7 +59,7 @@ export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: Z
       aria-label="View controls"
       sx={{
         position: "absolute",
-        bottom: 10,
+        bottom: workspace.panel ? 56 : 10,
         left: 10,
         zIndex: 40,
         display: "flex",
@@ -68,7 +75,7 @@ export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: Z
         p: "2px 0",
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: "2px" }}>
+      {!workspace.panel && <Box sx={{ display: "flex", alignItems: "center", gap: "2px" }}>
         <Button variant="text" disableRipple onClick={onZoomIn} aria-label="Zoom in" sx={btnSx}>
           +
         </Button>
@@ -94,7 +101,7 @@ export function ZoomToolbar({ zoomPct, onZoomIn, onZoomOut, onFit, children }: Z
         >
           {pctLabel}
         </Typography>
-      </Box>
+      </Box>}
       {children}
     </Box>
   );

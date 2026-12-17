@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./panel": "./src/panel.ts",
+    "./panel": "./src/panel/index.ts",
+    "./workspace": "./src/panel.ts",
     "./source/*": "./src/*"
   },
   "files": [
@@ -27,26 +28,29 @@
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
     "@hpcc-js/wasm-graphviz": "1.21.5",
+    "@maxitor/tokens": "file:../maxitor-tokens",
     "@mui/icons-material": "6.5.0",
     "@mui/material": "6.5.0",
     "@sigma/node-border": "4.0.0",
     "@sigma/node-image": "4.0.1",
     "graphology": "0.26.0",
-    "sigma": "4.0.4",
-    "@maxitor/tokens": "file:../maxitor-tokens"
+    "sigma": "4.0.4"
   },
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
+    "@maxitor/panel": "file:../maxitor-panel",
     "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.2",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "jsdom": "29.1.1",
-    "typescript": "5.7.3",
+    "next": "16.4.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "typescript": "5.9.3",
     "vite": "6.4.2",
     "vitest": "4.1.12"
   }

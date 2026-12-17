@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: diagram_a
+    attach: root
+    title: Diagrams A
+    icon: note
+    order: 520
+    page: /
+    roles: [member]

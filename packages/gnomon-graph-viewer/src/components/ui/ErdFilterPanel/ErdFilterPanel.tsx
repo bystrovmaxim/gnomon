@@ -254,6 +254,30 @@ function SectionHeader({
  * "Filter" pill; opened, it shows the sections straight away, without the word "Filter".
  */
 export function ErdFilterPanel({ domainRows, kindRows, onToggleDomain, onToggleKind, kindsTitle = "Kinds", kindsPaint = true, withDomains = true, changeRows = [], onToggleChange, resourceRows = [], onToggleResource, paint = null, sections, onToggleRow }: ErdFilterPanelProps) {
+  const { FilterSlot } = useWorkspace();
+  // The sections in order: those the page names, or Domains, Kinds (when there is more than one), Resources (when there
+  // is one or more) and Changes (in Diff).
+  const toggles: Record<string, (key: string) => void> = {
+    domains: onToggleDomain,
+    kinds: onToggleKind,
+    resources: (key) => onToggleResource?.(key),
+    changes: (key) => onToggleChange?.(key),
+  };
+  const list: readonly FilterSection[] = sections ?? [
+    ...(withDomains ? [{ id: "domains", title: "Domains", rows: domainRows, paints: true }] : []),
+    ...(kindRows.length > 1 ? [{ id: "kinds", title: kindsTitle, rows: kindRows, paints: kindsPaint }] : []),
+    ...(resourceRows.length > 0 && onToggleResource ? [{ id: "resources", title: "Resources", rows: resourceRows, paints: true }] : []),
+    ...(changeRows.length > 0 && onToggleChange ? [{ id: "changes", title: "Changes", rows: changeRows, paints: true }] : []),
+  ];
+  const toggleOf = (id: string) => (key: string) => (sections ? onToggleRow?.(id, key) : toggles[id]?.(key));
+  if (FilterSlot) return <FilterSlot list={list} toggle={toggleOf} paint={paint} />;
+  return <ViewerFilters {...{ list, toggleOf, paint, sections }} />;
+}
+
+function ViewerFilters({ list, toggleOf, paint, sections }: {
+  list: readonly FilterSection[]; toggleOf: (section: string) => (key: string) => void;
+  paint: ErdFilterPanelProps["paint"]; sections?: readonly FilterSection[];
+}) {
   const { useShownPanel, useMirroredFocus } = useWorkspace();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -341,21 +365,6 @@ export function ErdFilterPanel({ domainRows, kindRows, onToggleDomain, onToggleK
       <CloseIcon sx={{ fontSize: 14 }} />
     </IconButton>
   ) : null;
-  // The sections in order: those the page names, or Domains, Kinds (when there is more than one), Resources (when there
-  // is one or more) and Changes (in Diff).
-  const toggles: Record<string, (key: string) => void> = {
-    domains: onToggleDomain,
-    kinds: onToggleKind,
-    resources: (key) => onToggleResource?.(key),
-    changes: (key) => onToggleChange?.(key),
-  };
-  const list: readonly FilterSection[] = sections ?? [
-    ...(withDomains ? [{ id: "domains", title: "Domains", rows: domainRows, paints: true }] : []),
-    ...(kindRows.length > 1 ? [{ id: "kinds", title: kindsTitle, rows: kindRows, paints: kindsPaint }] : []),
-    ...(resourceRows.length > 0 && onToggleResource ? [{ id: "resources", title: "Resources", rows: resourceRows, paints: true }] : []),
-    ...(changeRows.length > 0 && onToggleChange ? [{ id: "changes", title: "Changes", rows: changeRows, paints: true }] : []),
-  ];
-  const toggleOf = (id: string) => (key: string) => (sections ? onToggleRow?.(id, key) : toggles[id]?.(key));
   const paintSections = list.filter((section) => section.paints);
 
   return (

@@ -19,6 +19,7 @@ from maxitor.graph_builder.writer import build
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTES = "io.github.bystrovmaxim.notes"
+DIAGRAMS = {f"maxitor-plugin-diagram-{letter}": f"maxitor_diagram_{letter}" for letter in ("a", "b")}
 SERVICES = ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "plugin-installer", "plugin-runner")
 
 
@@ -26,7 +27,7 @@ SERVICES = ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "p
 def exports() -> dict[str, dict[str, Any]]:
     graphs = {g.name: g for g in read_config(ROOT / "graph-builder.toml")}
     result = {}
-    for name in SERVICES:
+    for name in (*SERVICES, *DIAGRAMS):
         first = build(graphs[name])
         assert first == build(graphs[name]), name
         assert first["schema_version"] == "2.1", name
@@ -39,6 +40,9 @@ def test_actions_are_local_including_internal_actions(exports: dict[str, dict[st
     for name, own in zip(SERVICES, ("ReportExtensionRefusalAction", "RenameItemAction", "OrganizationEventAction", "TakeUpPendingAction", "TakeUpRunningAction"), strict=True):
         assert [key for key, values in actions.items() if own in values] == [name]
     assert [key for key, values in actions.items() if "DeployAndInstallAction" in values] == ["plugin-installer"]
+    for name in DIAGRAMS:
+        assert {"ReadDiagramAction", "ReadDetailAction", "ListDiagramMilestonesAction",
+                "FollowContractAction", "ReadFollowAnchorAction"} == actions[name]
     for name, doc in exports.items():
         assert not any(node["id"].startswith(("maxitor_probe.", "maxitor_events.", "maxitor.repo_graph_port.")) for node in doc["nodes"])
         if name == "maxitor":
@@ -52,6 +56,7 @@ def test_every_declared_service_action_has_one_owner(exports: dict[str, dict[str
         "maxitor": ("maxitor/maxitor-web/maxitor/web", "maxitor/maxitor-core/maxitor/core"),
         "maxitor-plugin-template": ("maxitor-plugin-template/src/maxitor_notes",),
         "maxitor-plugin-event-log": ("maxitor-plugin-event-log/src/maxitor_event_log",),
+        **{name: (f"{name}/src/{module}",) for name, module in DIAGRAMS.items()},
         "plugin-installer": ("maxitor/tools/plugin-installer/maxitor/plugin_installer",),
         "plugin-runner": ("maxitor/tools/plugin-runner/maxitor/plugin_runner",),
     }
@@ -197,7 +202,7 @@ def test_inconsistent_declarations_fail_at_export(program: str, reason: str) -> 
 def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     out = tmp_path_factory.mktemp("wheels")
     result = {}
-    for package in ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log"):
+    for package in ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", *DIAGRAMS):
         subprocess.run(["uv", "build", "--package", package, "--out-dir", str(out)], cwd=ROOT, check=True)
         wheel, = out.glob(f"{package.replace('-', '_')}-*.whl")
         result[package] = wheel
@@ -208,6 +213,7 @@ def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     ("maxitor", "maxitor/core/event-contract.json"),
     ("maxitor-plugin-template", "maxitor_notes/event-contract.json"),
     ("maxitor-plugin-event-log", "maxitor_event_log/event-contract.json"),
+    *((name, f"{module}/event-contract.json") for name, module in DIAGRAMS.items()),
 ])
 def test_built_wheel_matches_graph_and_detects_drift(
     package: str, member: str, exports: dict[str, dict[str, Any]], wheels: dict[str, Path]

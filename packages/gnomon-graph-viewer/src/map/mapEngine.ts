@@ -250,7 +250,23 @@ export class MapEngine {
     } as never);
     this.sigma.getCamera().on("updated", () => this.onCamera());
     // The stage takes the wheel before Sigma does: it moves and zooms as every other diagram (spec 029, FR-053).
-    elements.stage.addEventListener("wheel", (event) => this.onWheel(event), { capture: true, passive: false, signal: this.listening.signal });
+    if (this.workspace.panel) {
+      this.sigma.getMouseCaptor().enabled = false;
+      this.sigma.getTouchCaptor().enabled = false;
+      const signal = this.listening.signal;
+      elements.stage.addEventListener("click", event => {
+        if (!event.isTrusted || this.workspace.isFollowing() || !(event.target instanceof Element)) return;
+        const node = event.target.closest("[data-map-node]")?.getAttribute("data-map-node");
+        const rect = elements.stage.getBoundingClientRect();
+        if (node && this.shows(node)) this.onClickNode(node);
+        else if (!event.target.closest("button, a, input, [data-map-edge]")) this.onClickStage(event.clientX - rect.left, event.clientY - rect.top);
+      }, { signal });
+      elements.stage.addEventListener("pointerover", event => {
+        if (!(event.target instanceof Element) || this.workspace.isFollowing()) return;
+        const node = event.target.getAttribute("data-map-node");
+        this.onHover(node && this.shows(node) ? node : null);
+      }, { signal });
+    } else elements.stage.addEventListener("wheel", (event) => this.onWheel(event), { capture: true, passive: false, signal: this.listening.signal });
     this.sigma.on("afterRender", () => this.drawCanvases());
     this.sigma.on("enterNode", ({ node }) => this.onHover(node));
     this.sigma.on("leaveNode", () => this.onHover(null));
@@ -357,6 +373,37 @@ export class MapEngine {
     const middle = () => this.sigma.viewportToGraph({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
     return {
       element: stage,
+      projectVisible: update => {
+        // Publish just the visible hit areas. Sigma owns the pixels and the backing graph.
+        const project = () => {
+          if (this.killed) return;
+          const targets: Parameters<typeof update>[0] = [];
+          const box = stage.getBoundingClientRect();
+          if (!box.width || !box.height) return update(targets);
+          const visible = new Map<string, { x: number; y: number }>();
+          this.graph.forEachNode((id, node) => {
+            if (node.centre || !this.shows(id)) return;
+            const point = this.sigma.graphToViewport({ x: node.x, y: node.y });
+            visible.set(id, point);
+            const radius = Math.max(3, node.size / camera.ratio);
+            const { x, y } = point;
+            if (x < -radius || x > box.width + radius || y < -radius || y > box.height + radius) return;
+            targets.push({ target: { kind: "node", id }, bounds: new DOMRect(x - radius, y - radius, radius * 2, radius * 2) });
+          });
+          this.graph.forEachEdge((id, edge, a, b) => {
+            const start = visible.get(a), end = visible.get(b);
+            if (!start || !end || edge.bundle || this.edgeLook(id, edge).visibility === "hidden") return;
+            const x = Math.min(start.x, end.x), y = Math.min(start.y, end.y);
+            const width = Math.abs(start.x - end.x), height = Math.abs(start.y - end.y);
+            if (x + width < 0 || y + height < 0 || x > box.width || y > box.height) return;
+            targets.push({ target: { kind: "edge", id }, start, end, bounds: new DOMRect(x, y, width, height) });
+          });
+          update(targets);
+        };
+        this.sigma.on("afterRender", project);
+        project();
+        return () => { this.sigma.off("afterRender", project); };
+      },
       locate: target => {
         if (target.kind !== "node" || !this.shows(target.id)) return null;
         const box = stage.getBoundingClientRect();
@@ -402,6 +449,7 @@ export class MapEngine {
       },
       zoomTolerance: ROOM_ZOOM_TOLERANCE,
       yUp: true,
+      limits: { min: ROOM_ZOOM / Math.max(40, this.fitRatio * 1.5), max: ROOM_ZOOM / CLOSEST_RATIO },
       view: () => ({ ...middle(), zoom: ROOM_ZOOM / camera.ratio }),
       restore: (view) => {
         camera.setState({ ratio: ROOM_ZOOM / view.zoom });

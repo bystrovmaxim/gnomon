@@ -2,7 +2,8 @@
 // in the change's colour with its sign, 14 px.
 "use client";
 
-import { CHANGE_SIGN, type Change } from "./changes";
+import { CHANGE_SIGN } from "@maxitor/tokens";
+import type { Change } from "./changes";
 import { StatusDisk } from "./StatusDisk";
 
 export function StatusIcon({ status }: { status: Change | "unchanged" }) {

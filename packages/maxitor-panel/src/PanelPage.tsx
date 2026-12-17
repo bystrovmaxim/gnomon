@@ -51,7 +51,7 @@ export function PanelPage({
   readCard?: CardReader;
   actions?: PageAction[];
   /** How the page answers the core's time scale; without it the page is offered one moment only (spec 082). */
-  history?: PageHistory;
+  history?: PageHistory | null;
   /** In a comparison, the page's ChangeStepper: it stands first in the row of actions (spec 079, FR-027). */
   stepper?: ReactNode;
   /** An action of the history's `actions` chosen on the milestone the moment stands on exactly. */
@@ -65,9 +65,11 @@ export function PanelPage({
   useEffect(() => send({ type: "panel.title", text: title }), [send, title]);
   // The page gives its history when it opens and whenever it gives a new one; the core keeps only the last. A page
   // without one says so — no comparison —, or the core would keep a comparison the address carried from another page.
-  const historyKey = JSON.stringify(history ?? null);
+  const historyKey = JSON.stringify(history);
   useEffect(() => {
-    send({ type: "panel.history", history: history ?? NO_HISTORY });
+    // An explicit null means the page is still checking its reader's allowed
+    // comparisons. Publishing an empty list now would tear down a requested split.
+    if (history !== null) send({ type: "panel.history", history: history ?? NO_HISTORY });
   }, [historyKey, send]);
 
   const query = usePanelQuery();

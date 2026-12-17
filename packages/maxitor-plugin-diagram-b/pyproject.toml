@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "maxitor-plugin-diagram-b"
+version = "1.0.0"
+description = "Read-only graph diagrams for Maxitor, example B."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+authors = [{ name = "@Bystrov.Maxim" }]
+classifiers = ["Private :: Do Not Upload"]
+dependencies = [
+    "aoa-action-machine[jwt]>=1.6.0b2",
+    "aoa-fastapi-adapter>=1.5.0",
+    "maxitor-plugin-sdk>=2.1,<3",
+    "PyYAML>=6.0,<7",
+    "uvicorn>=0.30",
+]
+
+[project.entry-points."maxitor.plugins"]
+diagram_b = "maxitor_diagram_b"
+
+[tool.uv.sources]
+aoa-action-machine = { path = "../../external/aoa/packages/aoa-action-machine", editable = true }
+aoa-fastapi-adapter = { path = "../../external/aoa/packages/aoa-fastapi-adapter", editable = true }
+maxitor-plugin-sdk = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/maxitor_diagram_b", "web"]
+exclude = ["web/vendor", "src/maxitor_diagram_b/resources", "src/maxitor_diagram_b/_web", "web/node_modules", "web/.next", "web/next-env.d.ts", "web/tsconfig.tsbuildinfo", "web/.npmrc"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["web/vendor", "src/maxitor_diagram_b/resources", "src/maxitor_diagram_b/_web", "web/node_modules", "web/.next", "web/next-env.d.ts", "web/tsconfig.tsbuildinfo", "web/.npmrc", "graph.json"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"web" = "maxitor_diagram_b/web"
+
+[tool.hatch.build.hooks.custom]

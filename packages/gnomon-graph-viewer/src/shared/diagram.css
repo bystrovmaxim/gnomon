@@ -1,0 +1,5 @@
+[data-diagram-region] { display: contents; }
+[data-diagram-region] [data-room-anchor][data-marked] { outline: 2px solid var(--mx-line-3, currentColor); }
+[data-diagram-region] [data-room-anchor][data-selected] { filter: drop-shadow(0 0 2px var(--mx-line-3, #2563eb)); }
+[data-diagram-region] .diagram-recovery { margin: auto; padding: 1rem; }
+[data-diagram-region] [data-projected] { position: absolute; pointer-events: none; }

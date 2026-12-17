@@ -1,3 +1,5 @@
+import "./diagram.css";
+import { selectionGesture } from "./lifetime";
 import { Component, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { createRegion, validate, type DiagramHandle, type DiagramInput, type DiagramReader, type Failure, type Notice, type Region, type Settings, type Target } from "../contract";
 import { UseCaseDiagramViewer } from "../use-cases/UseCaseDiagramViewer";
@@ -74,8 +76,19 @@ function Mount(props: DiagramProps & { retry: () => void }) {
     return local;
   });
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [closed, setClosed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const [closed, setClosed] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  useLayoutEffect(() => {
+    const field = root.current?.closest<HTMLElement>(".mx-canvas");
+    if (!workspace.panel || !field) return;
+    const resize = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setHidden(!width || !height);
+    });
+    resize.observe(field);
+    return () => resize.disconnect();
+  }, [workspace]);
   const side = input.revisions.mode === "split" ? input.revisions.side : null;
   const surface = side === null ? workspace.useDiagramSurface() : workspace.useHalfSurface(side);
   const liveSurface = useRef<DiagramSurface | null>(null);
@@ -101,6 +114,13 @@ function Mount(props: DiagramProps & { retry: () => void }) {
   const nodeKind = input.scope.kind === "erd" ? "table" : "node";
   const hit = (x: number, y: number) => {
     const element = root.current?.ownerDocument.elementFromPoint(x, y);
+    const projected = element?.closest("[data-map-node],[data-map-edge]");
+    if (projected && root.current?.contains(projected)) {
+      const node = projected.getAttribute("data-map-node");
+      return node ? { kind: "node" as const, id: node } : { kind: "edge" as const, id: projected.getAttribute("data-map-edge")! };
+    }
+    const box = element?.closest("[data-box]")?.getAttribute("data-box");
+    if (box && element && root.current?.contains(element)) return { kind: "node" as const, id: box };
     if (!element || !liveSurface.current?.element.contains(element)) return null;
     return liveSurface.current.hitTest?.(x, y) ?? elementRefOf(element, nodeKind);
   };
@@ -117,7 +137,7 @@ function Mount(props: DiagramProps & { retry: () => void }) {
       return rect.right < stage.left || rect.left > stage.right || rect.top > stage.bottom || rect.bottom < stage.top ? null : rect;
     },
     hitTest: hit,
-    fit: () => root.current?.querySelector<HTMLButtonElement>('button[aria-label="Fit to window"]')?.click(),
+    fit: () => workspace.fit ? workspace.fit() : root.current?.querySelector<HTMLButtonElement>('button[aria-label="Fit to window"]')?.click(),
     release() { region.release(); liveSurface.current = null; setClosed(true); },
   }));
   useLayoutEffect(() => {
@@ -143,41 +163,43 @@ function Mount(props: DiagramProps & { retry: () => void }) {
         if (view) region.notify({ kind: "view", view });
       }
     });
-    let down: { x: number; y: number; id: number } | null = null;
+    const gesture = selectionGesture(hit);
     const press = (e: PointerEvent) => {
-      down = null;
-      if (e.target instanceof Element && e.target.closest("button, input, a, [role=button], [role=menu]")) return;
-      if (e.isTrusted && e.button === 0) down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      if (!e.isTrusted || e.button !== 0 || !e.isPrimary ||
+          (e.target instanceof Element && e.target.closest("button, input, a, [role=button], [role=menu]"))) {
+        gesture.cancel();
+        return;
+      }
+      gesture.press(e);
     };
-    const cancel = () => { down = null; };
     const lift = (e: PointerEvent) => {
-      const start = down;
-      down = null;
-      if (!latest.current.onNotice || !start || !e.isTrusted || workspace.isFollowing() || start.id !== e.pointerId ||
-        Math.hypot(start.x - e.clientX, start.y - e.clientY) > 4) return;
-      const target = hit(e.clientX, e.clientY);
+      const target = gesture.lift(e);
+      if (target === undefined || !e.isTrusted || workspace.isFollowing()) return;
       region.notify(target ? { kind: "selected", target } : { kind: "cleared" });
     };
     const element = surface.element;
     element.addEventListener("pointerdown", press, true);
+    element.addEventListener("pointermove", gesture.move, true);
     element.addEventListener("pointerup", lift, true);
-    element.addEventListener("pointercancel", cancel, true);
+    element.addEventListener("pointercancel", gesture.cancel, true);
     return () => {
       liveSurface.current = null;
       latest.current.camera?.(null);
       observer.disconnect();
       unsubscribe();
       element.removeEventListener("pointerdown", press, true);
+      element.removeEventListener("pointermove", gesture.move, true);
       element.removeEventListener("pointerup", lift, true);
-      element.removeEventListener("pointercancel", cancel, true);
+      element.removeEventListener("pointercancel", gesture.cancel, true);
     };
   }, [surface, failure, closed, workspace, region]);
   if (closed) return null;
-  if (failure) return <div role="alert">{failure.category}{failure.retry && <button onClick={retry}>Retry</button>}</div>;
+  if (failure) return <div role="alert" className="diagram-recovery">
+    {failure.category === "denied" ? "This diagram is unavailable." : "The diagram could not be displayed."} {failure.retry && <button onClick={retry}>Retry</button>}</div>;
   const open = (scope: DiagramSelection) => { region.notify({ kind: "navigate", scope }); props.onOpen?.(scope); };
-  const content = <Drawing {...props} onOpen={open} />;
+  const content = hidden ? null : <Drawing {...props} onOpen={open} />;
   return (
-    <div ref={root} style={{ display: "contents" }} data-diagram-region={input.region}>
+    <div ref={root} data-diagram-region={input.region}>
       <Boundary fail={() => region.notify({ kind: "failure", category: "drawing", operation: "render", retry: true })}>
         {props.onNotice && <CountNotices workspace={workspace} region={region} />}
         <WorkspaceContext.Provider value={workspace}>

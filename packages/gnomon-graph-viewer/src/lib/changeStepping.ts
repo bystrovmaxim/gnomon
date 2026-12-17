@@ -52,6 +52,7 @@ export function createSteps() {
         return () => listeners.delete(listener);
       },
       () => current,
+      () => null,
     );
   }
 

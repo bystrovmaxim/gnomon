@@ -119,6 +119,8 @@ PACKAGES = (
     "packages/maxitor-plugin-sdk",
     "packages/maxitor-plugin-template",
     "packages/maxitor-plugin-event-log",
+    "packages/maxitor-plugin-diagram-a",
+    "packages/maxitor-plugin-diagram-b",
     "packages/maxitor-extension-events",
 )
 LOCAL = "local"
@@ -350,6 +352,12 @@ STEPS: tuple[Step, ...] = (
             "maxitor-plugin-event-log",
             "maxitor-extension-events",
         )
+    ),
+    Step(
+        "Pytest shared diagram plugins",
+        "uv run --extra dev pytest tests/shared_diagrams -v",
+        "tests",
+        after=(AUTO_FIX,),
     ),
     Step(
         "Pytest tests/scripts (check run, graph files)",

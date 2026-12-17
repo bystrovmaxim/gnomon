@@ -176,7 +176,7 @@ export const WHEEL_ZOOM_SHIELD_SX = {
 } as const;
 
 export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
-  const { followedScreen } = useWorkspace();
+  const { followedScreen, panel } = useWorkspace();
   const fitBottomInset = options?.fitBottomInset ?? 0;
   const fitLeftInset = options?.fitLeftInset ?? 0;
   const fitMarginPx = options?.fitMarginPx ?? 0;
@@ -452,6 +452,7 @@ export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
 
   const bindInteractions = useCallback(() => {
     interactAbortRef.current?.abort();
+    if (panel) return () => {};
     const ac = new AbortController();
     interactAbortRef.current = ac;
     const vp = viewportRef.current;
@@ -598,7 +599,7 @@ export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
         wheelIdleTimeoutRef.current = null;
       }
     };
-  }, [applyTransform, flushWheelZoom]);
+  }, [applyTransform, flushWheelZoom, panel]);
 
   const zoomIn = useCallback(() => zoomFromViewportCenter(1.25), [zoomFromViewportCenter]);
   const zoomOut = useCallback(() => zoomFromViewportCenter(0.8), [zoomFromViewportCenter]);

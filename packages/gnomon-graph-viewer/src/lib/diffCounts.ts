@@ -27,6 +27,7 @@ export function createCounts() {
         return () => listeners.delete(listener);
       },
       () => current,
+      () => null,
     );
   }
 
@@ -48,6 +49,7 @@ export function createCounts() {
         return () => nameListeners.delete(listener);
       },
       () => names,
+      () => null,
     );
   }
 

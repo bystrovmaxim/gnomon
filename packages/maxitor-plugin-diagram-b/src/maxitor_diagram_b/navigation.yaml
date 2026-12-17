@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: diagram_b
+    attach: root
+    title: Diagrams B
+    icon: note
+    order: 530
+    page: /
+    roles: [member]

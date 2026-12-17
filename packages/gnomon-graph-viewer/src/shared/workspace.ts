@@ -1,6 +1,6 @@
 import { createLayoutClient } from "../lib/erdLayoutClient";
 import type { ErdDomainsBundle } from "../lib/loadErdDomainsBundle";
-import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useCallback, useMemo, useSyncExternalStore } from "react";
 import { createCounts } from "../lib/diffCounts";
 import { createSteps } from "../lib/changeStepping";
 import { createPicking } from "../lib/halfPicking";
@@ -8,7 +8,15 @@ import { createHoverCards } from "../lib/hoverCardsOn";
 import { settingOfHalf, useHalf } from "../lib/half";
 import { createFocus } from "./focusStore";
 import { createSurfaces } from "./diagramSurface";
+import type { ComponentType } from "react";
+import type { FilterSection } from "../components/ui/ErdFilterPanel";
 import type { Settings } from "../contract";
+
+export type DrawingFilters = {
+  list: readonly FilterSection[];
+  toggle: (section: string) => (key: string) => void;
+  paint?: { source: string; onPaint(source: string): void } | null;
+};
 
 type Host = {
   usePageSetting<T>(name: string, fallback: T): [T, (value: T) => void];
@@ -31,13 +39,19 @@ export function createWorkspace(host?: Host, onLocalSettings?: (values: Settings
   function useSetting<T>(name: string, fallback: T): [T, (value: T) => void] {
     const key = settingOfHalf(name, useHalf());
     const value = useSyncExternalStore(subscribe, () => settings[key]);
-    return [value === undefined ? fallback : value as T, (next) => {
+    // A fresh inline default such as [] must not restart a layout on every render.
+    const initial = useMemo(() => fallback, [key, JSON.stringify(fallback)]);
+    const update = useCallback((next: T) => {
       const values = { [key]: next };
       applySettings(values);
       onLocalSettings?.(values);
-    }];
+    }, [key]);
+    return [value === undefined ? initial : value as T, update];
   }
   return {
+    panel: false,
+    FilterSlot: null as ComponentType<DrawingFilters> | null,
+    fit: null as (() => void) | null,
     ...createFocus(), ...createSurfaces(), ...createSteps(), ...createCounts(), ...createPicking(),
     ...createHoverCards(Boolean(host)), applySettings,
     useCurrentPage: host?.useCurrentPage ?? (() => null),

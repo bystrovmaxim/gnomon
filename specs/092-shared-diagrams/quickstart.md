@@ -75,11 +75,15 @@ Open the examples as an ordinary member. Use Now to choose either revision and c
 Open three independent browser profiles in the same organization. Anna leads on desktop, Boris follows on a phone-sized screen and Vera stays independent. Follow the [panel exercise](contracts/panel.md). Verify the three invitation connections separately. Change filters, reveal the other pane, try temporary exploration, return and change the active tab. Reconnect within the normal Follow window and check that the correct view returns. Stop Follow and check independent use.
 
 ```bash
-python3 tests/shared_diagrams/check-diagrams.py plugins --local-demo http://localhost:3000
+export MAXITOR_STAND_URL=http://localhost:3000
+python3 tests/shared_diagrams/check-diagrams.py plugins
+python3 tests/shared_diagrams/check-diagrams.py follow
 python3 tests/shared_diagrams/check-diagrams.py isolation --cycles 20
 ```
 
-Use separate disposable test contexts for restricted access, delayed responses, invalid input and fault injection. Do not change the demo's membership policy. For Follow, check that a denied page leaves Boris on his last permitted page. On an accessible page, a denied record hides its card and pointer while Follow continues. Verify zero viewer requests, no restricted data after access loss and a successful retry in the same region. The unaffected region retains its focus, position and selection.
+The commands use Chromium, local email confirmations and temporary browser sessions. Each command creates its own test accounts and installs the examples through the marketplace in disposable organizations. Run them against a loopback stand with the local mail outbox. To reuse the same three readers across all commands, set `DEMO_PRIVATE` to a fresh private temporary directory before the first run. It holds live session cookies. Remove that directory after the run and keep it out of the evidence.
+
+See the [phase 3 results](plugin-check.md) for the tested artifacts, role checks and recovery cases. Use separate disposable test contexts for restricted access, delayed responses, invalid input and fault injection. Do not change the demo's membership policy. For Follow, check that a denied page leaves Boris on his last permitted page. On an accessible page, a denied record hides its card and pointer while Follow continues. Verify zero viewer requests, no restricted data after access loss and a successful retry in the same region. The unaffected region retains its focus, position and selection.
 
 ## 5. Compare the library versions in the two examples
 

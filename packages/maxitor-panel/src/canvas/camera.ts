@@ -22,8 +22,10 @@ export const FIT_MARGIN = 32;
 /** Pixels per line when a browser counts the wheel in lines. */
 const LINE = 16;
 
-export function clampZoom(zoom: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+export type ZoomRange = { min: number; max: number };
+
+export function clampZoom(zoom: number, range?: ZoomRange): number {
+  return Math.min(range?.max ?? MAX_ZOOM, Math.max(range?.min ?? MIN_ZOOM, zoom));
 }
 
 export function toCanvas(camera: Camera, screen: Point): Point {
@@ -35,8 +37,8 @@ export function toScreen(camera: Camera, point: Point): Point {
 }
 
 /** Zoom by ``factor`` keeping the canvas point under ``around`` where it is on the screen. */
-export function zoomAround(camera: Camera, around: Point, factor: number): Camera {
-  const zoom = clampZoom(camera.zoom * factor);
+export function zoomAround(camera: Camera, around: Point, factor: number, range?: ZoomRange): Camera {
+  const zoom = clampZoom(camera.zoom * factor, range);
   const anchor = toCanvas(camera, around);
   return { zoom, x: around.x - anchor.x * zoom, y: around.y - anchor.y * zoom };
 }
@@ -91,23 +93,24 @@ export function wheel(
   event: { deltaX: number; deltaY: number; deltaMode: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
   pointer: Point,
   page: number,
+  range?: ZoomRange,
 ): Camera {
   const unit = event.deltaMode === 1 ? LINE : event.deltaMode === 2 ? page : 1;
   const dx = event.deltaX * unit;
   const dy = event.deltaY * unit;
-  if (event.ctrlKey || event.metaKey) return zoomAround(camera, pointer, Math.exp(-dy * WHEEL_ZOOM));
+  if (event.ctrlKey || event.metaKey) return zoomAround(camera, pointer, Math.exp(-dy * WHEEL_ZOOM), range);
   return event.shiftKey && dx === 0 ? moveBy(camera, -dy, 0) : moveBy(camera, -dx, -dy);
 }
 
 /** What a key does; null for a key the canvas leaves alone. */
-export function key(camera: Camera, name: string, middle: Point, bounds: Bounds | null, width: number, height: number): Camera | null {
+export function key(camera: Camera, name: string, middle: Point, bounds: Bounds | null, width: number, height: number, range?: ZoomRange): Camera | null {
   switch (name) {
     case "+":
     case "=":
-      return zoomAround(camera, middle, ZOOM_STEP);
+      return zoomAround(camera, middle, ZOOM_STEP, range);
     case "-":
     case "_":
-      return zoomAround(camera, middle, 1 / ZOOM_STEP);
+      return zoomAround(camera, middle, 1 / ZOOM_STEP, range);
     case "0":
       return bounds ? fit(bounds, width, height) : null;
     case "ArrowLeft":
@@ -124,10 +127,10 @@ export function key(camera: Camera, name: string, middle: Point, bounds: Bounds 
 }
 
 /** A pinch: the camera that keeps the two fingers on the same canvas points as they move. */
-export function pinch(start: Camera, from: [Point, Point], to: [Point, Point]): Camera {
+export function pinch(start: Camera, from: [Point, Point], to: [Point, Point], range?: ZoomRange): Camera {
   const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
   const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  const zoomed = zoomAround(start, middle(...from), distance(...to) / distance(...from));
+  const zoomed = zoomAround(start, middle(...from), distance(...to) / distance(...from), range);
   const was = middle(...from);
   const now = middle(...to);
   return moveBy(zoomed, now.x - was.x, now.y - was.y);

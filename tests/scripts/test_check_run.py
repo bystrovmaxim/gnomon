@@ -170,6 +170,8 @@ def test_only_group_packaging_keeps_the_build_and_its_smoke() -> None:
         "Build wheel/sdist (packages/maxitor-plugin-sdk)",
         "Build wheel/sdist (packages/maxitor-plugin-template)",
         "Build wheel/sdist (packages/maxitor-plugin-event-log)",
+        "Build wheel/sdist (packages/maxitor-plugin-diagram-a)",
+        "Build wheel/sdist (packages/maxitor-plugin-diagram-b)",
         "Build wheel/sdist (packages/maxitor-extension-events)",
     )
     assert set(rows) == {*builds, "Packaging wheel install smoke"}

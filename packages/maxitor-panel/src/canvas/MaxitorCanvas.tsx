@@ -5,7 +5,7 @@
 // gestures. The viewport is never written into the address: everyone has their own screen.
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import "./canvas.css";
 import { useTabReadOnly } from "../collaboration";
@@ -13,7 +13,7 @@ import { cameraScope, type CameraFrame } from "../protocol";
 import { usePanelOrNull } from "../PanelProvider";
 import { useShell } from "../shell/ShellContext";
 import { useAnchors } from "./useAnchors";
-import { cameraFromFrame, centreOn, fitInside, frameFromCamera, key, pinch, toCanvas, toScreen, wheel, zoomAround, ZOOM_STEP, type Bounds, type Camera, type Point } from "./camera";
+import { cameraFromFrame, centreOn, fitInside, frameFromCamera, key, pinch, toCanvas, toScreen, wheel, zoomAround, ZOOM_STEP, type Bounds, type Camera, type Point, type ZoomRange } from "./camera";
 import { DRAG_DISTANCE } from "./anchors";
 
 /** Finds where an anchor lies on the canvas, or null when it is not one of its own. */
@@ -51,7 +51,22 @@ export function useCanvasOrNull(): CanvasApi | null {
   return useContext(CanvasContext);
 }
 
-export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamera }: { bounds: Bounds; children: ReactNode; label?: string; initialCamera?: Camera }) {
+/** A renderer that owns its projection (for example WebGL) receives absolute cameras instead of a CSS matrix. */
+export type CanvasProjection = {
+  range: ZoomRange;
+  encode(zoom: number): number;
+  decode(zoom: number): number;
+  apply(camera: Camera): void;
+  fit(): void;
+  subscribe(change: (camera: Camera) => void): () => void;
+  active: boolean;
+};
+
+export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamera, projection }: {
+  bounds: Bounds; children: ReactNode; label?: string; initialCamera?: Camera; projection?: CanvasProjection;
+}) {
+  const range = projection?.range;
+  const active = projection?.active ?? true;
   const field = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useState<Camera>(initialCamera ?? { x: 0, y: 0, zoom: 1 });
   /** The person moved or zoomed the camera: the scene is no longer fitted by itself. */
@@ -80,13 +95,14 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   const shell = useShell();
   const fitTo = useCallback(
     (target?: Bounds) => {
+      if (projection && !target) return projection.fit();
       const { width, height, left, top } = size();
       const reserve = shell?.reserve() ?? { left: 0, top: 0, bottom: 0 };
       // The shell measures in the window; the canvas fits in its own box.
       const insets = { left: Math.max(0, reserve.left - left), top: Math.max(0, reserve.top - top), bottom: reserve.bottom };
       if (width && height) setCamera(fitInside(target ?? bounds, width, height, insets));
     },
-    [bounds, shell, size],
+    [bounds, shell, size, projection],
   );
 
   // The scene stays fitted while the field or the scene changes — a panel still hidden, then shown; a phone turned; a
@@ -95,29 +111,34 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   const latestFit = useRef(fitTo);
   latestFit.current = fitTo;
   useEffect(() => {
-    if (touched.current || !viewport.width || !viewport.height) return;
+    if (projection || touched.current || !viewport.width || !viewport.height) return;
     // After this commit, once the shell has drawn its controls; a timer runs in a panel still hidden, a frame does not.
     const timer = window.setTimeout(() => {
       if (!touched.current) latestFit.current();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [fitTo, viewport.width, viewport.height]);
+  }, [fitTo, projection, viewport.width, viewport.height]);
 
   // The wheel is listened to directly: React's listener is passive and could not keep the page from scrolling.
   useEffect(() => {
     const element = field.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
+      if (projection) {
+        const target = event.target as Element;
+        if (target.closest("[role=toolbar], aside")) return;
+        if (target.closest("button") && !target.closest("[data-room-anchor]")) return;
+      }
       if (event.defaultPrevented || (event.target as Element).closest("input, textarea, select, [role=listbox], [role=dialog]")) return;
       event.preventDefault();
       personal.current = true;
       touched.current = true;
       const { left, top, height } = size();
-      setCamera((was) => wheel(was, event, { x: event.clientX - left, y: event.clientY - top }, height));
+      setCamera((was) => wheel(was, event, { x: event.clientX - left, y: event.clientY - top }, height, range));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [size]);
+  }, [size, projection, range]);
 
   const local = (event: { clientX: number; clientY: number }): Point => {
     const { left, top } = size();
@@ -191,7 +212,24 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
     }
     return () => { root?.style.removeProperty("--mx-leader-viewport-width"); };
   }, [following, scope, layoutRoot]);
-  const onCore = panel?.onCore;
+  const onCore = active ? panel?.onCore : undefined;
+  const projected = useRef<Camera | null>(null);
+  // Bind the drawing's fitted view first. A newly mounted renderer must never receive
+  // the previous renderer's camera (or the empty canvas's initial translation).
+  const bound = useRef<CanvasProjection | undefined>(undefined);
+  useLayoutEffect(() => {
+    projected.current = null;
+    bound.current = undefined;
+    return projection?.subscribe((value) => {
+      projected.current = value;
+      setCamera(value);
+    });
+  }, [projection]);
+  useLayoutEffect(() => {
+    if (!projection || !projected.current) return;
+    if (projected.current === camera) bound.current = projection;
+    else if (bound.current === projection) projection.apply(camera);
+  }, [camera, projection]);
   useEffect(() => onCore?.(message => {
     if (message.type !== "panel.applyCamera" || message.scope !== scope) return;
     remote.current = message;
@@ -202,21 +240,23 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
     cancelAnimationFrame(glideFrame.current);
     touched.current = true;
     personal.current = false;
-    applied.current = cameraFromFrame(message.frame, { width, height });
+    applied.current = cameraFromFrame(projection ? { ...message.frame, zoom: projection.decode(message.frame.zoom) } : message.frame, { width, height });
     setCamera(applied.current);
-  }), [onCore, scope, size, layoutRoot, viewport.width, viewport.height]);
+  }), [onCore, scope, size, layoutRoot, projection, viewport.width, viewport.height]);
 
   useEffect(() => {
     const saved = remote.current;
     if (!saved || saved.scope !== scope || !viewport.width || !viewport.height) return;
-    applied.current = cameraFromFrame(saved.frame, viewport);
+    applied.current = cameraFromFrame(projection ? { ...saved.frame, zoom: projection.decode(saved.frame.zoom) } : saved.frame, viewport);
     setCamera(applied.current);
-  }, [scope, viewport.width, viewport.height]);
+  }, [scope, projection, viewport.width, viewport.height]);
 
-  const send = panel?.send;
+  const send = active ? panel?.send : undefined;
   useEffect(() => {
     if (!send || !viewport.width || !viewport.height) return;
+    if (projection && (bound.current !== projection || (remote.current?.scope === scope && !personal.current))) return;
     const frame = frameFromCamera(camera, viewport);
+    if (projection) frame.zoom = projection.encode(camera.zoom);
     const sample = JSON.stringify([scope, frame]);
     const moved = personal.current && sample !== previous.current;
     personal.current = false;
@@ -227,9 +267,9 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
     if (camera === applied.current && remote.current?.scope === scope) return;
     if (moved) remote.current = null;
     send({ type: "panel.camera", scope, frame, personal: moved });
-  }, [camera, send, scope, viewport.width, viewport.height]);
+  }, [camera, send, scope, projection, viewport.width, viewport.height]);
 
-  const pointer = useAnchors({ field, panel, api, size, glideTo, touch: () => void (touched.current = true) });
+  const pointer = useAnchors({ field, panel: active ? panel : null, api, size, glideTo, touch: () => void (touched.current = true) });
   bringRef.current = pointer.bring;
   const pressedAt = useRef<Point | null>(null);
   const dragged = useRef(false);
@@ -247,36 +287,41 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
 
   // The shell draws the zoom first in its bottom bar; the canvas only tells it the zoom and what its buttons do.
   useEffect(() => {
+    if (!active) return;
     shell?.setZoom({
       zoom: camera.zoom,
       zoomIn: () => {
         personal.current = true;
         touched.current = true;
-        setCamera((was) => zoomAround(was, middle(), ZOOM_STEP));
+        setCamera((was) => zoomAround(was, middle(), ZOOM_STEP, range));
       },
       zoomOut: () => {
         personal.current = true;
         touched.current = true;
-        setCamera((was) => zoomAround(was, middle(), 1 / ZOOM_STEP));
+        setCamera((was) => zoomAround(was, middle(), 1 / ZOOM_STEP, range));
       },
       fit: () => { personal.current = true; fitTo(); },
     });
-  }, [camera.zoom, fitTo, middle, shell]);
-  useEffect(() => () => shell?.setZoom(null), [shell]);
+  }, [camera.zoom, fitTo, middle, shell, active, range]);
+  useEffect(() => { if (active) return () => shell?.setZoom(null); }, [shell, active]);
 
   return (
     <CanvasContext.Provider value={api}>
       <div
         ref={field}
         className="mx-canvas"
+        style={projection ? { position: "absolute" } : undefined}
         role="application"
         aria-label={label}
         tabIndex={0}
+        data-active-projection={projection ? String(active) : undefined}
         data-zoom={camera.zoom.toFixed(3)}
         onKeyDown={(event) => {
           const { width, height } = size();
           if (event.defaultPrevented || event.target !== field.current) return;
-          const next = key(camera, event.key, middle(), bounds, width, height);
+          if (projection && event.shiftKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) return;
+          if (projection && event.key === "0") { event.preventDefault(); fitTo(); return; }
+          const next = key(camera, event.key, middle(), bounds, width, height, range);
           if (next) {
             personal.current = true;
             event.preventDefault();
@@ -289,7 +334,7 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
           pressedAt.current = local(event);
           if ((event.target as HTMLElement).closest("button, a, input, textarea, select")) return;
           touched.current = true;
-          field.current?.setPointerCapture(event.pointerId);
+          if (!projection) field.current?.setPointerCapture(event.pointerId);
           pointers.current.set(event.pointerId, local(event));
           begin();
         }}
@@ -301,9 +346,10 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
           const { camera: was, from } = gesture.current;
           if (now.length === 1 && from.length === 1 && !dragged.current &&
               Math.hypot(now[0].x - from[0].x, now[0].y - from[0].y) < DRAG_DISTANCE) return;
+          if (projection && !field.current?.hasPointerCapture(event.pointerId)) field.current?.setPointerCapture(event.pointerId);
           dragged.current = true;
           personal.current = true;
-          if (now.length >= 2 && from.length >= 2) setCamera(pinch(was, [from[0], from[1]], [now[0], now[1]]));
+          if (now.length >= 2 && from.length >= 2) setCamera(pinch(was, [from[0], from[1]], [now[0], now[1]], range));
           else if (now.length === 1 && from.length === 1) setCamera({ ...was, x: was.x + now[0].x - from[0].x, y: was.y + now[0].y - from[0].y });
         }}
         onPointerUp={(event) => {
@@ -317,9 +363,13 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
         }}
         onPointerLeave={() => pointer.over(null)}
         onPointerCancel={(event) => cancelPointer(event.pointerId)}
-        onLostPointerCapture={(event) => cancelPointer(event.pointerId)}
+        onLostPointerCapture={(event) => {
+          // Touch starts with implicit capture on the SVG child. Its loss bubbles
+          // as the canvas takes over a drag or pinch. The gesture is still live.
+          if (!projection || event.target === event.currentTarget) cancelPointer(event.pointerId);
+        }}
       >
-        <div className="mx-canvas-scene" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
+        <div className="mx-canvas-scene" style={projection ? { inset: 0, display: "flex", flexDirection: "column" } : { transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
           {children}
         </div>
       </div>

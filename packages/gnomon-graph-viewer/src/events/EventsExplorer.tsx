@@ -166,7 +166,7 @@ function PortChanges({ changes }: { changes: NonNullable<Port["changes"]> }) {
 }
 
 function ExplorerCanvas({ payload: merged, domainId, onOpen, diffing }: { payload: EventsExplorerPayload; domainId: string | null; onOpen: EventsExplorerProps["onOpen"]; diffing: boolean }) {
-  const { setDiffCounts, useDiffNames } = useWorkspace();
+  const { panel, setDiffCounts, useDiffNames } = useWorkspace();
   const half = useHalf();
   // Side by side draws each version's part of the same explored screen.
   const payload = useMemo(() => (half ? explorerOfSide(merged, half.side) : merged), [half, merged]);
@@ -387,7 +387,7 @@ function ExplorerCanvas({ payload: merged, domainId, onOpen, diffing }: { payloa
 
   return (
     <Box sx={GRID_SX}>
-      <ModePill
+      {!panel && <ModePill
         mode={mode}
         counts={counts}
         onMode={(next) =>
@@ -396,7 +396,7 @@ function ExplorerCanvas({ payload: merged, domainId, onOpen, diffing }: { payloa
             setOpenedList([]);
           })
         }
-      />
+      />}
       <ErdFilterPanel domainRows={[]} kindRows={[]} onToggleDomain={() => undefined} onToggleKind={() => undefined} sections={sections} onToggleRow={toggleRow} paint={{ source: paint, onPaint: setPaintChoice }} />
       {renderError != null && (
         <Typography color="error" variant="body2" sx={{ position: "absolute", left: 8, top: 8, zIndex: 2 }}>
@@ -463,7 +463,7 @@ function ExplorerCanvas({ payload: merged, domainId, onOpen, diffing }: { payloa
       <HalfNote text={half && first.length === 0 && merged.domains.length > 0 ? `Not in ${half.name}` : null} />
       {hoverCard.shown && <ElementCard key={hoverCard.shown.key} subject={hoverCard.shown} newer={diffNames?.b ?? "B"} onEnter={hold} onLeave={release} onClose={close} />}
       <ZoomToolbar zoomPct={zoomPct} onZoomIn={zoomIn} onZoomOut={zoomOut} onFit={fitToContainer}>
-        <ToggleButtonGroup
+        {!panel && <ToggleButtonGroup
           exclusive
           size="small"
           value={layout}
@@ -489,7 +489,7 @@ function ExplorerCanvas({ payload: merged, domainId, onOpen, diffing }: { payloa
               </Tooltip>
             </ToggleButton>
           ))}
-        </ToggleButtonGroup>
+        </ToggleButtonGroup>}
         <Box component="span" aria-hidden sx={{ width: "1px", height: "22px", bgcolor: "rgba(15, 23, 42, 0.12)", mx: "2px" }} />
         <Tooltip title="Close every port" placement="top">
           <span>

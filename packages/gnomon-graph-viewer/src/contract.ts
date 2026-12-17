@@ -1,3 +1,4 @@
+import { checkEndpoints, lifetime } from "./shared/lifetime";
 import type { DiagramSelection } from "./model/diagramSelection";
 import type { LifecycleFiniteAutomatonPayload } from "./model/lifecycleFiniteAutomaton";
 import type { DomainUseCaseDiagramPayload } from "./model/domainUseCaseDiagram";
@@ -43,7 +44,7 @@ type Reads = {
   compare: [Pair, CompareResult];
   inside: [Pair, ChangedInside];
   differences: [{ kind: "node" | "edge"; id: string }, CompareElementResult];
-  card: [{ id: string }, ElementCardRead | null];
+  card: [{ id: string; side?: Side }, ElementCardRead | null];
 };
 export type Operation = keyof Reads;
 export type RequestFor<K extends Operation> = Readonly<{ input: DiagramInput; kind: K; query: Readonly<Reads[K][0]> }>;
@@ -114,7 +115,7 @@ export function createRegion(
   input: DiagramInput, reader: DiagramReader, onNotice?: (notice: Notice) => void, onCommand?: (command: Command) => void,
 ) {
   validate(input);
-  const controller = new AbortController();
+  const controller = lifetime();
   const { signal } = controller;
   const diffing = input.revisions.mode !== "one";
   const notify = (notice: Gesture) => {
@@ -129,10 +130,10 @@ export function createRegion(
     }
     try {
       const request = { input, kind, query };
-      const value = await (waiting
+      const value = await controller.finish(waiting
         ? reader(request, signal, () => { if (!signal.aborted) waiting(); })
         : reader(request, signal));
-      signal.throwIfAborted();
+      checkEndpoints(kind, value);
       return value;
     } catch (error) {
       signal.throwIfAborted();
@@ -140,16 +141,16 @@ export function createRegion(
       if (error instanceof Error && error.name === "NoSourceYetError") throw new DOMException("Waiting", "AbortError");
       const { status, category } = (error ?? {}) as { status?: number; category?: string };
       const denied = status === 401 || status === 403 || category === "denied";
-      const failure: Failure = { kind: "failure", category: denied ? "denied" : "read", operation: kind, retry: !denied };
+      const failure: Failure = { kind: "failure", category: denied ? "denied" : category === "invalid" || category === "resource" ? category : "read", operation: kind, retry: !denied };
       notify(failure);
-      if (denied) controller.abort();
+      if (denied) controller.release();
       throw new Error(failure.category);
     }
   }
   return {
     input, read, notify, signal, diffing,
     apply(command: Command) { if (!signal.aborted) onCommand?.(command); },
-    release() { controller.abort(); },
+    release() { controller.release(); },
   };
 }
 export type Region = ReturnType<typeof createRegion>;
