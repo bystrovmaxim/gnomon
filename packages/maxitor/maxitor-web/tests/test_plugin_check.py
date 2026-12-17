@@ -45,7 +45,8 @@ def plugin(tmp_path: Path) -> Path:
     """A copy of the plugin template's package and pyproject.toml."""
     root = tmp_path / "plugin"
     shutil.copytree(TEMPLATE / PACKAGE, root / PACKAGE, ignore=shutil.ignore_patterns("_web", "__pycache__"))
-    shutil.copy(TEMPLATE / "pyproject.toml", root / "pyproject.toml")
+    for name in ("pyproject.toml", "graph.json"):
+        shutil.copy(TEMPLATE / name, root / name)
     return root
 
 
@@ -56,29 +57,44 @@ def edit(plugin: Path, name: str, key: str, value: object) -> None:
     path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
 
 
+def check_notes(plugin: Path, core: str, wheel: Path | None = None) -> list[str]:
+    return check(plugin, core, core_wheel=wheel, extensions=["events=1.4.0"])
+
+
+def legacy_passport(plugin: Path) -> None:
+    """Use a format 4 project without the format 5 event declaration."""
+    path = plugin / PACKAGE / "maxitor-plugin.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    document.update(passport=4, sdk=1, dependencies=[])
+    del document["events"]
+    path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+
+
 def test_the_template_fits_maxitor_4(plugin: Path) -> None:
-    assert check(plugin, "4.17.0", core_wheel=target(plugin, "4.17.0")) == []
+    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == []
 
 
-@pytest.mark.parametrize("core", ["3.29.0", "4.12.0", "4.16.99", "5.0.0"])
+@pytest.mark.parametrize("core", ["3.29.0", "4.12.0", "4.22.99", "5.0.0"])
 def test_a_core_outside_the_range_is_refused(plugin: Path, core: str) -> None:
-    assert check(plugin, core, core_wheel=target(plugin, core)) == [
-        f"core_range: io.github.bystrovmaxim.notes {VERSION} needs maxitor >=4.17,<5; this core is maxitor {core}"
+    assert check_notes(plugin, core, target(plugin, core)) == [
+        f"core_range: io.github.bystrovmaxim.notes {VERSION} needs maxitor >=4.23,<5; this core is maxitor {core}",
+        f"event_contract: io.github.bystrovmaxim.notes {VERSION} events: from: missing core in range <5,>=4.23",
     ]
 
 
 def test_a_format_the_core_does_not_read_is_refused(plugin: Path) -> None:
     edit(plugin, "navigation.yaml", "navigation", 5)
-    problems = check(plugin, "4.17.0", core_wheel=target(plugin, "4.17.0"))
+    problems = check_notes(plugin, "4.23.0", target(plugin, "4.23.0"))
     assert problems == [
         "navigation.yaml: navigation format 5 is not read; write format 4, the tree with the way each node opens"
     ]
 
 
 def test_a_foreign_sdk_major_is_refused(plugin: Path) -> None:
+    legacy_passport(plugin)
     edit(plugin, "maxitor-plugin.yaml", "sdk", 3)
-    assert check(plugin, "4.17.0", core_wheel=target(plugin, "4.17.0")) == [
-        f"sdk_major: io.github.bystrovmaxim.notes {VERSION} is built with SDK 3; maxitor 4.17.0 is built with SDK 2"
+    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == [
+        f"sdk_major: io.github.bystrovmaxim.notes {VERSION} is built with SDK 3; maxitor 4.23.0 is built with SDK 2"
     ]
 
 
@@ -88,7 +104,7 @@ def test_a_domain_without_events_is_refused(plugin: Path) -> None:
     without = re.sub(r"\n    events = \(.*?\n    \)\n", "\n", text, flags=re.S)
     assert without != text, "the template's domain lists its events"
     domain.write_text(without, encoding="utf-8")
-    assert check(plugin, "4.17.0", core_wheel=target(plugin, "4.17.0")) == [
+    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == [
         "maxitor_notes/notes_domain.py: the domain NotesDomain declares no events"
     ]
 
@@ -99,15 +115,15 @@ def test_the_command_exits_with_the_check(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["maxitor", "plugin", "check", str(plugin), "--core", "4.17.0", "--core-wheel", str(target(plugin, "4.17.0"))],
+        ["maxitor", "plugin", "check", str(plugin), "--extension", "events=1.4.0", "--core", "4.23.0", "--core-wheel", str(target(plugin, "4.23.0"))],
     )
     with pytest.raises(SystemExit) as fits:
         launch.main()
-    assert fits.value.code == 0 and "the plugin fits maxitor 4.17.0" in capsys.readouterr().out
+    assert fits.value.code == 0 and "the plugin fits maxitor 4.23.0" in capsys.readouterr().out
     monkeypatch.setattr(
         sys,
         "argv",
-        ["maxitor", "plugin", "check", str(plugin), "--core", "5.0.0", "--core-wheel", str(target(plugin, "5.0.0"))],
+        ["maxitor", "plugin", "check", str(plugin), "--extension", "events=1.4.0", "--core", "5.0.0", "--core-wheel", str(target(plugin, "5.0.0"))],
     )
     with pytest.raises(SystemExit) as refused:
         launch.main()
@@ -115,7 +131,7 @@ def test_the_command_exits_with_the_check(
 
 
 def dependent(plugin):
-    edit(plugin, "maxitor-plugin.yaml", "passport", 4)
+    legacy_passport(plugin)
     edit(
         plugin,
         "maxitor-plugin.yaml",
@@ -150,7 +166,8 @@ def test_simulated_inventory(plugin, releases, message, capsys):
 
 
 def test_target_wheel_without_catalog_and_explicit_precedence(plugin, offline, capsys):
-    assert not check(plugin, INSTALLED)
+    assert not check_notes(plugin, INSTALLED)
+    legacy_passport(plugin)
     edit(plugin, "maxitor-plugin.yaml", "requires", {"maxitor": ">=4,<5"})
     assert not check(plugin, INSTALLED)
     old = target(plugin, "4.7.0", offline.CORE_470)
@@ -162,7 +179,6 @@ def test_target_wheel_without_catalog_and_explicit_precedence(plugin, offline, c
     assert main([str(plugin), "--core", "4.7.0"]) == 2
     err = capsys.readouterr().err
     assert "4.7.0" in err and INSTALLED in err and "--core-wheel" in err
-    edit(plugin, "maxitor-plugin.yaml", "passport", 4)
     edit(plugin, "maxitor-plugin.yaml", "dependencies", [{"extension": "probe", "version": ">=1"}])
     for number in ("4.21.1", INSTALLED):
         assert (

@@ -113,13 +113,17 @@ def test_journal_sees_each_note_change_once_without_its_contents(recording_clien
         "PublicationRolledBackEvent",
     ]
     assert len({entry["id"] for entry in posted}) == len(posted)
-    for entry in posted[1:]:
+    _check_note_payloads(posted[1:], item, note, issuer.account)
+
+
+def _check_note_payloads(entries, item, note, editor):
+    for entry in entries:
         assert entry["organization_id"] == ATLAS
         assert (entry["channel"], entry["level"]) == ("business", "info")
         if entry["event"] == "NoteEditedEvent":
             assert entry["fields"] == {
                 "item_id": item, "item_title": "Payments", "note_id": note,
-                "editor_id": issuer.account, "editor_name": "Admin",
+                "editor_id": editor, "editor_name": "Admin",
             }
             continue
         assert entry["metadata_only"] is True

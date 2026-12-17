@@ -14,7 +14,8 @@ from maxitor_plugin_sdk.events.identity import identity
 from plugin_database import ATLAS
 
 from . import capacity, installation
-from .capacity_load import BARS, ENTRIES, RANGE, Receiver
+from .capacity_load import Receiver
+from .capacity_window import BARS, ENTRIES, RANGE
 from .scenario import plugin_db
 
 

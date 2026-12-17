@@ -56,6 +56,21 @@ async def prepare(root, db, observer, late=False):
     return plugins, dict(task=key, web=secrets.token_hex(24), ids=[], invitation=row, late=late)
 
 
+async def _write_item(plugins, data, action, value):
+    previous = data["change"] if action == "rename" else None
+    result = await plugins.request("notes", write=value, previous=previous)
+    if not result["offers"]:
+        assert action == "rename" and previous
+        assert (await plugins.request("journal"))["entries"] == data["ids"]
+        return None
+    (row,) = result["offers"]
+    assert row["event"] == ("ItemRenamedEvent" if previous else "ItemAddedEvent")
+    if previous:
+        assert row["fields"]["item_id"] == previous["item_id"]
+    data["change"] = {**(previous or {}), **result["change"]}
+    return row
+
+
 async def issue(plugins, data, db, observer, action, value=None):
     if action == "accept":
         row, auth = data["invitation"], web(data["web"])
@@ -68,17 +83,9 @@ async def issue(plugins, data, db, observer, action, value=None):
         await enable_tasks(observer, data["task"])
         row, auth = {**host.fact(), "event": "PluginEnabledEvent"}, web(data["web"])
     else:
-        previous = data["change"] if action == "rename" else None
-        result = await plugins.request("notes", write=value, previous=previous)
-        if not result["offers"]:
-            assert action == "rename" and previous
-            assert (await plugins.request("journal"))["entries"] == data["ids"]
+        row = await _write_item(plugins, data, action, value)
+        if row is None:
             return {"unchanged": True}
-        (row,) = result["offers"]
-        assert row["event"] == ("ItemRenamedEvent" if previous else "ItemAddedEvent")
-        if previous:
-            assert row["fields"]["item_id"] == previous["item_id"]
-        data["change"] = {**(previous or {}), **result["change"]}
         auth = {"service_key": host.SERVICE}
     await submit(db, [row], **auth)
     copies = await registry.copies(observer, row)

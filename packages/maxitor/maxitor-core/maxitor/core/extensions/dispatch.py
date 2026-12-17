@@ -18,7 +18,7 @@ from maxitor.core.extension_api.events import (
 )
 from maxitor.core.extensions.core_extension_role import CoreExtensionRole
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
-from maxitor.core.extensions.event_read_scope import current
+from maxitor.core.extensions.event_read_scope import ReadScope, current
 from maxitor.core.extensions.private_action import private_target
 from maxitor.core.extensions.registered_socket import RegisteredSocket, ServiceRight, check_registry
 from maxitor.core.extensions.report_extension_refusal_action import RefusalParams, ReportExtensionRefusalAction
@@ -147,6 +147,12 @@ class Dispatch:
         await self._check_live(identity, handle, name)
         if not scope.active or result.__class__ is not ActionSchemaIntentResolver.resolve_result_type(target):
             await self._deny(identity, name, "invalid_result")
+        return await self._checked_event_result(identity, scope, params, result)
+
+    async def _checked_event_result(
+        self, identity: str, scope: ReadScope, params: EnabledParams | VersionParams, result: object
+    ) -> EnabledResult | VersionResult:
+        """Only the approved directory can authorize a subsequent version read."""
         if isinstance(result, EnabledResult):
             scope.allowed = {(item.key, item.release) for item in result.candidates}
             scope.allowed.add((scope.writer, scope.release))
@@ -157,7 +163,7 @@ class Dispatch:
             or result.owner != params.owner
             or result.release != params.release
         ):
-            await self._deny(identity, name, "invalid_result")
+            await self._deny(identity, "core-reads", "invalid_result")
         return result
 
     def _socket(self, identity: str, name: str, handle: object) -> Socket:

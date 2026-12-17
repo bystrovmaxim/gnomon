@@ -8670,6 +8670,123 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.platform.event_service_key.EventServiceKeyCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.organization_journal_grant.OrganizationJournalGrantCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.organization_journal_grant.OrganizationJournalGrantCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_capture.PluginEventCaptureCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_capture.PluginEventCaptureCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_name.PluginEventNameCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_name.PluginEventNameCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_offer.PluginEventOfferCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_offer.PluginEventOfferCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_subscription.PluginEventSubscriptionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_subscription.PluginEventSubscriptionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_type.PluginEventTypeCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_type.PluginEventTypeCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.entities.OrganizationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.entities.OrganizationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.plugins.entities.OrganizationPluginCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.plugins.entities.OrganizationPluginCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.plugins.entities.PluginCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.plugins.entities.PluginCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.plugins.entities.PluginProcessCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.plugins.entities.PluginProcessCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.plugins.entities.PluginVersionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.plugins.entities.PluginVersionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugins_storage.EventRegistryStorageWrapper|resource_entity|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -18236,6 +18353,14 @@
       "label": "DeployStorage",
       "properties": {
         "description": "The installer's connection: the schema plugins, and building a plugin version as maxitor_installer"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "label": "PluginEventStorage",
+      "properties": {
+        "description": "The event directory, subscriptions and service identities used for plugin delivery"
       },
       "type": "Resource"
     },

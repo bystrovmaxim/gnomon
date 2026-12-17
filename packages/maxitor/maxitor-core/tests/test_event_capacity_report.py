@@ -165,6 +165,17 @@ def test_hold_uses_a_rate_actually_stable_for_both_modes():
         report.shared_rate([w for w in windows if w["rate"] > 10])
 
 
+def _check_trial_totals(run):
+    for samples in (run["windows"], run["hold"], run.get("reference", [])):
+        for row in samples:
+            copies = report.MODES[row["mode"]]
+            assert row["drained"] == 0
+            assert row["final_deliveries"] == row["actions"] * copies
+            assert row["accepted_s"] == row["accepted"] / row["seconds"]
+            assert row["delivered_s"] == row["completed"] / row["seconds"]
+            assert row["pending"][-1] + row["completed"] == row["accepted"] * copies
+
+
 def test_published_results_match_the_stand_and_scope():
     from tests.events_host.build import DEFAULTS
 
@@ -180,14 +191,7 @@ def test_published_results_match_the_stand_and_scope():
     assert {w["rate"] for w in reference} == {report.REFERENCE_RATE}
     assert {w["seconds"] for w in reference} == {6 * report.WINDOW}
     assert {w["mode"] for w in reference} == set(report.MODES)
-    for samples in (run["windows"], run["hold"], run.get("reference", [])):
-        for row in samples:
-            copies = report.MODES[row["mode"]]
-            assert row["drained"] == 0
-            assert row["final_deliveries"] == row["actions"] * copies
-            assert row["accepted_s"] == row["accepted"] / row["seconds"]
-            assert row["delivered_s"] == row["completed"] / row["seconds"]
-            assert row["pending"][-1] + row["completed"] == row["accepted"] * copies
+    _check_trial_totals(run)
     assert run["limits"]["status"] == 429 and not run["limits"]["after"]
     assert [case["count"] for case in run["history"]] == list(report.SIZES)
     for case in run["history"]:

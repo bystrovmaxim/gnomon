@@ -1,6 +1,7 @@
-"""One reviewed event summary per original event in this organization."""
+"""One organization event per original event in this organization."""
 
 from sqlalchemy import UUID, BigInteger, Column, DateTime, Index, MetaData, PrimaryKeyConstraint, Table, Text
+from sqlalchemy.dialects.postgresql import JSONB
 
 event_log_entries = Table(
     "event_log_entries",
@@ -13,12 +14,10 @@ event_log_entries = Table(
     Column("event_name", Text, nullable=False, comment="Original event type."),
     Column("channel_code", Text, nullable=False, comment="Original channel."),
     Column("level_code", Text, nullable=False, comment="Original level."),
-    Column("item_id", UUID, nullable=True, comment="Reviewed Notes item identifier."),
-    Column("old_title", Text, nullable=True, comment="Original Notes title before a rename."),
-    Column("title", Text, nullable=True, comment="Original Notes title after the change."),
+    Column("fields", JSONB, nullable=True, comment="Declared plugin event fields at the time of writing."),
     Column("created_at", DateTime(timezone=True), nullable=False, comment="When the row was created."),
     Column("updated_at", DateTime(timezone=True), nullable=True, comment="When the row last changed; NULL if never."),
     PrimaryKeyConstraint("organization_id", "id", name="event_log_entries_pk"),
     Index("event_log_entries_i1", "organization_id", "queue_position"),
-    comment="One reviewed event summary per original event in this organization.",
+    comment="One organization event per original event in this organization.",
 )

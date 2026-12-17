@@ -24,6 +24,56 @@ class NewRename(Renamed):
     revision: int | None = None
 
 
+async def _install_observers(conn, event):
+    """Return the installation whose eligibility changes during routing."""
+    for key, mode in (
+        ("one", "mixed"),
+        ("two", "reverse"),
+        ("old", "original"),
+        ("indirect", "original"),
+        ("channel", "original"),
+        ("level", "original"),
+    ):
+        inst, version = await registry.install(conn, "io.test." + key, direct=key != "indirect", writer=NOTES)
+        if key == "two":
+            disable = inst
+        path = "/events/item-renamed"
+        rules = {"mixed": [event, "any"], "reverse": ["any", event]}.get(mode, [event])
+        schema = contract(mode)["receivers"][path]
+        for idx, choice in enumerate(rules):
+            rule = await registry.subscribe(
+                conn,
+                version,
+                choice,
+                ordinal=idx,
+                writer=NOTES,
+                level="critical" if key == "level" else "info",
+                channel="debug" if key == "channel" else "business",
+            )
+            await conn.execute(
+                "UPDATE plugin_event_subscriptions SET receiver=$2,receiver_schema=$3 WHERE id=$1",
+                rule,
+                path,
+                json.dumps(schema),
+            )
+    return disable
+
+
+def _check_attempts(effects, recipients, attempts, exact, later, fields):
+    assert effects == {"one": 3, "two": 2, "old": 3}
+    assert [body for key, body in zip(recipients, attempts, strict=True) if key == recipients[0]][:2] == [
+        attempts[0]
+    ] * 2
+    assert attempts.count(attempts[0]) == (3 if attempts[0]["envelope_kind"] == "any" else 2)
+    assert len([r for r in attempts if r["id"] == exact["id"]]) == 4
+    for row in attempts:
+        if row["envelope_kind"] == "named":
+            assert ReceivedEvent[Renamed].model_validate(row).fields.model_dump() == fields
+        else:
+            actual = ReceivedAnyEvent.model_validate(row)
+            assert actual.fields == (later["fields"] if row["id"] == later["id"] else fields)
+
+
 async def routing(root, state):
     from pathlib import Path
 
@@ -44,36 +94,7 @@ async def routing(root, state):
         async with host.service(db) as client:
             first = fact(0)
             assert (await client.submit([first])).is_success and not await registry.copies(conn, first)
-            for key, mode in (
-                ("one", "mixed"),
-                ("two", "reverse"),
-                ("old", "original"),
-                ("indirect", "original"),
-                ("channel", "original"),
-                ("level", "original"),
-            ):
-                inst, version = await registry.install(conn, "io.test." + key, direct=key != "indirect", writer=NOTES)
-                if key == "two":
-                    disable = inst
-                path = "/events/item-renamed"
-                rules = {"mixed": [event, "any"], "reverse": ["any", event]}.get(mode, [event])
-                schema = contract(mode)["receivers"][path]
-                for idx, choice in enumerate(rules):
-                    rule = await registry.subscribe(
-                        conn,
-                        version,
-                        choice,
-                        ordinal=idx,
-                        writer=NOTES,
-                        level="critical" if key == "level" else "info",
-                        channel="debug" if key == "channel" else "business",
-                    )
-                    await conn.execute(
-                        "UPDATE plugin_event_subscriptions SET receiver=$2,receiver_schema=$3 WHERE id=$1",
-                        rule,
-                        path,
-                        json.dumps(schema),
-                    )
+            disable = await _install_observers(conn, event)
             early, exact, later = map(fact, (-1, 0, 1))
             assert (await client.submit([early, exact])).is_success
             assert not await registry.copies(conn, early)
@@ -129,18 +150,7 @@ async def routing(root, state):
             assert (await worker.step(clock.advance(minutes=2))).status == "retry"
             for _ in range(8):
                 assert (await worker.step(clock.advance(seconds=2))).status == "delivered"
-        assert effects == {"one": 3, "two": 2, "old": 3}
-        assert [body for key, body in zip(recipients, attempts, strict=True) if key == recipients[0]][:2] == [
-            attempts[0]
-        ] * 2
-        assert attempts.count(attempts[0]) == (3 if attempts[0]["envelope_kind"] == "any" else 2)
-        assert len([r for r in attempts if r["id"] == exact["id"]]) == 4
-        for row in attempts:
-            if row["envelope_kind"] == "named":
-                assert ReceivedEvent[Renamed].model_validate(row).fields.model_dump() == fields
-            else:
-                actual = ReceivedAnyEvent.model_validate(row)
-                assert actual.fields == (later["fields"] if row["id"] == later["id"] else fields)
+        _check_attempts(effects, recipients, attempts, exact, later, fields)
         assert (await worker.step(clock.advance(hours=1))).status == "idle"
         return dict(
             ids=[r["id"] for r in (early, exact, later, after)],
@@ -174,6 +184,21 @@ def check(root, state):
     return dict(routing=asyncio.run(routing(root, state)), stateless=stateless(root))
 
 
+def _read_example(file):
+    if file.is_symlink() or not file.is_file() or file.stat().st_mode & 0o077:
+        raise ValueError("Invalid private example file")
+    record = json.loads(file.read_bytes())
+    passwords = record["passwords"]
+    if not all(
+        re.fullmatch(r"[a-zA-Z0-9_-]{32,64}", value)
+        for value in (*passwords.values(), *record["roles"].values(), record["service"])
+    ):
+        raise ValueError("Invalid private example credentials")
+    if not all(re.fullmatch("plugin_[0-9a-f]{32}", name) for name in record["databases"].values()):
+        raise ValueError("Invalid private database name")
+    return record
+
+
 async def step(root, state, args):
     child = {**state, "id": state["id"] + "-example"}
     file = root / "private-example.json"
@@ -185,17 +210,8 @@ async def step(root, state, args):
         installation.launch(child, passwords)
         record = dict(passwords=passwords)
     else:
-        if file.is_symlink() or not file.is_file() or file.stat().st_mode & 0o077:
-            raise ValueError("Invalid private example file")
-        record = json.loads(file.read_bytes())
+        record = _read_example(file)
         passwords = record["passwords"]
-        if not all(
-            re.fullmatch(r"[a-zA-Z0-9_-]{32,64}", value)
-            for value in (*passwords.values(), *record["roles"].values(), record["service"])
-        ):
-            raise ValueError("Invalid private example credentials")
-        if not all(re.fullmatch("plugin_[0-9a-f]{32}", name) for name in record["databases"].values()):
-            raise ValueError("Invalid private database name")
     postgres = "postgresql://postgres:" + passwords["postgres"] + "@" + installation.address(child, 5432)
     db = database(root, postgres)
     if initial:

@@ -79,6 +79,56 @@ def _installable(world, monkeypatch):
     return version
 
 
+def _reject_other_reviews(world, request, first, other):
+    for wrong in ({"digest": "c" * 64}, {"installation": str(uuid4())}, {"version_id": str(uuid4())}):
+        assert world.client.post(BASE + "grant", json={**request, **wrong}, headers=first).status_code == 409
+    assert world.client.post(BASE + "grant", json=request, headers=other).status_code == 409
+    assert (
+        world.client.post(
+            "/api/v1/plugins/install", json={"code": CODE, "passport_id": JOURNAL_ID}, headers=first
+        ).status_code
+        == 409
+    )
+    assert not world.plugins.tables["organization_plugin"]
+
+
+def _check_coverage(world, monkeypatch, token, org):
+    checked = world.client.post(BASE + "check", json={"proof": token, "code": CODE})
+    assert checked.status_code == 200 and "gaps" in checked.json()
+    with monkeypatch.context() as m:
+        from maxitor.core.plugins.actions import check_journal_action
+        from maxitor.core.plugins.event_preview import EventSourceSchema
+
+        async def sources(_store, organization):
+            assert organization == org
+            return [
+                EventSourceSchema(writer="io.test.legacy",version="1.0.0",capture=False),
+                EventSourceSchema(writer="core",version="4.23.0",capture=True),
+            ]
+
+        m.setattr(check_journal_action, "source_coverage", sources)
+        current = world.client.post(BASE + "check", json={"proof": token, "code": CODE})
+        assert current.json()["gaps"] == ["io.test.legacy"]
+
+
+def _check_failed_revocation(world, monkeypatch, stop, first, changes, closed, org, token):
+    assert (
+        world.client.post(BASE + "revoke", json={**stop, "generation": str(uuid4())}, headers=first).status_code
+        == 409
+    )
+    assert changes == [(org, False)]
+    from maxitor.core.errors import ConflictError
+
+    async def refuse(*args):
+        raise ConflictError("rollback")
+
+    with monkeypatch.context() as m:
+        m.setattr(world.plugins, "end_journal_grant", refuse)
+        assert world.client.post(BASE + "revoke", json=stop, headers=first).status_code == 409
+    assert changes == [(org, False)] and not closed
+    assert world.client.post(BASE + "check", json={"proof": token, "code": CODE}).status_code == 200
+
+
 def test_grant_is_bound_to_review_tab_and_current_release_then_invalidates_after_commit(world, monkeypatch):
     from maxitor.core.extension_api.delivery import EndPeriodResult
 
@@ -111,16 +161,7 @@ def test_grant_is_bound_to_review_tab_and_current_release_then_invalidates_after
             "review": plan["review"],
             "confirmed": True,
         }
-        for wrong in ({"digest": "c" * 64}, {"installation": str(uuid4())}, {"version_id": str(uuid4())}):
-            assert world.client.post(BASE + "grant", json={**request, **wrong}, headers=first).status_code == 409
-        assert world.client.post(BASE + "grant", json=request, headers=other).status_code == 409
-        assert (
-            world.client.post(
-                "/api/v1/plugins/install", json={"code": CODE, "passport_id": JOURNAL_ID}, headers=first
-            ).status_code
-            == 409
-        )
-        assert not world.plugins.tables["organization_plugin"]
+        _reject_other_reviews(world, request, first, other)
         result = world.client.post(BASE + "grant", json=request, headers=first)
         assert result.status_code == 200, result.text
         assert changes == [(org, False)]
@@ -132,22 +173,7 @@ def test_grant_is_bound_to_review_tab_and_current_release_then_invalidates_after
         passed = world.client.post("/api/v1/gateway/pass", json=call)
         assert passed.status_code == 200, passed.text
         token = passed.json()["token"]
-        checked = world.client.post(BASE + "check", json={"proof": token, "code": CODE})
-        assert checked.status_code == 200 and "gaps" in checked.json()
-        with monkeypatch.context() as m:
-            from maxitor.core.plugins.actions import check_journal_action
-            from maxitor.core.plugins.event_preview import EventSourceSchema
-
-            async def sources(_store, organization):
-                assert organization == org
-                return [
-                    EventSourceSchema(writer="io.test.legacy",version="1.0.0",capture=False),
-                    EventSourceSchema(writer="core",version="4.23.0",capture=True),
-                ]
-
-            m.setattr(check_journal_action, "source_coverage", sources)
-            current = world.client.post(BASE + "check", json={"proof": token, "code": CODE})
-            assert current.json()["gaps"] == ["io.test.legacy"]
+        _check_coverage(world, monkeypatch, token, org)
         tree = f"/api/v1/organizations/{CODE}"
         assert "event_log" in world.client.get(tree).json()["owners"]
         with monkeypatch.context() as m:
@@ -161,21 +187,7 @@ def test_grant_is_bound_to_review_tab_and_current_release_then_invalidates_after
             "installation": plan["installation"],
             "digest": detail["sha256"],
         }
-        assert (
-            world.client.post(BASE + "revoke", json={**stop, "generation": str(uuid4())}, headers=first).status_code
-            == 409
-        )
-        assert changes == [(org, False)]
-        from maxitor.core.errors import ConflictError
-
-        async def refuse(*args):
-            raise ConflictError("rollback")
-
-        with monkeypatch.context() as m:
-            m.setattr(world.plugins, "end_journal_grant", refuse)
-            assert world.client.post(BASE + "revoke", json=stop, headers=first).status_code == 409
-        assert changes == [(org, False)] and not closed
-        assert world.client.post(BASE + "check", json={"proof": token, "code": CODE}).status_code == 200
+        _check_failed_revocation(world, monkeypatch, stop, first, changes, closed, org, token)
         assert world.client.post(BASE + "revoke", json=stop, headers=first).status_code == 200
         assert "event_log" not in world.client.get(tree).json()["owners"]
         assert changes == [(org, False), (org, True)]

@@ -33,7 +33,7 @@ def test_plugin_snapshot(package, namespace, name, mechanics):
         "updated_at",
     ]
     assert {tuple(i.columns.keys()) for i in snapshot.indexes} == {("organization_id", *cols) for cols in table.indexes}
-    expected = {"uuid": "UUID", "text": "TEXT", "bigint": "BIGINT", "timestamptz": "TIMESTAMP WITH TIME ZONE"}
+    expected = {"uuid": "UUID", "text": "TEXT", "bigint": "BIGINT", "jsonb": "JSONB", "timestamptz": "TIMESTAMP WITH TIME ZONE"}
     for column in table.columns:
         model = snapshot.c[column.name]
         assert model.nullable == column.nullable and model.comment == column.description

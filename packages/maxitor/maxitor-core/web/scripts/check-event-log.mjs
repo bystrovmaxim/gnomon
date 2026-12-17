@@ -39,11 +39,13 @@ function build() {
   config.compilerOptions.allowJs = true;
   config.include.push("app/**/*.jsx");
   writeFileSync(join(root, "tsconfig.json"), JSON.stringify(config));
-  // The private adapter supplies only the server actions used by this scenario.
+  // Intercept the import before Next resolves the tsconfig path to the live server actions.
   writeFileSync(join(root, "next.config.mjs"), `export default {
     transpilePackages: ["@maxitor/panel", "@maxitor/tokens"],
-    webpack(config) {
-      config.resolve.alias["@/lib/plugins-client$"] = ${JSON.stringify(join(root,"fixture.js"))};
+    webpack(config, { webpack }) {
+      config.plugins.push(new webpack.NormalModuleReplacementPlugin(
+        /^@[/]lib[/]plugins-client$/, ${JSON.stringify(join(root,"fixture.js"))}
+      ));
       return config;
     }
   };`);
@@ -83,7 +85,7 @@ async function walk(browser, base, call, late) {
   const failures = [];
   const issued = [];
   const timings = [];
-  let readable = false, skipped = 0, retry = false, hold = null;
+  let readable = false, skipped = 0, entriesUnavailable = false, hold = null;
   const requests = [];
   const totals = [];
   let seen = [];
@@ -126,8 +128,7 @@ async function walk(browser, base, call, late) {
     const url = new URL(request.url());
     const method = url.pathname.split("/").pop();
     requests.push([request.method(), method]);
-    if (retry && method === "entries") {
-      retry = false;
+    if (entriesUnavailable && method === "entries") {
       return route.fulfill({status:503});
     }
     const reply = await call({op:"read", path:url.pathname, params:Object.fromEntries(url.searchParams)});
@@ -178,8 +179,11 @@ async function walk(browser, base, call, late) {
     assert.equal(skipped,1);
     await page.goto(base);
     await page.getByText("Checking journal access").waitFor();
-    retry = true;
+    // The first watermark can cancel and replace the initial read. Keep both reads offline.
+    entriesUnavailable = true;
     await grant();
+    await page.getByText("Events could not be loaded").waitFor();
+    entriesUnavailable = false;
     await button(page,"Retry").click();
     await page.getByText("Waiting for the first organization event").waitFor();
     await page.locator(".mx-pill-main").click();

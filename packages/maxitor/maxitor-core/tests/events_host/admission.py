@@ -48,6 +48,30 @@ def cli(root):
     return count
 
 
+def _history_indexes(schema, entries, snapshot):
+    for item in schema.tables:
+        history = item.name + "_versions"
+        if item.mechanics:
+            assert history + "_from" not in entries
+            continue
+        opening = entries[history + "_from"]
+        assert opening["amname"] == "btree" and opening["table_name"] == history and opening["note"]
+        assert opening["definition"].endswith("(organization_id, valid_from_at)")
+        assert not opening["indisunique"] and not opening["partial"]
+        assert entries[history + "_open"]["partial"]
+        assert (
+            len(
+                [
+                    r
+                    for r in snapshot
+                    if r["table_name"] == history
+                    and r["definition"].endswith("(organization_id, valid_from_at)")
+                ]
+            )
+            == 1
+        )
+
+
 async def indexes(root, state):
     from plugin_database import prepare_plugin
     from plugin_issuer import NOTES, Issuer
@@ -97,27 +121,7 @@ async def indexes(root, state):
             snapshot = await conn.fetch(query, version)
             entries = {r["relname"]: r for r in snapshot}
             assert snapshot and {r["owner"] for r in snapshot} == {"maxitor_installer"}
-            for item in schema.tables:
-                history = item.name + "_versions"
-                if item.mechanics:
-                    assert history + "_from" not in entries
-                    continue
-                opening = entries[history + "_from"]
-                assert opening["amname"] == "btree" and opening["table_name"] == history and opening["note"]
-                assert opening["definition"].endswith("(organization_id, valid_from_at)")
-                assert not opening["indisunique"] and not opening["partial"]
-                assert entries[history + "_open"]["partial"]
-                assert (
-                    len(
-                        [
-                            r
-                            for r in snapshot
-                            if r["table_name"] == history
-                            and r["definition"].endswith("(organization_id, valid_from_at)")
-                        ]
-                    )
-                    == 1
-                )
+            _history_indexes(schema, entries, snapshot)
             if module == "event_log":
                 assert entries["event_log_entries_i1"]["definition"].endswith("(organization_id, queue_position)")
             assert await conn.fetch(query, version) == snapshot

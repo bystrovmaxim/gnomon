@@ -34,7 +34,8 @@ from maxitor.core.plugins.ddl import build_statements, literal
 from maxitor.core.plugins.entities import OrganizationPluginCoreEntity, PluginCoreEntity, PluginVersionCoreEntity
 from maxitor.core.plugins.event_registry import declaration_rows
 from maxitor.core.plugins.schema_name import schema_name_of
-from maxitor.core.plugins.storage.plugins_storage import ENABLED_PERIODS, PluginsStorage
+from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS
+from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
 

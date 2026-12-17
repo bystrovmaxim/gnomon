@@ -54,6 +54,22 @@ def distribution(samples):
     }
 
 
+def _backlog_state(row, copies, backlog):
+    # One idle poll may still contain the last scheduled events when a window closes.
+    allowance = copies * math.ceil(row["rate"] * IDLE_SECONDS)
+    if row["drained"]:
+        state = "undrained"
+    elif row["refusals"]:
+        state = "limited"
+    elif backlog[-1] > allowance and backlog[-1] > backlog[1] > 0:
+        state = "growing"
+    elif max(backlog) > allowance or row.get("timeouts"):
+        state = "busy"
+    else:
+        state = "stable"
+    return state
+
+
 def summarize(row):
     """Account for all effects after drain but never charge drain completions to a faster window."""
     mode = row["mode"]
@@ -72,18 +88,7 @@ def summarize(row):
     backlog = [a + b * copies for a, b in zip(row["pending"], row["unconfirmed"], strict=True)]
     require(row["unconfirmed"][-1] == expected - row["accepted"], "Unaccounted intake")
     require(backlog[-1] == count * copies - row["completed"], "Unaccounted work")
-    # One idle poll may still contain the last scheduled events when a window closes.
-    allowance = copies * math.ceil(row["rate"] * IDLE_SECONDS)
-    if row["drained"]:
-        state = "undrained"
-    elif row["refusals"]:
-        state = "limited"
-    elif backlog[-1] > allowance and backlog[-1] > backlog[1] > 0:
-        state = "growing"
-    elif max(backlog) > allowance or row.get("timeouts"):
-        state = "busy"
-    else:
-        state = "stable"
+    state = _backlog_state(row, copies, backlog)
     result = {k: v for k, v in row.items() if k not in ("action_ms", "wait_ms", "receipt_ms", "reads_ms")}
     for key, n in (("action_ms", count), ("wait_ms", expected), ("receipt_ms", count * copies)):
         require(len(row[key]) == n, "Missing timing samples")

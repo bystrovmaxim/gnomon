@@ -52,6 +52,28 @@ async def test_last_write_and_stale_completion():
         assert sender.pending == 1
 
 
+async def _check_switch_rollback(db, switch, control, installation, source):
+    for table, stage, body in (
+        ("effects", "INSERT", "RAISE EXCEPTION 'copy failure';"),
+        ("effects", "INSERT", "NEW.total=999; RETURN NEW;"),
+        ("organization_plugin", "UPDATE", "RAISE EXCEPTION 'activation failure';"),
+    ):
+        name = "app.organization_plugin" if table == "organization_plugin" else "reader_2_0_0.effects"
+        await db.execute(f"""CREATE OR REPLACE FUNCTION app.interrupt() RETURNS trigger LANGUAGE plpgsql AS
+                            $$BEGIN {body} END$$;
+                            CREATE TRIGGER interrupt BEFORE {stage} ON {name} FOR EACH ROW EXECUTE FUNCTION app.interrupt();""")
+        with pytest.raises(Exception, match=r"copy failure|differs|activation failure"):
+            await switch()
+        await db.execute(f"DROP TRIGGER interrupt ON {name}")
+        assert await db.fetchval("SELECT count(*) FROM reader_2_0_0.effects WHERE organization_id=$1", ORG) == 0
+        assert (
+            await db.fetchval("SELECT plugin_version_id FROM organization_plugin WHERE id=$1", installation)
+            == source
+        )
+        async with control.control.operation(ORG):
+            assert not control.committed
+
+
 async def test_compatible_switch_checks_every_backlogged_input_and_preserves_history(database):
     db = await observer(database)
     store = DeployStorage(connection_params=database["postgres"].replace("://postgres:", "://maxitor_installer:"))
@@ -89,25 +111,7 @@ async def test_compatible_switch_checks_every_backlogged_input_and_preserves_his
             assert (await worker.step()).status == "delivered"
             assert (await switch()).blocked == {"Renamed": 1}
             await subscribe(db, target, "Renamed", ordinal=1)
-            for table, stage, body in (
-                ("effects", "INSERT", "RAISE EXCEPTION 'copy failure';"),
-                ("effects", "INSERT", "NEW.total=999; RETURN NEW;"),
-                ("organization_plugin", "UPDATE", "RAISE EXCEPTION 'activation failure';"),
-            ):
-                name = "app.organization_plugin" if table == "organization_plugin" else "reader_2_0_0.effects"
-                await db.execute(f"""CREATE OR REPLACE FUNCTION app.interrupt() RETURNS trigger LANGUAGE plpgsql AS
-                                    $$BEGIN {body} END$$;
-                                    CREATE TRIGGER interrupt BEFORE {stage} ON {name} FOR EACH ROW EXECUTE FUNCTION app.interrupt();""")
-                with pytest.raises(Exception, match=r"copy failure|differs|activation failure"):
-                    await switch()
-                await db.execute(f"DROP TRIGGER interrupt ON {name}")
-                assert await db.fetchval("SELECT count(*) FROM reader_2_0_0.effects WHERE organization_id=$1", ORG) == 0
-                assert (
-                    await db.fetchval("SELECT plugin_version_id FROM organization_plugin WHERE id=$1", installation)
-                    == source
-                )
-                async with control.control.operation(ORG):
-                    assert not control.committed
+            await _check_switch_rollback(db, switch, control, installation, source)
             assert (await switch()).switched
             assert (await switch()).switched
             assert (

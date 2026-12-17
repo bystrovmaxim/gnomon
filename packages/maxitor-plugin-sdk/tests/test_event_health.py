@@ -1,9 +1,11 @@
 """A reporting failure cannot discard a pending submission or hide an alarm."""
 
 import httpx
+import pytest
 from maxitor_plugin_sdk.events.sender import Sender
 
 
+@pytest.mark.asyncio
 async def test_independent_alarm_and_recovery():
     class Client:
         def __init__(self):

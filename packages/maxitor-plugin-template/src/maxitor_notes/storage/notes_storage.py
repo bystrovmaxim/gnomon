@@ -277,7 +277,10 @@ class NotesStorage(HandledEventsStorage):
             if context is None:
                 raise NotesRefusalError("no_such_note", 404)
             now = str(context["changed_at"])
-            edit = NoteEditCoreEntity(**{key: context[key] for key in NoteEditCoreEntity.model_fields})
+            edit = NoteEditCoreEntity(
+                item_id=context["item_id"], item_title=context["item_title"], note_id=context["note_id"],
+                editor_id=context["editor_id"], editor_name=context["editor_name"],
+            )
             row = await self._fetchrow(
                 "SELECT id::text AS id, state, body, base_body, base_revision, writer_id::text AS writer_id"
                 " FROM note_change WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid"
