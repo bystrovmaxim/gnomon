@@ -27,6 +27,7 @@ from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, Plu
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from pydantic import Field
 
 from aoa.action_machine.auth import GuestRole
@@ -83,11 +84,17 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
             raise SignInRefusedError("unauthorized")
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
         target = await store.exchange_target(params.organization, str(claims["aud"]), params.plugin, params.kind)
-        if target is None:
+        if target is None or target["passport_id"] == JOURNAL_ID:
             raise OrganizationNotFoundError("not_found")
         if not target["address"]:
             raise PluginNotRunningError("not_running")
-        if params.write and "service" not in claims["roles"]:
+        supplied = claims["roles"]
+        if not isinstance(supplied, list):
+            raise SignInRefusedError("unauthorized")
+        roles = [role for role in supplied if role in ("member", "administrator", "service")]
+        if not roles or claims["sub"] == "core:events":
+            raise SignInRefusedError("unauthorized")
+        if params.write and "service" not in roles:
             member = await store.organization_for(params.organization, str(claims["sub"]))
             if not member:
                 raise OrganizationNotFoundError("not_found")
@@ -98,7 +105,7 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
             str(claims["sub"]),
             str(claims["sid"]),
             params.organization,
-            list(claims["roles"]),
+            roles,
             datetime.now(UTC), tab=claims.get("tab"), tab_revision=claims.get("tab_revision", 0),
         )
         return ExchangeResult(token=token, address=str(target["address"]))

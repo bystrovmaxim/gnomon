@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import io
 import zipfile
+import zlib
 from dataclasses import dataclass, field
-from email.parser import HeaderParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import yaml
+from maxitor_plugin_sdk.events.catalog import plugin_evidence, verify_digest
 from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema
 
 #: A wheel may expand to at most this many bytes.
@@ -47,6 +47,8 @@ class WheelContents:
     actions: frozenset[str] = frozenset()
     #: The files of the frontend's sources, by their path inside the folder ``frontend.source`` names.
     sources: frozenset[str] = frozenset()
+
+    contract: dict[str, Any] | None = None
 
     def plugin_schema(self) -> PluginSchema:
         """A plugin without a database declaration has no tables. A declared file is mandatory."""
@@ -104,28 +106,38 @@ def _named_files(passport: dict[str, Any]) -> list[str]:
     return [path for path in named if isinstance(path, str) and _safe(path)]
 
 
-def read_wheel(data: bytes, max_expanded: int = MAX_EXPANDED_BYTES) -> WheelContents:
+def read_wheel(data: bytes, max_expanded: int = MAX_EXPANDED_BYTES, *, expected_sha256: str | None = None) -> WheelContents:
     """Read ``data`` as a plugin's wheel; raise ``WheelRefusedError`` with the reason."""
+    try:
+        if expected_sha256 is not None:
+            verify_digest(data, expected_sha256)
+        return _read(data, max_expanded)
+    except WheelRefusedError:
+        raise
+    except (ValueError, zipfile.BadZipFile, OSError, RuntimeError, zlib.error) as error:
+        raise WheelRefusedError("passport", str(error)) from None
+
+
+def _read(data: bytes, max_expanded: int) -> WheelContents:
     with _open(data) as archive:
         names = _check_entries(archive, max_expanded)
         metadata = _top_level(names, ".dist-info/METADATA")
         if not metadata:
             raise WheelRefusedError("not_a_wheel", "no .dist-info/METADATA")
-        headers = HeaderParser().parsestr(archive.read(metadata[0]).decode("utf-8", "replace"))
+        if len(names) != len(archive.infolist()):
+            raise WheelRefusedError("passport", "duplicate wheel member")
         passports = _top_level(names, "/" + PASSPORT_FILE)
         if len(passports) != 1:
             raise WheelRefusedError("passport", f"{len(passports)} passports in the wheel; one is needed")
-        passport = yaml.safe_load(_text(archive, passports[0]))
-        if not isinstance(passport, dict):
-            raise WheelRefusedError("passport", "the passport is not a mapping")
+        name, version, passport, contract = plugin_evidence(archive, passports[0])
         files = {path: _text(archive, path) for path in _named_files(passport) if path in names}
         return WheelContents(
-            str(headers["Name"] or ""),
-            str(headers["Version"] or ""),
+            name, version,
             passport,
             files,
             _actions(names, passports[0]),
             _sources(names, passport),
+            contract,
         )
 
 

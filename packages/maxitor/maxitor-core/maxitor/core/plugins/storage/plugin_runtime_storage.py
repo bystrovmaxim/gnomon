@@ -63,7 +63,9 @@ class PluginRuntimeStorage(BaseStorage):
         url = urlunsplit(("postgresql", netloc, self._database, "", ""))
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as out:
-            out.write(f"MAXITOR_PLUGIN_DSN={url}\nMAXITOR_PLUGIN_SCHEMA={schema}\nMAXITOR_PLUGIN_SERVICE_KEY={service_key}\n")
+            if user:
+                out.write(f"MAXITOR_PLUGIN_DSN={url}\nMAXITOR_PLUGIN_SCHEMA={schema}\n")
+            out.write(f"MAXITOR_PLUGIN_SERVICE_KEY={service_key}\n")
         os.chmod(path, 0o600)
         return path
 

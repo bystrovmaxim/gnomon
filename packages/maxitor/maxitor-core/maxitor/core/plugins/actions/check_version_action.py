@@ -7,7 +7,7 @@ CheckVersionAction — the installer checks one draft version: active, rejected 
     the wheel ──► in the store by its sha256? ── no ──► download it (limits, allowed hosts) ──► store it
         │                                                    └── timeout / unreachable ──► stays draft, with the reason
         ▼
-    read it as a zip only ──► passport 3 or 4 ──► schema.yaml ──► navigation, its sources and its attachments to the core
+    read it as a zip only ──► passport 3, 4 or 5 ──► schema.yaml ──► navigation, its sources and its attachments to the core
         ──► keys to the core ──► the core's range
         ──► its id and name are free, or the plugin is the same owner's ──► active
     any fault ──► rejected, with its reason
@@ -25,6 +25,7 @@ from typing import Any, Literal, cast
 
 import yaml
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
+from maxitor.core.plugins.event_inventory import review_inventory
 from maxitor.core.plugins.events import DownloadTimedOutEvent, VersionActivatedEvent, VersionRejectedEvent
 from maxitor.core.plugins.gateways.wheel_source_gateway import (
     WHEEL_SOURCE_CONNECTION_KEY,
@@ -43,6 +44,8 @@ from maxitor.core.plugins.storage.wheel_storage import (
 from maxitor.core.plugins.tree_builder import Node, TreeRefusedError, check_version
 from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wheel
 from maxitor_plugin_sdk.checks import passport_problems, passport_role_problems
+from maxitor_plugin_sdk.compat import PluginPassport, build_refusals
+from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pydantic import Field
@@ -193,9 +196,9 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
             return CheckResult(state="gone")
         try:
             data = await self._wheel(found, connections)
-            contents = read_wheel(data)
+            contents = read_wheel(data, expected_sha256=found["sha256"])
             passport, nodes = inspect(contents)
-            await self._activate(store, found, passport, nodes, contents.actions)
+            await self._activate(store, found, passport, nodes, contents)
         except WheelSourceError as error:
             await self._record(store, found, "draft", f"{error.reason}: {error.detail}")
             await box.warning(
@@ -244,7 +247,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
         return data
 
     async def _activate(
-        self, store: DeployStorage, found: dict[str, Any], passport: dict[str, Any], nodes: list[Node], actions: frozenset[str]
+        self, store: DeployStorage, found: dict[str, Any], passport: dict[str, Any], nodes: list[Node], contents: WheelContents
     ) -> None:
         """Give the version its plugin, dependencies and navigation's nodes, and make it active — or raise ``VersionRejectedError``."""
         owner = found["owner_organization_id"]
@@ -260,10 +263,22 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
         operation = type(self).__name__
 
         async def work() -> None:
+            await store.deployment_guard()
             current = await store.version(found["id"])
             if current is None or current["state"] != "draft":
                 return
+            try:
+                target_core = select_core(package_version("maxitor"))
+                issues = build_refusals(target_core.passport, PluginPassport.of(passport))
+                if issues:
+                    raise VersionRejectedError(issues[0].kind, issues[0].message)
+                review_inventory(await store.event_inventory(writing=True), target_core,
+                                 candidate=passport, contract=contents.contract, digest=found["sha256"],
+                                 distribution=contents.dist_name)
+            except (LookupError, ValueError) as error:
+                raise VersionRejectedError("event_contract", str(error)) from None
             changed = await store.plugin_lock(target)
+            await store.register_events(found["id"], passport, contents.contract, changed, operation)
             if target == found["plugin_id"]:
                 await store.update(
                     "plugin",
@@ -331,7 +346,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
                     "version": passport["version"],
                     "core_range": passport["requires"]["maxitor"],
                     # What a page's history is checked against when the page gives it (spec 082).
-                    "history_actions": sorted(actions),
+                    "history_actions": sorted(contents.actions),
                     "history_compare": list((passport.get("history") or {}).get("compare") or []),
                     "state": "active",
                     "reason": None,

@@ -44,11 +44,14 @@ test("coincident sides are unchanged and empty filters hide all rows", async () 
   }
 });
 
-test("the bare Plugins URL and reloaded explicit tabs select the intended list", async () => {
+test("Plugins opens Installed by default and preserves an explicit Marketplace link", async () => {
   const { pluginTab } = await import("../components/administration/compare.ts");
-  for (const query of ["", "?tab=market", "?tab=installed"]) {
+  for (const [query, expected] of [
+    ["", "installed"], ["?tab=installed", "installed"], ["?tab=market", "market"],
+    ["?tab=unknown", "installed"], ["?tab=", "installed"], ["?search=Notes", "installed"],
+  ]) {
     const stored = new URLSearchParams(query).toString();
-    assert.equal(pluginTab(new URLSearchParams(stored).get("tab") ?? undefined), query === "?tab=installed" ? "installed" : "market");
+    assert.equal(pluginTab(new URLSearchParams(stored).get("tab") ?? undefined), expected, query);
   }
 });
 

@@ -1,6 +1,6 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/bystrovmaxim/aoa/main/docs/assets/aoa-logo.png" alt="AOA" width="540"><br><br>
-  <img src="https://img.shields.io/badge/version-2.0-informational" alt="Version 2.0">
+  <img src="https://img.shields.io/badge/version-2.1-informational" alt="Version 2.1">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Stable">
   <a href="https://json-schema.org/draft/2020-12"><img src="https://img.shields.io/badge/JSON_Schema-2020--12-blue" alt="JSON Schema 2020-12"></a>
   <a href="https://github.com/bystrovmaxim/gnomon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="Apache-2.0"></a>
@@ -27,7 +27,8 @@ The Open Gnomon Protocol makes the model a first-class artifact:
 
 ```json
 {
-  "schema_version": "2.0",
+  "schema_version": "2.1",
+  "event_source": {"writer": "shop", "capture": false},
   "nodes": [
     {"id": "shop.PlaceOrder", "type": "Action", "label": "Place order",
      "properties": {"description": "Place a customer order."}},
@@ -54,7 +55,7 @@ edges[id=aoa.demo.model.telemetry_pipeline.telemetry_pipeline_domain.TelemetryPi
 
 | | |
 |---|---|
-| **Version** | `2.0` — [graph/2.0.json](graph/2.0.json) |
+| **Version** | `2.1` — [graph/2.1.json](graph/2.1.json) |
 | **Status** | Stable. A published version never changes. |
 | **Normative schema** | JSON Schema 2020-12, one file per version in [graph/](graph/) |
 
@@ -62,11 +63,12 @@ The key words **MUST**, **MUST NOT**, **SHOULD** and **MAY** are to be read as i
 
 ### 1. The graph document
 
-One JSON object with exactly three members:
+A graph is one JSON object. Version 2.1 adds `event_source` to the three members of earlier versions.
 
 | Member | Requirement |
 |---|---|
 | `schema_version` | The protocol version the document follows. It MUST name a published version. |
+| `event_source` | Required in 2.1. The `writer` identifies the service and `capture` says whether this release supports recording organization events. |
 | `nodes` | The model's elements. Each MUST have an `id` unique among the nodes. |
 | `edges` | The relationships between them. From `1.1` on, each MUST have an `id` unique among the edges. |
 
@@ -81,12 +83,12 @@ One JSON object with exactly three members:
 
 A document is a graph of version *V* if and only if it declares `"schema_version": "V"` and is valid against [graph/*V*.json](graph/).
 
-### 2. Vocabulary of version 2.0
+### 2. Vocabulary of version 2.1
 
 | | Kinds |
 |---|---|
-| **Node types** (25) | Structure: `Application` `Domain` `Resource` `Role` · Behaviour: `Action` `Params` `Result` `Event` `Field` `PropertyField` `RegularAspect` `SummaryAspect` `Compensator` `AccessDecide` `Cache` `ErrorHandler` `Checker` `RequiredContext` · Data: `Entity` `EntityField` `Sensitive` · Lifecycle: `Lifecycle` `StateInitial` `StateIntermediate` `StateFinal` |
-| **Edge types** (41) | Containment: `application` `domain` `domain_event` `field` `property` `entity_field` `entity_schema` `generic:params` `generic:result` `state` `sensitive` · Behaviour: `@regular_aspect` `@summary_aspect` `@compensate` `@access_decide` `@cache_key` `@cache_read` `@cache_write` `@cache_invalidate` `@cache_entity_key` `@on_error` `@result_checker` `@check_roles` `@required_context` `@emits` · Dependencies: `@depends` `@connection` · Data: `resource_entity` `entity_relation` `entity_reference` `entity_specialization` `entity_view` `caches` `invalidates` · Generalization: `parent_action` `parent_role` `parent_domain` `parent_entity` · Lifecycle: `lifecycle` `lifecycle_contains_state` `lifecycle_transition` |
+| **Node types** (26) | Structure: `Application` `Domain` `Resource` `Role` · Behaviour: `Action` `Params` `Result` `Event` `EventReference` `Field` `PropertyField` `RegularAspect` `SummaryAspect` `Compensator` `AccessDecide` `Cache` `ErrorHandler` `Checker` `RequiredContext` · Data: `Entity` `EntityField` `Sensitive` · Lifecycle: `Lifecycle` `StateInitial` `StateIntermediate` `StateFinal` |
+| **Edge types** (42) | Containment: `application` `domain` `domain_event` `field` `property` `entity_field` `entity_schema` `generic:params` `generic:result` `state` `sensitive` · Behaviour: `@regular_aspect` `@summary_aspect` `@compensate` `@access_decide` `@cache_key` `@cache_read` `@cache_write` `@cache_invalidate` `@cache_entity_key` `@on_error` `@result_checker` `@check_roles` `@required_context` `@emits` `subscribes` · Dependencies: `@depends` `@connection` · Data: `resource_entity` `entity_relation` `entity_reference` `entity_specialization` `entity_view` `caches` `invalidates` · Generalization: `parent_action` `parent_role` `parent_domain` `parent_entity` · Lifecycle: `lifecycle` `lifecycle_contains_state` `lifecycle_transition` |
 | **Relationships** (11) | `Access` `Aggregation` `Assignment` `Association` `Composition` `Flow` `Generalization` `Realization` `Serving` `Specialization` `Triggering` |
 
 A `Cache` node is one cache declaration of an action, with its `kind` — `key`, `read`, `write`, `invalidate` or `entity_key` — and its `description`; the action reaches it by the edge named after it (`@cache_key`, …). `caches` goes from an action to every entity type its cache write tags an entry with, `invalidates` to every entity type its cache invalidation drops.
@@ -117,6 +119,10 @@ Before `2.0` the link went the other way. From `1.6` to `1.8` an `Entity` had ex
 
 An `Event` is a fact a service can publish; its fields are `Field` nodes, as for `Params` and `Result`. `@emits` goes from a method to an event it may publish. `domain_event` goes from a domain to an event of its vocabulary. A `Domain` says in `typed_events` whether it has a vocabulary at all, so a reader tells "no vocabulary" from "an empty vocabulary".
 
+In 2.1 every local `Event` carries a unique `qualified_name` of the form `writer:EventName`. Its `payload` describes the serialized object. A field is mandatory if it appears in `required`. Each name in that list MUST identify a property. Nested types use references to the payload's own `$defs`. The `organization` binding is `address` for a verified organization context, the name of an organization field for a fact outside that context, or `null` for an unscoped event. Only scoped events can have public offers. Each entry of `pairs` permits exactly one channel and level together. An empty list exposes no public payload.
+
+A receiving `Action` carries `receiver` with the declared path, registered route, roles and wire schema of its envelope. A `subscribes` edge MUST start at that action and end at an `EventReference` in this graph. It is an `Association` with `is_dag` set to `false`. The external reference records a writer and one event name or `any`. Each selector on the association keeps its own channel and level filters. A protected journal uses `{"scope": "organization"}` on both the reference and the association. The graph contains no copies of the external writer's actions or roles.
+
 The 1.x vocabulary comes from [AOA](https://github.com/bystrovmaxim/aoa)'s model, the protocol's first producer. A producer built on another framework conforms by mapping its elements onto these kinds; a model that needs new kinds is a new version.
 
 ### 3. Versions and compatibility
@@ -133,6 +139,7 @@ The 1.x vocabulary comes from [AOA](https://github.com/bystrovmaxim/aoa)'s model
 | [`1.7`](graph/1.7.json) | Resources that share a store: the node type `DataSource`, on the application, and the edge type `resource_data_source` from a `Resource` to it, at most one per resource. |
 | [`1.8`](graph/1.8.json) | The logical data model: the vocabulary and schema of `1.7`; a resource that stores an entity names exactly one data source, a domain reaches a data source through one resource, and a relation may join entities of any resources and data sources. |
 | [`2.0`](graph/2.0.json) | A resource is a database and names its entities: the edge type `resource_entity` from a `Resource` to each `Entity` it keeps, from 0 to N per entity. The node type `DataSource` and the edge types `resource_data_source` and `entity_resource` are gone, and a resource has no `domain` edge. Breaking. |
+| [`2.1`](graph/2.1.json) | Adds `event_source`, typed `Event` payloads, receiver evidence, `EventReference` and `subscribes`. Earlier versions keep their original schemas. |
 
 A release of the protocol is the git tag `open-gnomon-protocol-v<version>`; its history is [CHANGELOG.md](CHANGELOG.md).
 

@@ -18,7 +18,7 @@ The schemas belong to the Open Gnomon Protocol, ``packages/open-gnomon-protocol/
 in this repository; the files beside this module, ``<version>.json``, are copies of them,
 kept byte for byte by ``tests/scripts/test_schema_copies.py``. A published version never
 changes; a new shape of the graph is a new file and a new entry in ``SCHEMA_VERSIONS``.
-``1.0`` is the first shape; ``1.1`` gave every edge an ``id``; ``1.2`` lets entity fields, lifecycles, roles and ``@connection`` links carry their description; ``1.3`` adds events; ``2.0`` has a resource name its entities and drops the data source.
+``1.0`` is the first shape; ``1.1`` gave every edge an ``id``; ``1.2`` lets entity fields, lifecycles, roles and ``@connection`` links carry their description; ``1.3`` adds events; ``2.0`` has a resource name its entities and drops the data source. Version 2.1 records typed events and subscriptions.
 
 Two validators share the work. ``jsonschema-rs`` decides whether a document is a
 graph — a union of 21 node shapes and 17 edge shapes makes a pure-Python check of
@@ -38,7 +38,7 @@ import jsonschema_rs
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError, best_match
 
-SCHEMA_VERSIONS: tuple[str, ...] = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2.0")
+SCHEMA_VERSIONS: tuple[str, ...] = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2.0", "2.1")
 SHOWN_CHARACTERS = 200
 
 
@@ -120,6 +120,8 @@ def check_graph(document: object) -> None:
         raise GraphRefused(None, "schema_version", f"schema_version must be a string, got {version!r}")
     stop = next(iter(_deciding(version).iter_errors(document)), None)
     if stop is None:
+        if version == "2.1":
+            _check_contracts(document)
         return
     raise _explained(version, document, list(stop.instance_path), stop.message)
 
@@ -142,7 +144,8 @@ def _explained(version: str, document: dict[str, Any], stop: list[str | int], me
         return GraphRefused(version, "/".join(map(str, stop)), message[:SHOWN_CHARACTERS])
     error = _narrowed(error)
     path = list(error.absolute_path)
-    if element:
+    # A separate root error can outrank the selected row, for example when a 2.1 document claims 2.0.
+    if element and len(path) >= 2 and path[0] == array:
         path[1] = index
     if error.validator in ("oneOf", "anyOf"):
         # A union's own message repeats the whole value; the path already says which one it is.
@@ -152,3 +155,58 @@ def _explained(version: str, document: dict[str, Any], stop: list[str | int], me
     else:
         reason = error.message[:SHOWN_CHARACTERS]
     return GraphRefused(version, "/".join(map(str, path)), reason)
+
+
+def _check_contracts(document: dict[str, Any]) -> None:
+    """Check identities and endpoints that JSON Schema cannot compare across rows."""
+    nodes = {node["id"]: node for node in document["nodes"]}
+    writer = document["event_source"]["writer"]
+    names: set[str] = set()
+    for index, node in enumerate(document["nodes"]):
+        props = node["properties"]
+        path = f"nodes/{index}/properties"
+        if node["type"] == "Event":
+            name = props["qualified_name"]
+            if name != f"{writer}:{node['label']}" or name in names:
+                raise GraphRefused("2.1", path, "wrong or ambiguous qualified event name")
+            names.add(name)
+            _check_wire(props["payload"], path + "/payload")
+            binding = props["organization"]
+            if binding not in (None, "address") and binding not in props["payload"]["properties"]:
+                raise GraphRefused("2.1", path, "unknown organization field")
+            if binding is None and props["pairs"]:
+                raise GraphRefused("2.1", path, "an offered event needs an organization")
+        elif node["type"] == "Action" and "receiver" in props:
+            _check_wire(props["receiver"]["envelope"], path + "/receiver/envelope")
+    for index, edge in enumerate(document["edges"]):
+        if edge["type"] == "subscribes":
+            _check_subscription(edge, nodes, f"edges/{index}")
+
+
+def _check_subscription(edge: dict[str, Any], nodes: dict[str, Any], path: str) -> None:
+    source = nodes.get(edge["source_id"], {})
+    target = nodes.get(edge["target_id"], {})
+    if source.get("type") != "Action" or "receiver" not in source["properties"]:
+        raise GraphRefused("2.1", path, "a subscription must start at a receiver action")
+    if target.get("type") != "EventReference":
+        raise GraphRefused("2.1", path, "a subscription must end at an event reference")
+    if edge["properties"].get("scope") != target["properties"].get("scope"):
+        raise GraphRefused("2.1", path, "a journal reference requires a journal subscription")
+
+
+def _check_wire(schema: dict[str, Any], path: str) -> None:
+    """The only references in wire contracts resolve inside that contract."""
+    definitions = schema.get("$defs", {})
+    pending = [schema, *definitions.values()]
+    while pending:
+        field = pending.pop()
+        if "$ref" in field and field["$ref"].split("/")[-1] not in definitions:
+            raise GraphRefused("2.1", path, f"unresolved wire reference {field['$ref']}")
+        if not set(field.get("required", ())).issubset(field.get("properties", {})):
+            raise GraphRefused("2.1", path, "unknown required field")
+        pending.extend(field.get("properties", {}).values())
+        for keyword in ("items", "additionalProperties"):
+            if isinstance(field.get(keyword), dict):
+                pending.append(field[keyword])
+        for keyword in ("anyOf", "oneOf", "prefixItems"):
+            pending.extend(field.get(keyword, []))

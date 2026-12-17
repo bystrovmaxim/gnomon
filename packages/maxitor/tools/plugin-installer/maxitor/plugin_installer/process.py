@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from maxitor.core.plugins.actions.add_marketplace_version_action import AddMarketplaceVersionAction, AddVersionParams
+from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.frontend_builder import BUILDER_CONNECTION_KEY, FrontendBuilderController
 from maxitor.core.plugins.gateways.wheel_source_gateway import WHEEL_SOURCE_CONNECTION_KEY, WheelSourceGateway
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
@@ -22,7 +23,6 @@ from maxitor.plugin_installer.loop import run_action, run_forever
 from maxitor.plugin_installer.settings import InstallerSettings
 from packageurl import PackageURL
 
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.resources import PerCallConnection
 from aoa.action_machine.resources.postgres import PostgresPool
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
@@ -42,21 +42,21 @@ def connections_of(settings: InstallerSettings, pool: PostgresPool) -> dict[str,
     }
 
 
-async def run(settings: InstallerSettings | None = None) -> None:
+async def run(settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None) -> None:
     """Open the pool and run the loop until the process is stopped."""
     settings = settings or InstallerSettings.from_environment()
-    machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
-    async with PostgresPool(settings.dsn, min_size=1, max_size=4) as pool:
-        await run_forever(machine, connections_of(settings, pool), settings.period_seconds)
+    writer = core_machine(settings.writer, machine=machine)
+    async with writer, PostgresPool(settings.dsn, min_size=1, max_size=4) as pool:
+        await run_forever(writer.machine, connections_of(settings, pool), settings.period_seconds)
 
 
-async def add_version(purl: str, sha256: str, settings: InstallerSettings | None = None) -> str:
+async def add_version(purl: str, sha256: str, settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None) -> str:
     """Add a public version to the marketplace; the loop checks it on its next round. Answer the version's id."""
     settings = settings or InstallerSettings.from_environment()
-    machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
-    async with PostgresPool(settings.dsn, min_size=1, max_size=1) as pool:
+    writer = core_machine(settings.writer, machine=machine)
+    async with writer, PostgresPool(settings.dsn, min_size=1, max_size=1) as pool:
         result = await run_action(
-            machine, connections_of(settings, pool), AddMarketplaceVersionAction(), AddVersionParams(purl=purl, sha256=sha256)
+            writer.machine, connections_of(settings, pool), AddMarketplaceVersionAction(), AddVersionParams(purl=purl, sha256=sha256)
         )
     return str(result.version_id)
 

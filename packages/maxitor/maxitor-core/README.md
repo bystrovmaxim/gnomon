@@ -38,7 +38,7 @@ The addresses are in [spec 086's contracts](../../../specs/086-sign-in-and-invit
 
 An organization's administrator finds them in Settings at the foot of the organization's tree → Plugins (`/w/<code>/core/settings/plugins`): the installed plugins and the marketplace, one search over both, the details of a plugin, installing, disabling and enabling, and adding a private plugin by a release's Package URL and `sha256` or by uploading its wheel. The page only asks; the installer checks versions and deploys them every minute. Nobody else sees Settings: its address answers 404.
 
-A plugin carries no SQL: it declares its tables in `schema.yaml`, and the installer builds each version once — the schema `<name>_<x>_<y>_<z>`, the user `plg_<name>_<x>_<y>_<z>`, the tables with their version tables, the rights. The user sees nothing but its schema and reaches the core through five functions of the schema `organization`. Every line the domain writes is a typed event. The concept is in [plugins](../../../docs/plugins/concept.md); the addresses in [contracts/actions.md](../../../specs/073-plugin-marketplace/contracts/actions.md).
+A plugin without a database receives its service key without a version schema, database login or DSN. A plugin using Maxitor storage declares its tables in `schema.yaml`, and the installer builds each version once — the schema `<name>_<x>_<y>_<z>`, the user `plg_<name>_<x>_<y>_<z>`, the tables with their version tables, the rights. The user sees nothing but its schema and reaches the core through five functions of the schema `organization`. Every line the domain writes is a typed event. The concept is in [plugins](../../../docs/plugins/concept.md); the addresses in [contracts/actions.md](../../../specs/073-plugin-marketplace/contracts/actions.md).
 
 ### Extension requirements in Settings
 
@@ -104,9 +104,17 @@ The frame shares panel windows through the existing presence socket. A server ad
 
 ## The core's passport
 
-`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passports 3 and 4, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
+`maxitor/core/maxitor-core.yaml` names the formats of a plugin's files the core reads (passports 3, 4 and 5, `schema.yaml` 1, navigation 3 and 4, foreign keys 1) and the major version of `maxitor-plugin-sdk` it is built with. `GET /api/v1/core/passport` answers it with the version of the `maxitor` package. `maxitor plugin check <path> --core <version>` (`pip install "maxitor[plugins]"`) checks a plugin against it.
 
 Both `maxitor plugin check` and `maxitor extension check` use the installed build when its version matches `--core`. An explicit `--core-wheel` wins even at that same version. To target another version, supply its wheel. Without the argument a different version exits 2. A missing or mismatched file exits 1. For example, the [format 3 Notes check](../../../docs/plugins/compatibility.md#check-another-build) passes against the 4.21.1 wheel, while that build refuses plugin format 4. The older build needs no socket catalog for reviewing plugins. Use the installed version for `maxitor plugin build`.
+
+## Organization event intake and delivery
+
+The optional [events extension](../../maxitor-extension-events/README.md) connects through `events-accept.accept`. When the approved package is active, the SDK exchanges a service key for a writer credential and submits typed events to `POST /api/v1/events/accept`. The core checks the release and organization. The extension records the decision and all matching copies in its private PostgreSQL schema. The supervised `maxitor-core worker events` process calls `POST /api/v1/events/delivery-token` with its own identity before sending each copy. Web signs for the active recipient, release, organization, path and generation. The [recording guide](../../../docs/extensions/events/index.md) explains retries, visibility and failure before commit.
+
+### Process settings and restart
+
+The [4.23.0 catalog](maxitor/core/extension-sockets.yaml) reserves `events-accept`, `core-reads` and `worker` for `events`. The older 4.22.0 production catalog was empty. On a plain installation omit event keys and the delivery worker. For an active selection follow [the process settings](../../../docs/extensions/events/setup.md#process-credentials), start web first and supervise `maxitor-core worker events` separately. Set `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` in the installer to change its 60-second handover timeout. Restart all selected processes together after an update. Verify the active passport and inspect the [first unresolved position](../../../docs/extensions/events/operations.md) after recovery.
 
 ## Extension deployment records
 
@@ -277,33 +285,19 @@ migrations in place. A refusal such as `requested 1.0.0 below release floor 1.1.
 means the schema has already advanced. Restore a compatible deployment and
 retry. Restoring an older link alone cannot reverse database changes.
 
-### Future example for event delivery
+### Event delivery
 
-[Issue #95](https://github.com/bystrovmaxim/gnomon/issues/95) proposes `events` and the sockets `events-accept`, `core-reads` and `worker`. This illustrative profile uses placeholder filenames and hashes. It cannot run on the current build. The future worker will be a separately supervised `maxitor-core worker <id>` service, restarted on failure and with the core.
+Use the [events profile](../../../docs/extensions/events/index.md#approve-the-extension) for the selected wheel, all three sockets and seven values. After web startup, [run the worker](../../../docs/extensions/events/index.md#run-delivery) as a separately supervised service. The worker verifies the deployed schema and core generation. A changed selection requires a restart.
 
-```yaml
-core:
-  manifest: bundle/manifest.json
-  sha256: "<approved manifest digest>"
-extensions:
-  - id: events
-    package: maxitor-extension-events
-    version: "1.0.0"
-    wheel: wheels/maxitor_extension_events-1.0.0-py3-none-any.whl
-    sha256: "<approved events wheel digest>"
-    sockets:
-      events-accept: {}
-      core-reads: [version-events, enabled-plugins]
-      worker: {}
-    settings:
-      MAXITOR_EVENTS_KEEP_DELIVERED_DAYS: "7"
-      MAXITOR_EVENTS_MAX_BATCH: "50"
-      MAXITOR_EVENTS_MAX_PER_SECOND: "100"
-```
+### Review and diagnose delivery
+
+[Settings → Plugins](../../../docs/extensions/events/index.md#review-incoming-access) shows each subscription and current match. In a writable tab an administrator approves the Event Log digest and access to all supplied fields from current and future enabled plugins. Core events provide metadata only. The [activation check](maxitor/core/migrations/plugins/0012_journal_approval.sql) requires a live grant. Withdrawal ends access before the core invalidates organization tabs. The journal backend can [recheck a proof](maxitor/core/plugins/actions/check_journal_action.py) on every request.
+
+Set `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` to a comma-separated list of account UUIDs for the [read-only operator page](../../../docs/extensions/events/index.md#diagnose-a-writer). An empty list disables this entry. A person acting as operator cannot skip an event. The organization administrator can [stop further delivery attempts](../../../docs/extensions/events/index.md#resolve-one-failed-delivery) in Plugins after confirming the exact failed head.
 
 ## Running it
 
-`pip install "maxitor[core]"` brings the backend: `maxitor-core migrate` brings the database up to date as `maxitor_core`, `maxitor-core serve` runs the backend. On this repository's checkout `./scripts/core-stand.sh up` runs everything at once: [Run Maxitor core locally](../../../docs/how-to/run-the-core-locally.md).
+`pip install "maxitor[core]"` installs the backend. Run `maxitor-core migrate` as `maxitor_core` to update the database and `maxitor-core serve` to start the backend. In a checkout, use `./scripts/core-stand.sh events` to prepare the events extension and offer Notes and Event Log in the [local marketplace](../../../docs/how-to/run-the-core-locally.md). Subsequent starts can reuse that setup with `./scripts/core-stand.sh up`.
 
 | Variable | What it is |
 |---|---|

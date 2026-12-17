@@ -3,9 +3,10 @@
 # runner and its application with the gateway.
 #
 #   ./scripts/core-stand.sh up      the wheels of find-links, PostgreSQL 16 in Docker on 55432, the roles and schemas
-#                                   once, the migrations, the marketplace filled with the plugin template's wheel once,
+#                                   once, the migrations, the local marketplace and any prepared events deployment,
 #                                   then the backend on 127.0.0.1:8020, the installer, the runner and the application on
 #                                   http://localhost:3000 in the foreground; Ctrl+C stops them, the database keeps running
+#   ./scripts/core-stand.sh events  prepare the events extension, offer Event Log and Notes, then start the same stand
 #   ./scripts/core-stand.sh down    stops the database
 #   ./scripts/core-stand.sh reset   removes the database and everything in it
 #
@@ -30,6 +31,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STAND="$ROOT/.core-stand"
 CONTAINER="${MAXITOR_STAND_CONTAINER:-maxitor-core-pg}"
+[[ "$CONTAINER" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]+$ ]] || { echo "Invalid stand container name" >&2; exit 2; }
 DB_PORT="${MAXITOR_STAND_DB_PORT:-55432}"
 API_PORT="${MAXITOR_STAND_API_PORT:-8020}"
 WEB_PORT="${MAXITOR_STAND_WEB_PORT:-3000}"
@@ -38,6 +40,7 @@ ADMIN_PASSWORD="admin-local"
 CORE_PASSWORD="core-local"
 INSTALLER_PASSWORD="installer-local"
 WEB="$ROOT/packages/maxitor/maxitor-core/web"
+EVENTS="$STAND/events/$CONTAINER"
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 
@@ -61,6 +64,17 @@ database_up() {
       -v installer_password="$INSTALLER_PASSWORD" -q -f - \
       < "$ROOT/packages/maxitor/maxitor-core/maxitor/core/bootstrap.sql"
   fi
+}
+
+wait_for_core() {
+  local pid="$1" url="$2"
+  for _ in $(seq 1 60); do
+    kill -0 "$pid" 2>/dev/null || break
+    if curl -fs --max-time 2 "$url/api/v1/sign-in/options" >/dev/null; then return 0; fi
+    sleep 1
+  done
+  echo "The core did not become ready at $url" >&2
+  return 1
 }
 
 up() {
@@ -115,41 +129,80 @@ open(sys.argv[1], "wb").write(pem)
   say "Running the core's migrations as maxitor_core"
   (cd "$ROOT" && uv run --all-extras --all-packages maxitor-core migrate)
   [ -d "$WEB/node_modules" ] || (cd "$WEB" && npm ci --no-audit --no-fund)
-  if [ "$(docker exec "$CONTAINER" psql -U postgres -d maxitor -tAc "SELECT count(*) FROM plugins.plugin")" = "0" ]; then
-    say "Filling the marketplace with the plugin template's wheel"
-    rm -rf "$STAND/dist"
-    (cd "$ROOT" && uv build --wheel -q -o "$STAND/dist" packages/maxitor-plugin-template)
-    (cd "$ROOT" && MAXITOR_INSTALLER_DSN="$installer_dsn" uv run --all-extras --all-packages maxitor-plugin-installer add-wheel "$STAND"/dist/*.whl)
+  local -a api_env installer_env runner_env
+  local events_url="" role hash
+  api_env=(env)
+  installer_env=(env)
+  runner_env=(env)
+  if [ "${1:-}" = events ]; then
+    say "Preparing the events extension for $CONTAINER"
+    (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" \
+      uv run --frozen --all-extras --all-packages python scripts/core_stand_events.py prepare "$EVENTS")
+  fi
+  if [ -L "$EVENTS/deployment/current" ]; then
+    EVENTS="$(cd "$EVENTS" && pwd -P)"
+    events_url="http://127.0.0.1:$API_PORT"
+    local -a selection
+    selection=("MAXITOR_EXTENSIONS_DIR=$EVENTS/deployment/current" "MAXITOR_EVENTS_CORE_URL=$events_url")
+    api_env+=("${selection[@]}")
+    api_env+=("MAXITOR_EVENTS_WEB_KEY_FILE=$EVENTS/private/web.key")
+    for role in installer runner worker; do
+      [ -s "$EVENTS/private/$role.key" ] || { echo "Missing $role key" >&2; return 1; }
+      hash="$(shasum -a 256 "$EVENTS/private/$role.key" | cut -d ' ' -f 1)"
+      api_env+=("MAXITOR_EVENTS_$(echo "$role" | tr '[:lower:]' '[:upper:]')_KEY_SHA256=$hash")
+    done
+    installer_env+=("${selection[@]}" "MAXITOR_EVENTS_INSTALLER_KEY_FILE=$EVENTS/private/installer.key")
+    runner_env+=("${selection[@]}" "MAXITOR_EVENTS_RUNNER_KEY_FILE=$EVENTS/private/runner.key")
+  elif [ -e "$EVENTS/deployment/current" ]; then
+    echo "Invalid events selection" >&2
+    return 1
   fi
 
   say "The backend on 127.0.0.1:$API_PORT, the installer, the runner, the application on http://localhost:$WEB_PORT — Ctrl+C stops them"
-  (cd "$ROOT" && exec uv run --all-extras --all-packages maxitor-core serve --port "$API_PORT") &
+  (cd "$ROOT" && exec "${api_env[@]}" .venv/bin/maxitor-core serve --port "$API_PORT") &
   local api=$!
+  local worker="" installer="" runner="" web=""
+  trap 'kill "$api" ${worker:+"$worker"} ${installer:+"$installer"} ${runner:+"$runner"} ${web:+"$web"} 2>/dev/null || true; wait || true' EXIT
+  trap 'exit 0' INT TERM
+  if [ -n "$events_url" ]; then
+    wait_for_core "$api" "$events_url"
+    env -i PATH="$PATH" "${selection[@]}" \
+      MAXITOR_EVENTS_WORKER_KEY_FILE="$EVENTS/private/worker.key" MAXITOR_EVENTS_DATABASE_URL="postgresql://127.0.0.1:$DB_PORT/maxitor" \
+      "$ROOT/.venv/bin/maxitor-core" worker events &
+    worker=$!
+  fi
+  say "Checking the local marketplace for Notes and Event Log"
+  (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" \
+    "${installer_env[@]}" .venv/bin/python scripts/core_stand_events.py publish "$CONTAINER")
   (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" MAXITOR_INSTALLER_PERIOD_SECONDS=5 \
-    MAXITOR_PLUGIN_BUILDS="$STAND/builds" exec uv run --all-extras --all-packages maxitor-plugin-installer run) &
-  local installer=$!
+    MAXITOR_PLUGIN_BUILDS="$STAND/builds" exec "${installer_env[@]}" .venv/bin/maxitor-plugin-installer run) &
+  installer=$!
   (cd "$ROOT" && MAXITOR_PLUGIN_FIND_LINKS="$STAND/find-links" MAXITOR_PLUGIN_DB_ADDRESS="maxitor-db:5432" \
     MAXITOR_PLUGIN_DB_CONTAINER="$CONTAINER" MAXITOR_PLUGIN_GATEWAY_URL="http://host.docker.internal:$WEB_PORT" \
     MAXITOR_RUNNER_PERIOD_SECONDS=5 MAXITOR_RUNNER_NAME="$RUNNER" \
-    exec uv run --all-extras --all-packages maxitor-plugin-runner run) &
-  local runner=$!
-  (cd "$WEB" && MAXITOR_CORE_API="http://127.0.0.1:$API_PORT" exec npx next dev --port "$WEB_PORT") &
-  local web=$!
-  trap 'kill "$api" "$installer" "$runner" "$web" 2>/dev/null; wait "$api" "$installer" "$runner" "$web" 2>/dev/null; exit 0' INT TERM
+    exec "${runner_env[@]}" .venv/bin/maxitor-plugin-runner run) &
+  runner=$!
+  (cd "$WEB" && MAXITOR_CORE_API="http://127.0.0.1:$API_PORT" exec node node_modules/next/dist/bin/next dev --port "$WEB_PORT") &
+  web=$!
   # Until one stops (bash 3.2 on macOS has no wait -n).
-  while kill -0 "$api" 2>/dev/null && kill -0 "$installer" 2>/dev/null && kill -0 "$runner" 2>/dev/null \
+  while { [ -z "$worker" ] || kill -0 "$worker" 2>/dev/null; } && kill -0 "$api" 2>/dev/null && kill -0 "$installer" 2>/dev/null && kill -0 "$runner" 2>/dev/null \
     && kill -0 "$web" 2>/dev/null; do sleep 1; done
-  kill "$api" "$installer" "$runner" "$web" 2>/dev/null || true
-  wait "$api" "$installer" "$runner" "$web" 2>/dev/null || true
+  exit 1
 }
 
 case "${1:-}" in
-  up) up ;;
+  up|events) up "$1" ;;
   down) docker stop "$CONTAINER" >/dev/null 2>&1 && say "The database is stopped" || say "The database was not running" ;;
   reset)
     docker ps -aq --filter label=maxitor.plugin.version --filter "label=maxitor.plugin.runner=$RUNNER" | xargs docker rm -f >/dev/null 2>&1 || true
-    docker rm -f -v "$CONTAINER" >/dev/null 2>&1 || true
+    databases="$(docker ps -a --format '{{.Names}}')"
+    if grep -Fxq "$CONTAINER" <<<"$databases"; then
+      docker rm -f -v "$CONTAINER" >/dev/null
+    fi
+    if [ -L "$EVENTS/deployment/current" ]; then
+      mv "$EVENTS" "$EVENTS.previous-$(date +%s)"
+    fi
     rm -rf "$STAND/outbox" "$STAND/wheels" "$STAND/plugins" "$STAND/dist" "$STAND/find-links" "$STAND/find-links.new"
     say "The database and the plugin containers are removed" ;;
-  *) echo "usage: $0 up|down|reset" >&2; exit 2 ;;
+  *) echo "usage: $0 up|events|down|reset" >&2; exit 2 ;;
 esac

@@ -1,0 +1,265 @@
+"""Exercise the service exporters, the actual release archives and a plain graph-builder install."""
+
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+import sys
+import tarfile
+import tomllib
+from pathlib import Path
+from typing import Any
+from zipfile import ZipFile
+
+import pytest
+from maxitor.graph_builder.config import read_config
+from maxitor.graph_builder.schemas import check_graph
+from maxitor.graph_builder.writer import build
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTES = "io.github.bystrovmaxim.notes"
+SERVICES = ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "plugin-installer", "plugin-runner")
+
+
+@pytest.fixture(scope="module")
+def exports() -> dict[str, dict[str, Any]]:
+    graphs = {g.name: g for g in read_config(ROOT / "graph-builder.toml")}
+    result = {}
+    for name in SERVICES:
+        first = build(graphs[name])
+        assert first == build(graphs[name]), name
+        assert first["schema_version"] == "2.1", name
+        result[name] = first
+    return result
+
+
+def test_actions_are_local_including_internal_actions(exports: dict[str, dict[str, Any]]) -> None:
+    actions = {name: {node["label"] for node in doc["nodes"] if node["type"] == "Action"} for name, doc in exports.items()}
+    for name, own in zip(SERVICES, ("ReportExtensionRefusalAction", "RenameItemAction", "OrganizationEventAction", "TakeUpPendingAction", "TakeUpRunningAction"), strict=True):
+        assert [key for key, values in actions.items() if own in values] == [name]
+    assert [key for key, values in actions.items() if "DeployAndInstallAction" in values] == ["plugin-installer"]
+    for name, doc in exports.items():
+        assert not any(node["id"].startswith(("maxitor_probe.", "maxitor_events.", "maxitor.repo_graph_port.")) for node in doc["nodes"])
+        if name == "maxitor":
+            assert any(node["id"].startswith("maxitor.web.") for node in doc["nodes"])
+
+
+def test_every_declared_service_action_has_one_owner(exports: dict[str, dict[str, Any]]) -> None:
+    """Include internal classes without a public route. Classify shared plugin actions by the role they check."""
+    packages = ROOT / "packages"
+    folders = {
+        "maxitor": ("maxitor/maxitor-web/maxitor/web", "maxitor/maxitor-core/maxitor/core"),
+        "maxitor-plugin-template": ("maxitor-plugin-template/src/maxitor_notes",),
+        "maxitor-plugin-event-log": ("maxitor-plugin-event-log/src/maxitor_event_log",),
+        "plugin-installer": ("maxitor/tools/plugin-installer/maxitor/plugin_installer",),
+        "plugin-runner": ("maxitor/tools/plugin-runner/maxitor/plugin_runner",),
+    }
+    actual = {name: {n["id"] for n in doc["nodes"] if n["type"] == "Action"} for name, doc in exports.items()}
+    for service, roots in folders.items():
+        for folder in roots:
+            root = packages / folder
+            package = root.parent if service.startswith("maxitor-plugin-") else root.parent.parent
+            for file in root.rglob("*.py"):
+                if "_web" in file.parts:
+                    continue
+                for item in ast.parse(file.read_text(encoding="utf-8")).body:
+                    if not isinstance(item, ast.ClassDef) or not item.name.endswith("Action") or not item.bases:
+                        continue
+                    name = ".".join((*file.relative_to(package).with_suffix("").parts, item.name))
+                    owner = service
+                    if name.startswith("maxitor.core.plugins."):
+                        checks = {ast.unparse(decorator) for decorator in item.decorator_list}
+                        if "check_roles(InstallerRole)" in checks:
+                            owner = "plugin-installer"
+                        if "check_roles(RunnerRole)" in checks:
+                            owner = "plugin-runner"
+                    assert [key for key, ids in actual.items() if name in ids] == [owner], name
+
+
+def test_discovery_includes_a_new_internal_module(tmp_path: Path) -> None:
+    template = ROOT / "packages/maxitor-plugin-template/src/maxitor_notes/actions/follow_contract_action.py"
+    (tmp_path / "internal.py").write_text(template.read_text().replace("FollowContract", "InternalCount"))
+    doc = _fixture(f"""
+import maxitor_notes
+from maxitor_notes.build_graph import main
+maxitor_notes.__path__.append({str(tmp_path)!r})
+main()
+""")
+    assert "maxitor_notes.internal.InternalCountAction" in {node["id"] for node in doc["nodes"]}
+
+
+def test_writers_keep_local_links_and_unoffered_types(exports: dict[str, dict[str, Any]]) -> None:
+    from maxitor_plugin_sdk.events.projection import project
+
+    notes = exports["maxitor-plugin-template"]
+    assert {"field", "domain_event", "@emits"} <= {edge["type"] for edge in notes["edges"]}
+    release = project(notes, "0.1.0")
+    assert release["producer"] == NOTES
+    assert release["capture"]
+    assert set(release["events"]) == {f"{NOTES}:ItemAddedEvent", f"{NOTES}:ItemRenamedEvent"}
+    for name in (
+        "NoteAddedEvent", "NoteEditedEvent", "NoteDeletedEvent", "NoteChangeRevertedEvent",
+        "NotesPublishedEvent", "PublicationRolledBackEvent",
+    ):
+        entry = release["catalog"][f"{NOTES}:{name}"]
+        assert entry["organization"] == "address"
+        assert entry["pairs"] == []
+        expected = {"item_id", "item_title", "note_id", "editor_id", "editor_name"} if name == "NoteEditedEvent" else set()
+        assert set(entry["payload"]["properties"]) == expected
+    assert set(release["receivers"]) == {"/events/invitation-accepted"}
+    journal = project(exports["maxitor-plugin-event-log"], "1.0.0")
+    assert journal["capture"] and not journal["events"]
+    assert set(journal["receivers"]) == {"/events/organization"}
+    event = release["catalog"][f"{NOTES}:ItemRenamedEvent"]
+    assert event["organization"] == "address"
+    assert set(event["payload"]["required"]) == {"item_id", "old_title", "new_title"}
+    assert event["payload"]["properties"]["old_title"]["type"] == "string"
+    assert set(event["payload"]["properties"]) == set(event["payload"]["required"])
+    core = project(exports["maxitor"], "4.23.0")
+    assert core["events"]["core:InvitationAcceptedEvent"]["pairs"] == [{"channel": "business", "level": "info"}]
+    assert core["catalog"]["core:InvitationAcceptedEvent"]["organization"] == "organization_id"
+    assert "core:SignedInEvent" not in core["catalog"]
+
+
+def _fixture(program: str) -> dict[str, Any]:
+    result = subprocess.run([sys.executable, "-c", program], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)
+    document = json.loads(result.stdout)
+    check_graph(document)
+    return document
+
+
+ADAPTER = """
+import json
+from aoa.action_machine.auth import NoAuthCoordinator
+from aoa.action_machine.context import Context
+from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
+from aoa.fastapi import FastApiAdapter
+from maxitor_notes.actions.add_item_action import AddItemAction
+from maxitor_plugin_sdk.events.export import export_graph
+adapter = FastApiAdapter(machine=ActionProductMachine(), auth_coordinator=NoAuthCoordinator(context=Context()))
+adapter.post('/p/observer/api/{organization}/events/receive', AddItemAction)
+def export(events):
+    return export_graph(adapter.machine.graph_coordinator, writer='org.observer', events=events, adapter=adapter,
+                        prefix='/p/observer/api/{organization}', capture=True)
+"""
+
+
+def test_real_adapter_and_per_declaration_pairs() -> None:
+    from maxitor_plugin_sdk.events.projection import project
+
+    graph = _fixture(ADAPTER + """
+send = {'event': 'ItemAddedEvent', 'channels': ['business'], 'levels': ['info']}
+receive = {'from': 'core', 'events': ['Accepted', 'Sent'], 'channels': 'any', 'levels': ['info'], 'receiver': '/events/receive'}
+print(json.dumps(export({'sends': [send, dict(send, channels=['security'], levels=['warning'])],
+                         'receives': [receive, dict(receive, events='any')]})))
+""")
+    contract = project(graph, "1.0.0")
+    assert contract["capture"]
+    assert contract["events"]["org.observer:ItemAddedEvent"]["pairs"] == [
+        {"channel": "business", "level": "info"}, {"channel": "security", "level": "warning"},
+    ]
+    receiver = contract["receivers"]["/events/receive"]
+    assert receiver["action"].endswith(".AddItemAction")
+    assert receiver["roles"] == ["maxitor_plugin_sdk.roles.MemberRole"]
+    assert receiver["route"] == "/p/observer/api/{organization}/events/receive"
+    assert receiver["envelope"]["properties"]["title"]["maxLength"] == 200
+    assert {item["event"] for item in receiver["subscriptions"]} == {"Accepted", "Sent", "any"}
+    assert all(item["channels"] == "any" for item in receiver["subscriptions"])
+    assert not any(node["id"].startswith("maxitor.core.") for node in graph["nodes"])
+
+
+def test_journal_has_no_ordinary_writer() -> None:
+    from maxitor_plugin_sdk.events.projection import project
+
+    graph = _fixture(ADAPTER + """
+print(json.dumps(export({'journal': {'scope': 'organization', 'receiver': '/events/receive'}})))
+""")
+    assert project(graph, "1.0.0")["receivers"]["/events/receive"]["subscriptions"] == [{"scope": "organization"}]
+    edge, = [item for item in graph["edges"] if item["type"] == "subscribes"]
+    assert not edge["is_dag"] and edge["relationship"] == "Association"
+
+
+@pytest.mark.parametrize(("program", "reason"), [
+    ("export({'sends': [{'event': 'MissingEvent', 'channels': ['business'], 'levels': ['info']}]})", "MissingEvent"),
+    ("export({'journal': {'receiver': '/missing', 'scope': 'organization'}})", "/missing"),
+    ("export({'sends': [{'event': 'ItemAddedEvent', 'organization_field': 'title', 'channels': ['business'], 'levels': ['info']}]})", "organization_field"),
+    ("""from maxitor_notes import events
+events.ItemRenamedEvent.__name__ = 'ItemAddedEvent'
+export({})""", "ambiguous"),
+])
+def test_inconsistent_declarations_fail_at_export(program: str, reason: str) -> None:
+    result = subprocess.run([sys.executable, "-c", ADAPTER + program], cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode != 0 and "ValueError" in result.stderr and reason in result.stderr, result.stderr
+
+
+@pytest.fixture(scope="module")
+def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    out = tmp_path_factory.mktemp("wheels")
+    result = {}
+    for package in ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log"):
+        subprocess.run(["uv", "build", "--package", package, "--out-dir", str(out)], cwd=ROOT, check=True)
+        wheel, = out.glob(f"{package.replace('-', '_')}-*.whl")
+        result[package] = wheel
+    return result
+
+
+@pytest.mark.parametrize(("package", "member"), [
+    ("maxitor", "maxitor/core/event-contract.json"),
+    ("maxitor-plugin-template", "maxitor_notes/event-contract.json"),
+    ("maxitor-plugin-event-log", "maxitor_event_log/event-contract.json"),
+])
+def test_built_wheel_matches_graph_and_detects_drift(
+    package: str, member: str, exports: dict[str, dict[str, Any]], wheels: dict[str, Path]
+) -> None:
+    from maxitor_plugin_sdk.events.projection import canonical, project
+
+    sdist, = wheels[package].parent.glob(f"{package.replace('-', '_')}-*.tar.gz")
+    with tarfile.open(sdist) as source:
+        paths = source.getnames()
+        assert not [path for path in paths if set(path.split("/")) & {"node_modules", ".next", "_web"}][:3]
+        evidence, = [path for path in paths if path.endswith("/" + member)]
+        stream = source.extractfile(evidence)
+        assert stream is not None
+        archived = stream.read()
+    with ZipFile(wheels[package]) as archive:
+        assert not [path for path in archive.namelist() if "/_web/" in path][:3]
+        assert [path for path in archive.namelist() if path.endswith("event-contract.json")] == [member]
+        data = archive.read(member)
+    version = tomllib.loads((ROOT / "packages" / package / "pyproject.toml").read_text())["project"]["version"]
+    graph = exports[package]
+    assert data == archived == canonical(project(graph, version))
+    assert json.loads(data)["graph_version"] == "2.1"
+    altered = {**graph, "event_source": {**graph["event_source"], "capture": not graph["event_source"]["capture"]}}
+    assert json.loads(data)["graph_sha256"] != project(altered, version)["graph_sha256"]
+
+
+def test_base_install_validates_graph_without_sdk(tmp_path: Path, wheels: dict[str, Path], exports: dict[str, dict[str, Any]]) -> None:
+    venv = tmp_path / "base"
+    subprocess.run(["uv", "venv", str(venv)], check=True)
+    python = venv / "bin/python"
+    subprocess.run(["uv", "pip", "install", "--python", str(python), str(wheels["maxitor"])], check=True)
+    subprocess.run([str(python), "-I", "-c", "import importlib.util as u\nassert u.find_spec('maxitor_plugin_sdk') is None"], check=True)
+    graph = tmp_path / "copy.json"
+    graph.write_text(json.dumps(exports["maxitor-plugin-template"]))
+    subprocess.run([str(venv / "bin/graph-builder"), "validate", str(graph)], cwd=tmp_path, check=True)
+
+
+def test_a_release_keeps_its_own_contract_when_the_writer_changes() -> None:
+    from maxitor_plugin_sdk.compat import event_refusals
+    from maxitor_plugin_sdk.events.projection import canonical, project
+
+    graph = _fixture(ADAPTER + """
+print(json.dumps(export({"sends": [{"event": "ItemRenamedEvent", "channels": ["business"], "levels": ["info"]}]})))
+""")
+    original = project(graph, "1.0.0")
+    frozen = canonical(original)
+    event = next(n for n in graph["nodes"] if n["label"] == "ItemRenamedEvent")
+    schema = event["properties"]["payload"]
+    schema["properties"]["revision"] = {"type": "integer"}
+    assert canonical(original) == frozen
+    assert event_refusals(original, project(graph, "1.1.0")) == ()
+    del schema["properties"]["old_title"]
+    schema["required"].remove("old_title")
+    refusal, = event_refusals(original, project(graph, "1.1.0"))
+    assert "org.observer:ItemRenamedEvent.old_title" in refusal.message

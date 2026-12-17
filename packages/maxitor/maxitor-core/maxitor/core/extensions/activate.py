@@ -9,17 +9,20 @@ from pathlib import Path
 from typing import Any, cast
 
 from maxitor.core.extension_api import Bind
+from maxitor.core.extension_api.delivery import OPERATIONS
+from maxitor.core.extension_api.events import InspectParams, InspectResult, IntakeParams, IntakeResult
 from maxitor.core.extensions.dispatch import Dispatch
+from maxitor.core.extensions.event_intake import EventIntakeController
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.extensions.migrate import apply_pending
 from maxitor.core.extensions.preflight import Plan, Prepared, preflight
 from maxitor.core.extensions.selection import Selection
+from maxitor_plugin_sdk.events.machine import EventMachine
 from pydantic import SecretStr
 
 from aoa.action_machine.context.context import Context
 from aoa.action_machine.context.env_decorator import env
 from aoa.action_machine.context.user_info import UserInfo
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.intents.action_schema.action_schema_intent_resolver import ActionSchemaIntentResolver
 from aoa.action_machine.model import BaseAction
 from aoa.action_machine.resources import BaseResource, PerCallConnection
@@ -75,9 +78,16 @@ def _context(item: Prepared) -> type[Context]:
 
 
 def _operation(
-    item: Prepared, bind: Bind[Any, Any], machine: ActionProductMachine
+    item: Prepared,
+    bind: Bind[Any, Any],
+    machine: ActionProductMachine,
+    *,
+    inspect: bool = False,
+    operation: str = "resource",
 ) -> Callable[[Any], Awaitable[Any]] | None:
-    action = getattr(bind, "__maxitor_resource_action__", None)
+    if inspect:
+        operation = "inspect"
+    action = getattr(bind, f"__maxitor_{operation}_action__", None)
     if action is None:
         return None
     package = item.candidate.package
@@ -93,6 +103,11 @@ def _operation(
     context = _context(item)
     params = ActionSchemaIntentResolver.resolve_params_type(action)
     result = ActionSchemaIntentResolver.resolve_result_type(action)
+    expected = OPERATIONS.get(operation, (InspectParams, InspectResult) if inspect else (IntakeParams, IntakeResult))
+    if operation != "resource" and item.entry.id != "events":
+        raise ValueError("only events may register intake inspection")
+    if item.entry.id == "events" and (params, result) != expected:
+        raise ValueError("events requires the fixed intake contract")
 
     async def close(storage: BaseResource) -> None:
         await cast(PostgresStorage, storage).close()
@@ -112,55 +127,117 @@ def _operation(
     return run
 
 
-async def _bind(plan: Plan, stack: AsyncExitStack) -> None:
+def _verify_events(plan: Plan, inspectors: list[Callable[[Any], Awaitable[Any]] | None]) -> None:
+    for item, inspector in zip(plan.items, inspectors, strict=True):
+        if item.entry.id == "events":
+            required = {k: v.contract.rights for k, v in plan.registry.items() if "events" in v.contract.consumers}
+            requested = {k: frozenset(v) for k, v in item.candidate.passport.sockets.items()}
+            if inspector is None or required != requested:
+                raise ValueError("incomplete events capabilities")
+
+
+async def _bind(
+    plan: Plan,
+    stack: AsyncExitStack,
+    machines: EventMachine | None,
+    intake: EventIntakeController | None,
+) -> None:
     bindings = _load(plan)
     try:
-        machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
+        machine = machines.new_machine() if machines is not None else EventMachine().machine
         dispatch = Dispatch(
             machine,
             plan.target,
             plan.registry,
             (item.candidate.passport for item in plan.items),
             {entry.id: entry.sockets for entry in plan.lock.extensions},
+            intake=intake,
         )
         operations = [_operation(item, bind, machine) for item, bind in zip(plan.items, bindings, strict=True)]
+        inspectors = [
+            _operation(item, bind, machine, inspect=True) for item, bind in zip(plan.items, bindings, strict=True)
+        ]
+        _verify_events(plan, inspectors)
     except Exception:
         raise ValueError("extension binding declarations or execution graph are invalid") from None
     for item in plan.items:
         await apply_pending(item.storage, item.entry.id, item.entry.version, item.changes, item.completed)
-    for item, bind, operation in zip(plan.items, bindings, operations, strict=True):
+    for item, bind, operation, inspector in zip(plan.items, bindings, operations, inspectors, strict=True):
         try:
-            handle = dispatch.connect(item.entry.id, settings=item.candidate.settings, resource=operation)
+            handle = dispatch.connect(
+                item.entry.id, settings=item.candidate.settings, resource=operation, inspect=inspector
+            )
             binding = await stack.enter_async_context(handle)
             await stack.enter_async_context(bind(binding))
+            if item.entry.id == "events":
+                rights = item.entry.sockets.get("events-accept", ())
+                if intake is None or "accept" not in rights or binding.resource is None:
+                    raise ValueError("approved event intake required")
+                private = {}
+                for name in OPERATIONS:
+                    execute = _operation(item, bind, machine, operation=name)
+                    if execute is None:
+                        raise ValueError("missing private delivery action")
+                    private[name] = execute
+                stack.enter_context(
+                    intake.connected(
+                        binding.resource,
+                        binding.inspect,
+                        binding.sockets["core-reads"],
+                        operations=private,
+                        target=plan.target,
+                        generation=getattr(plan.selection, "generation", ""),
+                        recheck=getattr(plan.selection, "recheck", None),
+                    )
+                )
         except Exception:
             raise ValueError(f"{item.entry.id}: binding failed") from None
 
 
-async def _start(selection: Selection | None, host: ExtensionRuntime, stack: AsyncExitStack) -> None:
+async def _start(
+    selection: Selection | None,
+    host: ExtensionRuntime,
+    stack: AsyncExitStack,
+    machines: EventMachine | None,
+    intake: EventIntakeController | None,
+    prepare: Callable[[], Awaitable[None]] | None,
+) -> None:
     async with host.guard() as session:
         plan = await preflight(selection, host, session, stack)
         if plan is None:
             return
         if plan.items:
-            await _bind(plan, stack)
+            await _bind(plan, stack, machines, intake)
         try:
+            if intake and intake.reads is not None:
+                if prepare is None:
+                    raise ValueError("missing event startup operation")
+                await prepare()
             await host.record(session, plan.lock)
         except Exception:
             raise ValueError("extension activation failed") from None
 
 
 @asynccontextmanager
-async def startup(selection: Selection | None, host: ExtensionRuntime | None) -> AsyncIterator[None]:
+async def startup(
+    selection: Selection | None,
+    host: ExtensionRuntime | None,
+    *,
+    machines: EventMachine | None = None,
+    intake: EventIntakeController | None = None,
+    prepare: Callable[[], Awaitable[None]] | None = None,
+) -> AsyncIterator[None]:
     """Release the guard before serving. Retire bindings before their private pools."""
     if host is None:
         if selection is not None:
             raise ValueError("configured extension deployment requires core storage")
+        if intake and intake.reads is not None and prepare is not None:
+            await prepare()
         yield
         return
     stack = AsyncExitStack()
     try:
-        await _start(selection, host, stack)
+        await _start(selection, host, stack, machines, intake, prepare)
         yield
     finally:
         try:

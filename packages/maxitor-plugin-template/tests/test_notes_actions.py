@@ -16,6 +16,7 @@ from maxitor_notes.actions.rename_item_action import RenameItemAction, RenameIte
 from maxitor_notes.actions.revert_note_change_action import RevertNoteChangeAction, RevertNoteChangeParams
 from maxitor_notes.entities.item_entry_entity import ItemEntryCoreEntity
 from maxitor_notes.entities.note_author_entity import NoteAuthorCoreEntity
+from maxitor_notes.entities.note_edit_entity import NoteEditCoreEntity
 from maxitor_notes.entities.note_entity import NoteCoreEntity
 from maxitor_notes.membership import organization_access
 from maxitor_notes.organization_member import OrganizationMember
@@ -37,7 +38,7 @@ MOMENT = "2026-11-08T10:15:00.123456Z"
 
 
 @meta(description="The notes storage answered from memory")
-@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteAuthorCoreEntity)
+@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity)
 class ScriptedNotesStorage(NotesStorage):
     """The storage's methods answered from memory; every call recorded."""
 
@@ -80,15 +81,15 @@ class ScriptedNotesStorage(NotesStorage):
 
     async def edit_note(self, organization_id, item_id, note_id, body, base_body, base_revision, editor_id, operation):
         self.calls.append(("edit_note", organization_id, item_id, note_id, body, base_body, base_revision, editor_id, operation))
-        return MOMENT
+        return MOMENT, NoteEditCoreEntity(item_id=item_id, note_id=note_id, item_title="Billing", editor_id=editor_id, editor_name="Anna")
 
     async def delete_note(self, organization_id, item_id, note_id, base_revision, editor_id, operation):
         self.calls.append(("delete_note", organization_id, item_id, note_id, base_revision, editor_id, operation))
-        return MOMENT
+        return MOMENT, True
 
     async def revert_note_change(self, organization_id, note_id, person_id, operation):
         self.calls.append(("revert_note_change", organization_id, note_id, person_id, operation))
-        return MOMENT
+        return MOMENT, True
 
     async def publish_notes(self, organization_id, item_id, person_id, title, comment, release, resolutions, publisher_id, operation):
         self.calls.append(("publish_notes", organization_id, item_id, person_id, title, comment, release, resolutions, publisher_id, operation))
@@ -276,7 +277,7 @@ async def test_the_published_notes_and_the_draft_are_read_at_the_moment_of_the_a
 
 
 @meta(description="The notes storage answering dated published notes")
-@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteAuthorCoreEntity)
+@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity)
 class DatedNotesStorage(ScriptedNotesStorage):
     """Published notes written and changed on different days, for the filters Written and Last change."""
 

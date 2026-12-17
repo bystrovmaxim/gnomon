@@ -1,4 +1,4 @@
-"""The three exporters run independently and must not copy the private host."""
+"""The service and extension exporters run independently and must not copy the private host."""
 
 import json
 import os
@@ -10,7 +10,29 @@ from tests.extension_host.build_probe import ROOT
 
 EXPECTED = {
     "maxitor": {"ExtensionStorage", "ExtensionMigrationsStorage", "ReportExtensionRefusalAction", "CoreExtensionRole"},
-    "plugin-installer": {"ExtensionStorage", "SetupAction", "SetupController", "InstallerRole"},
+    "plugin-installer": {
+        "ExtensionStorage",
+        "SetupAction",
+        "SetupController",
+        "InstallerRole",
+        "ControlledHandoverAction",
+        "HandoverController",
+    },
+    "maxitor-extension-events": {
+        "EventsStorage",
+        "AcceptEventsAction",
+        "InspectEventsAction",
+        "ProjectJournalEventAction",
+        "RouteEventAction",
+        "DeliverEventsAction",
+        "MaintainPartitionsAction",
+        "SkipEventAction",
+        "ReconcileEligibilityAction",
+        "InspectPendingAction",
+        "InspectDeliveryStatusAction",
+        "ReportWriterStatusAction",
+        "ReceiverGateway",
+    },
     "maxitor-extension-probe": {"ObservationStorage", "RecordObservationAction"},
 }
 
@@ -22,9 +44,10 @@ def test_graph_owners(tmp_path):
         if name not in EXPECTED:
             continue
         probe = name == "maxitor-extension-probe"
+        events = name == "maxitor-extension-events"
         environment = dict(
             os.environ,
-            PYTHONPATH=str(ROOT / "packages/maxitor-extension-probe/src") if probe else "",
+            PYTHONPATH=str(ROOT / "packages" / name / "src") if probe or events else "",
             MAXITOR_PROBE_KEY="never-export-private",
             MAXITOR_PROBE_LABEL="never-export-label",
         )
@@ -38,6 +61,11 @@ def test_graph_owners(tmp_path):
             relevant.remove("InstallerRole")
         assert owners & relevant == EXPECTED[name]
         assert b"never-export-" not in raw and b"extensions.stand" not in raw and b"PrivateReadAction" not in raw
+        if events:
+            assert owners == EXPECTED[name] | {"GuestRole", "AnyRole"}
+            assert not any(n["id"].startswith("maxitor.") and not n["id"].startswith("maxitor.core.extension_api.") for n in nodes)
+        else:
+            assert b"maxitor_events." not in raw
         if probe:
             assert not any(n["id"].startswith("maxitor.") for n in nodes)
             assert owners == EXPECTED[name] | {"GuestRole", "AnyRole"}

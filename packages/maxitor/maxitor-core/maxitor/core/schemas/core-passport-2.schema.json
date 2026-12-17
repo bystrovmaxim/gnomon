@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bystrovmaxim/gnomon/packages/maxitor/maxitor-core/maxitor/core/schemas/core-passport-2.schema.json",
+  "title": "Maxitor core passport, format 2",
+  "description": "Closed core passport with explicit supported plugin SDK majors and event offers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "passport",
+    "id",
+    "reads",
+    "sdk",
+    "plugin_sdk_majors",
+    "events"
+  ],
+  "properties": {
+    "passport": {
+      "const": 2
+    },
+    "id": {
+      "const": "maxitor",
+      "description": "The core's identity."
+    },
+    "reads": {
+      "type": "object",
+      "description": "Each kind of a plugin's file and the formats of it the core reads.",
+      "additionalProperties": false,
+      "required": [
+        "plugin-passport",
+        "navigation",
+        "foreign-keys",
+        "plugin-schema"
+      ],
+      "properties": {
+        "plugin-passport": {
+          "$ref": "#/$defs/formats"
+        },
+        "plugin-schema": {
+          "$ref": "#/$defs/formats"
+        },
+        "navigation": {
+          "$ref": "#/$defs/formats"
+        },
+        "foreign-keys": {
+          "$ref": "#/$defs/formats"
+        }
+      }
+    },
+    "sdk": {
+      "const": 2
+    },
+    "plugin_sdk_majors": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "contains": {
+        "const": 2
+      }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sends"
+      ],
+      "properties": {
+        "sends": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event",
+              "channels",
+              "levels"
+            ],
+            "properties": {
+              "event": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "channels": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "business",
+                    "debug",
+                    "security",
+                    "compliance",
+                    "error"
+                  ]
+                }
+              },
+              "levels": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ]
+                }
+              },
+              "organization_field": {
+                "const": "organization_id"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "formats": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

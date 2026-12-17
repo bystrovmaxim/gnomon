@@ -231,9 +231,21 @@ The data of the core and of each plugin lies in a PostgreSQL schema of its own. 
 - **A schema has nothing but its tables.** Deploying a plugin's version creates its schema with current tables and version tables, built by the core from the plugin's `schema.yaml`; it is deployed once for every organization on that version. Removing the plugin from an organization deletes that organization's rows, current rows and versions alike; the schema stays for the others (bystrovmaxim/gnomon#94).
 - **The mechanism is one and belongs to the core.** The shape of the service fields, the organization's lock, the issuing of time, the watermark, the list of changes, the check of reading actions' SQL — the core gives all of it to every schema as it is. A plugin does not write its own versioning, it only declares its tables. Its database user sees only its own schema, and reaches the core through five functions: `change_time`, `watermark`, `is_member`, `member_organization`, `member_name` (plugins, section 5.4).
 - **The schema registry is the domain `plugins`.** It knows every deployed version's schema; the core's `watermark` answers the core's tables, and a plugin takes the greatest of it and its own. No order of locks is needed, because the lock is one per organization.
-- **The moment is one for all schemas.** Time is a common coordinate: the core's and a plugin's tables in one query are taken at the same `T`. A plugin writes only its own schema, so each transaction lies in one schema; times of different schemas are still comparable, because they come from one clock under one lock.
-- **A foreign key between schemas goes only down.** A plugin's current table may refer to a current table of the core — an organization's user or the organization — never the other way; a key to a dependency's tables waits for moving organizations between versions. Such a `RESTRICT` key means that deleting a core row runs into the data of a plugin the core does not know about. That is the price of the dependency, and the core passes it to the plugin through an extension point "may this be deleted", not through a database error; how extension points work is a question of the plugin architecture, not of this document.
+- **One moment across schemas.** The core and each plugin read their own histories at the requested `T`. Each transaction stays with its owner. The organization clock and lock keep their times comparable.
+- **References to core records.** A plugin can declare a `RESTRICT` key to an organization or one of its users through the [published targets](concept.md#53-keys-to-the-core). A plugin dependency grants neither a database reference nor read access. Use the [owner's API](tutorial/17-depending-on-another-plugin.md) for its current state. A subscription alone cannot prevent deletion.
 - **Version tables do not refer to each other across schemas** — just as inside a schema (section 2).
+
+### Indexing event history
+
+When the installer creates a new versioned plugin table, it creates a non-unique B-tree on `(organization_id, valid_from_at)` for its history. The existing partial index for open versions remains. Installing the same deployed release in another organization reuses the schema. It does not retrofit an older table or add a second copy of the index.
+
+For a current-table lookup, declare only the application columns. The [journal schema](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/schema.yaml) uses the following entry under `tables.event_log_entries`.
+
+```yaml
+indexes: [[queue_position]]
+```
+
+The installer prefixes `organization_id`. Keep system fields such as `valid_from_at` out of this declaration. The visible row and its version open together at the subscriber's save time. The SDK's `handled_events` and `event_receipt_marks` are mechanics tables without history. They protect retries while the journal owns the durable result. A delivery retention policy cannot prune that result.
 
 ## 8. The remaining questions of principle
 

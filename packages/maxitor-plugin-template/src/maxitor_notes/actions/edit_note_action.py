@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from maxitor_plugin_sdk.events.event_record import organization_scope
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field
 
@@ -25,10 +26,13 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.logging import Channel
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_notes.events import NoteEditedEvent
 from maxitor_notes.membership import member_organization_id, organization_access
 from maxitor_notes.notes_domain import NotesDomain
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
@@ -71,13 +75,14 @@ class EditNoteAction(BaseAction[EditNoteParams, EditNoteResult]):
         return await organization_access(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
 
     @summary_aspect("Write the draft's change and its version, and return the change time")
+    @emits(NoteEditedEvent)
     @context_requires(Ctx.User.user_id, "user.organization")
     async def edit_summary(self, params: EditNoteParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> EditNoteResult:
         """The organization's id again, then one transaction under the organization's lock."""
-        _ = (state, box)
+        _ = state
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
         organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
-        changed_at = await storage.edit_note(
+        changed_at, edit = await storage.edit_note(
             organization_id=organization_id,
             item_id=params.item_id,
             note_id=params.note_id,
@@ -87,4 +92,17 @@ class EditNoteAction(BaseAction[EditNoteParams, EditNoteResult]):
             editor_id=str(ctx.get(Ctx.User.user_id)),
             operation=type(self).__name__,
         )
+        if edit is not None:
+            with organization_scope(organization_id):
+                await box.info(
+                    Channel.business,
+                    "Note edited in draft",
+                    NoteEditedEvent(
+                        item_id=edit.item_id,
+                        item_title=edit.item_title,
+                        note_id=edit.note_id,
+                        editor_id=edit.editor_id,
+                        editor_name=edit.editor_name,
+                    ),
+                )
         return EditNoteResult(changed_at=changed_at)

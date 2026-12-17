@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from maxitor_plugin_sdk.events.event_record import organization_scope
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field
 
@@ -24,10 +25,13 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.logging import Channel
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_notes.events import NoteChangeRevertedEvent
 from maxitor_notes.membership import member_organization_id, organization_access
 from maxitor_notes.notes_domain import NotesDomain
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
@@ -66,16 +70,20 @@ class RevertNoteChangeAction(BaseAction[RevertNoteChangeParams, RevertNoteChange
         return await organization_access(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
 
     @summary_aspect("Remove the draft's change and close its version, and return the change time")
+    @emits(NoteChangeRevertedEvent)
     @context_requires(Ctx.User.user_id, "user.organization")
     async def revert_summary(self, params: RevertNoteChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> RevertNoteChangeResult:
         """The organization's id again, then one transaction under the organization's lock."""
-        _ = (state, box)
+        _ = state
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
         organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
-        changed_at = await storage.revert_note_change(
+        changed_at, changed = await storage.revert_note_change(
             organization_id=organization_id,
             note_id=params.note_id,
             person_id=str(ctx.get(Ctx.User.user_id)),
             operation=type(self).__name__,
         )
+        if changed:
+            with organization_scope(organization_id):
+                await box.info(Channel.business, "Note change discarded", NoteChangeRevertedEvent())
         return RevertNoteChangeResult(changed_at=changed_at)

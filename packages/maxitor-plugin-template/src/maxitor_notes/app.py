@@ -30,13 +30,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from maxitor_plugin_sdk.events.machine import EventMachine
+from maxitor_plugin_sdk.events.plugin_writer import verify_plugin
+from maxitor_plugin_sdk.events.receiver_auth_coordinator import ReceiverAuthCoordinator
+from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 from maxitor_plugin_sdk.follow_guard import FollowGuard
 from maxitor_plugin_sdk.roles import CORE_ROLES
 from pydantic import ValidationError
 
 from aoa.action_machine.auth.jwt_auth.jwt_auth_coordinator import JwtAuthCoordinator
 from aoa.action_machine.exceptions.access_denied import AccessDenied
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.intents.access_control import Gate
 from aoa.action_machine.resources.base_resource import BaseResource
 from aoa.action_machine.resources.per_call_connection import PerCallConnection
@@ -48,6 +51,7 @@ from maxitor_notes.actions.add_note_action import AddNoteAction
 from maxitor_notes.actions.delete_note_action import DeleteNoteAction
 from maxitor_notes.actions.edit_note_action import EditNoteAction
 from maxitor_notes.actions.follow_contract_action import FollowContractAction
+from maxitor_notes.actions.invitation_accepted_action import InvitationAcceptedAction
 from maxitor_notes.actions.list_item_notes_action import ListItemNotesAction
 from maxitor_notes.actions.list_items_action import ListItemsAction
 from maxitor_notes.actions.list_note_authors_action import ListNoteAuthorsAction
@@ -62,11 +66,13 @@ from maxitor_notes.history.list_note_history_action import ListNoteHistoryAction
 from maxitor_notes.history.note_milestone_card_action import NoteMilestoneCardAction
 from maxitor_notes.notes_refusal_error import NotesRefusalError
 from maxitor_notes.organization_auth_coordinator import OrganizationAuthCoordinator
-from maxitor_notes.passport import read_passport
+from maxitor_notes.passport import INVITATION_RECEIVER, PASSPORT, read_passport
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
 
 
-def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
+def create_app(
+    dsn: str | None = None, jwks_url: str | None = None, *, machine: ActionProductMachine | None = None,
+) -> FastAPI:
     """
     AI-CORE-BEGIN
     ROLE: Build the plugin's backend.
@@ -80,10 +86,14 @@ def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
     address = dsn or os.environ["MAXITOR_PLUGIN_DSN"]
     keys = jwks_url or os.environ["MAXITOR_CORE_JWKS_URL"]
     pools: dict[str, PostgresPool] = {}
+    settings = WriterSettings.plugin(passport["id"], passport["version"]) if machine is None else None
+    writer = EventMachine(settings=settings, machine=machine)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        async with PostgresPool(address, min_size=1, max_size=10) as pool:
+        if machine is None:
+            writer.contract = verify_plugin(adapter, passport, PASSPORT, "maxitor-plugin-template")
+        async with writer, PostgresPool(address, min_size=1, max_size=10) as pool:
             pools["notes"] = pool
             yield
 
@@ -104,13 +114,15 @@ def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
         session_id_claim="sid",
     )
     adapter = FastApiAdapter(
-        machine=ActionProductMachine(graph_coordinator=create_node_graph_coordinator()),
+        machine=writer.machine,
         auth_coordinator=OrganizationAuthCoordinator(tokens),
         title=passport["title"],
         version=passport["version"],
     )
     writes = OrganizationAuthCoordinator(tokens, FollowGuard(keys, passport["id"]))
     prefix = f"/p/{passport['name']}/api/{{organization}}"
+    adapter.post(f"{prefix}{INVITATION_RECEIVER}", InvitationAcceptedAction, connections=connections,
+                 auth_coordinator=ReceiverAuthCoordinator.for_plugin(passport["id"], INVITATION_RECEIVER, keys))
     adapter.get(f"{prefix}/follow-anchor", ReadFollowAnchorAction, connections=connections)
     adapter.get(f"{prefix}/follow-contract", FollowContractAction)
     adapter.post(f"{prefix}/items", AddItemAction, connections=connections, auth_coordinator=writes)
@@ -133,6 +145,7 @@ def create_app(dsn: str | None = None, jwks_url: str | None = None) -> FastAPI:
     adapter.get(f"{prefix}/history/list_published_notes", ListPublishedNotesAction, connections=connections)
     adapter.get(f"{prefix}/history/list_note_draft", ListNoteDraftAction, connections=connections)
     app = adapter.build(lifespan=lifespan)
+    app.state.action_adapter = adapter
 
     @app.exception_handler(NotesRefusalError)
     async def refused(_request: Request, error: NotesRefusalError) -> JSONResponse:

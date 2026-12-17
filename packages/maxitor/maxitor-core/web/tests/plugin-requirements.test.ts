@@ -16,7 +16,11 @@ test("each active version and missing release is named", () => {
 
 test("cards, details and confirmation share a read-only requirement list", () => {
   const source = readFileSync(new URL("../components/PluginsPage.tsx",import.meta.url),"utf8");
-  for (const name of ["c","d","details"]) assert.ok(source.includes(`{${name}.extension_requirements`));
+  assert.match(source, /<ExtensionRequirements requirements=\{c\.extension_requirements\}/);
+  assert.match(source, /<ExtensionRequirements requirements=\{row\.extension_requirements\}/);
+  for (const name of ["d", "details"]) assert.ok(source.includes(`<PluginOverview details={${name}}`));
+  const overview = source.split("function PluginOverview(")[1].split("function DetailsPanel(")[0];
+  assert.match(overview, /<ExtensionRequirements requirements=\{d\.extension_requirements\}/);
   assert.doesNotMatch(source,/installExtension|setupExtension|Install extension|\/extensions\//);
   assert.match(source,/if \(!requirements.length\) return null/);
 });

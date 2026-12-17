@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-17] — See who changed a note in Maxitor
+
+An organization administrator can now install [Event Log](extensions/events/journal.md) from the marketplace and see new activity from the core and enabled plugins in one place. Open a Notes edit to see who saved it, which note changed and which item contained it. Notes keeps the draft text private. Move the existing Now scale back to see what the journal had saved by then. Returning to Now shows the latest entries. Looking back leaves the note untouched.
+
+The administrator approves a specific build and access to every field each plugin sends, including future plugins. Check the list of sources for gaps before relying on the journal. Withdrawing access closes open views. A new approval starts a new period, leaving the gap empty.
+
+A platform administrator first [sets up delivery](extensions/events/setup.md). A [plugin author](extensions/events/plugins.md) chooses what to publish and can subscribe to events from the core or a declared dependency. Once PostgreSQL has recorded an event, delivery can continue after an interruption. If a receiver stops responding, an administrator can [inspect the blocked event](extensions/events/operations.md) and decide whether to keep retrying.
+
+**Upgrading from Maxitor 4.22.0** requires a coordinated change to the core, SDK and installer. The [compatibility guide](plugins/compatibility.md#moving-an-installation-to-delivery) covers existing plugins and the new journal format. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## [2026-12-15] — Core extensions in Maxitor
 
 A platform administrator can now prepare an extension once for every organization. The [installation profile](how-to/run-the-core-locally.md#pin-the-build-and-grant-one-right) names the exact packages and the operations each extension may use. If an update asks for another permission, setup stops until the administrator approves it. The previous installation keeps working.

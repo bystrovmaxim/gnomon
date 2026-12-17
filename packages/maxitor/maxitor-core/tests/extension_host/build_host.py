@@ -11,6 +11,7 @@ from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+import yaml
 from packaging.utils import parse_wheel_filename
 
 from .build_probe import ROOT, digest, wheel
@@ -57,7 +58,9 @@ def replace(files, path, old, new):
 def host(ordinary, folder, *, approval=False):
     files = contents(ordinary)
     rights = ("version", "sdk") if approval else ("version",)
-    files[CORE + "extension-sockets.yaml"] = target(rights=rights).catalog
+    catalog = yaml.safe_load(files[CORE + "extension-sockets.yaml"])
+    catalog["sockets"].update(yaml.safe_load(target(rights=rights).catalog)["sockets"])
+    files[CORE + "extension-sockets.yaml"] = yaml.safe_dump(catalog).encode()
     files[HOST + "__init__.py"] = b""
     modules = ["private_read", "private_read_action", "dispatch_version_action"]
     if approval:
@@ -71,8 +74,8 @@ def host(ordinary, folder, *, approval=False):
     replace(
         files,
         "registered_socket.py",
-        "return MappingProxyType({})",
-        "from .stand.private_read import registry\n    return MappingProxyType(registry())",
+        'return MappingProxyType(_event_sockets())',
+        'from .stand.private_read import registry\n    return MappingProxyType({**_event_sockets(), **registry()})',
     )
     if approval:
         replace(files, "stand/private_read.py", 'frozenset({"version"})', 'frozenset({"version", "sdk"})')

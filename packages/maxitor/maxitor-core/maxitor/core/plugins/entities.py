@@ -11,6 +11,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
+from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from pydantic import Field
@@ -207,6 +214,12 @@ class PluginVersionCoreEntity(BaseCoreEntity):
         Inverse(PluginDependencyCoreEntity, "plugin_version"),
     ] = Field(description="The plugins it needs, from its passport")
 
+    event_types: Annotated[CompositeMany[PluginEventTypeCoreEntity], Inverse(field_name="plugin_version")] = Field(description="Declared event types.")
+    event_subscriptions: Annotated[CompositeMany[PluginEventSubscriptionCoreEntity], Inverse(field_name="plugin_version")] = Field(description="Declared event subscriptions.")
+    event_captures: Annotated[CompositeMany[PluginEventCaptureCoreEntity], Inverse(field_name="plugin_version")] = Field(description="Declared event captures.")
+    event_journals: Annotated[CompositeMany[PluginEventJournalCoreEntity], Inverse(field_name="plugin_version")] = Field(description="Declared event journals.")
+    journal_grants: Annotated[CompositeMany[OrganizationJournalGrantCoreEntity], Inverse(field_name="plugin_version")] = Field(description="Declared journal grants.")
+
     extension_requirements: Annotated[
         CompositeMany[PluginExtensionRequirementCoreEntity],
         Inverse(PluginExtensionRequirementCoreEntity, "plugin_version"),
@@ -286,6 +299,8 @@ class OrganizationPluginCoreEntity(BaseCoreEntity):
     )
     reason: str | None = Field(default=None, description="Why the install failed; empty otherwise")
     installed_by: str = Field(description="The administrator's user in the organization who installed it")
+
+    journal_grants: Annotated[CompositeMany[OrganizationJournalGrantCoreEntity], Inverse(field_name="organization_plugin")] = Field(description="Declared journal grants.")
 
     created_at: datetime = Field(description="When the install was asked for")
     updated_at: datetime | None = Field(default=None, description="When it last changed; empty if never")
@@ -371,3 +386,11 @@ PluginVersionCoreEntity.model_rebuild()
 PluginExtensionRequirementCoreEntity.model_rebuild(_types_namespace={"PluginVersionCoreEntity": PluginVersionCoreEntity})
 PluginDependencyCoreEntity.model_rebuild()
 PluginNodeCoreEntity.model_rebuild()
+
+PluginEventTypeCoreEntity.model_rebuild(_types_namespace=globals())
+PluginEventOfferCoreEntity.model_rebuild(_types_namespace=globals())
+PluginEventSubscriptionCoreEntity.model_rebuild(_types_namespace=globals())
+PluginEventNameCoreEntity.model_rebuild(_types_namespace=globals())
+PluginEventCaptureCoreEntity.model_rebuild(_types_namespace=globals())
+PluginEventJournalCoreEntity.model_rebuild(_types_namespace=globals())
+OrganizationJournalGrantCoreEntity.model_rebuild(_types_namespace=globals())

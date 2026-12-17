@@ -22,7 +22,7 @@ The passport `maxitor-plugin.yaml` is what Maxitor's installer reads from the wh
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml -->
 ```yaml
-passport: 3
+passport: 5
 
 # The global identifier: reverse domain notation, never changes.
 id: io.github.bystrovmaxim.notes
@@ -32,9 +32,31 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.18.0
-# The major version of maxitor-plugin-sdk the plugin is built with; Maxitor must be built with the same.
-sdk: 1
+version: 0.21.0
+# The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
+sdk: 2
+
+requires:
+  maxitor: ">=4.23,<5"
+  node: ">=22"
+
+dependencies:
+  - extension: events
+    version: ">=1.4,<2"
+events:
+  sends:
+    - event: ItemAddedEvent
+      channels: [business]
+      levels: [info]
+    - event: ItemRenamedEvent
+      channels: [business]
+      levels: [info]
+  receives:
+    - from: core
+      events: [InvitationAcceptedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/invitation-accepted
 ```
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml -->
@@ -59,7 +81,9 @@ database:
 - `backend.app` is the factory Maxitor's runner starts; `frontend.source` is where the frontend's sources travel inside the wheel: the installer builds them with the core's own `@maxitor/panel` before it deploys the version;
 - there is no `roles` section: a plugin works with the core's roles (chapter 6).
 
-Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. The current Notes template already requires `>=4.17,<5`. Keep that stricter range. If you add these pills to an older plugin, raise its lower bound to at least 4.12.1 and build against that core. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. The current Notes template requires `>=4.23,<5` for event delivery. Keep that stricter range. If you add these pills to an older plugin, raise its lower bound to at least 4.12.1 and build against that core. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+
+When copying the template, review each event. Even an event omitted from `sends` can give the approved journal all its fields. Keep the two public offers only if your plugin emits those typed events. Keep the receiver and its counter only if your plugin acts on accepted invitations. Remove unused declarations, registrations and schema entries together. Rebuild the graph and wheel after changing the contract. See [recording and receiving events](../../extensions/events/index.md).
 
 ## Check it
 
@@ -76,11 +100,11 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.22.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.23.0 --extension events=1.4.0
 ```
 
 ```text
-the plugin fits maxitor 4.22.0
+the plugin fits maxitor 4.23.0
 ```
 
 To try another core offline, use a local Maxitor 4.21.1 wheel. This example uses the [stand's historical target](../../how-to/run-the-core-locally.md#run-a-core-extension). Run the commands at the repository root with `RUN_DIR` set to that stand. You may substitute a real release wheel.
@@ -91,11 +115,11 @@ uv run --all-extras maxitor plugin check packages/maxitor-plugin-template \
   --core 4.21.1 --core-wheel "$OLD"
 ```
 
-The format 3 Notes template still fits. Expect `the plugin fits maxitor 4.21.1`. A plugin that needs a core extension uses [format 4](../compatibility.md#requiring-a-core-extension). That format is too new for 4.21.1.
+Expect exit 1 with `passport must be format 2`. SDK 2 checks the supplied core before comparing the plugin files. Notes uses plugin format 5. A plugin that needs a core extension can use [format 4](../compatibility.md#requiring-a-core-extension). Use [format 5](../../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) to offer or subscribe to events.
 
 | Change to the second command | Expected result |
 | --- | --- |
-| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.22.0 and asks for the option. |
+| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.23.0 and asks for the option. |
 | Pass a nonexistent path | Exit 1 with `cannot read core wheel`. |
 | Pass `$RUN_DIR/targets/maxitor-4.7.0-py3-none-any.whl` | Exit 1 with `requested maxitor 4.21.1, found 4.7.0`. |
 
@@ -106,11 +130,11 @@ The format 3 Notes template still fits. Expect `the plugin fits maxitor 4.21.1`.
 Your wheel carries `web/` as sources; Maxitor's installer builds them with the core's own `@maxitor/panel`, whatever version your `package.json` names, and installs only what the core's npm list allows. Run the same step yourself, with Docker running and the core you target installed:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.22.0
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.23.0
 ```
 
 ```text
-maxitor-plugin/notes_0_18_0-frontend:<source-hash>-4.22.0
+maxitor-plugin/notes_0_20_0-frontend:<source-hash>-4.23.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:
@@ -121,3 +145,6 @@ app/[org]/page.tsx(12,7): error TS2322: Type 'number' is not assignable to type 
 
 Keep `package-lock.json` beside `package.json`: the build installs strictly by it and refuses a lock that does not match.
 
+## Keep the earlier plugin working
+
+The current template needs the [events extension](../../extensions/events/setup.md). A plain core can still run the original Notes 0.18.0 with its SDK 1.11.0 runtime. It has no event capture. The isolated admission exercise installs the original wheel, creates Payments and renames it to Billing. For a new event-aware release, update the core tools first. Move the plugin to passport 5 and SDK 2.1, declare the extension, rebuild the graph and wheel, then check the installed recipients before changing the active version. Keep the old wheel and data available through the transfer. See [compatibility](../compatibility.md).

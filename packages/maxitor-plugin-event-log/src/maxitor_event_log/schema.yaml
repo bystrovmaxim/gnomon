@@ -1,0 +1,13 @@
+schema: 1
+tables:
+  event_log_entries:
+    description: One organization event per original event in this organization.
+    columns:
+      queue_position: {type: bigint, nullable: false, description: Position in the organization queue.}
+      written_at: {type: timestamptz, nullable: false, description: Original source time.}
+      writer_key: {type: text, nullable: false, description: Core or stable plugin id.}
+      event_name: {type: text, nullable: false, description: Original event type.}
+      channel_code: {type: text, nullable: false, description: Original channel.}
+      level_code: {type: text, nullable: false, description: Original level.}
+      fields: {type: jsonb, nullable: true, description: Declared plugin event fields at the time of writing.}
+    indexes: [[queue_position]]

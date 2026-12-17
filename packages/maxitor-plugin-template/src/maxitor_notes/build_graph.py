@@ -1,23 +1,25 @@
-# packages/maxitor-plugin-template/src/maxitor_notes/build_graph.py
-"""
-Build the plugin's own graph and write it to standard output — the build command of its entry in ``graph-builder.toml``.
+"""Export Notes from its registered adapter without entering the application lifespan."""
 
-Importing the application and the migrator registers the plugin's actions, storages, entities and roles;
-nothing else of the repository is imported, so the graph holds the plugin alone.
-"""
+from maxitor_plugin_sdk.events.export import export_graph, load_service, write_export
 
-from __future__ import annotations
-
-import importlib
-import sys
-
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
+from maxitor_notes.app import create_app
+from maxitor_notes.passport import read_passport
 
 
 def main() -> None:
-    """Write the plugin's graph document to standard output."""
-    importlib.import_module("maxitor_notes.app")
-    sys.stdout.write(create_node_graph_coordinator().to_json())
+    """Discover internal actions as well as HTTP routes. No database or key server is contacted."""
+    load_service("maxitor_notes")
+    passport = read_passport()
+    app = create_app(dsn="postgresql://localhost/unused", jwks_url="https://example.invalid/jwks")
+    adapter = app.state.action_adapter
+    write_export(export_graph(
+        adapter.machine.graph_coordinator,
+        writer=passport["id"],
+        capture=True,
+        events=passport.get("events", {}),
+        adapter=adapter,
+        prefix=f"/p/{passport['name']}/api/{{organization}}",
+    ))
 
 
 if __name__ == "__main__":

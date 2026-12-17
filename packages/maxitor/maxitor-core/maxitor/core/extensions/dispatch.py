@@ -7,10 +7,22 @@ from types import MappingProxyType
 from typing import Any, Never, cast, overload
 
 from maxitor.core.extension_api import Binding, Socket, Version
+from maxitor.core.extension_api.events import (
+    EnabledParams,
+    EnabledResult,
+    Inspect,
+    InspectParams,
+    InspectResult,
+    VersionParams,
+    VersionResult,
+)
 from maxitor.core.extensions.core_extension_role import CoreExtensionRole
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
+from maxitor.core.extensions.event_read_scope import ReadScope, current
 from maxitor.core.extensions.private_action import private_target
-from maxitor.core.extensions.registered_socket import RegisteredSocket, check_registry
+from maxitor.core.extensions.registered_socket import RegisteredSocket, ServiceRight, check_registry
 from maxitor.core.extensions.report_extension_refusal_action import RefusalParams, ReportExtensionRefusalAction
+from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY
 from maxitor_plugin_sdk.core_target import CoreTarget
 from maxitor_plugin_sdk.extensions.catalog import Approvals, decide_grants
 from maxitor_plugin_sdk.extensions.passport import Passport
@@ -20,6 +32,7 @@ from aoa.action_machine.context.context import Context
 from aoa.action_machine.context.user_info import UserInfo
 from aoa.action_machine.intents.action_schema.action_schema_intent_resolver import ActionSchemaIntentResolver
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult
+from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
@@ -56,6 +69,8 @@ class Dispatch:
         registry: Mapping[str, RegisteredSocket],
         passports: Iterable[Passport],
         approvals: Approvals,
+        *,
+        intake: EventIntakeController | None = None,
     ) -> None:
         candidates = tuple(passports)
         self._registry = MappingProxyType(dict(registry))
@@ -63,6 +78,7 @@ class Dispatch:
         self._grants = decide_grants(target, candidates, approvals)
         self._settings = {item.id: dict(item.settings) for item in candidates}
         self._machine = machine
+        self._intake = intake
         self._live: dict[str, object] = {}
 
     async def _deny(self, identity: str, socket: str, reason: str, *, stage: str = "dispatch") -> Never:
@@ -84,6 +100,8 @@ class Dispatch:
         if right not in self._grants[identity][name]:
             await self._deny(identity, name, "permission_denied")
         action = self._registry[name].operations[right]
+        if isinstance(action, ServiceRight):
+            await self._deny(identity, name, "permission_denied")
         try:
             result = await self._machine.run(_context(identity), action(), _empty(action))
         except Exception:
@@ -95,6 +113,59 @@ class Dispatch:
             await self._deny(identity, name, "invalid_result")
         return vars(result)[right]
 
+    async def _event_read(
+        self,
+        identity: str,
+        handle: object,
+        params: EnabledParams | VersionParams,
+    ) -> EnabledResult | VersionResult:
+        name = "core-reads"
+        await self._check_live(identity, handle, name)
+        scope = current.get()
+        if not scope or not scope.active or params.writer != scope.writer:
+            await self._deny(identity, name, "permission_denied")
+        right = "enabled-plugins" if isinstance(params, EnabledParams) else "version-events"
+        if right not in self._grants[identity][name]:
+            await self._deny(identity, name, "permission_denied")
+        if isinstance(params, EnabledParams):
+            if params.organization != scope.organization:
+                await self._deny(identity, name, "permission_denied")
+        elif (params.owner, params.release) not in scope.allowed:
+            await self._deny(identity, name, "permission_denied")
+        action = self._registry[name].operations[right]
+        if isinstance(action, ServiceRight):
+            await self._deny(identity, name, "permission_denied")
+        target = private_target(action)
+        if params.__class__ is not ActionSchemaIntentResolver.resolve_params_type(target):
+            await self._deny(identity, name, "invalid_arguments")
+        resources: Connections = {PLUGINS_CONNECTION_KEY: scope.store}
+        if isinstance(params, VersionParams):
+            if self._intake is None:
+                await self._deny(identity, name, "read_failed")
+            resources[INTAKE] = self._intake
+        result = await self._machine.run(_context(identity), action(), params, resources)
+        await self._check_live(identity, handle, name)
+        if not scope.active or result.__class__ is not ActionSchemaIntentResolver.resolve_result_type(target):
+            await self._deny(identity, name, "invalid_result")
+        return await self._checked_event_result(identity, scope, params, result)
+
+    async def _checked_event_result(
+        self, identity: str, scope: ReadScope, params: EnabledParams | VersionParams, result: object
+    ) -> EnabledResult | VersionResult:
+        """Only the approved directory can authorize a subsequent version read."""
+        if isinstance(result, EnabledResult):
+            scope.allowed = {(item.key, item.release) for item in result.candidates}
+            scope.allowed.add((scope.writer, scope.release))
+            return result
+        if (
+            not isinstance(params, VersionParams)
+            or not isinstance(result, VersionResult)
+            or result.owner != params.owner
+            or result.release != params.release
+        ):
+            await self._deny(identity, "core-reads", "invalid_result")
+        return result
+
     def _socket(self, identity: str, name: str, handle: object) -> Socket:
         async def read_version(*args: object, **kwargs: object) -> Version:
             value = await self._read(identity, name, handle, "version", args, kwargs)
@@ -102,7 +173,16 @@ class Dispatch:
                 await self._deny(identity, name, "invalid_result")
             return Version(value)
 
-        return Socket(read_version)
+        if name != "core-reads":
+            return Socket(read_version)
+
+        async def enabled(request: EnabledParams) -> EnabledResult:
+            return cast(EnabledResult, await self._event_read(identity, handle, request))
+
+        async def declarations(request: VersionParams) -> VersionResult:
+            return cast(VersionResult, await self._event_read(identity, handle, request))
+
+        return Socket(read_version, enabled_plugins=enabled, version_events=declarations)
 
     def _declared_settings(self, identity: str, supplied: Mapping[str, str]) -> dict[str, str | SecretStr]:
         declared = self._settings[identity]
@@ -112,12 +192,22 @@ class Dispatch:
 
     @overload
     def connect(
-        self, identity: str, *, settings: Mapping[str, str] | None = None, resource: None = None
+        self,
+        identity: str,
+        *,
+        settings: Mapping[str, str] | None = None,
+        resource: None = None,
+        inspect: Inspect | None = None,
     ) -> AbstractAsyncContextManager[Binding[Never, Never]]: ...
 
     @overload
     def connect[Request, Reply](
-        self, identity: str, *, settings: Mapping[str, str] | None = None, resource: Callable[[Request], Awaitable[Reply]]
+        self,
+        identity: str,
+        *,
+        settings: Mapping[str, str] | None = None,
+        resource: Callable[[Request], Awaitable[Reply]],
+        inspect: Inspect | None = None,
     ) -> AbstractAsyncContextManager[Binding[Request, Reply]]: ...
 
     @asynccontextmanager
@@ -127,6 +217,7 @@ class Dispatch:
         *,
         settings: Mapping[str, str] | None = None,
         resource: Callable[[Request], Awaitable[Reply]] | None = None,
+        inspect: Inspect | None = None,
     ) -> AsyncIterator[Binding[Request, Reply]]:
         """Retire all captured operations on exit, including when the extension fails to bind."""
         if identity not in self._grants:
@@ -144,8 +235,16 @@ class Dispatch:
             await self._check_live(identity, handle)
             return reply
 
+        async def inspect_batch(request: InspectParams) -> InspectResult:
+            await self._check_live(identity, handle, "events-accept")
+            if inspect is None or "inspect" not in self._grants[identity].get("events-accept", ()):
+                await self._deny(identity, "events-accept", "permission_denied")
+            result = await inspect(request)
+            await self._check_live(identity, handle, "events-accept")
+            return result
+
         self._live[identity] = handle
         try:
-            yield Binding(sockets, values, access if resource is not None else None)
+            yield Binding(sockets, values, access if resource is not None else None, inspect_batch if inspect else None)
         finally:
             del self._live[identity]

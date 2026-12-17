@@ -32,12 +32,13 @@ from maxitor.core.plugins.events import (
 from maxitor.core.plugins.frontend_builder import core_version
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.scram import scram_verifier
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
-from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
+from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wheel
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, with_receipts
 from pydantic import Field
 
 from aoa.action_machine.exceptions.handle_error import HandleError
@@ -85,11 +86,6 @@ class DeployResult(BaseResult):
     )
 
 
-def schema_name_of(name: str, version: str) -> str:
-    """The schema of a version: the plugin's name and its numbers, ``notes_1_2_0``."""
-    return f"{name}_{version.replace('.', '_')}"
-
-
 @meta(description="Deploy an install's version if it is not deployed yet, and enable the plugin", domain=PluginsDomain)
 @check_roles(InstallerRole)
 @connection(DeployStorage, key=DEPLOY_CONNECTION_KEY, description="The schema plugins, as maxitor_installer")
@@ -128,7 +124,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
 
         async def work() -> str:
             nonlocal wrote_env, schema_name, reason
-            await store.deployment_guard()
+            await store.deployment_guard(organization=params.organization_id)
             if not await store.try_claim(f"install:{params.row_id}"):
                 return "busy"
             pending = await store.row(params.organization_id, params.row_id)
@@ -139,34 +135,30 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             if version is None:
                 return "gone"
             try:
-                await admit(store, {**version, "version_id": version["id"]})
+                await admit(store, {**version, "version_id": version["id"]}, journal_transition=True)
             except ConflictError as conflict:
                 reason = f"{conflict.reason}: {conflict.details['detail']}"
                 await _mark_failed(store, params, reason, operation)
                 return "failed"
             await _require_frontend(store, version["id"])
             schema_name = schema_name_of(version["name"], version["version"])
-            built = version["schema_name"] is None
+            built = version.get("deployed_at") is None and version["schema_name"] is None
             if built:
-                user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
                 service_key = secrets.token_urlsafe(32)
                 wheel = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).read(version["sha256"])
                 if wheel is None:
                     raise ValueError(f"the wheel {version['sha256']} is not in the store")
-                contents = read_wheel(wheel)
-                database = contents.passport.get("database") or {}
-                plugin_schema = contents.plugin_schema()
-                keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
-                runtime.write_env(schema_name, user, password, service_key)
+                contents = read_wheel(wheel, expected_sha256=version["sha256"])
+                user, password = await self._storage(contents, store, schema_name)
                 wrote_env = True
-                await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
+                runtime.write_env(schema_name, user, password, service_key)
                 changed = await store.plugin_lock(version["plugin_id"])
                 await store.update(
                     "plugin_version",
                     {"id": version["id"]},
                     {
-                        "schema_name": schema_name,
-                        "database_user": user,
+                        "schema_name": schema_name if user else None,
+                        "database_user": user or None,
                         "service_key_hash": hashlib.sha256(service_key.encode("utf-8")).hexdigest(),
                         "deployed_at": changed,
                         "updated_at": changed,
@@ -194,6 +186,20 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             reason = _reason(error)
             outcome = await self._fail(store, params, row, reason, operation)
         return await self._report(box, params, row, outcome, reason, schema_name)
+
+    @staticmethod
+    async def _storage(contents: WheelContents, store: DeployStorage, schema_name: str) -> tuple[str, str]:
+        user, password = "", ""
+        database = contents.passport.get("database") or {}
+        if database:
+            user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
+            plugin_schema = contents.plugin_schema()
+            events = contents.passport.get("events", {})
+            if events.get("receives") or events.get("journal"):
+                plugin_schema = with_receipts(plugin_schema)
+            keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
+            await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
+        return user, password
 
     @staticmethod
     async def _report(
@@ -246,7 +252,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
         """A rollback releases the original claim. Reacquire it before recording a build failure."""
 
         async def work() -> str:
-            await store.deployment_guard()
+            await store.deployment_guard(organization=params.organization_id)
             if not await store.try_claim(f"install:{params.row_id}"):
                 return "busy"
             if not _same_request(row, await store.row(params.organization_id, params.row_id)):

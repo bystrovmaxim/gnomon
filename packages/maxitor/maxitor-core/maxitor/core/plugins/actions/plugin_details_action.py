@@ -18,11 +18,14 @@ from typing import cast
 from maxitor.core.errors import OrganizationNotFoundError
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, plugins
 from maxitor.core.plugins.actions.admit_requirements import display_requirements
-from maxitor.core.plugins.actions.deploy_and_install_action import schema_name_of
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
 from maxitor.core.plugins.actions.list_plugins_action import DependencySchema
 from maxitor.core.plugins.actions.request_install_action import PluginParams
+from maxitor.core.plugins.event_preview import event_preview
+from maxitor.core.plugins.event_preview_schema import EventPreviewSchema
+from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
@@ -55,6 +58,7 @@ class SectionSchema(BaseSchema):
 class DetailsResult(BaseResult):
     """The details panel."""
 
+    event_access: EventPreviewSchema | None = Field(default=None, description="Reviewed incoming event scope")
     passport_id: str = Field(description="The plugin's id from its passport")
     name: str = Field(description="The plugin's name")
     title: str = Field(description="The plugin's title")
@@ -79,6 +83,7 @@ class DetailsResult(BaseResult):
 @meta(description="The details of a plugin the organization can see: passport, wheel, tables, schema", domain=PluginsDomain)
 @check_roles(AccountRole)
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Bind review to the selected plan")
 @connection(WheelStorage, key=WHEELS_CONNECTION_KEY, description="The wheels Maxitor keeps, by SHA-256")
 class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
     """
@@ -98,7 +103,7 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
     @summary_aspect("Read the plugin, its version's dependencies and sections, and the tables of its wheel")
-    @context_requires(Ctx.User.user_id)
+    @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab")
     async def details_summary(
         self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
     ) -> DetailsResult:
@@ -114,7 +119,24 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
         needed = await store.dependencies([found["version_id"]])
         sections = await store.sections([found["version_id"]])
         schema_name = found["schema_name"] or schema_name_of(found["name"], found["version"])
+        deployed = found.get("deployed_at") is not None or found["schema_name"] is not None
+        if deployed and not found["schema_name"]:
+            schema_name = ""
+        extension = next(
+            (item for item in requirements.get(found["version_id"], []) if item.extension == "events"), None
+        )
+        access = None
+        if extension:
+            access = await event_preview(
+                store,
+                organization["id"],
+                found,
+                cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY]),
+                (str(ctx.get(Ctx.User.user_id)), str(ctx.get(Ctx.User.session_id)), str(ctx.get("user.review_tab"))),
+                extension.installed_version,
+            )
         return DetailsResult(
+            event_access=access,
             passport_id=found["passport_id"],
             name=found["name"],
             title=found["title"],
@@ -128,14 +150,16 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
             fits_core=fits_core(found["core_range"]),
             extension_requirements=requirements.get(found["version_id"], []),
             dependencies=[
-                DependencySchema(passport_id=d["passport_id"], installed=states.get(d["passport_id"]) in ("enabled", "disabled"))
+                DependencySchema(
+                    passport_id=d["passport_id"], installed=states.get(d["passport_id"]) in ("enabled", "disabled")
+                )
                 for d in needed
             ],
             sections=[SectionSchema(title=s["title"], path=s["path"]) for s in sections],
             tables=_tables(cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]), found["sha256"]),
             schema_name=schema_name,
-            database_user=found["database_user"] or f"plg_{schema_name}",
-            deployed=found["schema_name"] is not None,
+            database_user=found["database_user"] or (f"plg_{schema_name}" if schema_name else ""),
+            deployed=deployed,
             state=found["row_state"],
         )
 

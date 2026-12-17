@@ -20,3 +20,10 @@ class AccountRole(ApplicationRole):
 
 #: The roles the core's tokens may name.
 ROLE_REGISTRY = {AccountRole.name: AccountRole}
+
+
+class EventWriterRole(ApplicationRole):
+    """Assigned by the event service verifier only. Never register in the session role map."""
+
+    name = "event_writer"
+    description = "A service submitting its own organization events"

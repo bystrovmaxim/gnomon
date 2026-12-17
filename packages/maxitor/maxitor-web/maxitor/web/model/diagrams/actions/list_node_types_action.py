@@ -55,6 +55,7 @@ _DUCK_SLUG_TO_INTERCHANGE: dict[str, str] = {
     "params": "Params",
     "result": "Result",
     "event": "Event",
+    "event_reference": "EventReference",
     "field": "Field",
     "property_field": "PropertyField",
     "regular_aspect": "RegularAspect",

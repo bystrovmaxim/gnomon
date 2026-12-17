@@ -45,6 +45,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="maxitor-core", description="Maxitor's core: its database and its backend.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate", help="Run the core's migrations as maxitor_core ($MAXITOR_CORE_DSN)")
+    worker=commands.add_parser("worker",help="Run a selected extension worker")
+    worker.add_argument("service",choices=["events"])
     serve = commands.add_parser("serve", help="Run the core's backend")
     serve.add_argument("--host", default=os.environ.get("MAXITOR_CORE_HOST", "127.0.0.1"))
     serve.add_argument("--port", type=int, default=int(os.environ.get("MAXITOR_CORE_PORT", "8020")))
@@ -61,9 +63,15 @@ def main(argv: list[str] | None = None) -> None:
         return
     try:
         selected = _bootstrap(argv if argv is not None else sys.argv[1:])
+        if args.command=="worker":
+            if not selected:
+                raise ValueError("events worker needs a selected deployment")
+            from maxitor.core.extensions.event_worker import run_worker  # pylint: disable=import-outside-toplevel
+            asyncio.run(run_worker(selected))
+            return
     except (ValueError, OSError) as error:
         reason = str(error) if isinstance(error, ValueError) else "interpreter could not start"
-        print(f"maxitor-core serve: deployment refused: {reason}", file=sys.stderr)
+        print(f"maxitor-core {args.command}: deployment refused: {reason}", file=sys.stderr)
         raise SystemExit(1) from None
     import uvicorn  # pylint: disable=import-outside-toplevel
     from maxitor.core.server import create_app  # pylint: disable=import-outside-toplevel

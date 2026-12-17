@@ -4,6 +4,7 @@
 import base64
 import hashlib
 import io
+import json
 from collections.abc import Mapping
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -41,6 +42,22 @@ reads:
 sdk: 1
 """
 CORE_4211 = CORE_470.replace(b"navigation: [3]", b"navigation: [3, 4]")
+CORE_V2 = b"""passport: 2
+id: maxitor
+reads:
+  plugin-passport: [3, 4, 5]
+  plugin-schema: [1]
+  navigation: [3, 4]
+  foreign-keys: [1]
+sdk: 2
+plugin_sdk_majors: [1, 2]
+events:
+  sends:
+    - event: InvitationAcceptedEvent
+      channels: [business]
+      levels: [info]
+      organization_field: organization_id
+"""
 SENTINEL = b"from pathlib import Path\nPath('extension-ran').touch()\n"
 ENTRY = b"[maxitor.extensions]\nprobe = maxitor_probe:bind\n"
 PACKAGE = "maxitor_probe/"
@@ -91,7 +108,7 @@ def core(
     version: str = "4.22.0",
     *,
     name: str = "maxitor",
-    passport: bytes = CORE_4211,
+    passport: bytes = CORE_V2,
     catalog: bytes | None = CATALOG,
     changes: Mapping[str, bytes | None] | None = None,
 ) -> bytes:
@@ -99,6 +116,17 @@ def core(
         CORE + "__init__.py": SENTINEL.replace(b"extension-ran", b"core-ran"),
         CORE + "maxitor-core.yaml": passport,
     }
+    if passport.startswith(b"passport: 2"):
+        key = "core:InvitationAcceptedEvent"
+        fields = {field: {"type": "string"} for field in ("organization_id", "invitation_id", "account_id", "user_id")}
+        fields["is_admin"] = {"type": "boolean"}
+        item = {"qualified_name": key, "organization": "organization_id",
+                "payload": {"type": "object", "additionalProperties": False, "properties": fields, "required": list(fields)},
+                "pairs": [{"channel": "business", "level": "info"}]}
+        files[CORE + "event-contract.json"] = json.dumps({
+            "producer": "core", "version": version, "graph_version": "2.1", "graph_sha256": "a" * 64,
+            "capture": False, "catalog": {key: item}, "events": {key: item}, "receivers": {},
+        }).encode()
     if catalog is not None:
         files[CORE + "extension-sockets.yaml"] = catalog
     return wheel(name, version, files, changes)

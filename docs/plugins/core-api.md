@@ -49,7 +49,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-The public core passport at `GET /api/v1/core/passport` advertises plugin passport formats 3 and 4 and SDK major 1. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.23.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4 and 5 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 
@@ -59,7 +59,7 @@ An organization administrator can inspect `GET /api/v1/organizations/{code}/plug
 
 The other statuses are `compatible` and `extension_range`. A write can still fail if the platform has selected an incompatible update. See [immediate and queued refusals](compatibility.md#read-the-result-in-settings). Private core reads have no plugin route or token scope. A plugin cannot supply an extension profile or invoke setup over HTTP.
 
-Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Use format 3 as in Notes or format 4 for extension requirements. Ship `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile and `frontend.navigation` at the tree. If the plugin needs tables, supply `database.schema` and any `database.foreign_keys`. A plugin without tables may omit `database`. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
+Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Use format 3 for a basic plugin, format 4 for extension requirements or format 5 with SDK 2 to [declare events](../extensions/events/index.md). Ship `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile and `frontend.navigation` at the tree. If the plugin needs tables, supply `database.schema` and any `database.foreign_keys`. A plugin without tables may omit `database`. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
 
 From the checkout, with the workspace installed, this check reads the template without installing it in an organization.
 
@@ -77,6 +77,9 @@ assert parse("now-30d..now", date(2026, 11, 12)) == (date(2026, 10, 13), date(20
 | Operation in [maxitor_plugin_sdk](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk) | When to call and what comes back |
 |---|---|
 | `checks.check_plugin(root)`, `read_plugin(root)` | Before packaging, pass the directory holding `pyproject.toml`. The first returns a list of problems. The second also returns the parsed passport or `None` as the first element. Fix every problem. `maxitor-plugin-check packages/maxitor-plugin-template` runs `checks.main` and exits nonzero on errors. |
+| `compat.build_refusals(core, plugin)` | Check the draft format, core range and SDK major before choosing an installation. The result is a list of refusals. |
+| `compat.event_refusals(older, newer)` | Compare two public writer contracts. A breaking change on the same major release returns a tuple of refusals. |
+| `plugin_schema.with_receipts(schema)` | The installer adds two organization-scoped receipt tables for a database subscriber. Keep delivery bookkeeping out of the plugin's own schema definition. |
 | `plugin_schema.read_plugin_schema(path)`, `parse_plugin_schema(text)` | Inspect the declared model from a file or YAML. Both produce a `PluginSchema` containing `Table`, `Column` and `Key` definitions. Handle `PluginSchemaError` before deployment. |
 | `GET /api/v1/core/passport`, `compat.CorePassport.of(document)` | Discover the target’s `version`, readable formats and SDK major. Check the returned document before assuming that a feature is available. |
 | `checks.passport_problems(document)` | Validate one plugin declaration against its format and check dependency entries. A valid document gives `[]`. The project and wheel readers share this validation. |
@@ -98,8 +101,29 @@ The [Notes backend](tutorial/06-the-backend.md) shows token verification and the
 | `GET /api/v1/jwks` | Use `MAXITOR_CORE_JWKS_URL` to obtain verification keys. Verify EdDSA, expiry, audience (passport `id`), organization and actor before the action. Map verified roles with `roles.CORE_ROLES`. | Reject unknown keys, invalid tokens and a role that lacks permission. A hidden menu item provides no authorization. |
 | `POST /api/v1/gateway/exchange` | A backend uses `MAXITOR_GATEWAY_URL` with `{token, plugin, organization, kind, write}`. Give a direct dependency’s short name, the current organization code, `backend` or `frontend` and `write: true` for a mutation. The response contains the dependency’s `address` and its own `token` for the same actor. | Invalid credentials or organization give 401, a missing or disabled dependency 404 and a stopped version 502. Respect tab write refusals. Never reuse the caller’s token at the destination. |
 | `POST /api/v1/gateway/service-token` | A backend gives `{service_key, organization}` to obtain its own service token for work without a person. Keep the deployed key in the backend. | A wrong key or organization gives 401. Service access cannot replace a refused user mutation. |
+| `POST /api/v1/gateway/service-token` for events | The SDK sends `{service_key, aud: "maxitor"}` for a token bound to the writer release, valid for 60 seconds. | Combining `aud` and `organization` returns 422. The writer credential covers submission and process health. |
+| `POST /api/v1/plugins/events/journal/check` | The [Event Log backend](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/journal_auth_coordinator.py) submits the organization code and signed proof for each request. The core returns the organization id, installation, grant generation and uncovered writer ids for an authorized reader. A worker receives no coverage details. |
+| `POST /api/v1/events/delivery-token` | The [delivery worker](../extensions/events/index.md#run-delivery) checks its generation and requests the current internal receiver and a scoped token. | Only the selected worker can call this route. Each attempt checks the installation period, current release and any required journal approval. |
+| `POST /api/v1/events/accept` | The SDK submits up to 100 organization events with its writer token. The [recording guide](../extensions/events/index.md) shows both sides of the exchange. | An `accepted` result confirms every matching queue entry. A `refused` result records a stable reason. Retry 429, 503 and uncertain results with the original ids. |
+| `POST /api/v1/events/health` | The SDK reports its process counters, pending bytes, oldest pending time and safe error code. | The authenticated credential determines writer and process. The server timestamps reports. |
+| `GET /api/v1/organizations/{code}/plugins/events/status` | Current organization administrator. | Queue diagnostics, local coverage and grant state. A missing extension returns `available: false`. |
+| `GET /api/v1/events/status` | [Installation operators](../extensions/events/index.md#diagnose-a-writer) only. | Cross-organization counters, process reports and recent refusal ids. Read only. |
+| `POST /api/v1/plugins/events/skip` | Current administrator in a writable tab sends `code`, `subscriber`, `position` and `event_id`. | Returns `stopped` and `fact_id` or 409 for a stale head. [Review the warning](../extensions/events/index.md#resolve-one-failed-delivery). |
+| `POST /api/v1/plugins/events/journal/grant` | The reviewing administrator sends `code`, `installation`, `version_id`, `digest`, `review` and `confirmed: true`. | Use the same session and writable tab as the details request. A changed plan requires a new review. |
+| `POST /api/v1/plugins/events/journal/revoke` | The administrator sends `code`, `installation`, `digest` and the active `generation`. | Access ends at commit. A stale generation returns 409. |
+| `POST /api/v1/plugins/events/journal/check` | The protected journal backend submits `code` and the scoped signed `proof` on each read or delivery. | Rechecks current approval, installation, release and caller. Never cache a positive result across calls. |
+
+On Maxitor 4.23.0, SDK 2.1.0 and `events` 1.4.0, the [administration checks](../../packages/maxitor/maxitor-core/tests/test_event_operations.py) use the same backend routes as the web application. For example, an administrator calling `GET /api/v1/organizations/severny-veter/plugins/events/status` on a host without delivery gets HTTP 200 and `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}`. That account gets HTTP 404 from `GET /api/v1/events/status` unless explicitly allowed. The account menu uses `GET /api/v1/me`'s `event_operator` value for visibility. The status action checks access independently.
 
 Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. Check the target object and action with the current actor on each request. The host’s `/api/v1/gateway/pass` and the collaboration socket are internal.
+
+### Event identities and scope
+
+[Publisher and receiver examples](../extensions/events/plugins.md) use the writer's own service identity for intake. The delivery worker requests a short-lived credential with the authenticated target release, generation, organization and receiver path. The receiver checks the subject `core:events` and the sole role `events`. An ordinary user token cannot authorize a delivery. The worker credential cannot authorize user actions or a dependency exchange.
+
+The [organization journal](../extensions/events/journal.md) requires its own grant. Its receiver gets the full declared plugin fields separately from verified metadata. For the [operator](../extensions/events/operations.md), an acceptance confirms the PostgreSQL decision and all eligible queue copies. The subscriber confirms its effect separately. Health reports contain diagnostics and no event payload.
+
+`enabled-plugins` and `version-events` are private reads on `core-reads`. Only the approved extension can use them during a scoped decision. There is no plugin HTTP route for either operation.
 
 ## Follow support and record access
 

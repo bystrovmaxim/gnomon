@@ -25,7 +25,9 @@ from maxitor.core.actions.account import (
     SignOutAction,
 )
 from maxitor.core.actions.administration import ReadAdministrationAction, ReadAdministrationHistoryAction
+from maxitor.core.actions.delivery_token_action import DeliveryTokenAction
 from maxitor.core.actions.email_sign_in import ConfirmEmailAction, SignInWithPasswordAction, StartSignUpAction
+from maxitor.core.actions.event_status_action import EventStatusAction
 from maxitor.core.actions.invitation_choice import (
     AcceptInvitationAction,
     DeclineInvitationAction,
@@ -37,6 +39,7 @@ from maxitor.core.actions.invitations import (
     SendInvitationAction,
     WithdrawInvitationAction,
 )
+from maxitor.core.actions.operator_event_status_action import OperatorEventStatusAction
 from maxitor.core.actions.organization_settings import ReadOrganizationSettingsAction, SetWhoMayInviteAction
 from maxitor.core.actions.organizations import (
     CheckAddressCodeAction,
@@ -48,7 +51,9 @@ from maxitor.core.actions.passport import CorePassportAction
 from maxitor.core.actions.password_reset import RequestPasswordResetAction, ResetPasswordAction
 from maxitor.core.actions.provider_sign_in import FinishSignInAction, StartSignInAction
 from maxitor.core.actions.region import SignInOptionsAction
+from maxitor.core.actions.report_event_health_action import ReportEventHealthAction
 from maxitor.core.actions.sign_ins import LinkEmailAction, LinkSignInAction, ListSignInsAction, UnlinkSignInAction
+from maxitor.core.actions.submit_events_action import SubmitEventsAction
 from maxitor.core.actions.users import (
     BlockUserAction,
     ListUsersAction,
@@ -58,24 +63,32 @@ from maxitor.core.actions.users import (
 )
 from maxitor.core.auth_coordinator import CoreAuthCoordinator
 from maxitor.core.errors import CoreRefusalError
+from maxitor.core.event_writer_auth import EventWriterAuthCoordinator
 from maxitor.core.extensions.activate import startup
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, process_hashes
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
+from maxitor.core.extensions.prepare_events_action import PrepareEventsAction, PrepareParams
 from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
 from maxitor.core.gateways.mail import MAIL_CONNECTION_KEY, MailGateway, OutboxMailGateway, YandexCloudPostboxGateway
 from maxitor.core.gateways.providers import GATEWAYS
 from maxitor.core.plugins.actions.add_private_plugin_action import AddPrivatePluginAction
+from maxitor.core.plugins.actions.check_journal_action import CheckJournalAction
 from maxitor.core.plugins.actions.core_jwks_action import CoreJwksAction
 from maxitor.core.plugins.actions.disable_plugin_action import DisablePluginAction
 from maxitor.core.plugins.actions.drop_failed_install_action import DropFailedInstallAction
 from maxitor.core.plugins.actions.enable_plugin_action import EnablePluginAction
 from maxitor.core.plugins.actions.exchange_token_action import ExchangeTokenAction
+from maxitor.core.plugins.actions.grant_journal_action import GrantJournalAction
 from maxitor.core.plugins.actions.list_plugins_action import ListPluginsAction
 from maxitor.core.plugins.actions.pass_request_action import PassRequestAction
 from maxitor.core.plugins.actions.plugin_details_action import PluginDetailsAction
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
+from maxitor.core.plugins.actions.revoke_journal_action import RevokeJournalAction
 from maxitor.core.plugins.actions.service_token_action import ServiceTokenAction
+from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryAction
 from maxitor.core.plugins.actions.upload_private_plugin_action import UploadPrivatePluginAction
+from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
@@ -95,14 +108,16 @@ from maxitor.core.presence.pointer_access import pointer_readers
 from maxitor.core.presence.pointers import Sample, Subscription
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.write_auth import WriteAuthCoordinator
+from maxitor.core.roles import EventWriterRole
 from maxitor.core.schemas import CoreSchemas
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
 
+from aoa.action_machine.context.context import Context
+from aoa.action_machine.context.user_info import UserInfo
 from aoa.action_machine.exceptions import AuthorizationError
 from aoa.action_machine.exceptions.access_denied import AccessDenied
-from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.intents.access_control import Gate
 from aoa.action_machine.model import BaseAction
 from aoa.action_machine.resources import BaseResource, PerCallConnection
@@ -152,6 +167,12 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/invitations/accept", AcceptInvitationAction),
     ("post", "/api/v1/invitations/decline", DeclineInvitationAction),
     ("get", "/api/v1/core/passport", CorePassportAction),
+    ("get", "/api/v1/events/status", OperatorEventStatusAction),
+    ("get", "/api/v1/organizations/{code}/plugins/events/status", EventStatusAction),
+    ("post", "/api/v1/plugins/events/skip", SkipDeliveryAction),
+    ("post", "/api/v1/plugins/events/journal/check", CheckJournalAction),
+    ("post", "/api/v1/plugins/events/journal/grant", GrantJournalAction),
+    ("post", "/api/v1/plugins/events/journal/revoke", RevokeJournalAction),
     ("get", "/api/v1/organizations/{code}/plugins", ListPluginsAction),
     ("get", "/api/v1/organizations/{code}/plugins/{passport_id}", PluginDetailsAction),
     ("post", "/api/v1/plugins/install", RequestInstallAction),
@@ -202,6 +223,7 @@ def create_app(
     core_nodes()
     pools: dict[str, PostgresPool] = {}
     given = dict(resources or {})
+    writer = core_machine(settings.writer, machine=machine)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -214,8 +236,14 @@ def create_app(
             runtime = extensions
             if runtime is None and settings.dsn is not None:
                 runtime = ExtensionRuntime(settings.dsn, CoreSchemas.from_environment())
-            async with startup(settings.selection, runtime):
+            async with startup(settings.selection, runtime, machines=writer, intake=shared[INTAKE], prepare=prepare_events), writer:
                 yield
+
+    async def prepare_events() -> None:
+        async with connection_scope({PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY]}) as opened:
+            assert opened is not None
+            caller = Context(user=UserInfo(user_id="core", roles=(EventWriterRole,)))
+            await writer.machine.run(caller, PrepareEventsAction(), PrepareParams(), {**opened, INTAKE: shared[INTAKE]})
 
     def open_storage() -> BaseResource:
         return CoreStorage(pool=pools["core"])
@@ -228,6 +256,7 @@ def create_app(
         return PluginsStorage(pool=pools["core"], selection_link=settings.selection.link if settings.selection else None)
 
     shared: dict[str, Any] = {
+        INTAKE: EventIntakeController(process_hashes(settings.writer), settings.event_operators),
         CORE_CONNECTION_KEY: PerCallConnection(factory=open_storage, finalize=close_storage),
         PLUGINS_CONNECTION_KEY: PerCallConnection(factory=open_plugins, finalize=close_storage),
         WHEELS_CONNECTION_KEY: WheelStorage(settings.wheel_store, settings.wheel_max_bytes),
@@ -260,22 +289,54 @@ def create_app(
     presence.pointers.authorize = authorize_pointer
 
     adapter = FastApiAdapter(
-        machine=machine or ActionProductMachine(graph_coordinator=create_node_graph_coordinator()),
+        machine=writer.machine,
         auth_coordinator=CoreAuthCoordinator(settings.session_secret),
         title="Maxitor core",
         version=version("maxitor"),
     )
     write_auth = WriteAuthCoordinator(settings.session_secret, shared[PRESENCE_CONNECTION_KEY], shared[CORE_CONNECTION_KEY])
     organization_writes = {
-        BlockUserAction, UnblockUserAction, SetAdministratorAction, SetJobTitleAction, SetWhoMayInviteAction,
-        SendInvitationAction, ResendInvitationAction, WithdrawInvitationAction,
-        RequestInstallAction, RetryInstallAction, DropFailedInstallAction, DisablePluginAction, EnablePluginAction,
-        AddPrivatePluginAction, UploadPrivatePluginAction,
+        BlockUserAction,
+        UnblockUserAction,
+        SetAdministratorAction,
+        SetJobTitleAction,
+        SetWhoMayInviteAction,
+        SendInvitationAction,
+        ResendInvitationAction,
+        WithdrawInvitationAction,
+        RequestInstallAction,
+        RetryInstallAction,
+        DropFailedInstallAction,
+        DisablePluginAction,
+        EnablePluginAction,
+        AddPrivatePluginAction,
+        UploadPrivatePluginAction,
+        GrantJournalAction,
+        RevokeJournalAction,
+        SkipDeliveryAction,
     }
     for method, path, action in ROUTES:
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
         register(path, action, connections=connections or None, auth_coordinator=write_auth if action in organization_writes else None)
+    adapter.post(
+        "/api/v1/events/health",
+        ReportEventHealthAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(ReportEventHealthAction)},
+    )
+    adapter.post(
+        "/api/v1/events/delivery-token",
+        DeliveryTokenAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(DeliveryTokenAction)},
+    )
+    adapter.post(
+        "/api/v1/events/accept",
+        SubmitEventsAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(SubmitEventsAction)},
+    )
     adapter.post(
         "/api/v1/presence/bind",
         IssueTabBindingAction,

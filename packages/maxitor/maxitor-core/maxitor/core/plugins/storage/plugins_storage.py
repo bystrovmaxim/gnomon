@@ -16,13 +16,27 @@ write these tables and nothing else of the core. No SQL names a schema: the role
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+from uuid import UUID
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
+from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
+from maxitor.core.datamodel.plugins.channel_enum_entity import ChannelEnumEntity
+from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
+from maxitor.core.datamodel.plugins.level_enum_entity import LevelEnumEntity
+from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
+from maxitor.core.entities import OrganizationCoreEntity
 from maxitor.core.extensions.selection import selected
 from maxitor.core.plugins.entities import (
     FrontendGenerationCoreEntity,
@@ -34,13 +48,18 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
-from maxitor.core.storage.core_storage import VERSIONED, CoreStorage
+from maxitor.core.plugins.event_inventory import inventory_sql
+from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
+from maxitor.core.storage.core_storage import VERSIONED
 from maxitor.core.storage.deployment_guard import shared
+from maxitor.core.storage.organization_lifecycle_guard import lifecycle_lock
+from maxitor_plugin_sdk.events.journal_policy import approved
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
-from aoa.action_machine.domain import AssociationOne
+from aoa.action_machine.domain import AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
 
 #: Connection key under which actions receive this storage.
 PLUGINS_CONNECTION_KEY = "plugins"
@@ -51,6 +70,15 @@ PLUGIN_VERSIONED: Mapping[str, tuple[str, tuple[str, ...]]] = {
     "plugin": ("plugin_versions", ("id",)),
     "plugin_version": ("plugin_version_versions", ("id",)),
     "plugin_extension_requirements": ("plugin_extension_requirement_versions", ("id",)),
+    "plugin_event_types": ("plugin_event_type_versions", ("id",)),
+    "plugin_event_offers": ("plugin_event_offer_versions", ("id",)),
+    "plugin_event_subscriptions": ("plugin_event_subscription_versions", ("id",)),
+    "plugin_event_names": ("plugin_event_name_versions", ("id",)),
+    "plugin_event_channels": ("plugin_event_channel_versions", ("id",)),
+    "plugin_event_levels": ("plugin_event_level_versions", ("id",)),
+    "plugin_event_captures": ("plugin_event_capture_versions", ("id",)),
+    "plugin_event_journals": ("plugin_event_journal_versions", ("id",)),
+    "organization_journal_grants": ("organization_journal_grant_versions", ("id",)),
     "plugin_dependency": ("plugin_dependency_versions", ("id",)),
     "plugin_node": ("plugin_node_versions", ("id",)),
     "organization_plugin": ("organization_plugin_versions", ("organization_id", "id")),
@@ -89,6 +117,17 @@ def like_pattern(query: str) -> str:
 
 @meta(description="The schema plugins: the marketplace and the plugins of each organization")
 @entities(
+    EventInstallationCoreEntity, EventServiceKeyCoreEntity,
+    OrganizationCoreEntity,
+    PluginEventTypeCoreEntity,
+    PluginEventOfferCoreEntity,
+    PluginEventSubscriptionCoreEntity,
+    PluginEventNameCoreEntity,
+    PluginEventCaptureCoreEntity,
+    PluginEventJournalCoreEntity,
+    OrganizationJournalGrantCoreEntity,
+    ChannelEnumEntity,
+    LevelEnumEntity,
     PluginCoreEntity,
     PluginVersionCoreEntity,
     PluginExtensionRequirementCoreEntity,
@@ -100,7 +139,7 @@ def like_pattern(query: str) -> str:
     PluginBuildCoreEntity,
     FrontendGenerationCoreEntity,
 )
-class PluginsStorage(CoreStorage):
+class PluginsStorage(PluginEventStorage):
     """
     AI-CORE-BEGIN
     ROLE: Every read and write of the marketplace and of the plugins of an organization.
@@ -112,6 +151,10 @@ class PluginsStorage(CoreStorage):
     """
 
     versioned: ClassVar[Mapping[str, tuple[str, tuple[str, ...]]]] = PLUGIN_VERSIONED
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[SqlStorageWrapper]:
+        return EventRegistryStorageWrapper
 
     async def administration_snapshot(self, organization_id: str, section: str, at: datetime) -> list[dict[str, Any]]:
         """Read only persisted fields valid at the selected instant; never join current display values."""
@@ -233,7 +276,7 @@ class PluginsStorage(CoreStorage):
             "SELECT p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description, p.state AS plugin_state,"
             " p.owner_organization_id::text AS owner_organization_id,"
             " v.id::text AS version_id, v.version, v.purl, v.sha256, v.core_range, v.state AS version_state,"
-            " v.schema_name, v.database_user, op.id::text AS row_id, op.state AS row_state, op.reason AS row_reason"
+            " v.schema_name, v.database_user, v.deployed_at, op.id::text AS row_id, op.state AS row_state, op.reason AS row_reason"
             " FROM plugin p"
             " LEFT JOIN organization_plugin op ON op.plugin_id = p.id AND op.organization_id = $1::text::uuid"
             " AND op.state <> 'removed'"
@@ -249,9 +292,136 @@ class PluginsStorage(CoreStorage):
         super().__init__(**connection)
         self._selection_link = selection_link
 
-    async def deployment_guard(self) -> None:
+    async def deployment_guard(self, *, organization: str | None = None) -> None:
         """Acquire before every claim and organization or version lock in a lifecycle transaction."""
         await shared(self._require_connection())
+        if organization is not None:
+            await self.lifecycle_guard(organization, exclusive=True)
+
+    async def event_inventory(self, *, writing: bool = False) -> list[dict[str, Any]]:
+        """Serialize release changes with final admission and re-read all affected versions."""
+        lock = "pg_advisory_xact_lock" if writing else "pg_advisory_xact_lock_shared"
+        await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
+        return [dict(row) for row in await self._fetch(inventory_sql(), ())]
+
+    async def event_sources(self, organization: str) -> list[PluginVersionCoreEntity]:
+        rows = await self._fetch(
+            """SELECT v.id::text AS release, v.version,p.id::text AS owner,p.passport_id,c.id AS capture
+            FROM organization_plugin op JOIN plugin_version v ON v.id=op.plugin_version_id
+            JOIN plugin p ON p.id=v.plugin_id
+            LEFT JOIN plugin_event_captures c ON c.plugin_version_id=v.id
+            WHERE op.organization_id=$1::text::uuid AND op.state='enabled' ORDER BY p.passport_id""",
+            (organization,),
+        )
+        result = []
+        for row in rows:
+            plugin = PluginCoreEntity.partial(id=row["owner"], passport_id=row["passport_id"])
+            result.append(
+                PluginVersionCoreEntity.partial(
+                    id=row["release"],
+                    version=row["version"],
+                    plugin=AssociationOne(id=plugin.id, entity=plugin),
+                    event_captures=CompositeMany(ids=(row["capture"],) if row["capture"] else ()),
+                )
+            )
+        return result
+
+    async def public_offers(self, release: str) -> list[PluginEventOfferCoreEntity]:
+        rows = await self._fetch(
+            """SELECT o.id,o.channel_code,o.level_code,t.id AS type_id,t.name FROM plugin_event_types t
+               JOIN plugin_event_offers o ON o.plugin_event_type_id=t.id WHERE t.plugin_version_id=$1::text::uuid""",
+            (release,),
+        )
+        return [
+            PluginEventOfferCoreEntity.partial(
+                id=row["id"],
+                channel=AssociationOne(id=row["channel_code"]),
+                level=AssociationOne(id=row["level_code"]),
+                plugin_event_type=AssociationOne(
+                    id=row["type_id"], entity=PluginEventTypeCoreEntity.partial(id=row["type_id"], name=row["name"])
+                ),
+            )
+            for row in rows
+        ]
+
+    async def last_journal_grant(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        row = await self._fetchrow(
+            """SELECT id,organization_id,organization_plugin_id::text AS installation,
+                plugin_version_id::text AS release,generation,started_at,ended_at,wheel_digest
+            FROM organization_journal_grants WHERE organization_id=$1::text::uuid
+            ORDER BY started_at DESC,ended_at DESC NULLS FIRST LIMIT 1""",
+            (organization,),
+        )
+        if not row:
+            return None
+        return OrganizationJournalGrantCoreEntity.partial(
+            id=row["id"],
+            organization_id=row["organization_id"],
+            organization_plugin=AssociationOne(id=row["installation"]),
+            plugin_version=AssociationOne(id=row["release"]),
+            generation=row["generation"],
+            started_at=row["started_at"],
+            ended_at=row["ended_at"],
+            wheel_digest=row["wheel_digest"],
+        )
+
+    async def journal_access(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        grant = await self.last_journal_grant(organization)
+        if not grant or grant.ended_at is not None:
+            return None
+        active = await self.journal_generation(
+            organization, str(grant.organization_plugin.id), str(grant.plugin_version.id), grant.wheel_digest
+        )
+        return grant if active == str(grant.generation) else None
+
+    async def save_journal_grant(self, grant: OrganizationJournalGrantCoreEntity, account: str) -> None:
+        await self.insert(
+            "organization_journal_grants",
+            {
+                "id": str(grant.id),
+                "organization_id": str(grant.organization_id),
+                "organization_plugin_id": str(grant.organization_plugin.id),
+                "plugin_version_id": str(grant.plugin_version.id),
+                "approved_by": str(grant.approved_by),
+                "ended_by": None,
+                "wheel_digest": grant.wheel_digest,
+                "generation": str(grant.generation),
+                "started_at": grant.started_at,
+                "ended_at": None,
+                "created_at": grant.created_at,
+                "updated_at": None,
+            },
+            grant.started_at,
+            account,
+            "GrantJournalAction",
+        )
+
+    async def end_journal_grant(
+        self, grant: OrganizationJournalGrantCoreEntity, user: str, account: str, when: datetime
+    ) -> None:
+        await self.update(
+            "organization_journal_grants",
+            {"id": str(grant.id)},
+            {"ended_by": user, "ended_at": when, "updated_at": when},
+            when,
+            account,
+            "RevokeJournalAction",
+        )
+
+    async def journal_generation(self, organization: str, installation: str, version: str, digest: str) -> str | None:
+        """Resolve an enabled installation under the core role. No wheel can supply this fact."""
+        row = await self._fetchrow(
+            "SELECT g.organization_id, g.organization_plugin_id, g.plugin_version_id, g.wheel_digest, g.generation, g.ended_at"
+            " FROM organization_journal_grants g JOIN organization_plugin op"
+            " ON (op.organization_id,op.id,op.plugin_version_id) = (g.organization_id,g.organization_plugin_id,g.plugin_version_id)"
+            " JOIN plugin_version v ON v.id=g.plugin_version_id AND v.sha256=g.wheel_digest"
+            " JOIN plugin_event_journals j ON j.plugin_version_id=v.id"
+            " WHERE g.organization_id=$1::text::uuid AND g.started_at<=now() AND g.ended_at IS NULL AND op.state='enabled'",
+            (organization,),
+        )
+        if row and approved(row, organization=organization, installation=installation, version=version, digest=digest):
+            return str(row["generation"])
+        return None
 
     async def active_extensions(self) -> tuple[EnabledExtension, ...]:
         """Both roles can read the same public projection in the plugins search path."""
@@ -395,7 +565,7 @@ class PluginsStorage(CoreStorage):
         """One version with its plugin."""
         row = await self._fetchrow(
             "SELECT v.id::text AS id, v.plugin_id::text AS plugin_id, v.version, v.purl, v.sha256, v.state, v.reason,"
-            " v.core_range, v.schema_name, v.database_user, p.passport_id, p.name, p.title,"
+            " v.core_range, v.schema_name, v.database_user, v.deployed_at, p.passport_id, p.name, p.title,"
             " p.owner_organization_id::text AS owner_organization_id"
             " FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id WHERE v.id = $1::text::uuid",
             (version_id,),
@@ -440,7 +610,7 @@ class PluginsStorage(CoreStorage):
         rows = await self._fetch(
             "SELECT v.id::text AS version_id, v.version, v.sha256, v.schema_name, p.passport_id, p.name"
             " FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id"
-            " WHERE v.schema_name IS NOT NULL AND EXISTS (SELECT 1 FROM organization_plugin op"
+            " WHERE v.deployed_at IS NOT NULL AND EXISTS (SELECT 1 FROM organization_plugin op"
             " WHERE op.plugin_version_id = v.id AND op.state = 'enabled')"
             " ORDER BY p.passport_id, v.version",
             (),
@@ -575,7 +745,25 @@ class PluginsStorage(CoreStorage):
         )
         return None if row is None else dict(row)
 
-    async def service_target(self, key_hash: str, code: str) -> dict[str, Any] | None:
+    async def lifecycle_guard(self, organization: str, *, exclusive: bool) -> None:
+        await lifecycle_lock(self._require_connection(), organization, exclusive=exclusive)
+
+    @asynccontextmanager
+    async def event_period(self, organization: str, *, activating: bool = False) -> AsyncIterator[None]:
+        """Keep both private reads and the durable decision inside one lifecycle interval."""
+        await self.begin()
+        try:
+            # Startup already owns the exclusive deployment guard on its dedicated session.
+            if not activating:
+                await self.deployment_guard()
+            await self.lifecycle_guard(organization, exclusive=False)
+            yield
+            await self.commit()
+        except BaseException:
+            await self.rollback()
+            raise
+
+    async def service_target(self, key_hash: str, code: str) -> PluginCoreEntity | None:
         """The plugin whose version has the service key ``key_hash`` when that version is the one enabled in ``code``."""
         row = await self._fetchrow(
             "SELECT p.passport_id FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id"
@@ -584,4 +772,38 @@ class PluginsStorage(CoreStorage):
             " WHERE v.service_key_hash = $1",
             (key_hash, code),
         )
-        return None if row is None else dict(row)
+        return None if row is None else PluginCoreEntity.partial(passport_id=row["passport_id"])
+
+
+@meta(description="Guarded event registry reads for nested actions")
+@entities(EventInstallationCoreEntity, PluginEventSubscriptionCoreEntity, PluginEventTypeCoreEntity,
+          OrganizationCoreEntity, PluginEventCaptureCoreEntity, PluginVersionCoreEntity)
+class EventRegistryStorageWrapper(SqlStorageWrapper):
+    """Allow nested registry reads without handing the child transaction control."""
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[EventRegistryStorageWrapper]:
+        return cls
+
+    async def event_directory(self, organization: UUID, writer: str) -> OrganizationCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_directory(organization, writer)
+
+    async def event_receiver(self, release: str, writer: str) -> PluginVersionCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_receiver(release, writer)
+
+    async def event_organization(self, organization: str) -> OrganizationCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_organization(organization)
+
+    async def event_capture(self, release: str) -> PluginEventCaptureCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_capture(release)
+
+    async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_installations(organization, writer)
+
+    async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_rules(release, writer)
+
+    async def event_declaration(
+        self, release: str, event: str, channel: str, level: str,
+    ) -> PluginEventTypeCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_declaration(release, event, channel, level)

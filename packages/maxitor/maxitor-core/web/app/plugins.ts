@@ -54,7 +54,33 @@ export type Listing = {
   counts: { installed: number; marketplace: number };
 };
 
+export type EventSource = { writer: string; version: string; capture: boolean };
+export type EventPreview = {
+  subscriptions: { writer: string; events: string[]; channels: string[]; levels: string[];
+    future: boolean; sensitive: boolean; matches: string[]; receiver: string }[];
+  journal: boolean; sources: EventSource[]; installation: string; version_id: string;
+  generation: string | null; review: string;
+};
+export type QueueStatus = {
+  organization: string; subscriber: string; depth: number; age: number; position: number;
+  event_id: string; event: string; attempts: number; next_retry: string; error: string | null; alarms: string[];
+};
+export type WriterStatus = {
+  writer: string; process: string; pending_bytes: number; oldest_pending_at: string | null;
+  reported_at: string; failures: number; limit_refusals: number; refusals: number;
+  error: string | null; alarms: string[];
+};
+type Delivery = { available: boolean; queues: QueueStatus[]; thresholds: Record<string, number> };
+export type OrganizationDelivery = Delivery & { sources: EventSource[]; journal: boolean };
+export type OperatorDelivery = Delivery & {
+  writers: WriterStatus[];
+  refusals: { writer: string; event_id: string; refused_at: string; reason: string }[];
+};
+type Tab = { binding: string; revision: number };
+type Journal = { code: string; installation: string; digest: string };
+
 export type Details = {
+  event_access: EventPreview | null;
   extension_requirements: ExtensionRequirement[];
   passport_id: string;
   name: string;
@@ -86,8 +112,8 @@ export async function listPlugins(code: string, query: string): Promise<Outcome<
   return outcome(await core<Listing>("GET", `/api/v1/organizations/${encodeURIComponent(code)}/plugins?query=${encodeURIComponent(query)}`));
 }
 
-export async function pluginDetails(code: string, passportId: string): Promise<Outcome<Details>> {
-  return outcome(await core<Details>("GET", `/api/v1/organizations/${encodeURIComponent(code)}/plugins/${encodeURIComponent(passportId)}`));
+export async function pluginDetails(tab: Tab, code: string, passportId: string): Promise<Outcome<Details>> {
+  return outcome(await core<Details>("GET", `/api/v1/organizations/${encodeURIComponent(code)}/plugins/${encodeURIComponent(passportId)}`, undefined, undefined, tab));
 }
 
 /** install, retry, drop, disable or enable. */
@@ -103,4 +129,24 @@ export async function addPrivatePlugin(tab: { binding: string; revision: number 
 
 export async function uploadPrivatePlugin(tab: { binding: string; revision: number }, code: string, fileName: string, contentBase64: string): Promise<Outcome<Added>> {
   return outcome(await core<Added>("POST", "/api/v1/plugins/private/upload", { code, file_name: fileName, content_base64: contentBase64 }, undefined, tab));
+}
+
+export async function eventStatus(code: string): Promise<Outcome<OrganizationDelivery>> {
+  return outcome(await core<OrganizationDelivery>("GET", `/api/v1/organizations/${encodeURIComponent(code)}/plugins/events/status`));
+}
+
+export async function operatorStatus(): Promise<Outcome<OperatorDelivery>> {
+  return outcome(await core<OperatorDelivery>("GET", "/api/v1/events/status"));
+}
+
+export async function grantJournal(tab: Tab, plan: Journal & { version_id: string; review: string; confirmed: true }) {
+  return outcome(await core<{ generation: string; state: string }>("POST", "/api/v1/plugins/events/journal/grant", plan, undefined, tab));
+}
+
+export async function revokeJournal(tab: Tab, plan: Journal & { generation: string }) {
+  return outcome(await core<{ revoked: boolean }>("POST", "/api/v1/plugins/events/journal/revoke", plan, undefined, tab));
+}
+
+export async function skipDelivery(tab: Tab, target: { code: string; subscriber: string; position: number; event_id: string }) {
+  return core<{ stopped: boolean; fact_id: string }>("POST", "/api/v1/plugins/events/skip", target, undefined, tab);
 }

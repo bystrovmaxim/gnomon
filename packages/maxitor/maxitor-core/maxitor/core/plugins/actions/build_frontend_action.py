@@ -20,12 +20,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
-from maxitor.core.plugins.actions.deploy_and_install_action import schema_name_of
 from maxitor.core.plugins.events import BuilderImageBuiltEvent, FrontendBuildFailedEvent, FrontendBuiltEvent
 from maxitor.core.plugins.frontend_builder import BUILDER_CONNECTION_KEY, FrontendBuilderController
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugin_processes import EnvironmentInstallError
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, extract_sources, read_wheel
@@ -137,7 +137,7 @@ class BuildFrontendAction(BaseAction[BuildParams, BuildResult]):
         data = wheels.read(version["sha256"])
         if data is None:
             raise EnvironmentInstallError(f"the wheel {version['sha256']} is not in the wheel store")
-        source = (read_wheel(data).passport.get("frontend") or {}).get("source")
+        source = (read_wheel(data, expected_sha256=version["sha256"]).passport.get("frontend") or {}).get("source")
         if not isinstance(source, str):
             raise EnvironmentInstallError("the passport names no frontend.source")
         schema = schema_name_of(version["name"], version["version"])

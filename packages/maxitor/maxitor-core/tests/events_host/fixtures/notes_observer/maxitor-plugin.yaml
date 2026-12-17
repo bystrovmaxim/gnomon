@@ -1,0 +1,33 @@
+passport: 5
+id: io.test.notes-observer
+name: notes_observer
+title: Notes observer
+description: Test fixture for organization event delivery.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.23,<5"
+  node: ">=22"
+backend:
+  app: notes_observer.app:create_app
+frontend:
+  source: notes_observer/web
+  navigation: notes_observer/navigation.yaml
+dependencies:
+  - extension: events
+    version: ">=1.0,<2"
+  - id: io.github.bystrovmaxim.notes
+    version: ">=0.19,<1"
+    source: {pip: maxitor-plugin-template}
+events:
+  receives:
+    - from: io.github.bystrovmaxim.notes
+      events: [ItemAddedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/item-added
+    - from: io.github.bystrovmaxim.notes
+      events: [ItemRenamedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/item-renamed

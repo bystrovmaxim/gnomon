@@ -32,12 +32,13 @@ A changing action makes one change in one transaction: the organization's lock a
 The action passes the writer from the token, never from the request, and the organization of the address:
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/actions/add_note_action.py -->
-```python
+```py
     @summary_aspect("Write the change and its version, and return the change time")
+    @emits(NoteAddedEvent)
     @context_requires(Ctx.User.user_id, "user.organization")
     async def write_summary(self, params: AddNoteParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> AddNoteResult:
         """The organization's id again, then one transaction: the organization's lock, the time, the row, its version."""
-        _ = (state, box)
+        _ = state
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
         organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
         changed_at = await storage.add_note_change(
@@ -47,6 +48,8 @@ The action passes the writer from the token, never from the request, and the org
             body=params.body,
             operation=type(self).__name__,
         )
+        with organization_scope(organization_id):
+            await box.info(Channel.business, "Note added to draft", NoteAddedEvent())
         return AddNoteResult(changed_at=changed_at)
 ```
 

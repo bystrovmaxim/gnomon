@@ -4,7 +4,16 @@
 from __future__ import annotations
 
 from aoa.action_machine.domain import BaseDomain
-from maxitor_notes.events import ItemAddedEvent, ItemRenamedEvent
+from maxitor_notes.events import (
+    ItemAddedEvent,
+    ItemRenamedEvent,
+    NoteAddedEvent,
+    NoteChangeRevertedEvent,
+    NoteDeletedEvent,
+    NoteEditedEvent,
+    NotesPublishedEvent,
+    PublicationRolledBackEvent,
+)
 
 
 class NotesDomain(BaseDomain):
@@ -20,5 +29,11 @@ class NotesDomain(BaseDomain):
     events = (
         ItemAddedEvent,
         ItemRenamedEvent,
+        NoteAddedEvent,
+        NoteEditedEvent,
+        NoteDeletedEvent,
+        NoteChangeRevertedEvent,
+        NotesPublishedEvent,
+        PublicationRolledBackEvent,
     )
     description = "Notes people write on the plugin's own items"

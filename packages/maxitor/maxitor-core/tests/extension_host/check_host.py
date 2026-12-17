@@ -42,14 +42,15 @@ async def check(wheel, ordinary, approval):
     passport = core_passport()
     installed = select_core(passport["version"])
     plain = select_core(passport["version"], ordinary)
-    assert not read_catalog(plain)
+    assert set(read_catalog(plain)) == {"events-accept", "core-reads", "worker"}
     request = review(wheel.read_bytes()).passport
     with refuses(ValueError, "missing from maxitor"):
         check_requests(request, plain)
     check_requests(request, installed)
     registry = registered_sockets()
     check_registry(installed, registry)
-    (socket,) = registry
+    assert set(registry) == {"events-accept", "core-reads", "worker", "probe-read"}
+    socket = "probe-read"
     contract = registry[socket].contract
     assert socket == "probe-read" and contract.consumers == {"probe"} and contract.capacity == 1
     rights = ("version", "sdk") if approval else ("version",)

@@ -18,6 +18,11 @@ build = "uv run --extra dev python -m maxitor_notes.build_graph"
 file = "packages/maxitor-plugin-template/graph.json"
 
 [[graph]]
+name = "maxitor-plugin-event-log"
+build = "uv run --extra dev python -m maxitor_event_log.build_graph"
+file = "packages/maxitor-plugin-event-log/graph.json"
+
+[[graph]]
 name = "plugin-installer"
 build = "uv run --extra dev python -m maxitor.plugin_installer.build_graph"
 file = "packages/maxitor/tools/plugin-installer/graph.json"
@@ -31,3 +36,8 @@ file = "packages/maxitor/tools/plugin-runner/graph.json"
 name = "maxitor-extension-probe"
 build = "PYTHONPATH=packages/maxitor-extension-probe/src uv run --extra dev python -m maxitor_probe.build_graph"
 file = "packages/maxitor-extension-probe/graph.json"
+
+[[graph]]
+name = "maxitor-extension-events"
+build = "PYTHONPATH=packages/maxitor-extension-events/src uv run --extra dev python -m maxitor_events.build_graph"
+file = "packages/maxitor-extension-events/graph.json"

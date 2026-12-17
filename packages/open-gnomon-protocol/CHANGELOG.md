@@ -2,6 +2,12 @@
 
 A version of the protocol is a schema file in [graph/](graph/) that never changes once published. A release is the git tag `open-gnomon-protocol-v<version>`.
 
+## 2.1.0 — 2026-12-16 01:28
+
+### Added
+
+[Graph 2.1](graph/2.1.json) lets a reviewer read an event's wire fields, required values, organization binding and permitted channel and level pairs. A [receiving action](../../docs/extensions/events/plugins.md#receive-one-event-safely) points to an `EventReference` through a `subscribes` association. A separate scope identifies an organization journal. Readers can continue to validate every earlier version with its original schema. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 2.0 — 2026-11-06 23:43
 
 A resource is a database, and it says which entities it keeps. The edge `resource_entity` goes from a `Resource` to each `Entity` kept there, as an `Aggregation` with `is_dag` `true` and no properties; an entity may lie in several resources or in none. An entity names only its domain, and a resource has no domain. The data source leaves the protocol: there is no `DataSource` node and no `resource_data_source` edge, and `entity_resource`, which went from an entity to its one resource, is gone too. How a resource connects — a pool, a connection of its own — is chosen by the application and is not in the graph. The change is breaking, hence 2.0; every 1.x version stays published and readable. The README now states in one table what the schema checks — the shape of each node and edge — and what the producer holds: everything else. Schema: [graph/2.0.json](graph/2.0.json).

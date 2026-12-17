@@ -21,19 +21,21 @@ only through the gateway.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
+import logging
 import re
 import shutil
 import sys
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from maxitor.core.plugins.storage.plugin_runtime_storage import PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WheelStorage
 from maxitor.core.plugins.wheel import read_wheel
+from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
@@ -91,6 +93,9 @@ class Plan:
 
     backend_app: str
     frontend_image: str | None
+    sdk: int = 1
+    capture: bool = False
+    subscriber: bool = False
 
 
 @dataclass(frozen=True)
@@ -191,8 +196,11 @@ class PluginProcessesController(BaseController):
         cpus: str = "1",
         start_timeout: float = 60.0,
         runner: str = DEFAULT_RUNNER,
+        writer: WriterSettings | None = None,
     ) -> None:
         self._runner = runner
+        self._writer = writer
+        self._backends: dict[str, tuple[str, Plan]] = {}
         # The default runner keeps the names it always had; another one puts its name in front of them.
         self._prefix = "maxitor" if runner == DEFAULT_RUNNER else f"maxitor-{runner}"
         self._runtime = runtime
@@ -217,20 +225,56 @@ class PluginProcessesController(BaseController):
 
     def plan(self, sha256: str, frontend_image: str | None) -> Plan:
         """The backend's factory from the wheel's passport, and the frontend's image of the installer's build."""
-        passport: dict[str, Any] = read_wheel(self._wheel(sha256)).passport
-        return Plan(str((passport.get("backend") or {})["app"]), frontend_image)
+        wheel = read_wheel(self._wheel(sha256), expected_sha256=sha256)
+        passport = wheel.passport
+        return Plan(
+            str((passport.get("backend") or {})["app"]), frontend_image,
+            subscriber=bool(passport.get("events",{}).get("receives") or passport.get("events",{}).get("journal")),
+            sdk=passport.get("sdk", 1), capture=bool(wheel.contract and wheel.contract["capture"]),
+        )
 
     async def ensure_images(self, schema: str, sha256: str, plan: Plan) -> Images:
         """The backend's image, built the first time, and the frontend's when the host has it; raise ``EnvironmentInstallError``."""
-        backend = f"maxitor-plugin/{schema}-backend:{sha256[:12]}"
+        active = self._writer is not None and plan.sdk == 2 and (plan.capture or plan.subscriber)
+        suffix = "-events" if active else ""
+        backend = f"maxitor-plugin/{schema}-backend:{sha256[:12]}-sdk{plan.sdk}{suffix}"
         if not await self._has_image(backend):
             await self._build(backend, self._backend_context(schema, sha256, plan))
+        if self._backends.get(backend) != (sha256, plan):
+            await self._verify_sdk(backend, plan.sdk)
+            if self._writer is not None and not active:
+                logging.getLogger(__name__).warning("events capture unsupported for %s", schema)
+            self._backends[backend] = (sha256, plan)
         frontend = plan.frontend_image
         if frontend is not None and not await self._has_image(frontend):
             raise EnvironmentInstallError(f"the frontend's image {frontend} is not on this host; the installer builds it")
         return Images(backend, frontend)
 
     # ── containers ────────────────────────────────────────────────────────────
+
+    @staticmethod
+    async def _verify_sdk(image: str, expected: int) -> None:
+        """Inspect the isolated interpreter, including a cached build, before giving it credentials."""
+        code, installed = await docker(
+            "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--read-only", "--user", UNPRIVILEGED,
+            "--entrypoint", "python", image, "-I", "-c",
+            "from importlib.metadata import version; print(version('maxitor-plugin-sdk').split('.')[0])",
+        )
+        if code or expected not in (1, 2) or installed.strip() != str(expected):
+            raise EnvironmentInstallError("installed SDK major differs from the plugin passport")
+
+    def backend_events(self, version_id: str, image: str) -> list[str]:
+        """Enable capture for this verified backend without provisioning storage or credentials."""
+        digest, plan = self._backends[image]
+        if self._writer is None or plan.sdk != 2 or not (plan.capture or plan.subscriber):
+            return []
+        identity = f"{self._runner}/{self._writer.owner}/{version_id}/{digest}"
+        deployment = hashlib.sha256(identity.encode()).hexdigest()
+        flags=["--env",f"MAXITOR_EVENTS_DEPLOYMENT={deployment}"] if plan.capture else []
+        if plan.subscriber:
+            generation=self._writer.owner.rsplit("/",1)[-1]
+            flags.extend(["--env",f"MAXITOR_PLUGIN_RELEASE={version_id}","--env",f"MAXITOR_EVENTS_GENERATION={generation}"])
+        return flags
 
     async def start(self, version_id: str, kind: str, schema: str, image: str) -> Started:
         """Run one container and wait until it answers HTTP; raise ``RuntimeError`` otherwise."""
@@ -248,6 +292,8 @@ class PluginProcessesController(BaseController):
             "--memory", self._memory, "--cpus", self._cpus, "--pids-limit", "256",
             "--publish", f"{_LOOPBACK}::{inner}",
         ]
+        if kind == "backend":
+            command.extend(self.backend_events(version_id, image))
         for key, value in self._environment(schema, kind).items():
             command += ["--env", f"{key}={value}"]
         code, output = await docker(*command, image)
@@ -391,8 +437,10 @@ class PluginProcessesController(BaseController):
 
     def _environment(self, schema: str, kind: str) -> dict[str, str]:
         """What one container is given: its version's file, the database and the gateway as containers see them."""
-        values = read_env_file(self._runtime.env_path(schema))
-        values["MAXITOR_PLUGIN_DSN"] = moved_dsn(values.get("MAXITOR_PLUGIN_DSN", ""), self._db_address)
+        values = {key: value for key, value in read_env_file(self._runtime.env_path(schema)).items()
+                  if not key.startswith("MAXITOR_EVENTS_")}
+        if "MAXITOR_PLUGIN_DSN" in values:
+            values["MAXITOR_PLUGIN_DSN"] = moved_dsn(values["MAXITOR_PLUGIN_DSN"], self._db_address)
         values["MAXITOR_GATEWAY_URL"] = self._gateway_url
         values["MAXITOR_CORE_JWKS_URL"] = f"{self._gateway_url}/api/v1/jwks"
         values["MAXITOR_PLUGIN_API"] = f"http://{self._prefix}-{schema}-backend:{INNER_PORTS['backend']}"

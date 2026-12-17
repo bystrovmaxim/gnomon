@@ -36,15 +36,7 @@ import type { Me } from "@/lib/core";
 import { crumbsOf, levelAbove } from "@/lib/levels";
 import { enteredLine, nodeOf, pathOf, type TreeNode } from "@/lib/tree";
 
-export function Frame({
-  account,
-  current,
-  nodes,
-  owners,
-  dependencies,
-  histories,
-  children,
-}: {
+type FrameProps = {
   account: Me;
   /** The organization and what the person may do in it: administer it, invite into it. */
   current: { code: string; name: string; isAdmin: boolean; mayInvite: boolean };
@@ -57,7 +49,40 @@ export function Frame({
   histories: Record<string, HistoryAllowed>;
   /** The core's own page for the address, drawn in the panel; nothing for a plugin's page. */
   children: ReactNode;
-}) {
+};
+
+export function Frame(props: FrameProps) {
+  return <FrameSession key={JSON.stringify([props.current.code, props.account.account_id])} {...props} />;
+}
+
+function FrameSession(props: FrameProps) {
+  const { current, account } = props;
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const address = useMemo(() => readAddress(pathname, search), [pathname, search]);
+  const notices = useMemo(() => new Notifications(current.code, account.account_id), [current.code, account.account_id]);
+  useLayoutEffect(() => notices.restore(), [notices]);
+  const presence = usePresence(current.code, account.account_id,
+    address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/", search.toString(), notices.follow);
+  // Keep presence connected. Replacing this subtree discards the panel, history,
+  // counts, cards and their setters together, even if React batches a reconnect.
+  if (presence.checkingAccess || (address?.owner === "event_log" && !presence.journalReadable)) {
+    return <div role="status">Checking access…</div>;
+  }
+  return <FrameView key={presence.accessRevision ?? 0} {...props} presence={presence} notices={notices} />;
+}
+
+function FrameView({
+  account,
+  current,
+  nodes,
+  owners,
+  dependencies,
+  histories,
+  children,
+  presence,
+  notices,
+}: FrameProps & { presence: ReturnType<typeof usePresence>; notices: Notifications }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
@@ -77,10 +102,6 @@ export function Frame({
   const methods = search.get("methods");
 
   const address = useMemo(() => readAddress(pathname, search), [pathname, search]);
-  const notices = useMemo(() => new Notifications(current.code, account.account_id), [current.code, account.account_id]);
-  useLayoutEffect(() => notices.restore(), [notices]);
-  const presence = usePresence(current.code, account.account_id,
-    address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/", search.toString(), notices.follow);
   const blockNavigation = useCallback(() => {
     setDrawer(false);
     setNavigationNotice(true);
@@ -351,8 +372,6 @@ export function Frame({
       onMilestones={setMilestones}
     />
   );
-
-  if (presence.checkingAccess) return <div role="status">Checking access…</div>;
 
   const level = levels.length ? levels[levels.length - 1] : null;
   const tree = (

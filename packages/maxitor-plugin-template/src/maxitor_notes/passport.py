@@ -17,3 +17,6 @@ def read_passport() -> dict[str, Any]:
     if not isinstance(document, dict):
         raise ValueError(f"{PASSPORT.name} is not a mapping")
     return document
+
+
+INVITATION_RECEIVER: str = read_passport()["events"]["receives"][0]["receiver"]

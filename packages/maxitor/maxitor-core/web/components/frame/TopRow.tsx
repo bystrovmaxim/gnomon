@@ -243,6 +243,9 @@ export function TopRow({
               <button type="button" className="mx-menu-item" onClick={() => setPop("invite")}><Icon.mail />Invite to {current.name}</button>
             ) : null}
             <hr />
+            {account.event_operator && !preview && !presence.leader ? (
+              <a className="mx-menu-item" href="/events"><Icon.info />Event delivery</a>
+            ) : null}
             <button type="button" className="mx-menu-item" onClick={() => setPop("methods")}><Icon.key />Sign-in methods</button>
             <button type="button" className="mx-menu-item" onClick={() => void signOut()}><Icon.out />Sign out</button>
           </div>

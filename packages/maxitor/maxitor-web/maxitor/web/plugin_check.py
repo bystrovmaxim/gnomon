@@ -5,16 +5,25 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import sys
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator
 from maxitor_plugin_sdk.checks import read_plugin
-from maxitor_plugin_sdk.compat import PluginPassport, decide
+from maxitor_plugin_sdk.compat import PluginPassport, decide, extension_refusals, inventory, within
 from maxitor_plugin_sdk.core_target import select_core
+from maxitor_plugin_sdk.events.catalog import check_sdk, read_json
+from maxitor_plugin_sdk.events.evidence import MEMBER, validate_contract
+from maxitor_plugin_sdk.events.inventory import checked_writers, read_catalogs
+from maxitor_plugin_sdk.events.projection import project
+from maxitor_plugin_sdk.events.subscription import check_subscriptions
 from maxitor_plugin_sdk.extensions.passport import DOCUMENT
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+from packaging.version import Version
 
 
 def domain_problems(package: Path) -> list[str]:
@@ -80,18 +89,53 @@ def _releases(items: Sequence[str]) -> list[ExtensionRelease]:
     return list(found.values())
 
 
+def _contract(path: Path, passport: dict[str, Any], dist: str) -> dict[str, Any]:
+    """Use exported data only. Never execute an author's project to discover its routes."""
+    member = next((path / "src").glob("*/maxitor-plugin.yaml")).with_name(MEMBER)
+    try:
+        if member.is_file():
+            contract = read_json(member.read_bytes())
+        else:
+            contract = project(json.loads((path / "graph.json").read_bytes()), passport["version"])
+    except (OSError, KeyError, TypeError):
+        raise ValueError(f"{passport['id']} {passport['version']}: missing or invalid graph.json or {MEMBER}") from None
+    validate_contract(contract, passport["id"], passport["version"], passport["events"].get("sends", []),
+                      passport=passport, dist=dist)
+    return contract
+
+
 def check(
-    path: Path, core_version: str, *, core_wheel: Path | None = None, extensions: Sequence[str] = ()
+    path: Path, core_version: str, *, core_wheel: Path | None = None, extensions: Sequence[str] = (), event_catalogs: Sequence[Path] = ()
 ) -> list[str]:
-    """Read formats, SDK major and version from the same build, including older wheels without catalogs."""
-    core = select_core(core_version, core_wheel).passport
-    releases = _releases(extensions)
+    """Resolve the selected core, direct writers and both extension inventories offline."""
+    target = select_core(core_version, core_wheel)
+    catalog = read_catalogs(event_catalogs)
+    releases = [*_releases(extensions), *catalog.active]
+    writers = checked_writers([*catalog.writers, *([target.writer] if target.writer else [])])
     passport, problems = read_plugin(path)
     for package in sorted(p.parent for p in (path / "src").glob("*/maxitor-plugin.yaml")):
         problems += domain_problems(package)
     if passport is not None:
-        refusals = decide(core, [PluginPassport.of(passport)], extensions=releases)
+        plugin = PluginPassport.of(passport)
+        dependencies = []
+        for edge in plugin.dependencies:
+            choices = [p for p in catalog.plugins if p.id == edge.id and within(p.version, edge.versions)]
+            if choices:
+                dependencies.append(max(choices, key=lambda p: Version(p.version)))
+        refusals = decide(target.passport, [plugin, *dependencies], extensions=releases)
+        if catalog.selected is not None:
+            refusals.extend(extension_refusals(plugin.label, plugin.extension_requirements,
+                                               inventory(catalog.selected), inventory_name="selected"))
         problems.extend(f"{refusal.kind}: {refusal.message}" for refusal in refusals)
+        if "events" in passport:
+            metadata = tomllib.loads((path / "pyproject.toml").read_text())["project"]
+            dist = metadata["name"]
+            try:
+                check_sdk(metadata.get("dependencies", []), passport)
+                contract = _contract(path, passport, dist)
+                check_subscriptions(passport, contract["receivers"], writers, distribution=dist)
+            except ValueError as error:
+                problems.append(f"event_contract: {error}")
     return problems
 
 
@@ -110,9 +154,11 @@ def main(argv: Sequence[str]) -> int:
         metavar="ID=VERSION",
         help="simulate an activated extension, once per identifier",
     )
+    parser.add_argument("--event-catalog", type=Path, action="append", default=[], metavar="PATH",
+                        help="offline writer wheels and extension versions, repeatable")
     args = parser.parse_args(list(argv))
     try:
-        problems = check(args.path, args.core, core_wheel=args.core_wheel, extensions=args.extension)
+        problems = check(args.path, args.core, core_wheel=args.core_wheel, extensions=args.extension, event_catalogs=args.event_catalog)
     except LookupError as error:
         print(f"maxitor plugin check: {error}", file=sys.stderr)
         return 2

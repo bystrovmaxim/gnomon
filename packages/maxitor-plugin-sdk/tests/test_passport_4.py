@@ -21,6 +21,7 @@ def project(tmp_path, edges, number=4):
     shutil.copy(TEMPLATE / "pyproject.toml", tmp_path)
     path = tmp_path / FILE
     document = yaml.safe_load(path.read_text())
+    document.pop("events")
     document.update(passport=number, dependencies=edges)
     path.write_text(yaml.safe_dump(document))
     return read_plugin(tmp_path)
@@ -41,7 +42,8 @@ def test_project_accepts_disjoint_dependencies(tmp_path, edges):
         [EXT | {"extra": 1}],
         [{"id": PLUGIN["id"], "version": ">=1"}],
         [EXT, EXT | {"version": ">=2"}],
-        [PLUGIN, PLUGIN | {"version": "==2"}],
+        # Distinct source objects keep the YAML dumper from emitting an alias before duplicate-id validation.
+        [PLUGIN, PLUGIN | {"version": "==2", "source": dict(PLUGIN["source"])}],
         [PLUGIN | {"extra": 1}],
         *[[EXT | {"extension": key}] for key in ("", "Bad", "a.b", "maxitor", "x" * 60, "a\n")],
         *[[EXT | {"version": spec}] for spec in ("", "newest", "~=1", ">=1,")],

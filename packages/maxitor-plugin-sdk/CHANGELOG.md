@@ -1,5 +1,31 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.1.0 — 2026-12-17 01:55
+
+### Breaking
+
+SDK 2.1.0 replaces `JournalEvent.detail` with `JournalEvent.fields`. Before switching to events 1.4.0, drain the old deliveries and [migrate the journal receiver](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) to Event Log 1.3.0 or an equivalent implementation. The new tools require core passport format 2. Use Maxitor 4.23.0 and its installer together.
+
+### Changed
+
+Plugin authors choose which values to include in an organization event. The SDK checks those fields against the writer's catalog even when the event has no ordinary subscribers. [Ordinary subscription rules](../../docs/extensions/events/plugins.md#choose-the-recipients) stay the same. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 2.0.0 — 2026-12-16 02:06
+
+### Breaking
+
+The SDK 2 tools require a format 2 core passport and verify its event offers against the graph. Keep SDK 1.x with an older core. On Maxitor 4.23.0, existing format 3 and 4 plugins can retain SDK 1.x in their backends. To declare events, use plugin format 5, SDK 2 and an `events` extension requirement. The SDK checks the receiver role, route and typed input for every matching writer release. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+### Added
+
+The optional `EventMachine` writer submits typed organization events through the core API. After one second the logger stops waiting for a receipt. The SDK retries the original id while the process lives. A crash before the PostgreSQL commit can lose a notification. Writers provision no queue. The [receiver helpers](README.md#receiving-organization-events) check delivery credentials and commit a subscriber's PostgreSQL change with its receipt. A repeated delivery can then return success without repeating that change. A writer can pause one organization for a controlled upgrade while other organizations continue. The SDK reports [writer health](../../docs/extensions/events/index.md#diagnose-a-writer) to the core even while submissions fail. A health report contains counters, times and an error code. The [managed receiver](README.md#receiving-organization-events) takes the expected release and generation from the runner and verifies the signed organization before opening the subscriber transaction. Event Log also checks current approval with the core. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 1.12.0 — 2026-12-16 01:28
+
+### Added
+
+Authors can compare two saved `event-contract.json` files with `event_refusals`. Removing a public field or an allowed channel and level pair now identifies both releases and the exact incompatible entry. The SDK validates the complete payload, then selects the fields an older typed receiver understands. A subscriber to all event names retains the full validated payload. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 1.11.0 — 2026-12-14 23:11
 
 ### Added

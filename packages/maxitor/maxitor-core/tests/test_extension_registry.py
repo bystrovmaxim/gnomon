@@ -48,9 +48,17 @@ async def test_install_under_renamed_schemas(upgrade: bool, tmp_path: Path, monk
     history = []
     schemas = CoreSchemas(platform='public"facts', plugins="packages")
     pool, db = recording_pool(lambda query, params: history)
+    additions = [
+        PLATFORM,
+        "platform/0004_event_service_keys.sql",
+        PLUGINS,
+        "plugins/0010_plugin_extension_requirements.sql",
+        "plugins/0011_event_registry.sql",
+        "plugins/0012_journal_approval.sql",
+    ]
     if upgrade:
         shutil.copytree(migrate.MIGRATIONS, tmp_path, dirs_exist_ok=True)
-        for addition in (PLATFORM, PLUGINS, "plugins/0010_plugin_extension_requirements.sql"):
+        for addition in additions:
             (tmp_path / addition).unlink()
         with monkeypatch.context() as patch:
             patch.setattr(migrate, "MIGRATIONS", tmp_path)
@@ -61,11 +69,7 @@ async def test_install_under_renamed_schemas(upgrade: bool, tmp_path: Path, monk
             if sql.startswith("INSERT INTO migration")
         )
     ran = await migrate.apply_migrations(MigrationsStorage(pool=pool), schemas)
-    assert (ran if upgrade else [ran[2], *ran[-2:]]) == [
-        PLATFORM,
-        PLUGINS,
-        "plugins/0010_plugin_extension_requirements.sql",
-    ]
+    assert (ran if upgrade else [name for name in ran if name in additions]) == additions
     assert 'SET LOCAL search_path TO "packages", "organization", "public""facts", "extensions"' in db.queries()
 
 

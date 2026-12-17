@@ -8,6 +8,8 @@ sdist finds them already in place.
 
 from __future__ import annotations
 
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,7 @@ class LibraryHook(BuildHookInterface):
         if version == "editable":
             # An editable install reads the library from the repository itself.
             return
+        self._event_contract(build_data)
         packages = Path(self.root).parent
         # The sdist keeps the parts' own folders; the wheel maps maxitor-core/ to the package's root.
         prefix = "maxitor-core/" if self.target_name == "sdist" else ""
@@ -34,3 +37,20 @@ class LibraryHook(BuildHookInterface):
                 source = packages / folder / name
                 if source.exists():
                     build_data["force_include"][str(source)] = f"{prefix}{TARGET}/{folder}/{name}"
+
+    def _event_contract(self, build_data: dict[str, Any]) -> None:
+        """Generate once in the checkout. A wheel from the sdist already has the reviewed evidence."""
+        root = Path(self.root)
+        member = "maxitor/core/event-contract.json"
+        if (root / "maxitor-core" / member).is_file() and not (root.parent.parent / "graph-builder.toml").exists():
+            return
+        self._temporary = tempfile.TemporaryDirectory()
+        output = Path(self._temporary.name) / "event-contract.json"
+        with output.open("wb") as stream:
+            subprocess.run(
+                ["uv", "run", "--frozen", "--extra", "dev", "--inexact", "python", "-m", "maxitor.web.build_graph",
+                 "--event-contract", self.metadata.version],
+                cwd=root.parent.parent, stdout=stream, check=True,
+            )
+        prefix = "maxitor-core/" if self.target_name == "sdist" else ""
+        build_data["force_include"][str(output)] = prefix + member

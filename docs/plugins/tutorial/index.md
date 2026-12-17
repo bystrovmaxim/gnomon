@@ -20,10 +20,10 @@ Use the [Core API reference](../core-api.md) to look up a call, its result and i
 | 10 | [History on the scale](10-history-on-the-scale.md) | The page's history: its kinds of points, bars from its reading action, a card of blocks, Roll back as a publication | bystrovmaxim/gnomon#98 |
 | 11 | [Comparing](11-comparing.md) | Diff and Side by side from the page's context, the halo and the faded rest, the stepper and its card, Track through anchors | bystrovmaxim/gnomon#98 |
 | 12 | [Presence and following](12-presence-and-following.md) | Follow from Notes to Users, protect writes in one tab and authorize shared records | bystrovmaxim/gnomon#76 |
-| 13 | [Tests](13-tests.md) | Test shell controls during pan and zoom, history, Follow and tab permissions | bystrovmaxim/gnomon#99, grown by every step; bystrovmaxim/gnomon#110: the frontend's build; bystrovmaxim/gnomon#115: filters and dates; bystrovmaxim/gnomon#116: the page's history; bystrovmaxim/gnomon#102: the pages now; bystrovmaxim/gnomon#121: the draft, its conflicts and the past; bystrovmaxim/gnomon#98: the history's format 2, comparing and the rollback · bystrovmaxim/gnomon#76 covers following and tab permissions · bystrovmaxim/gnomon#132 covers shell ownership and canvas gestures |
+| 13 | [Tests](13-tests.md) | Verify event receipts, shell controls during pan and zoom, history, Follow and tab permissions | bystrovmaxim/gnomon#99, grown by every step; bystrovmaxim/gnomon#110: the frontend's build; bystrovmaxim/gnomon#115: filters and dates; bystrovmaxim/gnomon#116: the page's history; bystrovmaxim/gnomon#102: the pages now; bystrovmaxim/gnomon#121: the draft, its conflicts and the past; bystrovmaxim/gnomon#98: the history's format 2, comparing and the rollback · bystrovmaxim/gnomon#76 covers following and tab permissions · bystrovmaxim/gnomon#132 covers shell ownership and canvas gestures |
 | 14 | A release | The wheel, the marketplace | bystrovmaxim/gnomon#92 |
 | 15 | In an organization | Installing, disabling, enabling | bystrovmaxim/gnomon#92 |
 | 16 | Versions and compatibility | `requires.maxitor`, `sdk`, the major version | bystrovmaxim/gnomon#77 |
-| 17 | Depending on another plugin | A dependency, its calls and its events | bystrovmaxim/gnomon#95 |
+| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Call Notes, subscribe to changes and make retries harmless | bystrovmaxim/gnomon#95 |
 
 A chapter without a link is written by the step named beside it, once what it describes runs.

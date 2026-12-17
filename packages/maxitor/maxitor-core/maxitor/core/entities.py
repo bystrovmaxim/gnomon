@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
+from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
 from maxitor.core.domains import OrganizationDomain, PlatformDomain
 from pydantic import Field
 
@@ -201,6 +202,9 @@ class OrganizationCoreEntity(BaseCoreEntity):
     name: str = Field(description="The organization's name, for example the studio's name")
     code: str = Field(
         description="The address code: lower-case ASCII letters, digits and hyphens, 2–63, not reserved, unique",
+    )
+    event_installations: Annotated[AssociationMany[EventInstallationCoreEntity], NoInverse()] = Field(
+        description="Enabled installation periods visible to the scoped event registry read"
     )
     who_may_invite: Annotated[AssociationOne[WhoMayInviteEnumEntity], NoInverse()] = Field(
         description="Who may invite: any user of the organization, or administrators only; any user at registration",

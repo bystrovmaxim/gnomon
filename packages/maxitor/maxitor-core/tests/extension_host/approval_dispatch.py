@@ -21,6 +21,8 @@ class ApprovalSocket(Socket):
 class ApprovalDispatch(Dispatch):
     def _socket(self, identity, name, handle):
         version = super()._socket(identity, name, handle)
+        if name != "probe-read":
+            return version
 
         async def read_sdk(*args, **kwargs):
             value = await self._read(identity, name, handle, "sdk", args, kwargs)

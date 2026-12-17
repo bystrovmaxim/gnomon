@@ -1,0 +1,109 @@
+/* Plugin information shares the same hierarchy in the catalog, details and installation review. */
+.marketplace-page .grid .by,
+.plugin-install-heading .by {
+  color: var(--muted);
+  font-size: 12px;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.marketplace-page .grid .desc,
+.plugin-overview .desc,
+.panel .plugin-overview .desc {
+  margin: 0;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.marketplace-page .prow .desc { margin: 6px 0; }
+.marketplace-page .grid .reqs,
+.plugin-requirements { display: grid; gap: 5px; }
+.marketplace-page .grid .req,
+.plugin-requirements .req { align-items: flex-start; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.marketplace-page .grid .req.ok,
+.plugin-requirements .req.ok { color: #475569; }
+.marketplace-page .grid .req .ico,
+.plugin-requirements .req .ico { margin-top: 3px; }
+.marketplace-page .grid .req.ok .ico,
+.plugin-requirements .req.ok .ico { color: var(--ok); }
+.marketplace-page .grid .mcard .ft { border-top: 1px solid var(--line2); padding-top: 12px; }
+
+.plugin-install-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.plugin-install-heading > div, .panel .phd > div { min-width: 0; overflow-wrap: anywhere; }
+.dlg .plugin-install-heading h3 { margin: 0; }
+.plugin-install-heading .ver { white-space: nowrap; margin-left: 3px; }
+.plugin-install-note { color: #475569; font-size: 13px; margin: 14px 0 0; }
+.plugin-overview, .plugin-access { min-width: 0; overflow-wrap: anywhere; }
+.plugin-requirements { margin: 12px 0; }
+
+.plugin-technical {
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+  color: #475569;
+}
+.plugin-technical > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.plugin-technical > summary::-webkit-details-marker { display: none; }
+.plugin-technical > summary:hover { color: var(--ink); }
+.plugin-technical[open] > summary .ico { transform: rotate(180deg); }
+.plugin-fields {
+  display: grid;
+  grid-template-columns: minmax(80px, 28%) minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: 13px;
+  margin: 4px 0 14px;
+}
+.plugin-fields dt { color: var(--muted); }
+.plugin-fields dd { color: var(--ink2); min-width: 0; margin: 0; }
+.plugin-fields code { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.plugin-digest { user-select: all; }
+.plugin-access { font-size: 14px; line-height: 1.5; }
+.plugin-access h4 { font-size: 14px; margin: 18px 0 6px; color: var(--ink); font-weight: 600; }
+.plugin-access p { margin: 4px 0 8px; color: #475569; }
+.plugin-access strong { font-weight: 600; }
+.plugin-rule { margin-top: 12px; }
+.plugin-rule .plugin-fields { margin: 6px 0 12px; }
+
+.plugin-sources {
+  container: plugin-sources / inline-size;
+  list-style: none;
+  margin: 8px 0 14px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--canvas);
+}
+.plugin-sources li { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; }
+.plugin-sources li + li { border-top: 1px solid var(--line); }
+.plugin-source-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; min-width: 0; }
+.plugin-sending, .plugin-gap { display: inline-flex; align-items: center; flex: none; gap: 5px; font-size: 13px; }
+.plugin-sending { color: #166534; }
+.plugin-gap { color: #92400e; }
+.plugin-access .plugin-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.plugin-consent input { width: 17px; height: 17px; margin: 2px 0 0; flex: none; }
+.plugin-access .ft { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+@container plugin-sources (max-width: 310px) {
+  .plugin-sources li { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 520px) {
+  .plugin-technical > summary { min-height: 44px; }
+  .plugin-fields { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .plugin-fields dd + dt { margin-top: 6px; }
+  .plugin-access .ft { flex-direction: column-reverse; }
+}

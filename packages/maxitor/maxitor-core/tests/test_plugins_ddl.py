@@ -105,3 +105,12 @@ def test_a_literal_doubles_quotes_and_refuses_nul() -> None:
     assert literal("it's") == "'it''s'"
     with pytest.raises(ValueError):
         literal("a\x00b")
+
+def test_time_scale_indexes_cover_only_version_tables(statements):
+    indexes=[s for s in statements if s.startswith("CREATE INDEX") and "_versions_from" in s]
+    for table in ("note","note_tag"):
+        name=f'"{table}_versions_from"'
+        assert f'CREATE INDEX {name} ON "{table}_versions" ("organization_id", "valid_from_at")' in indexes
+        assert any(s.startswith(f"COMMENT ON INDEX {name} IS '") for s in statements)
+        assert any(f'INDEX "{table}_versions_open"' in s and "WHERE valid_to_at IS NULL" in s for s in statements)
+    assert len(indexes)==2

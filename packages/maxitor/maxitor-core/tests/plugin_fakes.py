@@ -14,12 +14,14 @@ from typing import Any
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
+from maxitor.core.plugins.entities import OrganizationJournalGrantCoreEntity, PluginCoreEntity, PluginVersionCoreEntity
 from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
 from maxitor.core.storage.core_storage import UniqueRowError
 
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from tests.fakes import MemoryCoreStorage
+from tests.plugin_event_fakes import MemoryEventReadings
 from tests.plugin_runtime_fakes import MemoryRuntimeReadings
 
 
@@ -29,8 +31,14 @@ def _matches(query: str, *words: str) -> bool:
 
 
 @meta(description="The schema plugins in memory, for tests")
-@entities(PluginExtensionRequirementCoreEntity, EnabledExtension)
-class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
+@entities(
+    PluginExtensionRequirementCoreEntity,
+    EnabledExtension,
+    OrganizationJournalGrantCoreEntity,
+    PluginVersionCoreEntity,
+    PluginCoreEntity,
+)
+class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsStorage):
     """Lists for the five tables; the core's organizations and users read from the core's memory."""
 
     def __init__(self, core: MemoryCoreStorage) -> None:
@@ -43,7 +51,15 @@ class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
         self.reads = 0
         self.tables: dict[str, list[dict[str, Any]]] = {
             t: []
-            for t in ("plugin", "plugin_version", "plugin_dependency", "plugin_node", "organization_plugin", "plugin_process")
+            for t in (
+                "plugin",
+                "plugin_version",
+                "plugin_dependency",
+                "plugin_node",
+                "organization_plugin",
+                "plugin_process",
+                "organization_journal_grants",
+            )
         }
         self.versions: dict[str, list[dict[str, Any]]] = {v: [] for v, _k in PLUGIN_VERSIONED.values()}
         self.clock = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
@@ -247,7 +263,10 @@ class MemoryPluginsStorage(MemoryRuntimeReadings, PluginsStorage):
                 "row_id": row["id"] if row else None, "row_state": row["state"] if row else None,
                 "row_reason": row["reason"] if row else None}
 
-    async def deployment_guard(self) -> None:
+    async def lifecycle_guard(self, organization: str, *, exclusive: bool) -> None:
+        pass
+
+    async def deployment_guard(self, *, organization: str | None = None) -> None:
         self.guards += 1
 
     async def extension_requirements(self, version_ids):

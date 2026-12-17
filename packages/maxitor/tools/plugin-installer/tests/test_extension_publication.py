@@ -25,6 +25,13 @@ def host(tmp_path, monkeypatch):
     return settings.Host(tmp_path / "deploy/current", "postgresql://installer:private@127.0.0.1:1/db", os.geteuid())
 
 
+def test_format_one_refused_before_provisioning(tmp_path, host):
+    bundle = Bundle(tmp_path, passport=wheels.CORE_4211)
+    with pytest.raises(ValueError, match="format 2"):
+        review(bundle.write())
+    assert not host.link.parent.exists()
+
+
 def test_install_uses_the_reviewed_core_and_transitive_bytes(tmp_path, host, monkeypatch):
     bundle = Bundle(tmp_path)
     release = review(bundle.write())

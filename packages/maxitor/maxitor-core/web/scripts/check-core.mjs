@@ -1,6 +1,6 @@
 // packages/maxitor/maxitor-core/web/scripts/check-core.mjs
 // The scenarios of specs/072-maxitor-core/quickstart.md and specs/073-plugin-marketplace/quickstart.md in Chromium
-// against the local stand (./scripts/core-stand.sh up): signing up with the code from the outbox, the consent step,
+// against the local stand (./scripts/core-stand.sh events), signing up with the code from the outbox, the consent step,
 // registering an organization, Settings → Plugins — the marketplace, the search, installing the plugin template and
 // seeing its nodes in the tree, its items added, renamed and listed through the gateway (specs/076-template-own-items
 // /quickstart.md), its notes page in the right panel with its controls in the shell of @maxitor/panel, Back and Forward,
@@ -255,7 +255,7 @@ await scenario("installing the template builds its version and its nodes join th
   await page.goto(`${BASE}/w/${CODE}/core/settings/plugins`);
   await admin.getByRole("radio", { name: /Marketplace/ }).click();
   await admin.locator(".mcard").filter({ has: admin.locator(".ptitle", { hasText: /^Notes/ }) }).getByRole("button", { name: "Install" }).click();
-  await admin.getByText(`Install Notes ${TEMPLATE_VERSION}`).waitFor();
+  await admin.getByRole("heading", { name: `Install Notes ${TEMPLATE_VERSION}` }).waitFor();
   // The stand's first run deploys the version; a later run finds it deployed by an earlier one.
   await admin.locator(".dlg", { hasText: /is deployed for the first time|is already deployed in Maxitor/ }).waitFor();
   await admin.getByRole("button", { name: "Install Notes" }).click();

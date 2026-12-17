@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from maxitor_plugin_sdk.events.event_record import organization_scope
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field, field_validator
 
@@ -90,5 +91,6 @@ class AddItemAction(BaseAction[AddItemParams, AddItemResult]):
             author_id=str(ctx.get(Ctx.User.user_id)),
             operation=type(self).__name__,
         )
-        await box.info(Channel.business, "Item {%var.item_id} added: {%var.title}", ItemAddedEvent(item_id=item_id, title=params.title))
+        with organization_scope(organization_id):
+            await box.info(Channel.business, "Item {%var.item_id} added: {%var.title}", ItemAddedEvent(item_id=item_id, title=params.title))
         return AddItemResult(item_id=item_id, changed_at=changed_at)

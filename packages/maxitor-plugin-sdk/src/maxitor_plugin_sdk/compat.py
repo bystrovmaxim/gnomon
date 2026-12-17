@@ -13,14 +13,18 @@ conflict, so the person reading it knows what to change. Everything here is a pu
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
+from jsonschema import Draft202012Validator
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from maxitor_plugin_sdk.checks import find_cycle
+from maxitor_plugin_sdk.events.contract_changes import contract_changes
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
 
@@ -28,7 +32,7 @@ from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRe
 FILE_KINDS = ("plugin-passport", "plugin-schema", "navigation", "foreign-keys")
 
 Kind = Literal[
-    "format", "core_range", "two_versions", "cycle", "sdk_major", "dependency", "extension_missing", "extension_range"
+    "format", "core_range", "two_versions", "cycle", "sdk_major", "dependency", "event_contract", "extension_missing", "extension_range"
 ]
 
 
@@ -39,11 +43,31 @@ class CorePassport:
     version: str
     reads: Mapping[str, Sequence[int]]
     sdk: int
+    plugin_sdk_majors: tuple[int, ...] = ()
+    sends: tuple[Mapping[str, Any], ...] = ()
 
     @classmethod
     def of(cls, document: Mapping[str, Any]) -> CorePassport:
         """From the answer of the core's CorePassportAction, or its file with a version."""
-        return cls(version=str(document["version"]), reads=dict(document["reads"]), sdk=int(document["sdk"]))
+        data = dict(document)
+        version = data.pop("version", None)
+        if not isinstance(version, str):
+            raise ValueError("maxitor-core.yaml: missing version")
+        Version(version)
+        label = f"maxitor {version} maxitor-core.yaml"
+        if data.get("passport") != 2:
+            raise ValueError(f"{label}: passport must be format 2")
+        source = Path(__file__).with_name("schemas") / "core-passport-2.schema.json"
+        validator = Draft202012Validator(json.loads(source.read_bytes()))
+        for issue in validator.iter_errors(data):
+            fields = list(map(str, issue.absolute_path))
+            if issue.validator == "required":
+                fields.extend(sorted(set(issue.validator_value) - issue.instance.keys()))
+            elif issue.validator == "additionalProperties":
+                fields.append("unknown field")
+            path = ".".join(fields) or "passport"
+            raise ValueError(f"{label} {path}: invalid field ({issue.validator}), expected format 2")
+        return cls(version, dict(data["reads"]), data["sdk"], tuple(data["plugin_sdk_majors"]), tuple(data["events"]["sends"]))
 
 
 @dataclass(frozen=True)
@@ -119,6 +143,19 @@ def inventory(extensions: Iterable[ExtensionRelease]) -> dict[str, ExtensionRele
     return result
 
 
+def event_refusals(older: Mapping[str, Any], newer: Mapping[str, Any]) -> tuple[Refusal, ...]:
+    """Apply the major release rule to a pair of saved public contracts."""
+    changes = contract_changes(older, newer)
+    if Version(newer["version"]).major > Version(older["version"]).major:
+        return ()
+    writer = older["producer"]
+    sides = (f"{writer} {older['version']}", f"{writer} {newer['version']}")
+    return tuple(
+        Refusal("event_contract", sides, f"{sides[0]} to {sides[1]} requires a major release: {change}")
+        for change in changes
+    )
+
+
 def extension_refusals(
     label: str,
     requirements: Iterable[ExtensionRequirement],
@@ -155,6 +192,11 @@ def decide(
     return _decide(core, plugins, inventory(extensions))
 
 
+def build_refusals(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
+    """Check a draft before installation, without requiring its optional local inventory."""
+    return _formats(core, plugin) + _core_range(core, plugin) + _sdk_major(core, plugin)
+
+
 def _decide(
     core: CorePassport, plugins: Iterable[PluginPassport], releases: Mapping[str, ExtensionRelease]
 ) -> list[Refusal]:
@@ -182,9 +224,7 @@ def _decide(
     refusals += _two_versions(plugins)
     by_id = {p.id: p for p in plugins}
     for plugin in plugins:
-        refusals += _formats(core, plugin)
-        refusals += _core_range(core, plugin)
-        refusals += _sdk_major(core, plugin)
+        refusals += build_refusals(core, plugin)
         refusals += _dependencies(plugin, by_id)
         refusals += extension_refusals(plugin.label, plugin.extension_requirements, releases)
     cycle = find_cycle({p.id: [d.id for d in p.dependencies] for p in plugins})
@@ -290,7 +330,8 @@ def _core_range(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
 
 
 def _sdk_major(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
-    if plugin.sdk == core.sdk:
+    majors = core.plugin_sdk_majors or (core.sdk,)
+    if plugin.sdk in majors and (plugin.formats.get("plugin-passport") != 5 or plugin.sdk == 2):
         return []
     built = f"SDK {plugin.sdk}" if plugin.sdk is not None else "no SDK major in its passport"
     return [

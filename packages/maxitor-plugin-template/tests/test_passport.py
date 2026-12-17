@@ -41,8 +41,10 @@ def test_a_wheel_without_its_sha256_is_refused(plugin, edit) -> None:
         "version": ">=1.4,<2",
         "source": {"wheel": "https://github.com/acme/people/releases/download/v1.4.0/people-1.4.0-py3-none-any.whl"},
     }
-    edit("maxitor-plugin.yaml", lambda doc: doc.update(dependencies=[dependency]))
-    assert any("dependencies/0/source" in problem for problem in check_plugin(plugin))
+    edit("maxitor-plugin.yaml", lambda doc: doc["dependencies"].insert(0, dependency))
+    assert any("dependencies/0:" in problem and "wheel" in problem for problem in check_plugin(plugin))
+    edit("maxitor-plugin.yaml", lambda doc: doc["dependencies"][0]["source"].update(sha256="a" * 64))
+    assert check_plugin(plugin) == []
 
 
 def test_a_pinned_wheel_and_a_pip_package_pass(plugin, edit) -> None:
@@ -57,7 +59,7 @@ def test_a_pinned_wheel_and_a_pip_package_pass(plugin, edit) -> None:
             },
         },
     ]
-    edit("maxitor-plugin.yaml", lambda doc: doc.update(dependencies=dependencies))
+    edit("maxitor-plugin.yaml", lambda doc: doc["dependencies"].extend(dependencies))
     assert check_plugin(plugin) == []
 
 

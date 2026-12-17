@@ -1,0 +1,2369 @@
+{
+  "conditions": {
+    "cpu": "arm64",
+    "docker_cpus": 14,
+    "memory": 8216498176,
+    "storage": "Docker tmpfs, synchronous_commit on",
+    "postgres": "postgres (PostgreSQL) 16.14 (Debian 16.14-1.pgdg13+1)",
+    "runtime": "3.12.4",
+    "workers": 1,
+    "loops": 2,
+    "pool_max": {
+      "core": 10,
+      "intake": 4,
+      "worker": 4
+    },
+    "transport": "ASGI intake and private signed plugin adapters",
+    "mix": "One AOA InvitationAcceptedEvent per action, Atlas, Notes and optional Event Log",
+    "caps": {
+      "MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT": "3",
+      "MAXITOR_EVENTS_KEEP_DELIVERED_DAYS": "7",
+      "MAXITOR_EVENTS_MAX_BATCH": "100",
+      "MAXITOR_EVENTS_MAX_PER_SECOND": "100",
+      "MAXITOR_EVENTS_PENDING_ALERT_BYTES": "1048576",
+      "MAXITOR_EVENTS_QUEUE_ALERT_DEPTH": "10",
+      "MAXITOR_EVENTS_QUEUE_ALERT_SECONDS": "30"
+    },
+    "warmup_s": 2,
+    "warmup_rate": 2,
+    "hashes": {
+      "maxitor-4.23.0-py3-none-any.whl": "e6d389c7bc2175d06ec87adb36579681918c022ecd6c240eedf8da9898c9e431",
+      "maxitor_plugin_sdk-2.0.0-py3-none-any.whl": "accb73612423849198a8fb4b994021aa507f14510d71272fbefbbf0b3369fdac",
+      "maxitor_extension_events-1.3.0-py3-none-any.whl": "a5369eb59fa08e988d5f7b07423444146286420f1a76b6283e270b9761b24810",
+      "maxitor_plugin_event_log-1.0.0-py3-none-any.whl": "643f77bf6b9347af37508894f0e136518984c115b0f1e010a665899678cc67e1",
+      "maxitor_plugin_template-0.19.0-py3-none-any.whl": "78e8b7dd10246523b9848b4110db617f00ff0c653310b2230cc7bcf9e5b01273"
+    },
+    "payload_bytes": 456
+  },
+  "windows": [
+    {
+      "mode": "disabled",
+      "rate": 2,
+      "seconds": 8,
+      "actions": 16,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 4.09,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 16,
+        "p50": 1.112,
+        "p95": 2.827,
+        "p99": 2.827
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 2,
+      "seconds": 8,
+      "actions": 16,
+      "accepted": 16,
+      "completed": 16,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 4.49,
+      "permanent_ids": 16,
+      "final_deliveries": 16,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 16,
+        "p50": 29.345,
+        "p95": 56.448,
+        "p99": 56.448
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 16,
+        "p50": 30.483,
+        "p95": 57.711,
+        "p99": 57.711
+      },
+      "wait_ms": {
+        "n": 16,
+        "p50": 29.408,
+        "p95": 56.501,
+        "p99": 56.501
+      },
+      "receipt_ms": {
+        "n": 16,
+        "p50": 158.29,
+        "p95": 296.309,
+        "p99": 296.309
+      },
+      "state": "stable",
+      "accepted_s": 2.0,
+      "delivered_s": 2.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 2,
+      "seconds": 8,
+      "actions": 16,
+      "accepted": 16,
+      "completed": 32,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2.1,
+      "permanent_ids": 16,
+      "final_deliveries": 32,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 16,
+        "p50": 31.055,
+        "p95": 61.947,
+        "p99": 61.947
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 16,
+        "p50": 32.356,
+        "p95": 63.292,
+        "p99": 63.292
+      },
+      "wait_ms": {
+        "n": 16,
+        "p50": 31.111,
+        "p95": 62.004,
+        "p99": 62.004
+      },
+      "receipt_ms": {
+        "n": 32,
+        "p50": 189.917,
+        "p95": 315.068,
+        "p99": 319.989
+      },
+      "state": "stable",
+      "accepted_s": 2.0,
+      "delivered_s": 4.0,
+      "growth_s": 0.0,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 23.133,
+          "p95": 26.175,
+          "p99": 26.175
+        },
+        "bars": {
+          "n": 8,
+          "p50": 16.869,
+          "p95": 18.598,
+          "p99": 18.598
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 19.138,
+          "p95": 21.045,
+          "p99": 21.045
+        },
+        "card": {
+          "n": 8,
+          "p50": 17.294,
+          "p95": 44.353,
+          "p99": 44.353
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 5,
+      "seconds": 8,
+      "actions": 40,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2.02,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 40,
+        "p50": 0.924,
+        "p95": 1.215,
+        "p99": 1.591
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 5,
+      "seconds": 8,
+      "actions": 40,
+      "accepted": 40,
+      "completed": 40,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 1.41,
+      "permanent_ids": 40,
+      "final_deliveries": 40,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 40,
+        "p50": 28.177,
+        "p95": 50.502,
+        "p99": 51.176
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 40,
+        "p50": 29.509,
+        "p95": 51.973,
+        "p99": 52.877
+      },
+      "wait_ms": {
+        "n": 40,
+        "p50": 28.229,
+        "p95": 50.601,
+        "p99": 51.311
+      },
+      "receipt_ms": {
+        "n": 40,
+        "p50": 140.902,
+        "p95": 270.577,
+        "p99": 285.356
+      },
+      "state": "stable",
+      "accepted_s": 5.0,
+      "delivered_s": 5.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 5,
+      "seconds": 8,
+      "actions": 40,
+      "accepted": 40,
+      "completed": 80,
+      "pending": [
+        0,
+        2,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2.6,
+      "permanent_ids": 40,
+      "final_deliveries": 80,
+      "oldest_s": 0.18,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 40,
+        "p50": 20.689,
+        "p95": 39.21,
+        "p99": 44.817
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 40,
+        "p50": 21.478,
+        "p95": 40.779,
+        "p99": 46.516
+      },
+      "wait_ms": {
+        "n": 40,
+        "p50": 20.737,
+        "p95": 39.269,
+        "p99": 44.942
+      },
+      "receipt_ms": {
+        "n": 80,
+        "p50": 196.367,
+        "p95": 311.22,
+        "p99": 328.795
+      },
+      "state": "stable",
+      "accepted_s": 5.0,
+      "delivered_s": 10.0,
+      "growth_s": 0.0,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 24.005,
+          "p95": 32.982,
+          "p99": 32.982
+        },
+        "bars": {
+          "n": 8,
+          "p50": 17.143,
+          "p95": 19.693,
+          "p99": 19.693
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 18.605,
+          "p95": 55.807,
+          "p99": 55.807
+        },
+        "card": {
+          "n": 8,
+          "p50": 15.984,
+          "p95": 48.218,
+          "p99": 48.218
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 10,
+      "seconds": 8,
+      "actions": 80,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 3.49,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 80,
+        "p50": 1.136,
+        "p95": 1.691,
+        "p99": 2.456
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 10,
+      "seconds": 8,
+      "actions": 80,
+      "accepted": 80,
+      "completed": 78,
+      "pending": [
+        0,
+        1,
+        2
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 130.92,
+      "permanent_ids": 80,
+      "final_deliveries": 80,
+      "oldest_s": 0.182,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 80,
+        "p50": 22.795,
+        "p95": 40.127,
+        "p99": 45.558
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 80,
+        "p50": 23.794,
+        "p95": 42.591,
+        "p99": 47.272
+      },
+      "wait_ms": {
+        "n": 80,
+        "p50": 22.851,
+        "p95": 40.186,
+        "p99": 45.617
+      },
+      "receipt_ms": {
+        "n": 80,
+        "p50": 160.683,
+        "p95": 266.616,
+        "p99": 315.677
+      },
+      "state": "stable",
+      "accepted_s": 10.0,
+      "delivered_s": 9.75,
+      "growth_s": 0.25,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 10,
+      "seconds": 8,
+      "actions": 80,
+      "accepted": 80,
+      "completed": 158,
+      "pending": [
+        0,
+        1,
+        2
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 212.73,
+      "permanent_ids": 80,
+      "final_deliveries": 160,
+      "oldest_s": 0.087,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 80,
+        "p50": 18.797,
+        "p95": 32.925,
+        "p99": 40.383
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 80,
+        "p50": 19.498,
+        "p95": 33.532,
+        "p99": 42.271
+      },
+      "wait_ms": {
+        "n": 80,
+        "p50": 18.852,
+        "p95": 32.978,
+        "p99": 40.46
+      },
+      "receipt_ms": {
+        "n": 160,
+        "p50": 166.74,
+        "p95": 293.299,
+        "p99": 317.656
+      },
+      "state": "stable",
+      "accepted_s": 10.0,
+      "delivered_s": 19.75,
+      "growth_s": 0.25,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 17.037,
+          "p95": 25.302,
+          "p99": 25.302
+        },
+        "bars": {
+          "n": 8,
+          "p50": 17.543,
+          "p95": 50.995,
+          "p99": 50.995
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 16.957,
+          "p95": 45.589,
+          "p99": 45.589
+        },
+        "card": {
+          "n": 8,
+          "p50": 13.104,
+          "p95": 46.876,
+          "p99": 46.876
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 15,
+      "seconds": 8,
+      "actions": 120,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 4.76,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 120,
+        "p50": 1.318,
+        "p95": 1.938,
+        "p99": 2.459
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 15,
+      "seconds": 8,
+      "actions": 120,
+      "accepted": 120,
+      "completed": 120,
+      "pending": [
+        0,
+        2,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 1.67,
+      "permanent_ids": 120,
+      "final_deliveries": 120,
+      "oldest_s": 0.119,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 120,
+        "p50": 18.497,
+        "p95": 28.469,
+        "p99": 32.265
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 120,
+        "p50": 19.286,
+        "p95": 29.706,
+        "p99": 33.185
+      },
+      "wait_ms": {
+        "n": 120,
+        "p50": 18.544,
+        "p95": 28.558,
+        "p99": 32.336
+      },
+      "receipt_ms": {
+        "n": 120,
+        "p50": 117.757,
+        "p95": 222.816,
+        "p99": 256.475
+      },
+      "state": "stable",
+      "accepted_s": 15.0,
+      "delivered_s": 15.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 15,
+      "seconds": 8,
+      "actions": 120,
+      "accepted": 120,
+      "completed": 238,
+      "pending": [
+        0,
+        8,
+        2
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 52.4,
+      "permanent_ids": 120,
+      "final_deliveries": 240,
+      "oldest_s": 0.252,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 120,
+        "p50": 15.357,
+        "p95": 26.523,
+        "p99": 31.175
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 120,
+        "p50": 15.828,
+        "p95": 27.608,
+        "p99": 32.766
+      },
+      "wait_ms": {
+        "n": 120,
+        "p50": 15.407,
+        "p95": 26.573,
+        "p99": 31.268
+      },
+      "receipt_ms": {
+        "n": 240,
+        "p50": 128.507,
+        "p95": 281.501,
+        "p99": 305.531
+      },
+      "state": "stable",
+      "accepted_s": 15.0,
+      "delivered_s": 29.75,
+      "growth_s": 0.25,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 19.56,
+          "p95": 49.855,
+          "p99": 49.855
+        },
+        "bars": {
+          "n": 8,
+          "p50": 37.107,
+          "p95": 46.489,
+          "p99": 46.489
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 40.447,
+          "p95": 49.3,
+          "p99": 49.3
+        },
+        "card": {
+          "n": 8,
+          "p50": 39.241,
+          "p95": 44.664,
+          "p99": 44.664
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 20,
+      "seconds": 8,
+      "actions": 160,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 4.45,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 160,
+        "p50": 1.143,
+        "p95": 1.931,
+        "p99": 2.867
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 20,
+      "seconds": 8,
+      "actions": 160,
+      "accepted": 160,
+      "completed": 157,
+      "pending": [
+        0,
+        2,
+        3
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 106.19,
+      "permanent_ids": 160,
+      "final_deliveries": 160,
+      "oldest_s": 0.137,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 160,
+        "p50": 16.468,
+        "p95": 24.585,
+        "p99": 42.092
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 160,
+        "p50": 17.034,
+        "p95": 25.414,
+        "p99": 42.549
+      },
+      "wait_ms": {
+        "n": 160,
+        "p50": 16.515,
+        "p95": 24.629,
+        "p99": 42.132
+      },
+      "receipt_ms": {
+        "n": 160,
+        "p50": 117.031,
+        "p95": 225.958,
+        "p99": 255.831
+      },
+      "state": "stable",
+      "accepted_s": 20.0,
+      "delivered_s": 19.625,
+      "growth_s": 0.375,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 20,
+      "seconds": 8,
+      "actions": 160,
+      "accepted": 160,
+      "completed": 318,
+      "pending": [
+        0,
+        2,
+        2
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 52.45,
+      "permanent_ids": 160,
+      "final_deliveries": 320,
+      "oldest_s": 0.035,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 160,
+        "p50": 15.068,
+        "p95": 20.824,
+        "p99": 28.659
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 160,
+        "p50": 15.516,
+        "p95": 21.307,
+        "p99": 29.378
+      },
+      "wait_ms": {
+        "n": 160,
+        "p50": 15.151,
+        "p95": 20.879,
+        "p99": 28.778
+      },
+      "receipt_ms": {
+        "n": 320,
+        "p50": 76.061,
+        "p95": 123.775,
+        "p99": 180.436
+      },
+      "state": "stable",
+      "accepted_s": 20.0,
+      "delivered_s": 39.75,
+      "growth_s": 0.25,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 26.171,
+          "p95": 39.742,
+          "p99": 39.742
+        },
+        "bars": {
+          "n": 8,
+          "p50": 40.645,
+          "p95": 46.105,
+          "p99": 46.105
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 14.797,
+          "p95": 42.688,
+          "p99": 42.688
+        },
+        "card": {
+          "n": 8,
+          "p50": 14.419,
+          "p95": 42.154,
+          "p99": 42.154
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 25,
+      "seconds": 8,
+      "actions": 200,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 3.74,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 200,
+        "p50": 0.834,
+        "p95": 1.605,
+        "p99": 2.282
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 25,
+      "seconds": 8,
+      "actions": 200,
+      "accepted": 200,
+      "completed": 198,
+      "pending": [
+        0,
+        2,
+        2
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 52.27,
+      "permanent_ids": 200,
+      "final_deliveries": 200,
+      "oldest_s": 0.067,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 200,
+        "p50": 14.984,
+        "p95": 22.692,
+        "p99": 27.741
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 200,
+        "p50": 15.517,
+        "p95": 23.618,
+        "p99": 28.556
+      },
+      "wait_ms": {
+        "n": 200,
+        "p50": 15.035,
+        "p95": 22.764,
+        "p99": 27.794
+      },
+      "receipt_ms": {
+        "n": 200,
+        "p50": 109.222,
+        "p95": 228.149,
+        "p99": 264.166
+      },
+      "state": "stable",
+      "accepted_s": 25.0,
+      "delivered_s": 24.75,
+      "growth_s": 0.25,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 25,
+      "seconds": 8,
+      "actions": 200,
+      "accepted": 200,
+      "completed": 392,
+      "pending": [
+        0,
+        5,
+        8
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 154.28,
+      "permanent_ids": 200,
+      "final_deliveries": 400,
+      "oldest_s": 0.187,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 200,
+        "p50": 14.462,
+        "p95": 18.737,
+        "p99": 21.639
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 200,
+        "p50": 14.94,
+        "p95": 19.233,
+        "p99": 22.1
+      },
+      "wait_ms": {
+        "n": 200,
+        "p50": 14.51,
+        "p95": 18.781,
+        "p99": 21.678
+      },
+      "receipt_ms": {
+        "n": 400,
+        "p50": 143.497,
+        "p95": 204.421,
+        "p99": 213.636
+      },
+      "state": "stable",
+      "accepted_s": 25.0,
+      "delivered_s": 49.0,
+      "growth_s": 1.0,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 17.155,
+          "p95": 36.05,
+          "p99": 36.05
+        },
+        "bars": {
+          "n": 8,
+          "p50": 42.397,
+          "p95": 49.329,
+          "p99": 49.329
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 42.367,
+          "p95": 44.161,
+          "p99": 44.161
+        },
+        "card": {
+          "n": 8,
+          "p50": 40.975,
+          "p95": 44.996,
+          "p99": 44.996
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 30,
+      "seconds": 8,
+      "actions": 240,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 3.41,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 240,
+        "p50": 0.524,
+        "p95": 1.41,
+        "p99": 1.78
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 30,
+      "seconds": 8,
+      "actions": 240,
+      "accepted": 240,
+      "completed": 237,
+      "pending": [
+        0,
+        7,
+        3
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 77.63,
+      "permanent_ids": 240,
+      "final_deliveries": 240,
+      "oldest_s": 0.215,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 240,
+        "p50": 15.349,
+        "p95": 21.787,
+        "p99": 26.969
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 240,
+        "p50": 15.808,
+        "p95": 22.624,
+        "p99": 28.039
+      },
+      "wait_ms": {
+        "n": 240,
+        "p50": 15.389,
+        "p95": 21.846,
+        "p99": 27.074
+      },
+      "receipt_ms": {
+        "n": 240,
+        "p50": 122.447,
+        "p95": 262.107,
+        "p99": 281.195
+      },
+      "state": "stable",
+      "accepted_s": 30.0,
+      "delivered_s": 29.625,
+      "growth_s": 0.375,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 30,
+      "seconds": 8,
+      "actions": 240,
+      "accepted": 240,
+      "completed": 462,
+      "pending": [
+        0,
+        12,
+        18
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 510.65,
+      "permanent_ids": 240,
+      "final_deliveries": 480,
+      "oldest_s": 0.519,
+      "alarms": [
+        "depth"
+      ],
+      "confirmation_ms": {
+        "n": 240,
+        "p50": 15.107,
+        "p95": 18.473,
+        "p99": 20.468
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 240,
+        "p50": 15.588,
+        "p95": 19.083,
+        "p99": 21.26
+      },
+      "wait_ms": {
+        "n": 240,
+        "p50": 15.182,
+        "p95": 18.534,
+        "p99": 20.547
+      },
+      "receipt_ms": {
+        "n": 480,
+        "p50": 241.227,
+        "p95": 542.606,
+        "p99": 558.874
+      },
+      "state": "growing",
+      "accepted_s": 30.0,
+      "delivered_s": 57.75,
+      "growth_s": 2.25,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 22.736,
+          "p95": 32.402,
+          "p99": 32.402
+        },
+        "bars": {
+          "n": 8,
+          "p50": 43.75,
+          "p95": 46.345,
+          "p99": 46.345
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 43.145,
+          "p95": 44.434,
+          "p99": 44.434
+        },
+        "card": {
+          "n": 8,
+          "p50": 43.165,
+          "p95": 44.038,
+          "p99": 44.038
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 35,
+      "seconds": 8,
+      "actions": 280,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 5.29,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 280,
+        "p50": 1.053,
+        "p95": 1.671,
+        "p99": 4.485
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 35,
+      "seconds": 8,
+      "actions": 280,
+      "accepted": 280,
+      "completed": 274,
+      "pending": [
+        0,
+        3,
+        6
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 127.71,
+      "permanent_ids": 280,
+      "final_deliveries": 280,
+      "oldest_s": 0.156,
+      "alarms": [
+        "depth"
+      ],
+      "confirmation_ms": {
+        "n": 280,
+        "p50": 14.641,
+        "p95": 21.171,
+        "p99": 28.822
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 280,
+        "p50": 15.132,
+        "p95": 22.127,
+        "p99": 30.497
+      },
+      "wait_ms": {
+        "n": 280,
+        "p50": 14.686,
+        "p95": 21.234,
+        "p99": 29.476
+      },
+      "receipt_ms": {
+        "n": 280,
+        "p50": 121.448,
+        "p95": 261.788,
+        "p99": 291.161
+      },
+      "state": "stable",
+      "accepted_s": 35.0,
+      "delivered_s": 34.25,
+      "growth_s": 0.75,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 35,
+      "seconds": 8,
+      "actions": 280,
+      "accepted": 280,
+      "completed": 497,
+      "pending": [
+        0,
+        34,
+        63
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 1714.44,
+      "permanent_ids": 280,
+      "final_deliveries": 560,
+      "oldest_s": 1.587,
+      "alarms": [
+        "depth"
+      ],
+      "confirmation_ms": {
+        "n": 280,
+        "p50": 14.788,
+        "p95": 18.374,
+        "p99": 22.186
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 280,
+        "p50": 15.258,
+        "p95": 19.043,
+        "p99": 22.769
+      },
+      "wait_ms": {
+        "n": 280,
+        "p50": 14.846,
+        "p95": 18.46,
+        "p99": 22.227
+      },
+      "receipt_ms": {
+        "n": 560,
+        "p50": 273.534,
+        "p95": 1660.039,
+        "p99": 1710.074
+      },
+      "state": "growing",
+      "accepted_s": 35.0,
+      "delivered_s": 62.125,
+      "growth_s": 7.875,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 27.957,
+          "p95": 44.571,
+          "p99": 44.571
+        },
+        "bars": {
+          "n": 8,
+          "p50": 43.575,
+          "p95": 45.721,
+          "p99": 45.721
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 43.067,
+          "p95": 45.116,
+          "p99": 45.116
+        },
+        "card": {
+          "n": 8,
+          "p50": 42.782,
+          "p95": 43.694,
+          "p99": 43.694
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 40,
+      "seconds": 8,
+      "actions": 320,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2.59,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 320,
+        "p50": 1.12,
+        "p95": 2.044,
+        "p99": 3.072
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 40,
+      "seconds": 8,
+      "actions": 320,
+      "accepted": 320,
+      "completed": 315,
+      "pending": [
+        0,
+        10,
+        5
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 102.79,
+      "permanent_ids": 320,
+      "final_deliveries": 320,
+      "oldest_s": 0.238,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 320,
+        "p50": 13.462,
+        "p95": 17.856,
+        "p99": 21.887
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 320,
+        "p50": 13.881,
+        "p95": 18.499,
+        "p99": 22.586
+      },
+      "wait_ms": {
+        "n": 320,
+        "p50": 13.503,
+        "p95": 17.908,
+        "p99": 21.934
+      },
+      "receipt_ms": {
+        "n": 320,
+        "p50": 127.505,
+        "p95": 255.985,
+        "p99": 270.05
+      },
+      "state": "stable",
+      "accepted_s": 40.0,
+      "delivered_s": 39.375,
+      "growth_s": 0.625,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 40,
+      "seconds": 8,
+      "actions": 320,
+      "accepted": 320,
+      "completed": 532,
+      "pending": [
+        0,
+        59,
+        108
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 3016.29,
+      "permanent_ids": 320,
+      "final_deliveries": 640,
+      "oldest_s": 2.436,
+      "alarms": [
+        "depth"
+      ],
+      "confirmation_ms": {
+        "n": 320,
+        "p50": 15.257,
+        "p95": 18.743,
+        "p99": 24.866
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 320,
+        "p50": 15.704,
+        "p95": 19.409,
+        "p99": 26.236
+      },
+      "wait_ms": {
+        "n": 320,
+        "p50": 15.305,
+        "p95": 18.898,
+        "p99": 25.545
+      },
+      "receipt_ms": {
+        "n": 640,
+        "p50": 258.412,
+        "p95": 2817.72,
+        "p99": 2986.327
+      },
+      "state": "growing",
+      "accepted_s": 40.0,
+      "delivered_s": 66.5,
+      "growth_s": 13.5,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 30.248,
+          "p95": 37.942,
+          "p99": 37.942
+        },
+        "bars": {
+          "n": 8,
+          "p50": 44.614,
+          "p95": 45.338,
+          "p99": 45.338
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 44.656,
+          "p95": 46.243,
+          "p99": 46.243
+        },
+        "card": {
+          "n": 8,
+          "p50": 41.713,
+          "p95": 45.156,
+          "p99": 45.156
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "rate": 60,
+      "seconds": 8,
+      "actions": 480,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 5.3,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 480,
+        "p50": 0.966,
+        "p95": 1.451,
+        "p99": 2.34
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 60,
+      "seconds": 8,
+      "actions": 480,
+      "accepted": 480,
+      "completed": 340,
+      "pending": [
+        0,
+        80,
+        140
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2721.78,
+      "permanent_ids": 480,
+      "final_deliveries": 480,
+      "oldest_s": 2.322,
+      "alarms": [
+        "depth"
+      ],
+      "confirmation_ms": {
+        "n": 480,
+        "p50": 13.349,
+        "p95": 26.002,
+        "p99": 75.63
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 480,
+        "p50": 13.751,
+        "p95": 27.076,
+        "p99": 77.459
+      },
+      "wait_ms": {
+        "n": 480,
+        "p50": 13.41,
+        "p95": 26.691,
+        "p99": 76.56
+      },
+      "receipt_ms": {
+        "n": 480,
+        "p50": 1751.45,
+        "p95": 2639.607,
+        "p99": 2700.451
+      },
+      "state": "growing",
+      "accepted_s": 60.0,
+      "delivered_s": 42.5,
+      "growth_s": 17.5,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 60,
+      "seconds": 8,
+      "actions": 480,
+      "accepted": 480,
+      "completed": 507,
+      "pending": [
+        0,
+        229,
+        453
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 8687.24,
+      "permanent_ids": 480,
+      "final_deliveries": 960,
+      "oldest_s": 4.436,
+      "alarms": [
+        "depth"
+      ],
+      "confirmation_ms": {
+        "n": 480,
+        "p50": 14.831,
+        "p95": 28.792,
+        "p99": 46.941
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 480,
+        "p50": 15.304,
+        "p95": 30.103,
+        "p99": 47.989
+      },
+      "wait_ms": {
+        "n": 480,
+        "p50": 14.875,
+        "p95": 29.564,
+        "p99": 47.518
+      },
+      "receipt_ms": {
+        "n": 960,
+        "p50": 3311.18,
+        "p95": 7990.224,
+        "p99": 8594.667
+      },
+      "state": "growing",
+      "accepted_s": 60.0,
+      "delivered_s": 63.375,
+      "growth_s": 56.625,
+      "reads_ms": {
+        "entries": {
+          "n": 8,
+          "p50": 25.871,
+          "p95": 38.808,
+          "p99": 38.808
+        },
+        "bars": {
+          "n": 8,
+          "p50": 44.859,
+          "p95": 60.626,
+          "p99": 60.626
+        },
+        "milestones": {
+          "n": 8,
+          "p50": 43.297,
+          "p95": 45.923,
+          "p99": 45.923
+        },
+        "card": {
+          "n": 8,
+          "p50": 42.248,
+          "p95": 47.904,
+          "p99": 47.904
+        }
+      }
+    }
+  ],
+  "stable_input_s": {
+    "ordinary": 40,
+    "journal": 25
+  },
+  "hold": [
+    {
+      "mode": "disabled",
+      "rate": 25,
+      "seconds": 24,
+      "actions": 600,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2.51,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 600,
+        "p50": 1.114,
+        "p95": 1.63,
+        "p99": 2.26
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 25,
+      "seconds": 24,
+      "actions": 600,
+      "accepted": 600,
+      "completed": 597,
+      "pending": [
+        0,
+        7,
+        3
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 79.11,
+      "permanent_ids": 600,
+      "final_deliveries": 600,
+      "oldest_s": 0.266,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 600,
+        "p50": 15.363,
+        "p95": 23.03,
+        "p99": 30.147
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 600,
+        "p50": 15.895,
+        "p95": 23.995,
+        "p99": 31.143
+      },
+      "wait_ms": {
+        "n": 600,
+        "p50": 15.41,
+        "p95": 23.088,
+        "p99": 30.206
+      },
+      "receipt_ms": {
+        "n": 600,
+        "p50": 122.344,
+        "p95": 249.438,
+        "p99": 275.133
+      },
+      "state": "stable",
+      "accepted_s": 25.0,
+      "delivered_s": 24.875,
+      "growth_s": 0.125,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 25,
+      "seconds": 24,
+      "actions": 600,
+      "accepted": 600,
+      "completed": 1195,
+      "pending": [
+        0,
+        7,
+        5
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 153.64,
+      "permanent_ids": 600,
+      "final_deliveries": 1200,
+      "oldest_s": 0.145,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 600,
+        "p50": 14.95,
+        "p95": 18.864,
+        "p99": 21.223
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 600,
+        "p50": 15.416,
+        "p95": 19.424,
+        "p99": 21.772
+      },
+      "wait_ms": {
+        "n": 600,
+        "p50": 14.998,
+        "p95": 18.932,
+        "p99": 21.269
+      },
+      "receipt_ms": {
+        "n": 1200,
+        "p50": 156.087,
+        "p95": 210.743,
+        "p99": 227.141
+      },
+      "state": "stable",
+      "accepted_s": 25.0,
+      "delivered_s": 49.791666666666664,
+      "growth_s": 0.20833333333333334,
+      "reads_ms": {
+        "entries": {
+          "n": 24,
+          "p50": 21.103,
+          "p95": 39.328,
+          "p99": 40.211
+        },
+        "bars": {
+          "n": 24,
+          "p50": 43.051,
+          "p95": 48.685,
+          "p99": 48.841
+        },
+        "milestones": {
+          "n": 24,
+          "p50": 43.208,
+          "p95": 51.451,
+          "p99": 51.83
+        },
+        "card": {
+          "n": 24,
+          "p50": 41.622,
+          "p95": 44.433,
+          "p99": 45.567
+        }
+      }
+    }
+  ],
+  "confirmed_input_s": {
+    "ordinary": 25,
+    "journal": 25
+  },
+  "reference": [
+    {
+      "mode": "disabled",
+      "rate": 10,
+      "seconds": 24,
+      "actions": 240,
+      "accepted": 0,
+      "completed": 0,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 2.63,
+      "permanent_ids": 0,
+      "final_deliveries": 0,
+      "oldest_s": 0,
+      "alarms": [],
+      "confirmation_ms": null,
+      "payload_bytes": [],
+      "action_ms": {
+        "n": 240,
+        "p50": 1.01,
+        "p95": 1.489,
+        "p99": 1.809
+      },
+      "wait_ms": null,
+      "receipt_ms": null,
+      "state": "stable",
+      "accepted_s": 0.0,
+      "delivered_s": 0.0,
+      "growth_s": 0.0,
+      "reads_ms": {}
+    },
+    {
+      "mode": "ordinary",
+      "rate": 10,
+      "seconds": 24,
+      "actions": 240,
+      "accepted": 240,
+      "completed": 239,
+      "pending": [
+        0,
+        1,
+        1
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 183.83,
+      "permanent_ids": 240,
+      "final_deliveries": 240,
+      "oldest_s": 0.083,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 240,
+        "p50": 22.144,
+        "p95": 34.664,
+        "p99": 42.572
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 240,
+        "p50": 22.766,
+        "p95": 36.287,
+        "p99": 43.85
+      },
+      "wait_ms": {
+        "n": 240,
+        "p50": 22.195,
+        "p95": 34.736,
+        "p99": 42.771
+      },
+      "receipt_ms": {
+        "n": 240,
+        "p50": 157.757,
+        "p95": 252.222,
+        "p99": 263.256
+      },
+      "state": "stable",
+      "accepted_s": 10.0,
+      "delivered_s": 9.958333333333334,
+      "growth_s": 0.041666666666666664,
+      "reads_ms": {}
+    },
+    {
+      "mode": "journal",
+      "rate": 10,
+      "seconds": 24,
+      "actions": 240,
+      "accepted": 240,
+      "completed": 476,
+      "pending": [
+        0,
+        4,
+        4
+      ],
+      "unconfirmed": [
+        0,
+        0,
+        0
+      ],
+      "refusals": 0,
+      "timeouts": 0,
+      "drained": 0,
+      "drain_ms": 51.87,
+      "permanent_ids": 240,
+      "final_deliveries": 480,
+      "oldest_s": 0.183,
+      "alarms": [],
+      "confirmation_ms": {
+        "n": 240,
+        "p50": 19.886,
+        "p95": 32.372,
+        "p99": 42.024
+      },
+      "payload_bytes": [
+        456
+      ],
+      "action_ms": {
+        "n": 240,
+        "p50": 20.45,
+        "p95": 33.41,
+        "p99": 43.339
+      },
+      "wait_ms": {
+        "n": 240,
+        "p50": 19.936,
+        "p95": 32.653,
+        "p99": 42.089
+      },
+      "receipt_ms": {
+        "n": 480,
+        "p50": 167.129,
+        "p95": 282.68,
+        "p99": 303.135
+      },
+      "state": "stable",
+      "accepted_s": 10.0,
+      "delivered_s": 19.833333333333332,
+      "growth_s": 0.16666666666666666,
+      "reads_ms": {
+        "entries": {
+          "n": 24,
+          "p50": 18.584,
+          "p95": 25.911,
+          "p99": 42.935
+        },
+        "bars": {
+          "n": 24,
+          "p50": 18.348,
+          "p95": 48.563,
+          "p99": 49.263
+        },
+        "milestones": {
+          "n": 24,
+          "p50": 18.283,
+          "p95": 53.642,
+          "p99": 54.678
+        },
+        "card": {
+          "n": 24,
+          "p50": 14.981,
+          "p95": 44.844,
+          "p99": 50.848
+        }
+      }
+    }
+  ],
+  "limits": {
+    "rejected_batch": 101,
+    "rate": 1,
+    "status": 429,
+    "alarms": [
+      "limit"
+    ],
+    "after": [],
+    "confirmed": 2,
+    "pending": 0
+  },
+  "history": [
+    {
+      "count": 1000,
+      "commit": "2026-12-16T20:53:02.055762Z",
+      "digest": "c360514f85e45f844e154646bc80366b477ea87d088160d19570f64e45ae82f1",
+      "targets": [
+        [
+          "01a27e00-583f-742a-90d5-5e93cee35f1e",
+          "2026-12-16T08:38:01.535836Z"
+        ],
+        [
+          "01a27f20-bc5f-7056-8f4b-e43864c8e03d",
+          "2026-12-16T13:53:01.535836Z"
+        ],
+        [
+          "01a280a1-43c5-72a1-a059-987b565d776f",
+          "2026-12-16T20:53:02.053682Z"
+        ]
+      ],
+      "bars": 1000,
+      "cards": [
+        "01a27e00-583f-742a-90d5-5e93cee35f1e",
+        "01a27f20-bc5f-7056-8f4b-e43864c8e03d",
+        "01a280a1-43c5-72a1-a059-987b565d776f"
+      ],
+      "milestone_bytes": 155909,
+      "read_ms": {
+        "before": 452.676,
+        "entries": 15.767,
+        "continuation": 16.537,
+        "milestones": 25.239,
+        "bars": 26.278,
+        "card_0": 16.502,
+        "card_1": 14.932,
+        "card_2": 14.451
+      }
+    },
+    {
+      "count": 10000,
+      "commit": "2026-12-16T20:53:04.195427Z",
+      "digest": "204d732c40f91dcf5b41e140cdd50c15302c57a80ef638ac2aba3bd70686e2c0",
+      "targets": [
+        [
+          "01a27e00-5fcd-72f3-bab7-44f65cc02721",
+          "2026-12-16T08:38:03.469836Z"
+        ],
+        [
+          "01a27f20-c3ed-7efb-80ff-3c9e7916054b",
+          "2026-12-16T13:53:03.469836Z"
+        ],
+        [
+          "01a280a1-4c1e-706a-9391-4992474dc71d",
+          "2026-12-16T20:53:04.192124Z"
+        ]
+      ],
+      "bars": 10000,
+      "cards": [
+        "01a27e00-5fcd-72f3-bab7-44f65cc02721",
+        "01a27f20-c3ed-7efb-80ff-3c9e7916054b",
+        "01a280a1-4c1e-706a-9391-4992474dc71d"
+      ],
+      "milestone_bytes": 1568910,
+      "read_ms": {
+        "before": 448.701,
+        "entries": 19.636,
+        "continuation": 18.595,
+        "milestones": 89.827,
+        "bars": 131.395,
+        "card_0": 15.446,
+        "card_1": 12.941,
+        "card_2": 13.466
+      }
+    },
+    {
+      "count": 100000,
+      "commit": "2026-12-16T20:53:08.721153Z",
+      "digest": "908e2b13cf2087563615ee908f4670dbd1695fd86333a1fac324fd73a95fe5cf",
+      "targets": [
+        [
+          "01a27e00-6916-77dc-9560-cedef0793eef",
+          "2026-12-16T08:38:05.846042Z"
+        ],
+        [
+          "01a27f20-cd36-7dcf-af8b-4afd84c43ca8",
+          "2026-12-16T13:53:05.846042Z"
+        ],
+        [
+          "01a280a1-5dcc-7638-b324-29007be62b7e",
+          "2026-12-16T20:53:08.712067Z"
+        ]
+      ],
+      "bars": 100000,
+      "cards": [
+        "01a27e00-6916-77dc-9560-cedef0793eef",
+        "01a27f20-cd36-7dcf-af8b-4afd84c43ca8",
+        "01a280a1-5dcc-7638-b324-29007be62b7e"
+      ],
+      "milestone_bytes": 15788911,
+      "read_ms": {
+        "before": 413.923,
+        "entries": 32.533,
+        "continuation": 31.131,
+        "milestones": 799.672,
+        "bars": 1294.298,
+        "card_0": 16.219,
+        "card_1": 13.422,
+        "card_2": 13.915
+      }
+    }
+  ]
+}

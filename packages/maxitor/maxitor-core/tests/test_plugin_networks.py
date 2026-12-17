@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from maxitor.core.plugins.plugin_processes import RUNNER_LABEL, VERSION_LABEL, PluginProcessesController
+from maxitor.core.plugins.plugin_processes import RUNNER_LABEL, VERSION_LABEL, Plan, PluginProcessesController
 from maxitor.core.plugins.storage.plugin_runtime_storage import PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WheelStorage
 
@@ -62,7 +62,8 @@ async def test_a_versions_network_is_labelled_with_it_and_its_runner(monkeypatch
     processes = _runner_with_database()
     monkeypatch.setattr(processes._runtime, "env_path", lambda schema: Path("/nowhere") / schema / ".env")
     monkeypatch.setattr("maxitor.core.plugins.plugin_processes.read_env_file", lambda path: {})
-    with pytest.raises(RuntimeError):
+    processes._backends["image"] = ("a" * 64, Plan("notes:app", None))
+    with pytest.raises(RuntimeError, match="not_published"):
         await processes.start("v7", "backend", "notes_0_15_7", "image")
     created = next(call for call in calls if call[:2] == ("network", "create"))
     assert created == ("network", "create", "--label", f"{VERSION_LABEL}=v7", "--label", f"{RUNNER_LABEL}=second", "maxitor-second-notes_0_15_7")

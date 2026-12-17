@@ -64,7 +64,7 @@ async def test_the_runners_readings_name_no_schema_and_bind_every_condition() ->
     await storage.pass_target("acme", "a1", "notes", "backend")
     await storage.forget_processes("v1")
     queries = connection.queries()
-    assert "op.state = 'enabled'" in queries[0] and "v.schema_name IS NOT NULL" in queries[0]
+    assert "op.state = 'enabled'" in queries[0] and "v.deployed_at IS NOT NULL" in queries[0]
     assert connection.statements[1][1] == ("acme", "a1", "notes", "backend")
     assert "u.status = 'active'" in queries[1] and "op.state = 'enabled'" in queries[1]
     assert connection.statements[2] == ("DELETE FROM plugin_process WHERE plugin_version_id = $1::text::uuid", ("v1",))
@@ -372,7 +372,7 @@ frontend:
 
 
 def probe_wheel(uvicorn_required: bool = True) -> bytes:
-    metadata = "Metadata-Version: 2.1\nName: probe-plugin\nVersion: 0.1.0\n" + ("Requires-Dist: uvicorn\n" if uvicorn_required else "")
+    metadata = "Metadata-Version: 2.1\nName: probe-plugin\nVersion: 0.1.0\nRequires-Dist: maxitor-plugin-sdk==1.11.0\n" + ("Requires-Dist: uvicorn\n" if uvicorn_required else "")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("probe_plugin/__init__.py", "")
@@ -445,11 +445,17 @@ def fetch(address: str) -> str:
 async def test_the_controller_runs_a_wheels_backend_and_frontend_in_unprivileged_containers(tmp_path: Path) -> None:
     wheels = WheelStorage(tmp_path / "wheels")
     sha256 = wheels.put(probe_wheel())
+    # The transport probe imports no SDK code. Keep its synthetic dependency local to this image.
+    folder = "maxitor_plugin_sdk-1.11.0.dist-info/"
+    with zipfile.ZipFile(tmp_path/"maxitor_plugin_sdk-1.11.0-py3-none-any.whl", "w") as archive:
+        archive.writestr(folder+"METADATA", "Metadata-Version: 2.1\nName: maxitor-plugin-sdk\nVersion: 1.11.0\n")
+        archive.writestr(folder+"WHEEL", "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+        archive.writestr(folder+"RECORD", "")
     runtime = PluginRuntimeStorage(tmp_path / "runtime", "postgresql://u@127.0.0.1:5432/maxitor")
     runtime.write_env("probe_0_1_0", "plg_probe_0_1_0", "secret", "service-key")
     # A runner of its own: the test never touches the containers of a stand running on the same host.
     processes = PluginProcessesController(
-        runtime, wheels, gateway_url="http://host.docker.internal:3000", db_address="maxitor-db:5432", runner="tests"
+        runtime, wheels, gateway_url="http://host.docker.internal:3000", db_address="maxitor-db:5432", runner="tests", find_links=tmp_path
     )
     # The installer's build stands in: an image of the frontend's server, built here.
     context = tmp_path / "frontend"
@@ -478,3 +484,17 @@ async def test_the_controller_runs_a_wheels_backend_and_frontend_in_unprivileged
     finally:
         await processes.stop("v-probe")
     assert await processes.exit_code("v-probe", "backend") == -1
+
+
+async def test_storage_free_version_uses_its_runtime_folder_without_schema(tmp_path):
+    storage, processes = store(), PretendController()
+    params=VERSION.model_copy(update={"schema_name":None})
+    result=await run(storage,processes,RunVersionAction(),params)
+    assert result.running==["backend"]
+    assert storage.tables["plugin_process"][0]["container"]=="maxitor-notes_1_0_0-backend"
+    runtime=PluginRuntimeStorage(tmp_path,"postgresql://u@db/maxitor")
+    runtime.write_env("notes_1_0_0","","","service")
+    host=PluginProcessesController(runtime,WheelStorage(tmp_path),gateway_url="http://gateway")
+    values=host._environment("notes_1_0_0","backend")
+    assert "MAXITOR_PLUGIN_DSN" not in values and "MAXITOR_PLUGIN_SCHEMA" not in values
+    assert values["MAXITOR_PLUGIN_SERVICE_KEY"]=="service"

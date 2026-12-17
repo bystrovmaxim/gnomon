@@ -1,0 +1,491 @@
+{
+  "workload": "3 x 24 seconds at 10 invitations/s with Notes and Event Log, including four reads/s",
+  "units": "ms",
+  "counted": "Driver calls including BEGIN and COMMIT, excluding pool open and release. Times include driver work and waiting.",
+  "before": {
+    "statement_count": 25,
+    "events": 720,
+    "deliveries": 1440,
+    "timeouts": 0,
+    "by_trial": [
+      {
+        "n": 240,
+        "p50": 20.318,
+        "p95": 32.181,
+        "p99": 36.127
+      },
+      {
+        "n": 240,
+        "p50": 21.359,
+        "p95": 34.243,
+        "p99": 40.989
+      },
+      {
+        "n": 240,
+        "p50": 20.51,
+        "p95": 33.814,
+        "p99": 37.822
+      }
+    ],
+    "wait": {
+      "mean": 22.1957,
+      "median": 20.7245,
+      "p95": 33.5185,
+      "p99": 39.8793
+    },
+    "db": {
+      "mean": 14.5076,
+      "median": 13.1736,
+      "p95": 23.9484,
+      "p99": 27.5945
+    },
+    "db_pool": {
+      "mean": 16.3564,
+      "median": 15.015,
+      "p95": 26.3788,
+      "p99": 30.8668
+    },
+    "local": {
+      "mean": 5.8393,
+      "median": 5.5612,
+      "p95": 7.8347,
+      "p99": 9.3946
+    },
+    "stages": {
+      "entry": {
+        "mean": 1.7598,
+        "median": 1.6482,
+        "p95": 2.504,
+        "p99": 3.5115
+      },
+      "inspect": {
+        "mean": 5.2795,
+        "median": 4.5665,
+        "p95": 9.1281,
+        "p99": 11.437
+      },
+      "validate": {
+        "mean": 0.9796,
+        "median": 0.8723,
+        "p95": 1.7023,
+        "p99": 2.1928
+      },
+      "guard": {
+        "mean": 1.4908,
+        "median": 1.2941,
+        "p95": 2.6285,
+        "p99": 3.6362
+      },
+      "routing": {
+        "mean": 3.4646,
+        "median": 3.1707,
+        "p95": 5.5179,
+        "p99": 7.3752
+      },
+      "project": {
+        "mean": 1.1739,
+        "median": 1.1057,
+        "p95": 1.8803,
+        "p99": 2.1938
+      },
+      "write": {
+        "mean": 5.2005,
+        "median": 4.6965,
+        "p95": 8.4027,
+        "p99": 11.8521
+      },
+      "commit": {
+        "mean": 0.4717,
+        "median": 0.3858,
+        "p95": 0.8752,
+        "p99": 1.4617
+      },
+      "return": {
+        "mean": 2.3752,
+        "median": 2.2131,
+        "p95": 3.5729,
+        "p99": 4.5826
+      }
+    },
+    "statements": {
+      "inspect/Events.begin": {
+        "mean": 0.9724,
+        "median": 0.6841,
+        "p95": 2.3261,
+        "p99": 2.866
+      },
+      "inspect/Events.sync_on": {
+        "mean": 0.6305,
+        "median": 0.4767,
+        "p95": 1.3681,
+        "p99": 1.9625
+      },
+      "inspect/Events.prepare_day": {
+        "mean": 0.6984,
+        "median": 0.5423,
+        "p95": 1.4286,
+        "p99": 2.0711
+      },
+      "inspect/Events.existing": {
+        "mean": 0.6879,
+        "median": 0.539,
+        "p95": 1.2548,
+        "p99": 1.8487
+      },
+      "inspect/Events.reserve": {
+        "mean": 0.6482,
+        "median": 0.5296,
+        "p95": 1.2479,
+        "p99": 1.9035
+      },
+      "inspect/Events.commit": {
+        "mean": 0.5415,
+        "median": 0.4557,
+        "p95": 1.0518,
+        "p99": 1.6574
+      },
+      "validate/Plugins.event_organization": {
+        "mean": 0.5983,
+        "median": 0.4964,
+        "p95": 1.2572,
+        "p99": 1.6872
+      },
+      "guard/Plugins.begin": {
+        "mean": 0.4767,
+        "median": 0.3961,
+        "p95": 0.9395,
+        "p99": 1.4951
+      },
+      "guard/Plugins.deployment_guard": {
+        "mean": 0.4897,
+        "median": 0.4022,
+        "p95": 1.0374,
+        "p99": 1.5321
+      },
+      "guard/Plugins.lifecycle_guard": {
+        "mean": 0.4882,
+        "median": 0.3936,
+        "p95": 1.0157,
+        "p99": 1.664
+      },
+      "routing/Plugins.event_organization": {
+        "mean": 0.513,
+        "median": 0.421,
+        "p95": 1.0619,
+        "p99": 1.639
+      },
+      "routing/Plugins.event_installations": {
+        "mean": 0.6824,
+        "median": 0.5515,
+        "p95": 1.3437,
+        "p99": 1.7244
+      },
+      "routing/Plugins.event_capture": {
+        "mean": 0.6241,
+        "median": 0.5023,
+        "p95": 1.3831,
+        "p99": 1.8089
+      },
+      "routing/Plugins.event_rules": {
+        "mean": 0.5835,
+        "median": 0.4728,
+        "p95": 1.1833,
+        "p99": 1.7627
+      },
+      "write/Events.begin": {
+        "mean": 0.5891,
+        "median": 0.4956,
+        "p95": 1.2492,
+        "p99": 1.815
+      },
+      "write/Events.sync_on": {
+        "mean": 0.5067,
+        "median": 0.4054,
+        "p95": 1.1032,
+        "p99": 1.7901
+      },
+      "write/Events.lock_submission.lock": {
+        "mean": 0.4986,
+        "median": 0.4109,
+        "p95": 1.017,
+        "p99": 1.5367
+      },
+      "write/Events.lock_submission.existing": {
+        "mean": 0.5014,
+        "median": 0.4038,
+        "p95": 1.063,
+        "p99": 1.62
+      },
+      "write/Events.decide": {
+        "mean": 0.5221,
+        "median": 0.44,
+        "p95": 0.9945,
+        "p99": 1.365
+      },
+      "write/Events.accept": {
+        "mean": 0.4698,
+        "median": 0.3877,
+        "p95": 0.9635,
+        "p99": 1.4469
+      },
+      "write/Events.append_positions.reserve": {
+        "mean": 0.5933,
+        "median": 0.4795,
+        "p95": 1.1624,
+        "p99": 1.6863
+      },
+      "write/Events.append_positions.marks": {
+        "mean": 0.5287,
+        "median": 0.4423,
+        "p95": 1.0934,
+        "p99": 1.5831
+      },
+      "write/Events.enqueue": {
+        "mean": 0.7226,
+        "median": 0.6138,
+        "p95": 1.2553,
+        "p99": 2.0925
+      },
+      "commit/Events.commit": {
+        "mean": 0.4717,
+        "median": 0.3858,
+        "p95": 0.8752,
+        "p99": 1.4617
+      },
+      "return/Plugins.commit": {
+        "mean": 0.4686,
+        "median": 0.4049,
+        "p95": 0.8427,
+        "p99": 1.568
+      }
+    }
+  },
+  "after": {
+    "statement_count": 20,
+    "events": 720,
+    "deliveries": 1440,
+    "timeouts": 0,
+    "by_trial": [
+      {
+        "n": 240,
+        "p50": 19.235,
+        "p95": 33.561,
+        "p99": 38.727
+      },
+      {
+        "n": 240,
+        "p50": 18.86,
+        "p95": 31.817,
+        "p99": 36.137
+      },
+      {
+        "n": 240,
+        "p50": 17.354,
+        "p95": 30.769,
+        "p99": 36.546
+      }
+    ],
+    "wait": {
+      "mean": 20.1392,
+      "median": 18.6801,
+      "p95": 31.9034,
+      "p99": 37.1832
+    },
+    "db": {
+      "mean": 12.2634,
+      "median": 10.7654,
+      "p95": 21.6283,
+      "p99": 25.8675
+    },
+    "db_pool": {
+      "mean": 14.215,
+      "median": 12.6211,
+      "p95": 24.2645,
+      "p99": 28.6398
+    },
+    "local": {
+      "mean": 5.9241,
+      "median": 5.7763,
+      "p95": 8.2312,
+      "p99": 9.1785
+    },
+    "stages": {
+      "entry": {
+        "mean": 1.8704,
+        "median": 1.7966,
+        "p95": 2.7437,
+        "p99": 3.2043
+      },
+      "inspect": {
+        "mean": 4.187,
+        "median": 3.5617,
+        "p95": 7.6045,
+        "p99": 9.6879
+      },
+      "validate": {
+        "mean": 1.0212,
+        "median": 0.9068,
+        "p95": 1.7689,
+        "p99": 2.3168
+      },
+      "guard": {
+        "mean": 1.5488,
+        "median": 1.3301,
+        "p95": 2.6989,
+        "p99": 3.63
+      },
+      "routing": {
+        "mean": 2.5111,
+        "median": 2.2417,
+        "p95": 4.2592,
+        "p99": 5.247
+      },
+      "project": {
+        "mean": 1.1412,
+        "median": 1.0426,
+        "p95": 1.9745,
+        "p99": 2.3918
+      },
+      "write": {
+        "mean": 4.919,
+        "median": 4.4244,
+        "p95": 8.3692,
+        "p99": 11.9388
+      },
+      "commit": {
+        "mean": 0.4761,
+        "median": 0.4061,
+        "p95": 0.861,
+        "p99": 1.4958
+      },
+      "return": {
+        "mean": 2.4645,
+        "median": 2.3455,
+        "p95": 3.7791,
+        "p99": 4.4449
+      }
+    },
+    "statements": {
+      "inspect/Events.begin": {
+        "mean": 1.0076,
+        "median": 0.7113,
+        "p95": 2.3609,
+        "p99": 3.2461
+      },
+      "inspect/Events.sync_on": {
+        "mean": 0.6127,
+        "median": 0.4763,
+        "p95": 1.2997,
+        "p99": 1.691
+      },
+      "inspect/Events.reserve": {
+        "mean": 0.8889,
+        "median": 0.681,
+        "p95": 1.7038,
+        "p99": 2.5867
+      },
+      "inspect/Events.commit": {
+        "mean": 0.5738,
+        "median": 0.4553,
+        "p95": 1.1359,
+        "p99": 1.6952
+      },
+      "validate/Plugins.event_organization": {
+        "mean": 0.6281,
+        "median": 0.5119,
+        "p95": 1.2381,
+        "p99": 1.7757
+      },
+      "guard/Plugins.begin": {
+        "mean": 0.4999,
+        "median": 0.4175,
+        "p95": 0.9776,
+        "p99": 1.5265
+      },
+      "guard/Plugins.deployment_guard": {
+        "mean": 0.5048,
+        "median": 0.4161,
+        "p95": 1.0035,
+        "p99": 1.4467
+      },
+      "guard/Plugins.lifecycle_guard": {
+        "mean": 0.5058,
+        "median": 0.4099,
+        "p95": 1.0321,
+        "p99": 1.6172
+      },
+      "routing/Plugins.event_directory": {
+        "mean": 0.7322,
+        "median": 0.5983,
+        "p95": 1.4412,
+        "p99": 2.3046
+      },
+      "routing/Plugins.event_receiver": {
+        "mean": 0.7084,
+        "median": 0.5595,
+        "p95": 1.5125,
+        "p99": 2.1543
+      },
+      "write/Events.begin": {
+        "mean": 0.6149,
+        "median": 0.4896,
+        "p95": 1.2088,
+        "p99": 1.9623
+      },
+      "write/Events.sync_on": {
+        "mean": 0.498,
+        "median": 0.3955,
+        "p95": 0.958,
+        "p99": 1.4446
+      },
+      "write/Events.lock_submission.lock": {
+        "mean": 0.5057,
+        "median": 0.4074,
+        "p95": 1.0597,
+        "p99": 1.6606
+      },
+      "write/Events.lock_submission.existing": {
+        "mean": 0.5065,
+        "median": 0.4077,
+        "p95": 1.0833,
+        "p99": 1.7165
+      },
+      "write/Events.accept": {
+        "mean": 0.5818,
+        "median": 0.4821,
+        "p95": 1.1268,
+        "p99": 1.6735
+      },
+      "write/Events.append_positions.reserve": {
+        "mean": 0.6063,
+        "median": 0.5002,
+        "p95": 1.152,
+        "p99": 1.6405
+      },
+      "write/Events.append_positions.marks": {
+        "mean": 0.5591,
+        "median": 0.4685,
+        "p95": 1.082,
+        "p99": 1.6237
+      },
+      "write/Events.enqueue": {
+        "mean": 0.7767,
+        "median": 0.6364,
+        "p95": 1.443,
+        "p99": 2.3478
+      },
+      "commit/Events.commit": {
+        "mean": 0.4761,
+        "median": 0.4061,
+        "p95": 0.861,
+        "p99": 1.4958
+      },
+      "return/Plugins.commit": {
+        "mean": 0.4763,
+        "median": 0.426,
+        "p95": 0.8063,
+        "p99": 1.3215
+      }
+    }
+  }
+}

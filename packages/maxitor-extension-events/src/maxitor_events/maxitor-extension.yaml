@@ -1,0 +1,27 @@
+id: events
+version: "1.4.0"
+core: ">=4.23,<5"
+database:
+  migrations: migrations/
+# Required ASCII decimal values. The binding enforces inclusive bounds in settings.py.
+# The stand uses batch 100, rate 100/s, retention 7 days and alarms at
+# 10 copies, 30 seconds, 3 attempts and 1048576 pending bytes.
+settings:
+  - name: MAXITOR_EVENTS_MAX_BATCH
+    secret: false
+  - name: MAXITOR_EVENTS_MAX_PER_SECOND
+    secret: false
+  - name: MAXITOR_EVENTS_KEEP_DELIVERED_DAYS
+    secret: false
+  - name: MAXITOR_EVENTS_QUEUE_ALERT_DEPTH
+    secret: false
+  - name: MAXITOR_EVENTS_QUEUE_ALERT_SECONDS
+    secret: false
+  - name: MAXITOR_EVENTS_ATTEMPT_ALERT_COUNT
+    secret: false
+  - name: MAXITOR_EVENTS_PENDING_ALERT_BYTES
+    secret: false
+sockets:
+  events-accept: [accept, inspect, skip, report]
+  core-reads: [version-events, enabled-plugins]
+  worker: [deliver]

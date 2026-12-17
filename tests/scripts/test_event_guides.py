@@ -1,0 +1,122 @@
+"""Verify the event walkthrough against release inputs, rather than a second handwritten catalog."""
+
+import json
+import re
+import runpy
+import tomllib
+from pathlib import Path
+from urllib.parse import unquote
+
+import yaml
+from maxitor_plugin_sdk.events.projection import project
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGES = ROOT / "packages"
+GUIDE = ROOT / "docs/extensions/events"
+CORE = PACKAGES / "maxitor/maxitor-core/maxitor/core"
+SPECS = ROOT / "specs/091-plugin-events"
+PAGES = ("setup", "plugins", "operations", "journal")
+
+
+def test_routes_from_documentation_index() -> None:
+    assert "](extensions/events/index.md)" in (ROOT / "docs/README.md").read_text()
+    index = (GUIDE / "index.md").read_text()
+    for name in PAGES:
+        assert f"]({name}.md)" in index
+    for page in [*(GUIDE / f"{name}.md" for name in (*PAGES, "index")),
+                 ROOT / "docs/plugins/tutorial/17-depending-on-another-plugin.md"]:
+        for link in re.findall(r"\]\(([^) ]+)\)", page.read_text()):
+            if "://" in link:
+                continue
+            path, _, anchor = unquote(link).partition("#")
+            target = page.parent / path if path else page
+            assert target.exists(), (page.name, link)
+            if anchor and target.suffix == ".md":
+                titles = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
+                assert anchor in {re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in titles}, link
+
+
+def test_operator_uses_the_shipped_profile_and_both_installation_modes() -> None:
+    setup = (GUIDE / "setup.md").read_text()
+    profile, = re.findall(r"```yaml\n(sockets:.*?\n)```", setup, re.S)
+    grant = yaml.safe_load(profile)
+    passport = yaml.safe_load((PACKAGES / "maxitor-extension-events/src/maxitor_events/maxitor-extension.yaml").read_text())
+    sockets = yaml.safe_load((CORE / "extension-sockets.yaml").read_text())["sockets"]
+    assert grant["sockets"] == passport["sockets"]
+    for key, rights in grant["sockets"].items():
+        assert set(rights) == set(sockets[key]["rights"])
+        assert sockets[key]["consumers"] == [passport["id"]]
+    stand = runpy.run_path(str(ROOT / "scripts/core_stand_events.py"))
+    assert grant == {"sockets": stand["GRANTS"], "settings": stand["SETTINGS"]}
+    settings = runpy.run_path(str(PACKAGES / "maxitor-extension-events/src/maxitor_events/settings.py"))
+    assert set(grant["settings"]) == {s["name"] for s in passport["settings"]} == set(settings["BOUNDS"])
+    settings["validate"](grant["settings"])
+    for mode in ("events", "empty"):
+        assert f'maxitor setup --profile "$RUN_DIR/{mode}.yaml"' in setup
+    assert f"maxitor_extension_events-{passport['version']}-py3-none-any.whl" in setup
+    assert "maxitor-core worker events" in setup
+    assert "extensions: []" in setup
+
+
+def test_example_edit_uses_only_fields_from_the_writer_graph() -> None:
+    guide = (GUIDE / "journal.md").read_text()
+    source = PACKAGES / "maxitor-plugin-template"
+    version = tomllib.loads((source / "pyproject.toml").read_text())["project"]["version"]
+    contract = project(json.loads((source / "graph.json").read_bytes()), version)
+    event = contract["catalog"][contract["producer"] + ":NoteEditedEvent"]
+    examples = [json.loads(block) for block in re.findall(r"```json\n(.*?)\n```", guide, re.S)]
+    edit, = (example for example in examples if "editor_id" in example)
+    assert set(edit) == set(event["payload"]["properties"])
+    assert not event["pairs"] and "NoteEditedEvent" in guide
+    assert "task_id" in guide and "InvitationAcceptedEvent" in guide
+
+
+def test_author_walkthrough_matches_passports_and_actions() -> None:
+    source = PACKAGES / "maxitor-plugin-template/src/maxitor_notes"
+    guide = (GUIDE / "plugins.md").read_text()
+    notes, core, overlap = [yaml.safe_load(text) for text in re.findall(r"```yaml\n(.*?)\n```", guide, re.S)]
+    passport = yaml.safe_load((source / "maxitor-plugin.yaml").read_text())
+    assert notes == {key: passport[key] for key in ("requires", "dependencies", "events")}
+    assert core["events"] == yaml.safe_load((CORE / "maxitor-core.yaml").read_text())["events"]
+    observer = CORE.parents[1] / "tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml"
+    rename = yaml.safe_load(observer.read_text())["events"]["receives"][1]
+    assert overlap["events"]["receives"] == [rename, {**rename, "events": "any"}]
+    actions = [
+        source / "actions/add_item_action.py", source / "actions/rename_item_action.py",
+        CORE / "actions/submit_events_action.py", PACKAGES / "maxitor-extension-events/src/maxitor_events/actions/accept_events_action.py",
+    ]
+    for path in actions:
+        name, = re.findall(r"^class (\w+Action)\(", path.read_text(), re.M)
+        assert f"[{name}]" in guide
+    for snippet, path in zip(re.findall(r"```python\n(.*?)\n```", guide, re.S),
+                             (actions[0], source / "actions/invitation_accepted_action.py"), strict=True):
+        for line in snippet.splitlines():
+            if line.strip():
+                assert line.strip() in path.read_text(), (path.name, line)
+
+
+def test_history_sizes_and_faults_cite_the_recorded_runs() -> None:
+    operations = (GUIDE / "operations.md").read_text()
+    journal = (GUIDE / "journal.md").read_text()
+    cases = re.findall(r"^\| (\d+) \|", operations, re.M)
+    assert list(map(int, cases)) == list(range(1, 19))
+    assert "phase-8-evidence.json" in operations
+    assert "phase-9-capacity.json" in journal
+    data = json.loads((SPECS / "phase-10-history.json").read_text())
+    for sample in data["history"]:
+        assert f'| {sample["count"]} | {sample["bar_bytes"]} |' in journal
+
+
+def test_evidence_map_covers_every_task_including_release_checks() -> None:
+    plan = (SPECS / "tasks.md").read_text()
+    checklist = re.findall(r"^- \[[xX ]\] T(\d{3})\b", plan, re.M)
+    table = plan.split("## Requirements and evidence\n")[1].split("\n## ")[0]
+    covered = set()
+    for row in table.splitlines():
+        if not row.startswith(("| FR-", "| [Release checks]")):
+            continue
+        for column in row.split("|")[2:4]:
+            for first, last in re.findall(r"T(\d{3})(?:[–-]T(\d{3}))?", column):
+                covered.update(range(int(first), int(last or first) + 1))
+    assert len(checklist) == len(set(checklist))
+    assert covered == set(map(int, checklist)) == set(range(1, 143))

@@ -54,3 +54,9 @@ tables:
       - [item_id, person_id]
     keys:
       - {columns: [item_id], table: item, references: [id]}
+
+mechanics:
+  accepted_invitation_counts:
+    description: Number of distinct accepted invitations delivered per organization.
+    columns:
+      accepted_count: {type: bigint, nullable: false, description: Number of distinct acceptances.}

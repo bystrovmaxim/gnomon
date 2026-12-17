@@ -26,7 +26,7 @@ def _pairs(document: dict[str, Any], edge_type: str) -> set[tuple[str, str]]:
 
 def test_2_0_is_known_after_every_earlier_version() -> None:
     """``graph-builder`` reads 2.0 and still reads every 1.x version."""
-    assert SCHEMA_VERSIONS[-3:] == ("1.7", "1.8", "2.0")
+    assert SCHEMA_VERSIONS[-4:] == ("1.7", "1.8", "2.0", "2.1")
 
 
 def test_the_sample_of_2_0_passes() -> None:

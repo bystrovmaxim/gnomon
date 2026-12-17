@@ -5,10 +5,16 @@ Maxitor's core ([its README](../../packages/maxitor/maxitor-core/README.md)) on 
 ## Start it
 
 ```bash
-./scripts/core-stand.sh up
+./scripts/core-stand.sh events
 ```
 
-The first time it starts PostgreSQL 16 in Docker on `127.0.0.1:55432`, creates the roles `maxitor_core` and `maxitor_installer` and the core's schemas as the administrator, runs the migrations as `maxitor_core`, and fills the marketplace with the template's wheel, which carries its frontend as sources. The gateway's Ed25519 key is made once in `.core-stand/gateway-key.pem`. The wheels a plugin needs that PyPI does not have yet — AOA's and `maxitor-plugin-sdk` — are built from the checkout into `.core-stand/find-links/` on every start, in under a second, so a stand folder brought to a newer `main` never builds a plugin's image against older ones. Then it starts the backend on `127.0.0.1:8020`, the plugin installer, the plugin runner and the application on `http://localhost:3000`, in the foreground; Ctrl+C stops them, and the database keeps running. Plugin wheels are kept in `.core-stand/wheels/`, the frontends' builds in `.core-stand/builds/`, each deployed version's environment file in `.core-stand/plugins/`. Each enabled plugin version runs in Docker containers of its own (`docker ps --filter label=maxitor.plugin.version`); they reach the database as `maxitor-db` on their version's network and the gateway as `host.docker.internal`.
+Use `events` for Notes and Event Log. On first start the script runs PostgreSQL 16 in Docker on `127.0.0.1:55432`, creates the roles and schemas and runs the core migrations. It builds a local profile for the [events extension](../extensions/events/index.md) using the checkout and the locked dependencies. The first build needs network access. The script keeps the deployment and its separate service keys under `.core-stand/events/<container>/`.
+
+The core listens on `127.0.0.1:8020`. The installer, runner, events worker and application at [localhost:3000](http://localhost:3000) run together. Ctrl+C stops these processes and leaves PostgreSQL running. Use `./scripts/core-stand.sh up` to reuse the prepared extension. Run `events` again to rebuild it. On a fresh stand `up` alone starts the core without an extension profile. Plugins that require events will show a missing dependency.
+
+Both commands check each public package and version separately. The installer adds missing Notes and Event Log wheels to the marketplace even if it already contains other plugins. Publishing a release leaves each organization's installed version and permissions unchanged.
+
+The gateway key lives in `.core-stand/gateway-key.pem`. Each start rebuilds the local AOA and SDK wheels in `.core-stand/find-links/`. Plugin wheels live in `.core-stand/wheels/`, frontend builds in `.core-stand/builds/` and deployment environment files in `.core-stand/plugins/`. Each enabled version runs in its own containers. Use `docker ps --filter label=maxitor.plugin.version` to see them. They reach PostgreSQL as `maxitor-db` and the gateway as `host.docker.internal`.
 
 Only one `next dev` runs in one folder: a second stand needs the first one's application stopped.
 
@@ -17,6 +23,12 @@ A second stand beside a first one: `MAXITOR_STAND_CONTAINER=maxitor-plugins-pg M
 Open `http://localhost:3000`. A letter with a code is a file in `.core-stand/outbox/`; its subject begins with the code.
 
 To send the letters for real, through Yandex Cloud Postbox from `no-reply@maxitor.aoa.run`, put the Postbox key at `.private/postbox/postbox-key.json` of the main checkout and start with `MAXITOR_STAND_MAIL=postbox ./scripts/core-stand.sh up`.
+
+### Choose a local delivery mode
+
+On an empty stand, `./scripts/core-stand.sh up` starts the core without preparing any extension. Use `./scripts/core-stand.sh events` to prepare the separate events wheel for Notes and Event Log. Once a selection exists, `up` reuses it. Stop the processes with Ctrl+C before restarting. The launcher supplies separate keys for web, installer, runner and worker. Web starts before the worker. The local launcher stops the group if a required process exits. Restart the stand to recover the group.
+
+The [events profile](../extensions/events/setup.md) shows the three reserved sockets and optional process configuration. The [isolated exercise](../extensions/events/journal.md#four-entries-in-atlas) lets you try failure and recovery without changing the local organization. The probe below uses a different test build. A core with no selected extension can still have a nonempty catalog.
 
 ## What you can try
 
@@ -27,7 +39,8 @@ To send the letters for real, through Yandex Cloud Postbox from `no-reply@maxito
 - **Sign out and in** from the icon's menu, with a wrong password and with the right one. You land where you stopped — the last page you had open — unless an invitation waits for you.
 - **Reset the password** with "Forgot password?": the old password stops working, and a letter says it changed.
 - **Someone else's organization**: `/w/orbita` answers "No such organization", like any address that does not exist.
-- **Install a plugin**: Settings at the foot of the tree → Plugins → Marketplace → Notes → Install. Within seconds it is enabled and Notes is in the tree; before that the installer builds its frontend — the first time also the builder image, `The builder image of the core 4.7.0 built in 16.5 s`, then `The frontend of io.github.bystrovmaxim.notes 0.12.0 built for the core 4.7.0 as maxitor-plugin/notes_0_12_0-frontend:<sha12>-4.7.0` — and a page that does not compile fails the install with its TypeScript line. In `psql` the schema `notes_0_12_0` and the user `plg_notes_0_12_0` exist once, however many organizations install it. The first time the runner builds the backend's image, which takes a minute; then `docker ps` shows `maxitor-notes_0_12_0-backend` and `maxitor-notes_0_12_0-frontend`. When an image cannot be built, the stand's output has `The images of … could not be built:` with the error of the step that failed, such as pip's `ERROR: Could not find a version that satisfies the requirement …`, and the runner tries again in the next round.
+- **Install Notes** from Settings → Plugins → Marketplace → Notes → Install. Plugins opens on Installed by default. A link with `?tab=market` opens Marketplace directly. The installer builds the frontend and prepares the plugin schema. The runner starts the backend and frontend containers. The first build may take several minutes.
+- **Try Event Log** from the same marketplace. Choose Install and review Event sources. Notes 0.21.0 should say **Sends events**. If a previous release says **No event support**, check the version under Installed. As an organization administrator, review the scope, tick the permission box and choose **Approve and install**. Once Event Log is enabled, create an item in Notes and rename it. Add a note and edit its draft. Event Log now shows four Notes events, newest first. Open the details of **Note edited** to see `NoteEditedEvent`. Check the editor name, account id, item title, item id and note id. The journal excludes draft text. [Identify an edit](../extensions/events/index.md#identify-an-edit-in-notes) shows an example.
 - **Open its page in the frame**: add an item (`POST /p/notes/api/<code>/items` with `{"title": "Payments"}`), open Notes in the tree, the item, and Notes under it. The template's page opens in the right panel at `/w/<code>/notes/items/<item_id>`, with the writer filter at the top left and the choice of a list or a table in the bottom bar, both drawn by the page's shell. Switch them and press Back: one change per press. In the tree's head, up opens Notes; collapse folds the tree. Open `/p/notes/<code>/items/<item_id>` by itself: you are sent to its panel address.
 - **The panel's test page**: as an administrator, `/w/<code>/core/panel-test` lays the core's own test page in the panel as a plugin's page is laid, a canvas at `/w/<code>/core/panel-test/canvas`, a drawing in the shell — layers with counts, filters, a layout choice and a button after the zoom, an action — at `/w/<code>/core/panel-test/drawing`, and a page without the shell under its red strip at `/w/<code>/core/panel-test/unframed`.
 - **Call it through the gateway**: signed in, open `http://localhost:3000/p/notes/api/<code>/items/00000000-0000-4000-8000-000000000001/notes` — the template answers `{"notes":[],"bars":[]}`. Signed out the answer is `401`, with another organization's code `404`. `docker kill maxitor-notes_0_12_0-backend` — within a round the runner starts it again; disable Notes — its container goes, and the address answers `404`.
@@ -37,13 +50,13 @@ Without a country database every address counts as Russia, so only email and pas
 
 ## Check it in a browser
 
-With the stand running:
+Start the stand with `events` before running this check.
 
 ```bash
 node packages/maxitor/maxitor-core/web/scripts/check-core.mjs
 ```
 
-The Plugins scenario opens the real format 3 Notes card and details. For two more views it supplies browser-only copies of the listing and detail responses with a missing or out-of-range `probe` requirement. It checks the refusal text and Install controls, removes the overrides and installs the unchanged template. The [backend exercise](../../specs/090-core-extensions/phase-6.md#compatibility) independently tests the server decisions with real installations.
+The Plugins scenario opens the real Notes card and details with the events extension enabled. It tests browser-only copies of the responses for a legacy release, a missing extension and an incompatible extension. It then removes the overrides and installs the unchanged template. The [backend exercise](../../specs/090-core-extensions/phase-6.md#compatibility) independently tests the server decisions with real installations.
 
 It walks the scenarios above in Chromium and prints `OK` or `FAIL` for each. The invitation scenarios use a second browser context and check the letter's decoded text, acceptance, the invitation setting, blocking and unblocking, the last administrator and the phone's bottom sheet. The check waits for the one-letter-per-minute limit when it invites the same address into another organization. `MAXITOR_STAND_URL` points it at a second stand, and `MAXITOR_STAND_OUTBOX` selects that stand's outbox when it is in another checkout. With a version deployed, the isolation of its database user is checked by
 
@@ -57,11 +70,11 @@ MAXITOR_STAND_DSN=postgresql://maxitor_core:core-local@127.0.0.1:55432/maxitor M
 ./scripts/core-stand.sh down
 ```
 
-`./scripts/core-stand.sh reset` removes the database, its letters, its wheels and its environment files; the next `up` starts from nothing.
+`./scripts/core-stand.sh reset` deletes the local database, plugin containers, letters, wheels and plugin environment files. It moves a prepared extension directory aside. The next start creates an empty database.
 
 ## Run a core extension
 
-For extension work use the isolated driver below. The ordinary web stand above ships with an empty socket catalog and no default profile. The driver creates its own PostgreSQL 16 container, application container, deployment volume, random loopback port and two OS accounts. It exercises the backend. For an empty project, follow [Writing an extension](../extensions/tutorial/index.md) instead of using the reference wheels below.
+For an isolated backend exercise, use the driver below. It creates its own PostgreSQL 16 container, application container, deployment volume, random loopback port and two OS accounts. For an empty project, follow [Writing an extension](../extensions/tutorial/index.md).
 
 ### Build the target bundle
 

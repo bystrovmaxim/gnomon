@@ -1,5 +1,7 @@
 # Writing an extension
 
+This tutorial uses a test build with `probe-read`. Ordinary Maxitor 4.22.0 had an empty socket catalog. The 4.23.0 production build provides `events-accept`, `core-reads` and `worker` exclusively to `events`. None of those rights authorize `probe`. To install a production example follow [the events setup](../events/setup.md). Keep this tutorial's test wheels and profiles in their own folder.
+
 [Documentation](../../README.md) · [Socket list](../../plugins/concept.md#core-extensions-and-sockets) · [Operator guide](../../how-to/run-the-core-locally.md#run-a-core-extension)
 
 Build `probe`, an extension that saves the running Maxitor version each time the core starts. Then try to pass an extra argument to its private read. The core will reject the call. Finally, add a column and check that the first observation survives the update.
@@ -30,7 +32,7 @@ cd "$PROJECT"
 mkdir -p src/maxitor_probe/migrations "$RUN_DIR/wheels/tutorial"
 ```
 
-Look for `Clean visit` and the loopback URL. The driver stops the core after that visit. Its installed reviewer and `$TARGET` use the same test build. `$ORDINARY` has the same version but no sockets. The driver also builds reference wheels for its own tests. Every profile below uses **your** wheel in `wheels/tutorial/`.
+Look for `Clean visit` and the loopback URL. The driver stops the core after that visit. Its installed reviewer and `$TARGET` use the same test build. `$ORDINARY` has the same version and declares the three [events sockets](../events/index.md#approve-the-extension). The `probe-read` socket requires the test build. The driver also builds reference wheels for its own tests. Every profile below uses **your** wheel in `wheels/tutorial/`.
 
 ## 2. Declare the package and the permission
 
@@ -264,7 +266,7 @@ expect_refusal 1 --core 4.21.1 --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3
 | Ordinary build, same version | Its catalog lacks `probe-read`. |
 | 4.21.1 with no wheel | The installed release differs. Supply `--core-wheel`. |
 | 4.21.1 with the current wheel | The wheel reports the current version. |
-| Historical 4.21.1 target supplied by the stand | This release predates the extension socket catalog. |
+| Historical 4.21.1 target supplied by the stand | SDK 2 rejects its format 1 core passport before socket checks. |
 
 Use a local wheel you trust for a different deployment. A bad target never falls back to the installed build.
 
@@ -324,7 +326,7 @@ Look for `empty ledger, observations absent` during setup. After startup, `obser
 ```text
 probe 1.0.0 observations 1 first <uuid> label None migrations 1 lock unchanged
 Probe refused invalid_arguments: probe probe-read
-Probe saved <uuid> version 4.22.0
+Probe saved <uuid> version 4.23.0
 ```
 
 The two UUIDs must agree. The trusted driver can inspect this stand's container. An extension never needs Docker access.

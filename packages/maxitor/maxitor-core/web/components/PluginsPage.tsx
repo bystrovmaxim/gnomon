@@ -7,6 +7,9 @@
 import { passiveInput } from "@maxitor/panel/windows";
 import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Button, useSharedDialog, useSharedDialogInputs } from "@maxitor/panel";
+import { EventAccess } from "./JournalAccess";
+import { EventStatus } from "./EventStatus";
+import { journalId, sourceName } from "@/lib/eventAccess";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useNotify, usePanelQuery, usePanelRouter } from "@maxitor/panel";
@@ -147,7 +150,10 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
   const query = panelQuery.search ?? "";
   const setQuery = (value: string) => panelRouter.replace({ query: { ...panelQuery, search: value } });
   const [listing, setListing] = useState<Listing>(first);
-  useAdministrationLayers({ param: "tab", label: "Plugin views", default: "market", options: [
+  const titles = useMemo(() => new Map(
+    [...first.installed, ...listing.installed, ...listing.marketplace, ...listing.private].map(p => [p.passport_id, p.title])
+  ), [first, listing]);
+  useAdministrationLayers({ param: "tab", label: "Plugin views", default: pluginTab(), options: [
     { value: "installed", label: "Installed", count: listing.counts.installed },
     { value: "market", label: "Marketplace", count: listing.counts.marketplace },
   ] });
@@ -246,7 +252,22 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     if (answer.ok) setPanel(answer.data);
   }
 
+  const onChanged = (message: string) => {
+    setDialog(null);
+    setPanel(null);
+    setTab("installed");
+    notify(message);
+    void reload();
+    router.refresh();
+  };
+
   const rowActions = (row: Installed) => {
+    if (row.passport_id === journalId && (row.state === "disabled" || row.state === "failed")) {
+      return <>
+        <Button type="button" variant="primary" disabled={following} onClick={() => void openDetails(row.passport_id)}>Review access</Button>
+        {row.state === "failed" ? <Button type="button" variant="danger" disabled={following} onClick={() => void change(row, "drop", "Failed installation dropped.")}>Drop</Button> : null}
+      </>;
+    }
     switch (row.state) {
       case "enabled":
         return <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
@@ -274,14 +295,13 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
           <StateBadge state={row.state} />
           {row.private ? <span className="stt private">private</span> : null}
         </div>
-        {query.trim() && !row.title.toLowerCase().includes(query.trim().toLowerCase()) ? (
-          <div className="pmeta matched">{marked(row.description.toLowerCase().includes(query.trim().toLowerCase()) ? row.description : row.passport_id, query)}</div>
+        {row.description ? <div className="desc">{marked(row.description, query)}</div> : null}
+        {query.trim() && row.passport_id.toLowerCase().includes(query.trim().toLowerCase()) ? (
+          <div className="pmeta matched">{marked(row.passport_id, query)}</div>
         ) : null}
         <div className="pmeta">
-          <span className="mono">{row.purl}</span>
-          <br />
-          {row.state === "removed" ? `Removed — kept in ${orgName}'s history` : `Installed by ${row.installed_by} on ${day(row.installed_at)}`}
-          {row.depends_on.length ? <> · needs <b>{row.depends_on.join(", ")}</b></> : null}
+          {row.state === "removed" ? `Removed from ${orgName} · History kept` : `Installed by ${row.installed_by} on ${day(row.installed_at)}`}
+          {row.depends_on.length ? <> · Needs {row.depends_on.map(id => sourceName(id, titles)).join(", ")}</> : null}
         </div>
         <ExtensionRequirements requirements={row.extension_requirements} />
         {row.state === "installing" ? <div className="prog"><div className="cur"><span className="spin" />The installer is building and enabling it…</div></div> : null}
@@ -305,7 +325,10 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
             {c.state !== "active" ? <StateBadge state={c.state} /> : null}
             {c.private ? <span className="stt private">private</span> : null}
           </div>
-          <div className="by">{c.private ? `${orgName}'s own` : "Maxitor marketplace"} · <span className="mono">{c.state === "active" ? marked(c.passport_id, query) : c.purl}</span></div>
+          <div className="by">{c.private ? `Private to ${orgName}` : "Maxitor marketplace"}</div>
+          {query.trim() && c.passport_id.toLowerCase().includes(query.trim().toLowerCase()) ? (
+            <div className="pmeta matched">{marked(c.passport_id, query)}</div>
+          ) : null}
         </div>
       </div>
       {c.state === "active" ? (
@@ -315,7 +338,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
             <div className={`req ${c.fits_core ? "ok" : "bad"}`}>{c.fits_core ? <Icon.check /> : <Icon.x />}{c.fits_core ? "Works with this Maxitor" : "Needs another version of the core"}</div>
             <ExtensionRequirements requirements={c.extension_requirements} />
             {c.dependencies.map((d) => (
-              <div key={d.passport_id} className={`req ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}Needs {d.passport_id}{d.installed ? " — installed" : " — not installed"}</div>
+              <div key={d.passport_id} className={`req ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}Needs {sourceName(d.passport_id, titles)}{d.installed ? " · Installed" : " · Missing"}</div>
             ))}
           </div>
           <div className="ft">
@@ -391,9 +414,12 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
         {failure ? <div className="alert bad"><Icon.alert /><div>{failure}</div></div> : null}
         <div id="plugin-list">{body}</div>
       </div>
-      {panel ? <DetailsPanel details={panel} orgName={orgName} onClose={() => setPanel(null)} onInstall={() => setDialog({ kind: "install", passportId: panel.passport_id })} /> : null}
+      {panel ? <DetailsPanel titles={titles} code={code} onChanged={onChanged} details={panel} orgName={orgName} onClose={() => setPanel(null)} onInstall={() => setDialog({ kind: "install", passportId: panel.passport_id })} /> : null}
       {dialog?.kind === "install" ? (
         <InstallDialog
+          key={code + ":" + dialog.passportId}
+          titles={titles}
+          onChanged={onChanged}
           code={code}
           orgName={orgName}
           passportId={dialog.passportId}
@@ -456,7 +482,49 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
   );
 }
 
-function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: Details; orgName: string; onClose: () => void; onInstall: () => void }) {
+type PluginNames = ReadonlyMap<string, string>;
+
+function PluginOverview({ details: d, titles, orgName }: { details: Details; titles: PluginNames; orgName: string }) {
+  const checksum = "?checksum=sha256:" + d.sha256;
+  const source = d.purl.endsWith(checksum) ? d.purl.slice(0, -checksum.length) : d.purl;
+  return <div className="plugin-overview">
+    {d.description ? <p className="desc">{d.description}</p> : null}
+    {d.withdrawn ? <div className="pnote warn"><Icon.info />Withdrawn from the marketplace. Existing installations keep working.</div> : null}
+    <div className="plugin-requirements">
+      <div className={`req ${d.fits_core ? "ok" : "bad"}`}>
+        {d.fits_core ? <Icon.check /> : <Icon.x />}
+        {d.fits_core ? "Works with this Maxitor" : `Requires Maxitor ${d.core_range}`}
+      </div>
+      <ExtensionRequirements requirements={d.extension_requirements} />
+      {d.dependencies.map(dep => (
+        <div key={dep.passport_id} className={`req ${dep.installed ? "ok" : "bad"}`}>
+          {dep.installed ? <Icon.check /> : <Icon.x />}
+          <span>{sourceName(dep.passport_id, titles)} {dep.installed ? "is installed" : "must be installed first"}</span>
+        </div>
+      ))}
+    </div>
+    <details className="plugin-technical">
+      <summary>Technical details<Icon.chevron /></summary>
+      <dl className="plugin-fields">
+        <dt>Plugin ID</dt><dd><code>{d.passport_id}</code></dd>
+        <dt>Source</dt><dd>{d.private ? orgName : "Maxitor marketplace"}</dd>
+        <dt>Package</dt><dd><code>{source}</code></dd>
+        <dt>SHA-256</dt><dd><code className="plugin-digest">{d.sha256}</code></dd>
+        <dt>Maxitor</dt><dd>{d.core_range || "Any version"}</dd>
+        {d.extension_requirements.length ? <>
+          <dt>Core extensions</dt><dd>{d.extension_requirements.map(item => item.extension + " " + item.version).join(", ")}</dd>
+        </> : null}
+        <dt>Schema</dt><dd><code>{d.schema_name}</code></dd>
+        <dt>Database user</dt><dd><code>{d.database_user}</code></dd>
+        <dt>Tables</dt><dd>{d.tables.length ? <code>{d.tables.join(", ")}</code> : "Not available"}</dd>
+        <dt>Deployed</dt><dd>{d.deployed ? "Yes" : "No"}</dd>
+        {d.sections.length ? <><dt>Navigation</dt><dd>{d.sections.map(section => section.title).join(", ")}</dd></> : null}
+      </dl>
+    </details>
+  </div>;
+}
+
+function DetailsPanel({ details: d, titles, orgName, code, onChanged, onClose, onInstall }: { titles: PluginNames; code: string; onChanged: (message: string) => void; details: Details; orgName: string; onClose: () => void; onInstall: () => void }) {
   const locked = useTabReadOnly();
   return (
     <AdminDialog title={d.title} onClose={onClose}>
@@ -468,32 +536,11 @@ function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: De
             <div><h3>{d.title}</h3><div className="ver">{d.version} {d.state ? <StateBadge state={d.state} /> : null} {d.private ? <span className="stt private">private</span> : null}</div></div>
             <Button type="button" variant="icon" className="close" aria-label="Close" onClick={onClose}><Icon.x /></Button>
           </div>
-          {d.description ? <div className="desc">{d.description}</div> : null}
-          {d.withdrawn ? <div className="pnote warn"><Icon.info /><div>Withdrawn from the marketplace: installed copies keep working, new installs are closed.</div></div> : null}
-          <div className="dsec">From its passport</div>
-          <dl className="kv">
-            <dt>Id</dt><dd className="mono">{d.passport_id}</dd>
-            <dt>Name</dt><dd className="mono">{d.name}</dd>
-            <dt>Core</dt><dd><span className="mono">{d.core_range}</span> {d.fits_core ? <span className="okt">— fits this core</span> : <span className="badt">— does not fit this core</span>}</dd>
-            <dt>Needs</dt><dd>{d.dependencies.length ? d.dependencies.map((x) => `${x.passport_id} (${x.installed ? "installed" : "not installed"})`).join(", ") : "none"}</dd>
-            {d.extension_requirements.length ? (
-              <><dt>Core extensions</dt><dd><ExtensionRequirements requirements={d.extension_requirements} /></dd></>
-            ) : null}
-            <dt>Owner</dt><dd>{d.private ? `${orgName} — private` : "Maxitor marketplace — public"}</dd>
-          </dl>
-          <div className="dsec">Its wheel</div>
-          <dl className="kv">
-            <dt>Source</dt><dd className="mono">{d.purl}</dd>
-            <dt>SHA-256</dt><dd className="mono">{d.sha256}</dd>
-          </dl>
-          <div className="dsec">Its tables, from schema.yaml</div>
-          <dl className="kv">
-            <dt>Tables</dt><dd><div className="tbl">{d.tables.length ? d.tables.map((t) => <span key={t}>{t}</span>) : "not read yet"}</div></dd>
-            <dt>Schema</dt><dd className="mono">{d.schema_name}</dd>
-            <dt>Database user</dt><dd className="mono">{d.database_user}</dd>
-            <dt>Deployed</dt><dd>{d.deployed ? "Yes — shared by every organization on this version" : "Not yet — the first install builds it"}</dd>
-          </dl>
-          {d.sections.length ? <><div className="dsec">In the tree</div><div className="tbl">{d.sections.map((s) => <span key={s.title} className="word">{s.title}</span>)}</div></> : null}
+          <PluginOverview details={d} titles={titles} orgName={orgName} />
+          <EventAccess details={d} titles={titles} code={code} onClose={onClose} onChanged={d.state && d.state !== "removed" ? onChanged : undefined} />
+          {d.state === "enabled" && (d.event_access?.journal || d.event_access?.subscriptions.length) ? (
+            <EventStatus key={code + ":" + d.passport_id} code={code} subscriber={d.passport_id} following={locked} />
+          ) : null}
         </div>
         <div className="pf">
           <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
@@ -505,13 +552,17 @@ function DetailsPanel({ details: d, orgName, onClose, onInstall }: { details: De
 }
 
 function InstallDialog({
+  titles,
   code,
   orgName,
   passportId,
   onClose,
   onInstall,
   onFirst,
+  onChanged,
 }: {
+  titles: PluginNames;
+  onChanged: (message: string) => void;
   code: string;
   orgName: string;
   passportId: string;
@@ -522,7 +573,11 @@ function InstallDialog({
   const [details, setDetails] = useState<Details | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => {
-    void pluginDetails(code, passportId).then((answer) => (answer.ok ? setDetails(answer.data) : setRefused(refusalText(answer.refusal))));
+    let active = true;
+    void pluginDetails(code, passportId).then(answer => {
+      if (active) answer.ok ? setDetails(answer.data) : setRefused(refusalText(answer.refusal));
+    });
+    return () => { active = false; };
   }, [code, passportId]);
   const missing = useMemo(() => details?.dependencies.filter((d) => !d.installed) ?? [], [details]);
   if (!details) {
@@ -530,37 +585,30 @@ function InstallDialog({
   }
   return (
     <Sheet onClose={onClose}>
-      <h3>Install {details.title} {details.version}</h3>
-      <div className="sub">Into <b>{orgName}</b>, from <span className="mono">{details.purl}</span></div>
-      {missing.length ? <div className="alert bad"><Icon.alert /><div><b>{details.title} cannot be installed yet:</b> it needs {missing.map((d) => d.passport_id).join(", ")}.</div></div> : null}
-      <div className="dsec">Checks</div>
-      <div className={`chk ${details.fits_core ? "ok" : "bad"}`}>{details.fits_core ? <Icon.check /> : <Icon.x />}<div>Works with this Maxitor<div className="d">The core is within <code>{details.core_range}</code> of its passport.</div></div></div>
-      <ExtensionRequirements requirements={details.extension_requirements} />
-      {details.dependencies.map((d) => (
-        <div key={d.passport_id} className={`chk ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}<div>Needs {d.passport_id}<div className="d">{d.installed ? `Installed in ${orgName}.` : `Not installed in ${orgName}. Install it first; then come back.`}</div></div></div>
-      ))}
-      {missing.length === 0 && fitsExtensions(details.extension_requirements) ? (
-        <>
-          <div className="dsec">What happens</div>
-          {details.deployed ? (
-            <div className="alert info"><Icon.info /><div>Version {details.version} is already deployed in Maxitor. Installing only adds it to {orgName}: nothing new is built in the database.</div></div>
-          ) : (
-            <ul className="bul">
-              <li>Version {details.version} is deployed for the first time: the schema <code>{details.schema_name}</code>, the database user <code>{details.database_user}</code>, and {details.tables.length || "its"} tables from its <code>schema.yaml</code> with their version tables.</li>
-              <li>The user reads and writes its own schema only.</li>
-              <li>Once enabled, everyone in {orgName} sees its sections in the tree.</li>
-            </ul>
-          )}
-        </>
+      <div className="plugin-install-heading">
+        <Tile id={details.passport_id} title={details.title} />
+        <div>
+          <h3>Install {details.title} <span className="ver">{details.version}</span></h3>
+          <div className="by">For {orgName} · {details.private ? "Private plugin" : "Maxitor marketplace"}</div>
+        </div>
+      </div>
+      <PluginOverview details={details} titles={titles} orgName={orgName} />
+      <EventAccess details={details} titles={titles} code={code} onClose={onClose} onChanged={onChanged} />
+      {details.event_access?.journal ? null : <>
+      {missing.length === 0 && fitsExtensions(details.extension_requirements) && details.fits_core ? (
+        <p className="plugin-install-note">{details.deployed
+          ? `Version ${details.version} is already deployed in Maxitor. It will be enabled for ${orgName}.`
+          : "When this version is deployed for the first time, Maxitor creates a separate database schema for the plugin."}</p>
       ) : null}
       <div className="ft">
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         {missing.length ? (
-          <Button type="button" variant="primary" onClick={() => onFirst(missing[0].passport_id)}>Install {missing[0].passport_id} first</Button>
+          <Button type="button" variant="primary" onClick={() => onFirst(missing[0].passport_id)}>Install {sourceName(missing[0].passport_id, titles)} first</Button>
         ) : (
           <Button type="button" variant="primary" disabled={!details.fits_core || !fitsExtensions(details.extension_requirements)} onClick={() => onInstall(details)}>Install {details.title}</Button>
         )}
       </div>
+      </>}
     </Sheet>
   );
 }

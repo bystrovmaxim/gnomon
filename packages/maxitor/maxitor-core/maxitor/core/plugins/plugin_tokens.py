@@ -19,7 +19,7 @@ import base64
 import hashlib
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -80,13 +80,28 @@ class PluginTokensController(BaseController):
         """No wrapper: a nested action uses the same key."""
         return None
 
+    def review_proof(self, plan: list[Any]) -> str:
+        """Confirm the exact review without storing a pending decision."""
+        data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(self._private.sign(b"journal-review/" + data)).hexdigest()
+
     def issue(
-        self, audience: str, subject: str, session_id: str | None, organization: str, roles: list[str], now: datetime,
-        *, tab: str | None = None, tab_revision: int = 0,
+        self,
+        audience: str,
+        subject: str,
+        session_id: str | None,
+        organization: str,
+        roles: list[str],
+        now: datetime,
+        *,
+        tab: str | None = None,
+        tab_revision: int = 0,
+        journal: dict[str, str] | None = None,
     ) -> str:
         """A token for the plugin ``audience``: the person or service, the organization and the roles, for 60 s."""
         claims = {
             **({"tab": tab, "tab_revision": tab_revision} if tab else {}),
+            **({"journal": journal} if journal else {}),
             "iss": ISSUER,
             "aud": audience,
             "sub": subject,
@@ -115,3 +130,45 @@ class PluginTokensController(BaseController):
     def jwks(self) -> dict[str, list[dict[str, str]]]:
         """The public key as a JSON Web Key Set."""
         return {"keys": [{"kty": "OKP", "crv": "Ed25519", "x": self._x, "kid": self.kid, "use": "sig", "alg": "EdDSA"}]}
+
+    def issue_writer(self, subject: str, release: str, process: str, tag: str) -> str:
+        """Sign an organization-independent writer credential for exactly one release."""
+        issued = int(datetime.now(UTC).timestamp())
+        claims = {
+            "iss": ISSUER, "aud": "maxitor", "sub": subject, "roles": ["service"], "sid": str(uuid.uuid4()),
+            "iat": issued, "exp": issued + 60, "release": release, "process": process, "credential_tag": tag,
+        }
+        return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
+
+    def issue_delivery(
+        self, *, recipient: str, release: str, organization: uuid.UUID, code: str, generation: str, receiver: str, grant: uuid.UUID|None=None
+    ) -> str:
+        """Bind the one-minute service credential to one recipient and one organization."""
+        issued = int(datetime.now(UTC).timestamp())
+        claims = {
+            "iss": ISSUER, "sub":"core:events", "roles":["events"], "aud":recipient, "release":release,
+            "org":code, "organization_id":str(organization), "generation":generation, "receiver":receiver,
+            "iat":issued, "exp":issued+60, "sid":str(uuid.uuid4()),
+        }
+        if grant is not None:
+            claims["grant"]=str(grant)
+        return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
+
+    def read_writer(self, token: str) -> dict[str, Any] | None:
+        required = ["iss", "aud", "sub", "roles", "sid", "iat", "exp", "release", "process", "credential_tag"]
+        try:
+            claims: dict[str, Any] = jwt.decode(
+                token, self._private.public_key(), algorithms=["EdDSA"], issuer=ISSUER, audience="maxitor",
+                options={"strict_aud": True, "require": required},
+            )
+        except (jwt.InvalidTokenError, TypeError, ValueError):
+            return None
+        if set(claims) != set(required) or claims["roles"] != ["service"]:
+            return None
+        if not all(isinstance(claims[k], str) and claims[k] for k in ("sub", "sid", "release", "process", "credential_tag")):
+            return None
+        if any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("exp", "iat")):
+            return None
+        if not 0 < claims["exp"] - claims["iat"] <= 60:
+            return None
+        return claims

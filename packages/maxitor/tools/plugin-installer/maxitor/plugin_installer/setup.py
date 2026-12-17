@@ -44,7 +44,7 @@ def main(args: list[str]) -> int:
         print("setup requires MAXITOR_EXTENSIONS_DIR and MAXITOR_INSTALLER_DSN", file=sys.stderr)
         return 1
     try:
-        result = asyncio.run(_run(profile, InstallerSettings.from_environment()))
+        result = asyncio.run(_run(profile, InstallerSettings.from_environment(preparing=True)))
     except (KeyError, ValueError, OSError, RuntimeError, asyncpg.PostgresError):
         print("setup: check host settings, installer access and deployment permissions", file=sys.stderr)
         return 1

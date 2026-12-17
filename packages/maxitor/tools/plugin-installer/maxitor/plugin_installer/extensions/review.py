@@ -9,7 +9,7 @@ from typing import Any
 from maxitor.core.schemas import CoreSchemas
 from maxitor.plugin_installer.extensions.profile import Pin, Profile, load, pinned
 from maxitor.plugin_installer.extensions.settings import resolve
-from maxitor_plugin_sdk.core_target import core_from_bytes
+from maxitor_plugin_sdk.core_target import CoreTarget, core_from_bytes
 from maxitor_plugin_sdk.extensions.catalog import decide_grants
 from maxitor_plugin_sdk.extensions.lock import Entry, Lock
 from maxitor_plugin_sdk.extensions.wheel import Wheel
@@ -36,6 +36,7 @@ class Release:
     digest: str
     dependencies: tuple[Pin, ...]
     extensions: tuple[Extension, ...]
+    target: CoreTarget
 
     def lock(self, generation: str) -> Lock:
         """Project only non-secret fields into a new generation."""
@@ -118,4 +119,4 @@ def review(
         target, (item.wheel.passport for item in extensions), {item.entry.id: item.entry.sockets for item in extensions},
         source="profile",
     )
-    return Release(profile.core, profile.digest, profile.dependencies, extensions)
+    return Release(profile.core, profile.digest, profile.dependencies, extensions, target)

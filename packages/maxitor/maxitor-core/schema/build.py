@@ -6,7 +6,10 @@ from typing import Any
 from schema.extensions.extension_migrations import extension_migrations
 from schema.platform.enabled_extension_versions import enabled_extension_versions
 from schema.platform.enabled_extensions import enabled_extensions
+from schema.platform.event_service_keys import event_service_keys
 from schema.plugins.enabled_extensions_view import DESCRIPTION, GRANTS, VIEW, projection
+from schema.plugins.event_registry import registry_ddl
+from schema.plugins.journal_approval import ACTIVATION_GUARD
 from schema.plugins.plugin_extension_requirement_versions import plugin_extension_requirement_versions
 from schema.plugins.plugin_extension_requirements import GRANTS as REQUIREMENT_GRANTS
 from schema.plugins.plugin_extension_requirements import plugin_extension_requirements
@@ -51,6 +54,9 @@ def compile_schema() -> dict[str, str]:
     requirements = _table(plugin_extension_requirements) + "\n" + _table(plugin_extension_requirement_versions)
     return {
         "platform": tables,
+        "event_service_keys": _table(event_service_keys),
+        "event_registry": registry_ddl(_table),
+        "journal_approval": ACTIVATION_GUARD,
         "extensions": _table(extension_migrations),
         "plugins": view + GRANTS + "\n",
         "plugin_requirements": requirements + "\n" + REQUIREMENT_GRANTS + "\n",

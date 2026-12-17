@@ -5,6 +5,32 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.21.0 — 2026-12-17 01:55
+
+### Changed
+
+A [draft edit](../../docs/extensions/events/journal.md#identify-an-edit-in-notes) now identifies the member who saved it, the note and the item containing it. The event keeps the member name and item title at the time of the edit. Notes leaves out the draft text and sends nothing for an unchanged save or a rejected edit. [Check the upgrade](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) against SDK 2.1.0 and events 1.4.0 before switching writers. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 0.20.0 — 2026-12-17 01:03
+
+### Added
+
+The organization journal now records when someone creates, edits or deletes a note in a draft, discards a change, publishes a revision or restores an earlier publication. These events carry no note text, identifiers of private drafts or revision comments. Saving the same text twice leaves one entry. Ordinary subscribers still receive only the two public item events. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 0.19.0 — 2026-12-16 02:06
+
+### Changed
+
+Notes 0.19.0 requires Maxitor 4.23, SDK 2 and the events extension. Its format 5 passport offers item creation and rename events. A subscriber can read the item id and original titles. Saving the same title twice publishes one change. The text of a note stays in Notes.
+
+Notes can also receive an accepted invitation from the core. A private organization counter increases once per event, even when the worker retries after losing the reply. The counter contains no personal data. The [receiver example](README.md) shows how the SDK commits the count and receipt together. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+## 0.18.1 — 2026-12-16 01:28
+
+### Added
+
+The Notes wheel now includes `maxitor_notes/event-contract.json`. A reviewer can see the typed fields of `ItemAddedEvent` and `ItemRenamedEvent` and verify the digest against the plugin graph without starting Notes. Both events remain local. The wheel contains frontend sources and excludes local `_web` output. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 0.18.0 — 2026-12-12 21:28
 
 Notes can recover unsent edits after another person takes the lead. Returning to the original item restores the private note, publication or rollback form. Notes web is 0.12.0. ([#76](https://github.com/bystrovmaxim/gnomon/issues/76))

@@ -1,8 +1,14 @@
 # Making a socket in the core
 
+## The production catalog
+
+Maxitor 4.22.0 shipped an empty production catalog. Maxitor 4.23.0 added three capacity-one sockets reserved for the `events` extension. The [catalog](../../packages/maxitor/maxitor-core/maxitor/core/extension-sockets.yaml) grants `accept`, `inspect`, `skip` and `report` on `events-accept`, `enabled-plugins` and `version-events` on `core-reads` and `deliver` on `worker`. The [operator profile](events/setup.md#approve-the-extension) authorizes the exact requested set. A core with no extension installed still advertises the available sockets.
+
+## The test socket
+
 [Documentation](../README.md) · [Writing an extension](tutorial/index.md) · [Socket list](../plugins/concept.md#core-extensions-and-sockets)
 
-A socket is a private operation the core offers to named extensions. Start with the caller and the smallest answer it needs. This walkthrough follows `probe-read` from its catalog entry to its refusal tests. The ordinary Maxitor build has an empty catalog. The [test builder](../../packages/maxitor/maxitor-core/tests/extension_host/build_host.py) adds the example only to isolated wheels.
+A socket is a private operation the core offers to named extensions. Start with the caller and the smallest answer it needs. This walkthrough follows `probe-read` from its catalog entry to its refusal tests. The ordinary Maxitor build declares [three events sockets](events/index.md#approve-the-extension). The [test builder](../../packages/maxitor/maxitor-core/tests/extension_host/build_host.py) adds the example only to isolated wheels.
 
 ## 1. Name the need
 

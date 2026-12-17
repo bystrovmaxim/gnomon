@@ -32,7 +32,7 @@ def assert_parity(
         )
         if column.name in references.values():
             assert column.foreign_keys, f"{label} reference"
-            kind = UUID
+            kind = str if column.name.endswith("_code") else UUID
         assert column.type.python_type == kind, f"{label} expected {kind}, found {column.type}"
         if kind is datetime:
             assert column.type.timezone, label

@@ -47,6 +47,7 @@ def main() -> None:
     AI-CORE-END
     """
     if sys.argv[1:2] == ["plugin"] and sys.argv[2:3] in (["check"], ["build"]):
+        # Preserve repeated --extension and --event-catalog options for the selected command.
         command = sys.argv[2]
         try:
             module = importlib.import_module(f"maxitor.web.plugin_{command}")

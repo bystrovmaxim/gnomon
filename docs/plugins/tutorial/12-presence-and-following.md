@@ -106,6 +106,8 @@ Declare support once for the installed backend after its writes and editors are 
 ```python
     writes = OrganizationAuthCoordinator(tokens, FollowGuard(keys, passport["id"]))
     prefix = f"/p/{passport['name']}/api/{{organization}}"
+    adapter.post(f"{prefix}{INVITATION_RECEIVER}", InvitationAcceptedAction, connections=connections,
+                 auth_coordinator=ReceiverAuthCoordinator.for_plugin(passport["id"], INVITATION_RECEIVER, keys))
     adapter.get(f"{prefix}/follow-anchor", ReadFollowAnchorAction, connections=connections)
     adapter.get(f"{prefix}/follow-contract", FollowContractAction)
     adapter.post(f"{prefix}/items", AddItemAction, connections=connections, auth_coordinator=writes)

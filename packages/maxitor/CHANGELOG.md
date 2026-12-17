@@ -5,6 +5,30 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.23.0 — 2026-12-16 02:06
+
+### Breaking
+
+Core passport format 1 has been removed from the new toolchain. [Upgrade](../../docs/plugins/compatibility.md#moving-an-installation-to-delivery) the core and tools together with SDK 2.1.0, plugin installer 1.7.0 and runner 1.4.5. Keep the original SDK 1.x tools with Maxitor 4.22.0. Existing format 3 and 4 plugins can still run in their own SDK 1.x environments on 4.23.0.
+
+### Changed
+
+`GET /api/v1/core/passport` now reports format 2, supported plugin SDK majors 1 and 2 and the `InvitationAcceptedEvent` offer on `business/info`. Use the original tools for a format 1 installation. Review its replacement with the new tools before setup.
+
+`maxitor plugin check --event-catalog` checks subscriptions against local writer wheels. The installer saves each reviewed release with its declarations and rejects an incompatible writer update. A journal request requires separate approval for the organization and wheel digest. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+### Added
+
+The optional `events-accept` socket connects `POST /api/v1/events/accept` to the approved `events` extension. The core resolves each organization's active subscriptions and journal grant before confirming the new event. The [routing guide](../../docs/extensions/events/index.md) explains how enablement periods, limits and retries affect the result. A writer requests a short-lived credential at `POST /api/v1/gateway/service-token` with `aud=maxitor`. Configure a protected key file for each active core writer. Revoking a process verifier blocks even a previously issued credential. Plugin backends reuse their own service key. The [delivery worker](../../docs/extensions/events/index.md#run-delivery) requests the current backend and a short-lived token for that receiver. The installer adds receipt tables for database subscribers. A plugin without a database receives its own service key. The runner verifies the installed SDK major. During a controlled replacement the installer waits up to `MAXITOR_EVENTS_DRAIN_TIMEOUT_SECONDS` for confirmation and checks pending inputs before switching. In [Settings → Plugins](../../docs/extensions/events/index.md#review-incoming-access), administrators can review current and future event access, approve a specific Event Log release and withdraw it across open tabs. They can also inspect a blocked delivery and stop further attempts for that event. Explicitly authorized operators can diagnose writers from the account menu. The new [Event Log plugin](../maxitor-plugin-event-log/README.md) uses the shared Now controls to show when an organization saved each event. The core checks the current grant and administrator for every read and identifies writers without capture. New plugin version schemas include an organization and time index for history queries. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
+The [local stand](../../docs/how-to/run-the-core-locally.md) now offers Notes and Event Log separately, even in a populated marketplace. Run `./scripts/core-stand.sh events` to prepare the extension. Settings → Plugins opens on **Installed**. A direct Marketplace link still opens the catalog. An organization administrator reviews the event sources and access to all supplied plugin fields before approving Event Log. The core checks those fields against the writer's declared schema. The journal can show [who edited a note](../../docs/extensions/events/index.md#identify-an-edit-in-notes) without receiving its text. Package identifiers and checksums appear under **Technical details**. Pending deliveries appear in the receiving plugin's details.
+
+## 4.22.1 — 2026-12-16 01:28
+
+### Added
+
+The Maxitor wheel now includes `maxitor/core/event-contract.json` with the core's organization event catalog and graph digest. `graph-builder` reads protocol 2.1 with the base installation. The installer and runner each export a separate typed graph. Only the installer graph lists the deployment action. Public delivery remains disabled. ([#95](https://github.com/bystrovmaxim/gnomon/issues/95))
+
 ## 4.22.0 — 2026-12-14 23:11
 
 ### Added

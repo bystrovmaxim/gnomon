@@ -66,6 +66,8 @@ export type Presence = {
   blocked?: boolean;
   error?: string;
   checkingAccess?: boolean;
+  accessRevision?: number;
+  journalReadable?: boolean;
 };
 type Callbacks = {
   notify?: (event: FollowNotice) => void;
@@ -134,6 +136,22 @@ export class TabPresence {
   private leader: string | null = null;
   private blocked = false;
   private checkingAccess = false;
+  private accessRevision = 0;
+
+  private journalPage() {
+    return this.page === "/event_log" || this.page.startsWith("/event_log/");
+  }
+
+  private checkAgain() {
+    this.accessRevision++;
+    this.checkingAccess = true;
+    this.localCards = {};
+    this.localShell = {};
+    this.localPreviews = {};
+    this.leaderPreviews = {};
+    this.leaderShell = {};
+    this.leaderCards = {};
+  }
   private error = "";
   private readonly callbacks?: Callbacks;
   private view = 0;
@@ -159,6 +177,8 @@ export class TabPresence {
         .sort((a, b) => Number(b.id === this.self) - Number(a.id === this.self)
           || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
       unavailable: this.unavailable,
+      accessRevision: this.accessRevision,
+      journalReadable: this.journalPage() && !this.checkingAccess && this.attached,
       pointerEpoch:this.pointerEpoch,
       followSupported: this.attached ? this.supportsFollow : undefined,
       takeLeadSupported: this.attached && this.supportsTakeLead,
@@ -214,7 +234,9 @@ export class TabPresence {
 
   navigate(page: string, query = "") {
     if (page === this.page && query === this.query) return;
+    const previous = this.page;
     this.page = page;
+    if (previous !== page && this.journalPage()) this.checkAgain();
     this.query = query;
     this.resetPointers();
     this.view++;
@@ -536,6 +558,7 @@ export class TabPresence {
             this.blocked = message.blocked;
             this.modeRevision = message.mode_revision;
             if (this.binding) this.callbacks?.context(this.binding, this.modeRevision, !!this.leader || !!this.pendingFollow);
+            if (this.journalPage() && message.readable === false && !this.checkingAccess) this.checkAgain();
             const dst = message.destination ?? (this.checkingAccess && message.readable === false ? ["/", ""] : null);
             if (this.checkingAccess && message.readable && (!dst || (dst[0] === this.page && dst[1] === this.query))) {
               this.checkingAccess = false;
@@ -569,7 +592,7 @@ export class TabPresence {
         this.leaderCameras = {};
         this.attached = false;
         // A live cookie may have been renewed while this socket kept its original expiry.
-        if (code === 4411 || code === 4403) this.checkingAccess = true;
+        if (code === 4411 || code === 4403 || this.journalPage()) this.checkAgain();
         if (code === 4409 || code === 4401) {
           this.binding = null;
           this.lastHandover = 0;

@@ -30,7 +30,19 @@ may_import = []
 current_roots = ["packages/maxitor/maxitor-core/maxitor/core"]
 future_roots = ["packages/maxitor/maxitor-core/maxitor/core"]
 import_prefixes = ["maxitor.core"]
-may_import = ["action_machine", "plugins"]
+may_import = ["action_machine", "plugins", "extension_api"]
+
+[packages.extension_api]
+current_roots = ["packages/maxitor/maxitor-core/maxitor/core/extension_api"]
+future_roots = ["packages/maxitor/maxitor-core/maxitor/core/extension_api"]
+import_prefixes = ["maxitor.core.extension_api"]
+may_import = ["action_machine"]
+
+[packages.extension_events]
+current_roots = ["packages/maxitor-extension-events/src/maxitor_events"]
+future_roots = ["packages/maxitor-extension-events/src/maxitor_events"]
+import_prefixes = ["maxitor_events"]
+may_import = ["action_machine", "extension_api"]
 
 # The core's domain plugins: the marketplace and the plugins of each organization. It builds on the core's storage,
 # roles and refusals, and never on the graph viewer or a tool.

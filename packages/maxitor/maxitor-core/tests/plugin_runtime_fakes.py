@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from maxitor.core.plugins.entities import PluginCoreEntity
+
 
 class MemoryRuntimeReadings:
     """What the runner and the gateway read and write; mixed into MemoryPluginsStorage, whose lists it uses."""
@@ -25,7 +27,7 @@ class MemoryRuntimeReadings:
         enabled = {r["plugin_version_id"] for r in self.tables["organization_plugin"] if r["state"] == "enabled"}
         found = []
         for version in self.tables["plugin_version"]:
-            if version["id"] in enabled and version["schema_name"]:
+            if version["id"] in enabled and (version.get("deployed_at") or version["schema_name"]):
                 plugin = self._plugin_by("id", version["plugin_id"])
                 found.append(
                     {"version_id": version["id"], "version": version["version"], "sha256": version["sha256"],
@@ -99,12 +101,12 @@ class MemoryRuntimeReadings:
                 return {"passport_id": plugin["passport_id"], "address": process["address"] if process else None}
         return None
 
-    async def service_target(self, key_hash: str, code: str) -> dict[str, Any] | None:
+    async def service_target(self, key_hash: str, code: str) -> PluginCoreEntity | None:
         organization = next((o for o in self.core.tables["organization"] if o["code"] == code), None)
         for version in self.tables["plugin_version"]:
             if version.get("service_key_hash") != key_hash or organization is None:
                 continue
             if any(r["plugin_version_id"] == version["id"] and r["organization_id"] == organization["id"] and r["state"] == "enabled"
                    for r in self.tables["organization_plugin"]):
-                return {"passport_id": self._plugin_by("id", version["plugin_id"])["passport_id"]}
+                return PluginCoreEntity.partial(passport_id=self._plugin_by("id", version["plugin_id"])["passport_id"])
         return None
