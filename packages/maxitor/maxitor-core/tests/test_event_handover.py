@@ -10,7 +10,7 @@ from maxitor.core.datamodel.plugins.organization_journal_grant import Organizati
 from maxitor.core.plugins.actions.controlled_handover_action import ControlledHandoverAction, HandoverParams
 from maxitor.core.plugins.handover_controller import HandoverController
 from maxitor.core.plugins.installer_role import InstallerRole
-from maxitor.core.plugins.storage.deploy_storage import DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor_plugin_sdk.events.machine import EventMachine
 from maxitor_plugin_sdk.events.sender import Sender
 from maxitor_plugin_sdk.events.writer_handover import WriterHandover
@@ -76,7 +76,7 @@ async def _check_switch_rollback(db, switch, control, installation, source):
 
 async def test_compatible_switch_checks_every_backlogged_input_and_preserves_history(database):
     db = await observer(database)
-    store = DeployStorage(connection_params=database["postgres"].replace("://postgres:", "://maxitor_installer:"))
+    store = PluginRegistryStorage(connection_params=database["postgres"].replace("://postgres:", "://maxitor_installer:"))
     resources = {}
 
     async def receiver(request):
@@ -101,7 +101,7 @@ async def test_compatible_switch_checks_every_backlogged_input_and_preserves_his
                     Context(user=UserInfo(user_id="installer", roles=(InstallerRole,))),
                     ControlledHandoverAction(),
                     params,
-                    {"deploy": store, "event_intake": resources["intake"], "handover": control},
+                    {REGISTRY: store, "event_intake": resources["intake"], "handover": control},
                 )
 
             with pytest.raises(ValueError, match="stale"):
@@ -149,7 +149,7 @@ async def test_compatible_switch_checks_every_backlogged_input_and_preserves_his
 @pytest.mark.parametrize("database", ["writer"], indirect=True)
 async def test_writer_requires_a_core_confirmation_but_no_live_subscriber(database):
     db = await observer(database)
-    store = DeployStorage(connection_params=database["postgres"].replace("://postgres:", "://maxitor_installer:"))
+    store = PluginRegistryStorage(connection_params=database["postgres"].replace("://postgres:", "://maxitor_installer:"))
     resources = {}
     try:
         _, _, foreign = await prepare(database, db)
@@ -186,7 +186,7 @@ async def test_writer_requires_a_core_confirmation_but_no_live_subscriber(databa
                     Context(user=UserInfo(user_id="installer", roles=(InstallerRole,))),
                     ControlledHandoverAction(),
                     params,
-                    {"deploy": store, "event_intake": resources["intake"], "handover": control},
+                    {REGISTRY: store, "event_intake": resources["intake"], "handover": control},
                 )
 
             record = offered("Renamed")
@@ -247,3 +247,13 @@ async def test_controlled_renewal_requires_exact_org_installation_and_digest():
     ):
         current = approval.model_copy(update=mismatch)
         assert await control.approval(params) is None
+
+
+@pytest.mark.parametrize("database", ["stateless"], indirect=True)
+async def test_stateless_replacements_and_returns_verify_both_sides(database):
+    from tests.events_host.handover import exercise_stateless
+    db = await observer(database)
+    try:
+        await exercise_stateless(database, db)
+    finally:
+        await db.close()

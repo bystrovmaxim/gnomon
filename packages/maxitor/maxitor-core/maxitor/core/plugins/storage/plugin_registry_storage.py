@@ -1,0 +1,400 @@
+"""Single PostgreSQL owner for registry review, lifecycle transitions and prepared releases."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Any, ClassVar, Literal
+from uuid import UUID
+
+from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
+from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
+from maxitor.core.plugins.ddl import build_statements, literal
+from maxitor.core.plugins.entities import (
+    OrganizationPluginCoreEntity,
+    OrganizationPluginLifecycle,
+    PluginCoreEntity,
+    PluginDependencyCoreEntity,
+    PluginNodeCoreEntity,
+    PluginVersionCoreEntity,
+    PluginVersionLifecycle,
+)
+from maxitor.core.plugins.event_registry import declaration_rows
+from maxitor.core.plugins.schema_name import schema_name_of
+from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
+from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS, PluginEventStorage
+from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
+from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
+from maxitor.core.schemas import CoreSchemas, identifier
+from maxitor.core.storage.core_storage import CoreStorage
+from maxitor_plugin_sdk.plugin_schema import PluginSchema
+
+from aoa.action_machine.domain import AssociationOne, CompositeMany
+from aoa.action_machine.intents.entities import entities
+from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.resources.postgres import PostgresStorage
+
+REGISTRY = "plugin_registry"
+
+
+@meta(description="The registry under the caller's core or installer role")
+@entities(*REGISTRY_ENTITIES)
+class PluginRegistryStorage(PostgresStorage):
+    """Each call owns its connection. Shared statements run on this same PostgreSQL resource."""
+
+    versioned: ClassVar[Mapping[str, tuple[str, tuple[str, ...]]]] = {
+        **PLUGIN_VERSIONED,
+        "plugin_optional_dependencies": ("plugin_optional_dependency_versions", ("id",)),
+    }
+
+    def __init__(
+        self, *, schemas: CoreSchemas | None = None, selection_link: Path | None = None, **connection: Any
+    ) -> None:
+        super().__init__(**connection)
+        self._schemas = schemas or CoreSchemas()
+        self._selection_link = selection_link
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[PluginRegistryStorageWrapper]:
+        return PluginRegistryStorageWrapper
+
+    # Share the existing statements, never a storage instance, transaction or connection.
+    _subscription = staticmethod(PluginEventStorage._subscription)
+    lock = CoreStorage.lock
+    insert = CoreStorage.insert
+    _open_version = CoreStorage._open_version
+    _close_version = CoreStorage._close_version
+    in_transaction = CoreStorage.in_transaction
+    organization_for = CoreStorage.organization_for
+    event_installations = PluginEventStorage.event_installations
+    event_directory = PluginEventStorage.event_directory
+    event_rules = PluginEventStorage.event_rules
+    plugin_lock = PluginsStorage.plugin_lock
+    organization_lock = PluginsStorage.organization_lock
+    version_lock = PluginsStorage.version_lock
+    try_hold = PluginsStorage.try_hold
+    release = PluginsStorage.release
+    try_claim = PluginsStorage.try_claim
+    plugin_for = PluginsStorage.plugin_for
+    deployment_guard = PluginsStorage.deployment_guard
+    event_inventory = PluginsStorage.event_inventory
+    event_sources = PluginsStorage.event_sources
+    public_offers = PluginsStorage.public_offers
+    last_journal_grant = PluginsStorage.last_journal_grant
+    journal_access = PluginsStorage.journal_access
+    save_journal_grant = PluginsStorage.save_journal_grant
+    end_journal_grant = PluginsStorage.end_journal_grant
+    journal_generation = PluginsStorage.journal_generation
+    active_extensions = PluginsStorage.active_extensions
+    selected_extensions = PluginsStorage.selected_extensions
+    extension_requirements = PluginsStorage.extension_requirements
+    enabled_dependents = PluginsStorage.enabled_dependents
+    plugin_by_passport = PluginsStorage.plugin_by_passport
+    plugin_by_name = PluginsStorage.plugin_by_name
+    version = PluginsStorage.version
+    row = PluginsStorage.row
+    build = PluginsStorage.build
+    lifecycle_guard = PluginsStorage.lifecycle_guard
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[None]:
+        """Release transaction locks before a sender pause or after the guarded switch."""
+        await self.begin()
+        try:
+            yield
+            await self.commit()
+        except BaseException:
+            await self.rollback()
+            raise
+
+    async def register_events(
+        self, version_id: str, passport: dict[str, Any], contract: dict[str, Any] | None, at: datetime, operation: str
+    ) -> None:
+        """Write declarations with their history in the existing review transaction."""
+        for table, row in declaration_rows(version_id, passport, contract, at):
+            await self.insert(table, row, at, None, operation)
+
+    async def build_version(
+        self,
+        schema_name: str,
+        user: str,
+        verifier: str,
+        plugin_schema: PluginSchema,
+        core_keys: tuple[CoreKey, ...],
+    ) -> None:
+        """Create the version's user, schema, tables, keys to the core and rights; inside the caller's transaction."""
+        if not verifier.startswith("SCRAM-SHA-256$"):
+            raise ValueError("Only a SCRAM verifier is sent, never a password.")
+        schemas, schema, role = self._schemas, identifier(schema_name), identifier(user)
+        await self._execute(
+            f"CREATE ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
+            f" CONNECTION LIMIT {CONNECTION_LIMIT} PASSWORD {literal(verifier)}",
+            (),
+        )
+        await self._execute(f"GRANT maxitor_plugin TO {role}", ())
+        await self._execute(f"CREATE SCHEMA {schema}", ())
+        await self._execute(f"SET LOCAL search_path TO {schema}, {identifier(schemas.extensions)}", ())
+        for statement in build_statements(plugin_schema):
+            await self._execute(statement, ())
+        for key in core_keys:
+            await self._execute(
+                f"ALTER TABLE {identifier(key.table)} ADD CONSTRAINT {identifier(key.name)}"
+                f" FOREIGN KEY ({', '.join(identifier(c) for c in key.columns)})"
+                f" REFERENCES {identifier(schemas.organization)}.{identifier(key.target)}"
+                f" ({', '.join(identifier(c) for c in key.references)}) ON DELETE RESTRICT ON UPDATE RESTRICT",
+                (),
+            )
+        await self._execute(f"GRANT USAGE ON SCHEMA {schema} TO {role}", ())
+        await self._execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {role}", ())
+        await self._execute(
+            f"ALTER ROLE {role} SET search_path TO {schema}, {identifier(schemas.organization)},"
+            f" {identifier(schemas.extensions)}",
+            (),
+        )
+        await self._execute(
+            f"SET LOCAL search_path TO {identifier(schemas.plugins)}, {identifier(schemas.organization)},"
+            f" {identifier(schemas.extensions)}",
+            (),
+        )
+
+    async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
+        row = await self._fetchrow(
+            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at
+               FROM organization_plugin WHERE organization_id=$1 AND id=$2 AND state='enabled'""",
+            (organization, installation),
+        )
+        if not row:
+            raise ValueError("installation unavailable")
+        return OrganizationPluginCoreEntity.partial(**row)
+
+    async def active_period(self, organization: UUID, installation: UUID) -> EventInstallationCoreEntity:
+        row = await self._fetchrow(
+            ENABLED_PERIODS + "SELECT id,since FROM starts WHERE id=$2", (organization, installation)
+        )
+        if not row:
+            raise ValueError("missing installation period")
+        return EventInstallationCoreEntity.partial(**row)
+
+    async def handover_version(self, version: UUID, plugin: str, *, lock: bool = False) -> PluginVersionCoreEntity:
+        row = await self._fetchrow(
+            """SELECT p.id::text AS owner,p.name,p.passport_id,v.id::text,v.version,v.sha256,v.schema_name
+               FROM plugin_version v JOIN plugin p ON p.id=v.plugin_id
+               WHERE v.id=$1 AND p.id=$2::text::uuid AND v.state='active' AND v.deployed_at IS NOT NULL
+               AND v.service_key_hash IS NOT NULL"""
+            + (" FOR SHARE OF v" if lock else ""),
+            (version, plugin),
+        )
+        if not row:
+            raise ValueError("incompatible or undeployed release")
+        parent = PluginCoreEntity.partial(id=plugin, name=row["name"], passport_id=row["passport_id"])
+        schema = row["schema_name"]
+        if schema is not None and schema != schema_name_of(parent.name, row["version"]):
+            raise ValueError("unverified version schema")
+        return PluginVersionCoreEntity.partial(
+            id=str(version),
+            version=row["version"],
+            sha256=row["sha256"],
+            schema_name=schema,
+            plugin=AssociationOne(id=plugin, entity=parent),
+        )
+
+    async def copy_organization(
+        self, organization: UUID, source: PluginVersionCoreEntity, target: PluginVersionCoreEntity
+    ) -> None:
+        """Only identically structured, installer-owned fixtures can switch in place."""
+        left, right = source.schema_name, target.schema_name
+        if left is None and right is None:
+            return
+        if not left or not right or left == right:
+            raise ValueError("incompatible version storage")
+        layouts = await self._fetch(
+            """SELECT n.nspname,c.relname,array_agg(a.attname ORDER BY a.attnum) AS columns,array_agg(a.attname ORDER BY a.attnum)
+                  FILTER (WHERE a.attgenerated='') AS writable,
+                  array_agg(ROW(a.attname,a.atttypid,a.atttypmod,a.attgenerated,a.attnotnull)::text
+                            ORDER BY a.attnum) AS layout,
+                  ARRAY(SELECT f.relname FROM pg_constraint k JOIN pg_class f ON f.oid=k.confrelid
+                        WHERE k.conrelid=c.oid AND k.contype='f' AND f.relnamespace=c.relnamespace
+                          AND f.oid<>c.oid) AS parents
+               FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+               JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+               WHERE n.nspname IN ($1,$2) AND c.relkind='r' AND n.nspowner='maxitor_installer'::regrole
+                 AND c.relowner=n.nspowner
+               GROUP BY n.nspname,c.oid,c.relname""",
+            (left, right),
+        )
+        tables = {r["relname"]: r for r in layouts if r["nspname"] == right}
+        originals = {r["relname"]: r["layout"] for r in layouts if r["nspname"] == left}
+        if not tables or originals != {key: r["layout"] for key, r in tables.items()}:
+            raise ValueError("incompatible version layout")
+        await self._copy_verified_tables(organization, left, right, tables)
+
+    async def _copy_verified_tables(self, organization: UUID, left: str, right: str, tables: dict[str, Any]) -> None:
+        todo = set(tables)
+        while todo:
+            table = next((key for key in sorted(todo) if todo.isdisjoint(tables[key]["parents"])), None)
+            if not table or "organization_id" not in tables[table]["writable"]:
+                raise ValueError("unsupported fixture layout")
+            todo.remove(table)
+            columns = ", ".join(identifier(k) for k in tables[table]["writable"])
+            old = f"{identifier(left)}.{identifier(table)}"
+            new = f"{identifier(right)}.{identifier(table)}"
+            if await self._fetchval(f"SELECT EXISTS(SELECT 1 FROM {new} WHERE organization_id=$1)", (organization,)):
+                raise ValueError("target already has organization data")
+            await self._execute(
+                f"INSERT INTO {new} ({columns}) SELECT {columns} FROM {old} WHERE organization_id=$1", (organization,)
+            )
+        for table in tables:
+            columns = ", ".join(identifier(key) for key in tables[table]["columns"])
+            old = f"SELECT {columns} FROM {identifier(left)}.{identifier(table)} WHERE organization_id=$1"
+            new = f"SELECT {columns} FROM {identifier(right)}.{identifier(table)} WHERE organization_id=$1"
+            if await self._fetchval(
+                f"SELECT EXISTS(({old} EXCEPT ALL {new}) UNION ALL ({new} EXCEPT ALL {old}))", (organization,)
+            ):
+                raise ValueError("copied organization data differs")
+
+    async def update(
+        self,
+        table: str,
+        key: Mapping[str, Any],
+        changes: Mapping[str, Any],
+        changed_at: datetime,
+        author: str | None,
+        operation: str,
+    ) -> None:
+        """Close and reopen the selected period with only its versioned columns."""
+        fields = {
+            "plugin": "id,passport_id,name,title,description,owner_organization_id,state,created_at,updated_at",
+            "plugin_version": "id,plugin_id,version,purl,sha256,core_range,state,reason,schema_name,database_user,"
+            "deployed_at,checked_at,created_at,updated_at,history_actions,history_compare,service_key_hash",
+            "organization_plugin": "organization_id,id,plugin_id,plugin_version_id,state,reason,installed_by,created_at,updated_at",
+            "organization_journal_grants": "id,organization_id,organization_plugin_id,plugin_version_id,approved_by,ended_by,"
+            "wheel_digest,generation,started_at,ended_at,created_at,updated_at",
+        }[table]
+        await self._close_version(table, key, changed_at, author, operation)
+        sets = ", ".join(f"{column} = ${i}" for i, column in enumerate(changes, start=1))
+        where = " AND ".join(f"{column} = ${i}" for i, column in enumerate(key, start=len(changes) + 1))
+        row = await self._fetchrow(
+            f"UPDATE {table} SET {sets} WHERE {where} RETURNING {fields}", (*changes.values(), *key.values())
+        )
+        if row is None:
+            raise ValueError("registry row disappeared")
+        await self._open_version(table, dict(row), changed_at, author, operation)
+
+    async def selections(self, organization: str, at: datetime | None = None) -> list[OrganizationPluginCoreEntity]:
+        """Read one organization at a precise instant or match each current selection to its open period."""
+        rows = await self._fetch(
+            """WITH registry AS (
+                 SELECT o.id,o.organization_id,o.plugin_id,o.plugin_version_id,o.state,h.created_at,h.updated_at,h.valid_from_at AS since
+                 FROM organization_plugin o LEFT JOIN organization_plugin_versions h
+                   ON h.organization_id=o.organization_id AND h.id=o.id AND h.plugin_version_id=o.plugin_version_id
+                   AND h.state=o.state AND h.valid_to_at IS NULL
+                 WHERE o.organization_id=$1::text::uuid AND $2::timestamptz IS NULL
+                 UNION ALL
+                 SELECT h.id,h.organization_id,h.plugin_id,h.plugin_version_id,h.state,h.created_at,h.updated_at,h.valid_from_at
+                 FROM organization_plugin_versions h
+                 WHERE h.organization_id=$1::text::uuid AND h.valid_from_at<=$2 AND (h.valid_to_at IS NULL OR h.valid_to_at>$2)
+               )
+               SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,state,created_at,updated_at,since
+               FROM registry AS registry_period WHERE state<>'removed' ORDER BY id""",
+            (organization, at),
+        )
+        return [
+            OrganizationPluginCoreEntity.partial(
+                id=r["id"],
+                organization_id=r["organization_id"],
+                plugin_id=r["plugin_id"],
+                plugin_version_id=r["plugin_version_id"],
+                state=OrganizationPluginLifecycle(r["state"]),
+                **(
+                    {"created_at": r["created_at"], "updated_at": r["updated_at"]}
+                    if r["since"] is not None and r["since"] == (r["updated_at"] or r["created_at"])
+                    else {}
+                ),
+            )
+            for r in rows
+        ]
+
+    async def approval_facts(
+        self,
+        organization: str,
+        attempt: str,
+        started: datetime,
+        subset: Literal["all", "approved_at_review", "approved_now", "same_generation"],
+    ) -> list[OrganizationPluginCoreEntity]:
+        """Filter the narrow core projection by the full installation period key."""
+        clause = {
+            "all": "",
+            "approved_at_review": " AND approved_at_review",
+            "approved_now": " AND approved_now",
+            "same_generation": " AND same_generation",
+        }[subset]
+        rows = await self._fetch(
+            """SELECT organization_id::text,organization_plugin_id::text AS id,plugin_version_id::text
+               FROM installing_approvals_view WHERE organization_id=$1::text::uuid AND attempt_id=$2::text::uuid
+               AND attempt_started_at=$3"""
+            + clause,
+            (organization, attempt, started),
+        )
+        return [OrganizationPluginCoreEntity.partial(**r) for r in rows]
+
+    async def releases(self, versions: list[str]) -> list[PluginVersionCoreEntity]:
+        """Batch-load the linked declarations. Empty collections are loaded, including for older releases."""
+        if not versions:
+            return []
+        rows = await self._fetch(
+            """SELECT v.id::text,v.plugin_id::text,p.passport_id,p.name,p.title,v.version,v.sha256,v.state,v.core_range,
+                      j.id AS protected
+               FROM plugin_version v JOIN plugin p ON p.id=v.plugin_id
+               LEFT JOIN plugin_event_journals j ON j.plugin_version_id=v.id AND j.scope='organization'
+               WHERE v.id=ANY($1::text[]::uuid[]) ORDER BY p.passport_id""",
+            (versions,),
+        )
+        required = await self._children(versions, PluginDependencyCoreEntity)
+        optional = await self._children(versions, PluginOptionalDependencyCoreEntity)
+        nodes = await self._children(versions, PluginNodeCoreEntity)
+        result = []
+        for row in rows:
+            owner = PluginCoreEntity.partial(
+                id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"], title=row["title"]
+            )
+            key = row["id"]
+            result.append(
+                PluginVersionCoreEntity.partial(
+                    id=key,
+                    plugin=AssociationOne(id=owner.id, entity=owner),
+                    version=row["version"],
+                    sha256=row["sha256"],
+                    state=PluginVersionLifecycle(row["state"]),
+                    core_range=row["core_range"],
+                    event_journals=CompositeMany(ids=(row["protected"],) if row["protected"] else ()),
+                    dependencies=required.get(key, CompositeMany(entities_loaded=True)),
+                    optional_dependencies=optional.get(key, CompositeMany(entities_loaded=True)),
+                    nodes=nodes.get(key, CompositeMany(entities_loaded=True)),
+                )
+            )
+        return result
+
+    async def _children[T: (PluginDependencyCoreEntity, PluginOptionalDependencyCoreEntity, PluginNodeCoreEntity)](
+        self, versions: list[str], model: type[T]
+    ) -> dict[str, CompositeMany[T]]:
+        statements = {
+            PluginDependencyCoreEntity: """SELECT id::text,plugin_version_id::text AS version_id,passport_id,version_range
+                FROM plugin_dependency WHERE plugin_version_id=ANY($1::text[]::uuid[]) ORDER BY passport_id""",
+            PluginOptionalDependencyCoreEntity: """SELECT id,plugin_version_id::text AS version_id,passport_id,provider_name,
+                version_range,created_at,updated_at FROM plugin_optional_dependencies
+                WHERE plugin_version_id=ANY($1::text[]::uuid[]) ORDER BY passport_id""",
+            PluginNodeCoreEntity: """SELECT id::text,plugin_version_id::text AS version_id,full_name,parent,position,node_order,
+                title,icon,page,each_source,each_key,roles,opens FROM plugin_node
+                WHERE plugin_version_id=ANY($1::text[]::uuid[]) ORDER BY plugin_version_id,position""",
+        }
+        groups: dict[str, list[T]] = {}
+        for row in await self._fetch(statements[model], (versions,)):
+            data = dict(row)
+            owner = data.pop("version_id")
+            groups.setdefault(owner, []).append(model.partial(plugin_version=AssociationOne(id=owner), **data))
+        return {
+            key: CompositeMany(ids=tuple(item.id for item in values), entities=tuple(values))
+            for key, values in groups.items()
+        }

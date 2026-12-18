@@ -7,14 +7,14 @@ from datetime import datetime
 from typing import Any
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
-from maxitor.core.plugins.actions.administrator import plugins
+from maxitor.core.plugins.actions.administrator import lifecycle_store
 
 from aoa.action_machine.resources import Connections
 
 
 async def live_row(connections: Connections, organization_id: str, passport_id: str, expected: str) -> dict[str, Any]:
     """The organization's row of ``passport_id``; 404 when there is none, 409 ``not_<expected>`` in another state."""
-    found = await plugins(connections).plugin_for(organization_id, passport_id)
+    found = await lifecycle_store(connections).plugin_for(organization_id, passport_id)
     if found is None or found["row_id"] is None:
         raise OrganizationNotFoundError("not_found")
     if found["row_state"] != expected:
@@ -32,7 +32,7 @@ async def move(
     changed: datetime,
 ) -> None:
     """Move the row to ``state`` in one change under the organization's lock."""
-    await plugins(connections).update(
+    await lifecycle_store(connections).update(
         "organization_plugin",
         {"organization_id": organization_id, "id": row_id},
         {"state": state, "reason": None, "updated_at": changed},

@@ -9,10 +9,14 @@ from schema.platform.enabled_extensions import enabled_extensions
 from schema.platform.event_service_keys import event_service_keys
 from schema.plugins.enabled_extensions_view import DESCRIPTION, GRANTS, VIEW, projection
 from schema.plugins.event_registry import registry_ddl
+from schema.plugins.installing_approvals_view import APPROVALS
 from schema.plugins.journal_approval import ACTIVATION_GUARD
 from schema.plugins.plugin_extension_requirement_versions import plugin_extension_requirement_versions
 from schema.plugins.plugin_extension_requirements import GRANTS as REQUIREMENT_GRANTS
 from schema.plugins.plugin_extension_requirements import plugin_extension_requirements
+from schema.plugins.plugin_optional_dependencies import GRANTS as OPTIONAL_GRANTS
+from schema.plugins.plugin_optional_dependencies import plugin_optional_dependencies
+from schema.plugins.plugin_optional_dependency_versions import plugin_optional_dependency_versions
 from sqlalchemy import Table
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex, CreateTable, SetColumnComment, SetTableComment
@@ -52,7 +56,9 @@ def compile_schema() -> dict[str, str]:
     for column in projection.selected_columns:
         view += f"COMMENT ON COLUMN {VIEW}.{column.name} IS '{column.comment}';\n"
     requirements = _table(plugin_extension_requirements) + "\n" + _table(plugin_extension_requirement_versions)
+    optional = _table(plugin_optional_dependencies) + "\n" + _table(plugin_optional_dependency_versions)
     return {
+        "plugin_optional_dependencies": optional + "\n" + OPTIONAL_GRANTS + "\n\n" + APPROVALS,
         "platform": tables,
         "event_service_keys": _table(event_service_keys),
         "event_registry": registry_ddl(_table),

@@ -16,6 +16,7 @@ from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.frontend_builder import BUILDER_CONNECTION_KEY, FrontendBuilderController
 from maxitor.core.plugins.gateways.wheel_source_gateway import WHEEL_SOURCE_CONNECTION_KEY, WheelSourceGateway
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import read_wheel
@@ -31,6 +32,10 @@ from aoa.action_machine.runtime.action_product_machine import ActionProductMachi
 def connections_of(settings: InstallerSettings, pool: PostgresPool) -> dict[str, Any]:
     """The installer's connections, declared in place."""
     return {
+        REGISTRY: PerCallConnection(
+            factory=lambda: PluginRegistryStorage(pool=pool, schemas=settings.schemas, selection_link=settings.extensions_dir),
+            finalize=lambda storage: cast(PluginRegistryStorage, storage).close(),
+        ),
         DEPLOY_CONNECTION_KEY: PerCallConnection(
             factory=lambda: DeployStorage(pool=pool, schemas=settings.schemas, selection_link=settings.extensions_dir),
             finalize=lambda storage: cast(DeployStorage, storage).close(),

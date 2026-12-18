@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import asyncpg
 from maxitor.core.entities import (
@@ -39,6 +39,9 @@ from aoa.action_machine.exceptions.handle_error import HandleError
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresStorage
+
+if TYPE_CHECKING:
+    from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 
 #: Connection key under which actions receive the storage.
 CORE_CONNECTION_KEY = "core"
@@ -103,7 +106,7 @@ class CoreStorage(PostgresStorage):
     #: The version table of each table this storage writes, and the columns that name one row of it.
     versioned: ClassVar[Mapping[str, tuple[str, tuple[str, ...]]]] = VERSIONED
 
-    async def lock(self, key: str, versions: Sequence[tuple[str, str, Any]]) -> datetime:
+    async def lock(self: CoreStorage | PluginRegistryStorage, key: str, versions: Sequence[tuple[str, str, Any]]) -> datetime:
         """
         Lock ``key`` until the transaction ends and answer its change time.
 
@@ -129,7 +132,7 @@ class CoreStorage(PostgresStorage):
         return value  # type: ignore[no-any-return]
 
     async def insert(
-        self, table: str, row: Mapping[str, Any], changed_at: datetime, author: str | None, operation: str
+        self: CoreStorage | PluginRegistryStorage, table: str, row: Mapping[str, Any], changed_at: datetime, author: str | None, operation: str
     ) -> None:
         """
         Insert ``row`` into ``table`` and open its first version at ``changed_at``.
@@ -177,7 +180,7 @@ class CoreStorage(PostgresStorage):
         await self._execute(f"DELETE FROM {table} WHERE {where}", tuple(key.values()))
 
     async def _open_version(
-        self, table: str, row: Mapping[str, Any], changed_at: datetime, author: str | None, operation: str
+        self: CoreStorage | PluginRegistryStorage, table: str, row: Mapping[str, Any], changed_at: datetime, author: str | None, operation: str
     ) -> None:
         versions, version_key = self.versioned[table]
         row_key = _ROW_KEY.get(table, version_key)
@@ -192,7 +195,7 @@ class CoreStorage(PostgresStorage):
         )
 
     async def _close_version(
-        self, table: str, key: Mapping[str, Any], changed_at: datetime, author: str | None, operation: str
+        self: CoreStorage | PluginRegistryStorage, table: str, key: Mapping[str, Any], changed_at: datetime, author: str | None, operation: str
     ) -> None:
         versions, version_key = self.versioned[table]
         row_key = _ROW_KEY.get(table, version_key)
@@ -206,7 +209,7 @@ class CoreStorage(PostgresStorage):
 
     # ── transactions ──────────────────────────────────────────────────────────
 
-    async def in_transaction(self, work: Any) -> Any:
+    async def in_transaction(self: CoreStorage | PluginRegistryStorage, work: Any) -> Any:
         """Run ``work()`` inside one transaction: commit on success, roll back on any failure."""
         await self.begin()
         try:
@@ -382,7 +385,7 @@ class CoreStorage(PostgresStorage):
         )
         return [dict(row) for row in rows]
 
-    async def organization_for(self, code: str, account_id: str) -> dict[str, Any] | None:
+    async def organization_for(self: CoreStorage | PluginRegistryStorage, code: str, account_id: str) -> dict[str, Any] | None:
         """The organization ``code`` if ``account_id`` has an active user in it, else ``None``."""
         row = await self._fetchrow(
             "SELECT o.id::text AS id, o.code, o.name, o.who_may_invite, u.id::text AS user_id, u.name AS user_name,"

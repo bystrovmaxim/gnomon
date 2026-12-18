@@ -16,12 +16,12 @@ from __future__ import annotations
 import uuid
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
-from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
+from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
 from maxitor.core.plugins.events import InstallRefusedEvent
-from maxitor.core.plugins.organization_tree import organization_tree
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
 from maxitor.core.roles import AccountRole
 from maxitor.core.storage.core_storage import UniqueRowError
@@ -35,6 +35,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -58,7 +59,12 @@ class PluginStateResult(BaseResult):
 
 @meta(description="Ask to install a plugin of the marketplace into the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
+@depends(
+    ReviewPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins")
 class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
     """
     AI-CORE-BEGIN
@@ -88,7 +94,7 @@ class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
-            store = plugins(connections)
+            store = registry(connections)
             found = await store.plugin_for(organization["id"], params.passport_id)
             if found is None:
                 raise OrganizationNotFoundError("not_found")
@@ -98,7 +104,10 @@ class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
                     Channel.business,
                     "Install of {%var.passport_id} refused in {%var.organization_id}: {%var.reason}",
                     InstallRefusedEvent(
-                        organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, reason=reason
+                        organization_id=organization["id"],
+                        passport_id=params.passport_id,
+                        account_id=account_id,
+                        reason=reason,
                     ),
                 )
                 return ConflictError(reason, **details)
@@ -109,18 +118,22 @@ class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
                 raise await refuse("not_installable")
             if not fits_core(found["core_range"]):
                 raise await refuse("core_range", range=found["core_range"])
-            await admit(store,found)
-            states = await store.live_states(organization["id"])
-            needed = await store.dependencies([found["version_id"]])
-            missing = [d["passport_id"] for d in needed if states.get(d["passport_id"]) not in ("enabled", "disabled")]
-            if missing:
-                raise await refuse("missing_dependency", missing=missing)
+            await admit(store, found)
+            row_id = str(uuid.uuid4())
             try:
-                await organization_tree(store, organization["id"], found)
+                plan = await box.run(
+                    ReviewPluginChangeAction,
+                    ReviewChangeParams(
+                        organization=organization["id"], version=found["version_id"], installation=row_id, mode="queue"
+                    ),
+                    {REGISTRY: store},
+                )
             except TreeRefusedError as error:
                 raise await refuse("navigation", detail=error.reason) from None
-            row_id = str(uuid.uuid4())
-
+            if plan.proposed.blocked:
+                raise await refuse("missing_dependency", missing=list(plan.proposed.blocked))
+            if plan.proposed.cycle:
+                raise await refuse("dependency_cycle", chain=list(plan.proposed.cycle))
             try:
                 await store.insert(
                     "organization_plugin",

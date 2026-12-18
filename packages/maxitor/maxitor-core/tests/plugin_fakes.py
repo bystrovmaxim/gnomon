@@ -14,7 +14,8 @@ from typing import Any
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
-from maxitor.core.plugins.entities import OrganizationJournalGrantCoreEntity, PluginCoreEntity, PluginVersionCoreEntity
+from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
 from maxitor.core.storage.core_storage import UniqueRowError
 
@@ -31,13 +32,7 @@ def _matches(query: str, *words: str) -> bool:
 
 
 @meta(description="The schema plugins in memory, for tests")
-@entities(
-    PluginExtensionRequirementCoreEntity,
-    EnabledExtension,
-    OrganizationJournalGrantCoreEntity,
-    PluginVersionCoreEntity,
-    PluginCoreEntity,
-)
+@entities(*REGISTRY_ENTITIES)
 class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsStorage):
     """Lists for the five tables; the core's organizations and users read from the core's memory."""
 
@@ -55,6 +50,7 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsSt
                 "plugin",
                 "plugin_version",
                 "plugin_dependency",
+                "plugin_optional_dependencies",
                 "plugin_node",
                 "organization_plugin",
                 "plugin_process",
@@ -63,6 +59,52 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsSt
         }
         self.versions: dict[str, list[dict[str, Any]]] = {v: [] for v, _k in PLUGIN_VERSIONED.values()}
         self.clock = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
+
+    @classmethod
+    def get_wrapper_class(cls):
+        return PluginRegistryStorageWrapper
+
+    selections = PluginRegistryStorage.selections
+    releases = PluginRegistryStorage.releases
+    _children = PluginRegistryStorage._children
+
+    async def _fetch(self, query, params=None):
+        from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+
+        if "AS registry_period" in query:
+            return [
+                dict(row, since=row.get("updated_at") or row["created_at"], updated_at=row.get("updated_at"))
+                for row in self.tables["organization_plugin"]
+                if row["organization_id"] == params[0] and row["state"] != "removed"
+            ]
+        if "AS protected" in query:
+            result = []
+            for key in params[0]:
+                release = self._version_of(key)
+                owner = self._plugin_by("id", release["plugin_id"])
+                result.append(
+                    dict(
+                        release,
+                        name=owner["name"],
+                        title=owner["title"],
+                        passport_id=owner["passport_id"],
+                        protected=owner["passport_id"] == JOURNAL_ID,
+                    )
+                )
+            return result
+        for table in ("plugin_dependency", "plugin_optional_dependencies", "plugin_node"):
+            if f"FROM {table} " in " ".join(query.split()):
+                found = []
+                for row in self.tables[table]:
+                    if row["plugin_version_id"] in params[0]:
+                        data = dict(row)
+                        data["version_id"] = data.pop("plugin_version_id")
+                        data.setdefault(
+                            "id", uuid.uuid4() if table == "plugin_optional_dependencies" else str(uuid.uuid4())
+                        )
+                        found.append(data)
+                return found
+        raise AssertionError(query)
 
     # ── filling the marketplace as the installer leaves it ─────────────────────
 

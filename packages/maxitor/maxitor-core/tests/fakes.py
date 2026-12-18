@@ -150,6 +150,7 @@ class World:
                 "event_intake": self.intake,
                 "core": self.storage,
                 "plugins": self.plugins,
+                "plugin_registry": self.plugins,
                 "geoip": self.geo,
                 "mail": self.mail,
                 PRESENCE_CONNECTION_KEY: self.presence,

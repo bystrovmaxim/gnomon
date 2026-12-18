@@ -34,7 +34,7 @@ from maxitor.core.plugins.gateways.wheel_source_gateway import (
 )
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.wheel_storage import (
     WHEELS_CONNECTION_KEY,
     WheelHashError,
@@ -160,7 +160,7 @@ def inspect(contents: WheelContents) -> tuple[dict[str, Any], list[Node]]:
 
 @meta(description="Check a draft plugin version: its wheel, passport, tables, navigation and the core's range", domain=PluginsDomain)
 @check_roles(InstallerRole)
-@connection(DeployStorage, key=DEPLOY_CONNECTION_KEY, description="The schema plugins, as maxitor_installer")
+@connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins, as maxitor_installer")
 @connection(WheelStorage, key=WHEELS_CONNECTION_KEY, description="The wheels Maxitor keeps, by SHA-256")
 @connection(WheelSourceGateway, key=WHEEL_SOURCE_CONNECTION_KEY, description="Where wheels are downloaded from")
 class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
@@ -180,7 +180,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
     ) -> CheckResult:
         """Held for the whole check, so two installers never check one version; the verdict in one transaction."""
         _ = state
-        store = cast(DeployStorage, connections[DEPLOY_CONNECTION_KEY])
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
         key = f"check:{params.version_id}"
         if not await store.try_hold(key):
             return CheckResult(state="busy")
@@ -190,7 +190,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
             await store.release(key)
 
     async def _check(
-        self, params: CheckParams, box: ToolsBox, connections: Connections, store: DeployStorage
+        self, params: CheckParams, box: ToolsBox, connections: Connections, store: PluginRegistryStorage
     ) -> CheckResult:
         """Each refusal raises ``VersionRejectedError``; the end records the verdict in one transaction."""
         found = await store.version(params.version_id)
@@ -249,7 +249,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
         return data
 
     async def _activate(
-        self, store: DeployStorage, found: dict[str, Any], passport: dict[str, Any], nodes: list[Node], contents: WheelContents
+        self, store: PluginRegistryStorage, found: dict[str, Any], passport: dict[str, Any], nodes: list[Node], contents: WheelContents
     ) -> None:
         """Give the version its plugin, dependencies and navigation's nodes, and make it active — or raise ``VersionRejectedError``."""
         owner = found["owner_organization_id"]
@@ -301,16 +301,16 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
                     "plugin", {"id": found["plugin_id"]}, {"state": "withdrawn", "updated_at": changed}, changed, None, operation
                 )
             for dependency in passport.get("dependencies") or []:
-                if dependency.get("optional"):
-                    # Only prerequisites belong in the registry used for installation and event subscriptions.
-                    continue
                 extension = "extension" in dependency
+                optional = dependency.get("optional", False)
+                table = "plugin_extension_requirements" if extension else "plugin_dependency"
                 await store.insert(
-                    "plugin_extension_requirements" if extension else "plugin_dependency",
+                    "plugin_optional_dependencies" if optional else table,
                     {
                         "id": str(uuid.uuid4()),
                         "plugin_version_id": found["id"],
                         ("extension_key" if extension else "passport_id"): dependency["extension" if extension else "id"],
+                        **({"provider_name": dependency["name"]} if optional else {}),
                         "version_range": dependency["version"],
                         "created_at": changed,
                         "updated_at": None,
@@ -368,7 +368,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
         except HandleError as error:
             raise VersionRejectedError("passport", f"the marketplace refused the version: {error.__cause__ or error}") from None
 
-    async def _record(self, store: DeployStorage, found: dict[str, Any], state: str, reason: str) -> None:
+    async def _record(self, store: PluginRegistryStorage, found: dict[str, Any], state: str, reason: str) -> None:
         """Record a rejection, or why the version still waits, in a transaction of its own."""
 
         async def work() -> None:

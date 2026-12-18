@@ -7,14 +7,14 @@ from uuid import UUID, uuid4
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
 from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
-from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, display_requirements, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import move
+from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
 from maxitor.core.plugins.event_preview import event_preview
-from maxitor.core.plugins.organization_tree import organization_tree
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
@@ -31,6 +31,7 @@ from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -73,7 +74,12 @@ class GrantResult(BaseResult):
 
 @meta(description="Authorize the organization journal for this reviewed release", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="Current organization and verified releases")
+@depends(
+    ReviewPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginRegistryStorage, key=REGISTRY, description="Current organization and verified releases")
 @connection(EventIntakeController, key=INTAKE, description="Selected events extension")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify review proof")
 @connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Refresh approved navigation")
@@ -105,10 +111,9 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
     async def grant_summary(
         self, params: GrantParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> GrantResult:
-        _ = box
         principal = cast(tuple[str, str, str], state["principal"])
         actor = principal[0]
-        store = plugins(connections)
+        store = registry(connections)
         generation = uuid4()
         async with lifecycle(connections, params.code, actor) as (org, when):
             row = await store.plugin_for(org["id"], JOURNAL_ID)
@@ -134,15 +139,20 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
             ):
                 raise ConflictError("stale_review")
             await admit(store, row, journal_transition=True)
-            states = await store.live_states(org["id"])
-            if any(
-                d["passport_id"] and states.get(d["passport_id"]) != "enabled" for d in await store.dependencies([key])
-            ):
-                raise ConflictError("missing_dependency")
             try:
-                await organization_tree(store, org["id"], row)
-            except TreeRefusedError:
-                raise ConflictError("navigation") from None
+                review = await box.run(
+                    ReviewPluginChangeAction,
+                    ReviewChangeParams(
+                        organization=org["id"], version=row["version_id"], installation=plan.installation, mode="grant"
+                    ),
+                    {REGISTRY: registry(connections)},
+                )
+            except TreeRefusedError as error:
+                raise ConflictError("navigation", detail=error.reason) from None
+            if review.proposed.blocked:
+                raise ConflictError("missing_dependency", missing=list(review.proposed.blocked))
+            if review.proposed.cycle:
+                raise ConflictError("dependency_cycle", chain=list(review.proposed.cycle))
             destination = "installing" if row["row_state"] in (None, "failed") else "enabled"
             if not row["row_id"]:
                 await store.insert(

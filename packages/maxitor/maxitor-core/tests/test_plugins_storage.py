@@ -171,3 +171,130 @@ async def test_requirement_batch_preserves_versions_without_targets():
         assert "ANY(" in query and "enabled_extension" not in query
     finally:
         await storage.close()
+
+
+def test_optional_schema_and_release_model_are_one_graph():
+    from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import (
+        PluginOptionalDependencyCoreEntity as Edge,
+    )
+    from maxitor.core.datamodel.plugins.plugin_version_core_entity import PluginVersionCoreEntity as Version
+    from maxitor.core.datamodel.plugins.plugin_version_core_entity import PluginVersionLifecycle as Lifecycle
+    from maxitor.core.migrate import MIGRATIONS
+    from maxitor.core.plugins.entities import PluginVersionCoreEntity
+    from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+    from schema.build import compile_schema
+    from schema.plugins.plugin_optional_dependencies import plugin_optional_dependencies as table
+    from schema.plugins.plugin_optional_dependency_versions import plugin_optional_dependency_versions as history
+
+    from tests.schema_parity import assert_history, assert_parity
+
+    assert Version is PluginVersionCoreEntity and Lifecycle is PluginVersionLifecycle
+    assert_parity(Edge, table, references={"plugin_version": "plugin_version_id"})
+    assert_history(table, history)
+    assert {fk.target_fullname for fk in table.foreign_keys} == {"plugins.plugin_version.id"}
+    assert Version.model_fields["optional_dependencies"].metadata[0].field_name == "plugin_version"
+    assert Edge.model_fields["plugin_version"].metadata[0].field_name == "optional_dependencies"
+    assert PluginRegistryStorage.versioned[table.name] == (history.name, ("id",))
+    ddl = compile_schema()["plugin_optional_dependencies"]
+    assert ddl == (MIGRATIONS / "plugins/0013_plugin_optional_dependencies.sql").read_text()
+    assert "CASCADE" not in ddl
+    for key in ("passport_id", "provider_name"):
+        assert f"UNIQUE (plugin_version_id, {key})" in ddl
+    assert "EXCLUDE USING gist" in ddl and "WHERE valid_to_at IS NULL" in ddl
+
+
+@pytest.mark.parametrize("count", [0, 1, 3])
+async def test_registry_uses_one_connection_and_typed_links_at_both_depths(count):
+    from uuid import uuid4
+
+    from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+    from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
+
+    from aoa.action_machine.exceptions.transaction_prohibited_error import TransactionProhibitedError
+    from aoa.action_machine.resources.postgres import PostgresPool, PostgresStorage
+    from tests.recording_database import RecordingPool
+
+    class Single(RecordingPool):
+        calls = 0
+
+        async def acquire(self, **kwargs):
+            self.calls += 1
+            assert self.calls == 1
+            return await super().acquire(**kwargs)
+
+    release = str(uuid4())
+    edges = [
+        dict(
+            id=uuid4(),
+            version_id=release,
+            passport_id=f"test.p{i}",
+            provider_name=f"p{i}",
+            version_range=">=1",
+            created_at=MOMENT,
+            updated_at=None,
+        )
+        for i in range(count)
+    ]
+
+    def answer(query, _):
+        if "FROM plugin_optional_dependencies" in query:
+            return edges
+        if "FROM plugin_version" in query:
+            return [
+                dict(
+                    id=release,
+                    plugin_id=ORG,
+                    passport_id="test.a",
+                    name="a",
+                    title="A",
+                    version="1.0.0",
+                    sha256="b" * 64,
+                    state="active",
+                    core_range=">=4",
+                    protected=False,
+                )
+            ]
+        return []
+
+    pool = Single(answer)
+    assert PluginRegistryStorage.__bases__ == (PostgresStorage,)
+    owner = PluginRegistryStorage(pool=PostgresPool(pool=pool))
+    await owner.open()
+    try:
+        await owner.begin()
+        child = owner
+        for _ in range(2):
+            assert child.get_wrapper_class() is PluginRegistryStorageWrapper
+            child = child.get_wrapper_class()(child)
+            for name in ("open", "begin", "commit", "rollback", "close"):
+                with pytest.raises(TransactionProhibitedError):
+                    await getattr(child, name)()
+            (version,) = await child.releases([release])
+            assert version.optional_dependencies.ids == tuple(e["id"] for e in edges)
+            assert all(edge.plugin_version.id == release for edge in version.optional_dependencies.entities)
+            assert not version.dependencies.ids and not version.nodes.ids
+            with pytest.raises(AttributeError):
+                _ = version.purl
+        await owner.rollback()
+    finally:
+        await owner.close()
+    assert pool.calls == 1 and pool.connection.queries()[-1] == "ROLLBACK"
+
+
+def test_installer_graph_has_one_release_and_both_inverse_ends():
+    import json
+    import subprocess
+    import sys
+
+    graph = json.loads(subprocess.check_output([sys.executable, "-m", "maxitor.plugin_installer.build_graph"]))
+    entities = [n["id"] for n in graph["nodes"] if n["type"] == "Entity"]
+    (version,) = [key for key in entities if key.endswith(".PluginVersionCoreEntity")]
+    (declaration,) = [key for key in entities if key.endswith(".PluginOptionalDependencyCoreEntity")]
+    properties = {e["id"]: e["properties"] for e in graph["edges"]}
+    for owner, name, target, inverse, count in (
+        (version, "optional_dependencies", declaration, "plugin_version", "many"),
+        (declaration, "plugin_version", version, "optional_dependencies", "one"),
+    ):
+        link = properties[f"{owner}|entity_relation|{name}"]
+        assert link["inverse_entity_id"] == target and link["inverse_field"] == inverse
+        assert link["cardinality"] == count and link["has_inverse"]

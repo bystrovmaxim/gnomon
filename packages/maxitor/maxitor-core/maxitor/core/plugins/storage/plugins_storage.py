@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 from uuid import UUID
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
@@ -60,6 +60,9 @@ from aoa.action_machine.domain import AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
+
+if TYPE_CHECKING:
+    from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 
 #: Connection key under which actions receive this storage.
 PLUGINS_CONNECTION_KEY = "plugins"
@@ -191,14 +194,14 @@ class PluginsStorage(PluginEventStorage):
 
     # ── locks ─────────────────────────────────────────────────────────────────
 
-    async def plugin_lock(self, plugin_id: str) -> datetime:
+    async def plugin_lock(self: PluginsStorage | PluginRegistryStorage, plugin_id: str) -> datetime:
         """The lock and change time of one plugin and all of its versions."""
         return await self.lock(
             f"plugin:{plugin_id}",
             [("plugin_versions", "id", plugin_id), ("plugin_version_versions", "plugin_id", plugin_id)],
         )
 
-    async def organization_lock(self, organization_id: str) -> datetime:
+    async def organization_lock(self: PluginsStorage | PluginRegistryStorage, organization_id: str) -> datetime:
         """The organization's lock, its change time following its plugins' rows too."""
         return await self.lock(
             f"organization:{organization_id}",
@@ -211,19 +214,19 @@ class PluginsStorage(PluginEventStorage):
             ],
         )
 
-    async def version_lock(self, version_id: str) -> None:
+    async def version_lock(self: PluginsStorage | PluginRegistryStorage, version_id: str) -> None:
         """Deploying one version: two installs of it never build it twice."""
         await self._fetchval("SELECT pg_advisory_xact_lock(hashtext($1))", (f"version:{version_id}",))
 
-    async def try_hold(self, key: str) -> bool:
+    async def try_hold(self: PluginsStorage | PluginRegistryStorage, key: str) -> bool:
         """Hold ``key`` for this connection until ``release``; ``False`` when another process holds it."""
         return bool(await self._fetchval("SELECT pg_try_advisory_lock(hashtext($1))", (key,)))
 
-    async def release(self, key: str) -> None:
+    async def release(self: PluginsStorage | PluginRegistryStorage, key: str) -> None:
         """Let go of a key held by ``try_hold``: a pooled connection would keep it otherwise."""
         await self._fetchval("SELECT pg_advisory_unlock(hashtext($1))", (key,))
 
-    async def try_claim(self, key: str) -> bool:
+    async def try_claim(self: PluginsStorage | PluginRegistryStorage, key: str) -> bool:
         """Claim a row for the rest of the transaction; ``False`` when another process holds it."""
         return bool(await self._fetchval("SELECT pg_try_advisory_xact_lock(hashtext($1))", (key,)))
 
@@ -270,7 +273,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return [dict(row) for row in rows]
 
-    async def plugin_for(self, organization_id: str, passport_id: str) -> dict[str, Any] | None:
+    async def plugin_for(self: PluginsStorage | PluginRegistryStorage, organization_id: str, passport_id: str) -> dict[str, Any] | None:
         """A plugin the organization may see, with its offered or installed version; ``None`` for another's private one."""
         row = await self._fetchrow(
             "SELECT p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description, p.state AS plugin_state,"
@@ -292,19 +295,19 @@ class PluginsStorage(PluginEventStorage):
         super().__init__(**connection)
         self._selection_link = selection_link
 
-    async def deployment_guard(self, *, organization: str | None = None) -> None:
+    async def deployment_guard(self: PluginsStorage | PluginRegistryStorage, *, organization: str | None = None) -> None:
         """Acquire before every claim and organization or version lock in a lifecycle transaction."""
         await shared(self._require_connection())
         if organization is not None:
             await self.lifecycle_guard(organization, exclusive=True)
 
-    async def event_inventory(self, *, writing: bool = False) -> list[dict[str, Any]]:
+    async def event_inventory(self: PluginsStorage | PluginRegistryStorage, *, writing: bool = False) -> list[dict[str, Any]]:
         """Serialize release changes with final admission and re-read all affected versions."""
         lock = "pg_advisory_xact_lock" if writing else "pg_advisory_xact_lock_shared"
         await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
         return [dict(row) for row in await self._fetch(inventory_sql(), ())]
 
-    async def event_sources(self, organization: str) -> list[PluginVersionCoreEntity]:
+    async def event_sources(self: PluginsStorage | PluginRegistryStorage, organization: str) -> list[PluginVersionCoreEntity]:
         rows = await self._fetch(
             """SELECT v.id::text AS release, v.version,p.id::text AS owner,p.passport_id,c.id AS capture
             FROM organization_plugin op JOIN plugin_version v ON v.id=op.plugin_version_id
@@ -326,7 +329,7 @@ class PluginsStorage(PluginEventStorage):
             )
         return result
 
-    async def public_offers(self, release: str) -> list[PluginEventOfferCoreEntity]:
+    async def public_offers(self: PluginsStorage | PluginRegistryStorage, release: str) -> list[PluginEventOfferCoreEntity]:
         rows = await self._fetch(
             """SELECT o.id,o.channel_code,o.level_code,t.id AS type_id,t.name FROM plugin_event_types t
                JOIN plugin_event_offers o ON o.plugin_event_type_id=t.id WHERE t.plugin_version_id=$1::text::uuid""",
@@ -344,7 +347,7 @@ class PluginsStorage(PluginEventStorage):
             for row in rows
         ]
 
-    async def last_journal_grant(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+    async def last_journal_grant(self: PluginsStorage | PluginRegistryStorage, organization: str) -> OrganizationJournalGrantCoreEntity | None:
         row = await self._fetchrow(
             """SELECT id,organization_id,organization_plugin_id::text AS installation,
                 plugin_version_id::text AS release,generation,started_at,ended_at,wheel_digest
@@ -365,7 +368,7 @@ class PluginsStorage(PluginEventStorage):
             wheel_digest=row["wheel_digest"],
         )
 
-    async def journal_access(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+    async def journal_access(self: PluginsStorage | PluginRegistryStorage, organization: str) -> OrganizationJournalGrantCoreEntity | None:
         grant = await self.last_journal_grant(organization)
         if not grant or grant.ended_at is not None:
             return None
@@ -374,7 +377,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return grant if active == str(grant.generation) else None
 
-    async def save_journal_grant(self, grant: OrganizationJournalGrantCoreEntity, account: str) -> None:
+    async def save_journal_grant(self: PluginsStorage | PluginRegistryStorage, grant: OrganizationJournalGrantCoreEntity, account: str) -> None:
         await self.insert(
             "organization_journal_grants",
             {
@@ -397,7 +400,7 @@ class PluginsStorage(PluginEventStorage):
         )
 
     async def end_journal_grant(
-        self, grant: OrganizationJournalGrantCoreEntity, user: str, account: str, when: datetime
+        self: PluginsStorage | PluginRegistryStorage, grant: OrganizationJournalGrantCoreEntity, user: str, account: str, when: datetime
     ) -> None:
         await self.update(
             "organization_journal_grants",
@@ -408,7 +411,7 @@ class PluginsStorage(PluginEventStorage):
             "RevokeJournalAction",
         )
 
-    async def journal_generation(self, organization: str, installation: str, version: str, digest: str) -> str | None:
+    async def journal_generation(self: PluginsStorage | PluginRegistryStorage, organization: str, installation: str, version: str, digest: str) -> str | None:
         """Resolve an enabled installation under the core role. No wheel can supply this fact."""
         row = await self._fetchrow(
             "SELECT g.organization_id, g.organization_plugin_id, g.plugin_version_id, g.wheel_digest, g.generation, g.ended_at"
@@ -423,14 +426,14 @@ class PluginsStorage(PluginEventStorage):
             return str(row["generation"])
         return None
 
-    async def active_extensions(self) -> tuple[EnabledExtension, ...]:
+    async def active_extensions(self: PluginsStorage | PluginRegistryStorage) -> tuple[EnabledExtension, ...]:
         """Both roles can read the same public projection in the plugins search path."""
         rows = await self._fetch(
             "SELECT extension_key, version FROM enabled_extensions_view ORDER BY extension_key", ()
         )
         return tuple(EnabledExtension.partial(**dict(row)) for row in rows)
 
-    def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
+    def selected_extensions(self: PluginsStorage | PluginRegistryStorage) -> tuple[ExtensionRelease, ...] | None:
         """Follow the stable selection only while holding the transaction guard."""
         if self._selection_link is None:
             return None
@@ -439,7 +442,7 @@ class PluginsStorage(PluginEventStorage):
             return None
         return tuple(ExtensionRelease(item.id, item.version) for item in lock.extensions)
 
-    async def extension_requirements(self, version_ids: list[str]) -> list[PluginExtensionRequirementCoreEntity]:
+    async def extension_requirements(self: PluginsStorage | PluginRegistryStorage, version_ids: list[str]) -> list[PluginExtensionRequirementCoreEntity]:
         """Read all declared targets, even when no activated release exists."""
         if not version_ids:
             return []
@@ -503,7 +506,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return {row["passport_id"]: row["state"] for row in rows}
 
-    async def enabled_dependents(self, organization_id: str, passport_id: str) -> list[dict[str, Any]]:
+    async def enabled_dependents(self: PluginsStorage | PluginRegistryStorage, organization_id: str, passport_id: str) -> list[dict[str, Any]]:
         """The organization's enabled plugins whose version needs ``passport_id``."""
         rows = await self._fetch(
             "SELECT p.passport_id, p.title FROM organization_plugin op JOIN plugin p ON p.id = op.plugin_id"
@@ -543,7 +546,7 @@ class PluginsStorage(PluginEventStorage):
 
     # ── the marketplace's rows ────────────────────────────────────────────────
 
-    async def plugin_by_passport(self, passport_id: str) -> dict[str, Any] | None:
+    async def plugin_by_passport(self: PluginsStorage | PluginRegistryStorage, passport_id: str) -> dict[str, Any] | None:
         """The plugin with ``passport_id``, whoever owns it."""
         row = await self._fetchrow(
             "SELECT id::text AS id, name, owner_organization_id::text AS owner_organization_id FROM plugin"
@@ -552,7 +555,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return None if row is None else dict(row)
 
-    async def plugin_by_name(self, name: str) -> dict[str, Any] | None:
+    async def plugin_by_name(self: PluginsStorage | PluginRegistryStorage, name: str) -> dict[str, Any] | None:
         """The plugin named ``name``, whoever owns it."""
         row = await self._fetchrow(
             "SELECT id::text AS id, passport_id, owner_organization_id::text AS owner_organization_id FROM plugin"
@@ -561,7 +564,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return None if row is None else dict(row)
 
-    async def version(self, version_id: str) -> dict[str, Any] | None:
+    async def version(self: PluginsStorage | PluginRegistryStorage, version_id: str) -> dict[str, Any] | None:
         """One version with its plugin."""
         row = await self._fetchrow(
             "SELECT v.id::text AS id, v.plugin_id::text AS plugin_id, v.version, v.purl, v.sha256, v.state, v.reason,"
@@ -572,7 +575,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return None if row is None else dict(row)
 
-    async def row(self, organization_id: str, row_id: str) -> dict[str, Any] | None:
+    async def row(self: PluginsStorage | PluginRegistryStorage, organization_id: str, row_id: str) -> dict[str, Any] | None:
         """One plugin of an organization with its version."""
         found = await self._fetchrow(
             "SELECT op.id::text AS id, op.organization_id::text AS organization_id, op.state, op.updated_at,"
@@ -656,7 +659,7 @@ class PluginsStorage(PluginEventStorage):
 
     # ── builds ────────────────────────────────────────────────────────────────
 
-    async def build(self, version_id: str, core_version: str) -> dict[str, Any] | None:
+    async def build(self: PluginsStorage | PluginRegistryStorage, version_id: str, core_version: str) -> dict[str, Any] | None:
         """The build of a version's frontend for a core version, or ``None`` when it was never started."""
         row = await self._fetchrow(
             "SELECT id::text AS id, plugin_version_id::text AS version_id, core_version, state, image, error, started_at,"
@@ -745,7 +748,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return None if row is None else dict(row)
 
-    async def lifecycle_guard(self, organization: str, *, exclusive: bool) -> None:
+    async def lifecycle_guard(self: PluginsStorage | PluginRegistryStorage, organization: str, *, exclusive: bool) -> None:
         await lifecycle_lock(self._require_connection(), organization, exclusive=exclusive)
 
     @asynccontextmanager

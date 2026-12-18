@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-`maxitor plugin check` and wheel review accept [plugin passport 6](../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) without the optional provider. The core advertises formats 3–6. Both `maxitor[core]` and `maxitor[plugins]` require SDK 2.2 or later in the 2.x series. ([#142](https://github.com/bystrovmaxim/gnomon/issues/142))
+A plugin can now declare an [optional provider in passport 6](../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) and pass `maxitor plugin check` and installation on its own. Maxitor checks each organization's installed versions separately. If a related installation or approval changes during a build, the installer stops the activation so the administrator can retry. A failed version switch leaves the previous version selected.
+
+The core accepts formats 3–6. Both `maxitor[core]` and `maxitor[plugins]` require SDK 2.2 or later in the 2.x series. ([#142](https://github.com/bystrovmaxim/gnomon/issues/142))
 
 ## 4.24.0 — 2026-12-18 02:04
 

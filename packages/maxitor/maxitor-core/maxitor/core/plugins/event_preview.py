@@ -7,6 +7,7 @@ from uuid import uuid4
 from maxitor.core.plugins.event_preview_schema import EventPreviewSchema
 from maxitor.core.plugins.event_source_schema import EventSourceSchema
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
+from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.plugins.subscription_schema import SubscriptionSchema
 from maxitor_plugin_sdk.core_target import select_core
@@ -28,7 +29,7 @@ def subscription_preview(rule: dict[str, Any], offers: list[tuple[str, str, str]
     )
 
 
-async def source_coverage(store: PluginsStorage, organization: str) -> list[EventSourceSchema]:
+async def source_coverage(store: PluginsStorage | PluginRegistryStorage, organization: str) -> list[EventSourceSchema]:
     sources = [EventSourceSchema(writer="core", version=version("maxitor"), capture=True)]
     for source in await store.event_sources(organization):
         if source.plugin.entity:
@@ -43,7 +44,7 @@ async def source_coverage(store: PluginsStorage, organization: str) -> list[Even
 
 
 async def event_preview(
-    store: PluginsStorage,
+    store: PluginsStorage | PluginRegistryStorage,
     organization: str,
     found: dict[str, Any],
     tokens: PluginTokensController,

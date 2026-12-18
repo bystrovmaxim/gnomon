@@ -24,7 +24,7 @@ from maxitor.core.plugins.actions.check_version_action import (
 )
 from maxitor.core.plugins.gateways.wheel_source_gateway import WheelSourceError, WheelSourceGateway, release_url
 from maxitor.core.plugins.installer_role import InstallerRole
-from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelHashError, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
 from maxitor_plugin_sdk.events.projection import project
@@ -294,17 +294,17 @@ class World:
             return self.taken.get("id")
         if "FROM plugin WHERE name = $1" in query:
             return self.taken.get("name")
-        if query.startswith("SELECT * FROM"):
+        if query.startswith("UPDATE ") and " RETURNING " in query:
             return {"id": VERSION, "state": "active", "updated_at": MOMENT}
         return None
 
     async def run(self) -> str:
-        storage = DeployStorage(pool=self.pool)
+        storage = PluginRegistryStorage(pool=self.pool)
         await storage.open()
         machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
         result = await machine.run(
             INSTALLER, CheckVersionAction(), CheckParams(version_id=VERSION),
-            {DEPLOY_CONNECTION_KEY: storage, WHEELS_CONNECTION_KEY: self.store, "wheel_source": self.gateway},
+            {REGISTRY: storage, WHEELS_CONNECTION_KEY: self.store, "wheel_source": self.gateway},
         )
         await storage.close()
         return str(result.state)
@@ -318,6 +318,16 @@ async def test_format6_optional_edges_never_become_required_rows(tmp_path: Path)
     assert await world.run() == "active"
     required = [p[2] for q, p in world.connection.statements if q.startswith("INSERT INTO plugin_dependency (")]
     assert required == [IDENTITY["id"]]
+    statements = world.connection.statements
+    (edge,) = [p for q, p in statements if q.startswith("INSERT INTO plugin_optional_dependencies (")]
+    (history,) = [p for q, p in statements if q.startswith("INSERT INTO plugin_optional_dependency_versions (")]
+    assert edge[2:5] == (CATALOG["id"], CATALOG["name"], CATALOG["version"])
+    assert history[0] == edge[0] and history[1] == edge[5]
+    assert all(
+        p[-2] == edge[5]
+        for q, p in statements
+        if q.startswith(("INSERT INTO plugin_dependency (", "INSERT INTO plugin_node ("))
+    )
 
 
 async def test_a_good_version_becomes_active_under_its_passports_identity(tmp_path: Path) -> None:

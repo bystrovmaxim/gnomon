@@ -180,3 +180,35 @@ def test_requirements_on_cards_and_details_are_scoped_and_batched(world, active,
     assert world.plugins.reads == 2
     assert act(world, SECRET, "install")[0] == 404
     assert world.plugins.reads==2
+
+
+def test_activating_a_provider_rechecks_existing_consumers_and_retry(world):
+    first = world.plugins.offer("io.test.a", "a", "First")
+    second = world.plugins.offer("io.test.b", "b", "Second")
+    for version, name in ((first, "b"), (second, "a")):
+        world.plugins.tables["plugin_optional_dependencies"].append(
+            dict(plugin_version_id=version, passport_id=f"io.test.{name}", provider_name=name, version_range=">=1")
+        )
+    assert act(world, "io.test.b", "install")[0] == 200
+    world.plugins.set_state(org_id(world), "io.test.b", "failed")
+    installed(world, "io.test.a")
+    assert act(world, "io.test.b", "retry") == (
+        409,
+        {"error": "dependency_cycle", "chain": ["io.test.a", "io.test.b", "io.test.a"]},
+    )
+    assert act(world, "io.test.a", "disable")[0] == 200
+    assert act(world, "io.test.b", "retry")[0] == 200
+    world.plugins.set_state(org_id(world), "io.test.b", "enabled")
+    assert act(world, "io.test.a", "enable")[0] == 409
+    assert act(world, "io.test.b", "disable")[0] == 200
+    assert act(world, "io.test.a", "enable")[0] == 200
+
+
+def test_another_organization_cannot_supply_a_provider_even_for_the_same_administrator(world):
+    installed(world, NOTES)
+    other = "second-workspace"
+    assert world.client.post("/api/v1/organizations", json={"name": "Second", "code": other}).status_code == 200
+    refused = world.client.post("/api/v1/plugins/install", json={"code": other, "passport_id": TASKS})
+    assert refused.status_code == 409 and refused.json() == {"error": "missing_dependency", "missing": [NOTES]}
+    assert len(world.plugins.tables["organization_plugin"]) == 1
+    assert world.plugins.tables["organization_plugin"][0]["organization_id"] == org_id(world)

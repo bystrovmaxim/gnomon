@@ -72,3 +72,58 @@ The [isolated admission run](../091-plugin-events/quickstart.md#prepare-the-isol
 Both invalid selections were refused. The stand stopped and its containers and volumes were removed. The core passport, schema and changed production modules in the final wheels matched the checkout. `uv lock --check --offline`, Ruff, mypy, Pylint, Radon and `git diff --check` passed on the affected files. `./update-graphs.sh` reported ten unchanged graphs.
 
 This phase checks declarations and proposed release sets. The required dependency table excludes optional providers. T017 adds durable optional rows and T018–T022 apply the organization lifecycle. Live page and API authority follow in phase 3. CI and browser checks remain assigned to delivery.
+
+## Phase 2 · Organization registry and lifecycle
+
+Base commit `4683714d`. The first run could not import the resolver. With those cases excluded, 13 focused cases failed. The PostgreSQL exercise first failed on the missing `plugin_optional_dependencies` relation.
+
+### Focused checks
+
+Run these commands from the repository root in the development environment with Docker available.
+
+```bash
+tests=packages/maxitor/maxitor-core/tests
+python -m pytest -q "$tests"/test_{optional_connections,plugins_check,plugins_page,plugins_storage,plugins_deploy,event_admission,extension_admission,journal_grants,event_handover,counter_upgrade}.py
+python -m pytest -q packages/maxitor/tools/plugin-installer/tests/test_loop.py
+python "$tests/optional_dependencies_postgres.py"
+```
+
+The core group passed 179 cases. The installer loop passed 6. The core run reported one Starlette warning about the FastAPI test client. Fresh and populated PostgreSQL 16 databases passed with the custom schema `catalog_142`. The upgrade preserved the required declaration and its history byte for byte in their JSON representation. The test also rejected overlapping history and rolled back a release with a duplicate declaration.
+
+### Deliberate failures
+
+An isolated import path loaded a copy of the core with the following checks removed. Exactly 8 cases failed and the other 171 passed. The restored run imported the working tree.
+
+| Removed behavior | Cases that failed |
+| --- | ---: |
+| Ignore selections in a different organization | 2 |
+| Persist optional declarations during review | 1 |
+| Compare incoming and outgoing effects at activation, including a restored peer with a new period | 3 |
+| Require the same approval generation across the build | 1 |
+| Recheck the proposal after the sender pauses | 1 |
+
+A separate copy of migration 0013 overwrote the version range of an existing required declaration. Only the populated upgrade failed, at the comparison with the original rows. Both paths passed with the generated migration restored.
+
+### Observed behavior
+
+The [HTTP test](../../packages/maxitor/maxitor-core/tests/test_plugins_page.py) signed one administrator into two organizations. A required provider was enabled in the first. The request below created no installation in the second.
+
+```http
+POST /api/v1/plugins/install
+Content-Type: application/json
+
+{"code":"second-workspace","passport_id":"run.aoa.maxitor.tasks"}
+```
+
+```http
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+
+{"error":"missing_dependency","missing":["run.aoa.maxitor.notes"]}
+```
+
+For an optional provider in another organization, the [resolver](../../packages/maxitor/maxitor-core/tests/test_optional_connections.py) returned no connection and omitted the attached page. Selecting both compatible plugins in the same organization restored the page. The installer saw no local consent when only the other organization had approved the very same release. Revoking and reissuing consent within one second changed the generation. The approval view returned no rows before or after the attempt.
+
+The [stateless handover exercise](../../packages/maxitor/maxitor-core/tests/events_host/handover.py) started with Board 1 and Catalog 1. Switching Catalog to 2 disconnected the optional link. Switching Board to 2 restored it. Returning Catalog and then Board to 1 produced the same sequence. The selected versions, pages and connections matched the proposal after each switch. Removing a peer between review and confirmation prevented the switch.
+
+Ruff, mypy, Pylint and Radon passed on the affected scope. Graph generation updated Maxitor, the installer and the runner. The runner version change covers its generated model. The other seven graphs stayed unchanged. Live SDK, gateway, panel and tree checks belong to phase 3. Attempts to use another organization's data must be denied.

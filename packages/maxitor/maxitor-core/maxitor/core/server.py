@@ -90,6 +90,7 @@ from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryAction
 from maxitor.core.plugins.actions.upload_private_plugin_action import UploadPrivatePluginAction
 from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.tree_builder import core_nodes
@@ -249,7 +250,7 @@ def create_app(
         return CoreStorage(pool=pools["core"])
 
     async def close_storage(storage: BaseResource) -> None:
-        if isinstance(storage, CoreStorage):
+        if isinstance(storage, (CoreStorage, PluginRegistryStorage)):
             await storage.close()
 
     def open_plugins() -> BaseResource:
@@ -258,6 +259,10 @@ def create_app(
     shared: dict[str, Any] = {
         INTAKE: EventIntakeController(process_hashes(settings.writer), settings.event_operators),
         CORE_CONNECTION_KEY: PerCallConnection(factory=open_storage, finalize=close_storage),
+        REGISTRY: PerCallConnection(
+            factory=lambda: PluginRegistryStorage(pool=pools["core"], selection_link=settings.selection.link if settings.selection else None),
+            finalize=close_storage,
+        ),
         PLUGINS_CONNECTION_KEY: PerCallConnection(factory=open_plugins, finalize=close_storage),
         WHEELS_CONNECTION_KEY: WheelStorage(settings.wheel_store, settings.wheel_max_bytes),
         GEOIP_CONNECTION_KEY: GeoIpGateway(settings.geoip_database),

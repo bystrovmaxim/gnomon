@@ -11,9 +11,10 @@ from uuid import UUID
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
 from maxitor.core.extensions.event_intake import EventIntakeController
-from maxitor.core.plugins.actions.administrator import administered, plugins
+from maxitor.core.plugins.actions.administrator import administered, lifecycle_store
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
 from maxitor.core.plugins.event_inventory import review_inventory
+from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor_plugin_sdk.compat import extension_refusals, inventory
 from maxitor_plugin_sdk.core_target import select_core
@@ -24,7 +25,7 @@ from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRe
 from aoa.action_machine.resources import Connections
 
 
-async def _requirements(store: PluginsStorage, versions: list[str]) -> dict[str, list[ExtensionRequirement]]:
+async def _requirements(store: PluginsStorage | PluginRegistryStorage, versions: list[str]) -> dict[str, list[ExtensionRequirement]]:
     grouped: dict[str, list[ExtensionRequirement]] = {}
     for row in await store.extension_requirements(versions):
         grouped.setdefault(str(row.plugin_version.id), []).append(
@@ -33,12 +34,12 @@ async def _requirements(store: PluginsStorage, versions: list[str]) -> dict[str,
     return grouped
 
 
-async def _active(store: PluginsStorage) -> dict[str, ExtensionRelease]:
+async def _active(store: PluginsStorage | PluginRegistryStorage) -> dict[str, ExtensionRelease]:
     return inventory(ExtensionRelease(item.extension_key, item.version) for item in await store.active_extensions())
 
 
 async def display_requirements(
-    store: PluginsStorage, versions: list[str]
+    store: PluginsStorage | PluginRegistryStorage, versions: list[str]
 ) -> dict[str, list[ExtensionRequirementSchema]]:
     """Read the active projection at most once for all versions on this page."""
     grouped = await _requirements(store, versions)
@@ -64,7 +65,7 @@ async def display_requirements(
     return result
 
 
-async def admit(store: PluginsStorage, version: dict[str, Any], *, journal_transition: bool = False) -> None:
+async def admit(store: PluginsStorage | PluginRegistryStorage, version: dict[str, Any], *, journal_transition: bool = False) -> None:
     """Check only the requested version. The caller already holds the deployment guard."""
     key = version["version_id"]
     needed = (await _requirements(store, [key])).get(key, [])
@@ -126,7 +127,7 @@ async def lifecycle(
     connections: Connections, code: str, account_id: str
 ) -> AsyncIterator[tuple[dict[str, Any], datetime]]:
     """Authorize again after taking the organization lock, then hold both locks through commit."""
-    store = plugins(connections)
+    store = lifecycle_store(connections)
     await store.begin()
     try:
         await store.deployment_guard()
@@ -144,7 +145,7 @@ async def lifecycle(
 
 
 async def check_pending(
-    store: PluginsStorage,
+    store: PluginsStorage | PluginRegistryStorage,
     intake: EventIntakeController,
     organization: UUID,
     subscriber: str,
