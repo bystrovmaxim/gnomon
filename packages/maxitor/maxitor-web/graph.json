@@ -16343,6 +16343,15 @@
       "type": "@required_context"
     },
     {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect|@result_checker|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect:details",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect",
+      "target_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect:details",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect|@required_context|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:reqctx:user.review_tab",
       "is_dag": false,
       "properties": {
@@ -16376,12 +16385,30 @@
       "type": "@required_context"
     },
     {
-      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect|@result_checker|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:details",
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect|@result_checker|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:catalog",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect",
-      "target_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:details",
+      "target_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:catalog",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect|@result_checker|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:inspection",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect",
+      "target_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:inspection",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect|@result_checker|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:version_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect",
+      "target_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:version_id",
       "type": "@result_checker"
     },
     {
@@ -16449,6 +16476,15 @@
       "source_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction",
       "target_id": "maxitor.core.plugins.actions.inspect_plugin_change_action.InspectPluginChangeAction",
       "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction|@regular_aspect|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction",
+      "target_id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect",
+      "type": "@regular_aspect"
     },
     {
       "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction|@regular_aspect|maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect",
@@ -42133,6 +42169,26 @@
       "type": "SummaryAspect"
     },
     {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect",
+      "label": "profile_aspect",
+      "properties": {
+        "description": "Describe standalone pages and required plugin relationships from the same snapshot"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:profile_aspect:details",
+      "label": "details",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect",
       "label": "snapshot_aspect",
       "properties": {
@@ -42141,8 +42197,20 @@
       "type": "RegularAspect"
     },
     {
-      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:details",
-      "label": "details",
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:catalog",
+      "label": "catalog",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:inspection",
+      "label": "inspection",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -42175,6 +42243,18 @@
         "key": "user.user_id"
       },
       "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plugin_details_action.PluginDetailsAction:snapshot_aspect:version_id",
+      "label": "version_id",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.preview_plugin_change_action.PreviewParams",

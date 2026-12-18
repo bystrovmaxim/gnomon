@@ -136,20 +136,21 @@ def test_the_watermark_answers_a_member_and_no_one_else(world: World) -> None:
     assert world.client.get("/api/v1/organizations/made-up/watermark").status_code == 404
 
 
+def _read_tree(w, code="atlas"):
+    reply = w.client.get("/api/v1/organizations/" + code)
+    assert reply.status_code == 200, reply.text
+    return reply.json()
+
+
 @pytest.mark.parametrize("reverse", [True, False])
 def test_optional_branch_is_restored_once_and_never_crosses_organizations(reverse):
     from tests import optional_fixture as f
 
     w = f.pair(reverse)
 
-    def read(code="atlas"):
-        reply = w.client.get("/api/v1/organizations/" + code)
-        assert reply.status_code == 200, reply.text
-        return reply.json()
-
     first, second = ("board", "catalog") if reverse else ("catalog", "board")
     f.selected(w, second)["state"] = "disabled"
-    assert [n["name"] for n in read()["tree"] if n["owner"] == second] == []
+    assert [n["name"] for n in _read_tree(w)["tree"] if n["owner"] == second] == []
     assert f.issued(w, first)
     assert w.client.post(
         f.BASE + "pass", json={"organization": "atlas", "plugin": first, "kind": "frontend", "page": "/" + first}
@@ -159,25 +160,31 @@ def test_optional_branch_is_restored_once_and_never_crosses_organizations(revers
     for state in ("enabled", "disabled", "enabled"):
         f.selected(w, "catalog")["state"] = state
         f.advance(f.selected(w, "catalog"))
-        view = read()
+        view = _read_tree(w)
         assert view["dependencies"]["board"] == (["catalog"] if state == "enabled" else [])
-        assert read("other")["dependencies"]["board"] == ["catalog"]
+        assert _read_tree(w, "other")["dependencies"]["board"] == ["catalog"]
         nodes = [n for n in view["tree"] if n["owner"] == "board"]
         assert [n["name"] for n in nodes] == (
             ["board:home", "board:summary", "board:detail"] if state == "enabled" else ["board:home"]
         )
         if state == "enabled":
             assert nodes[1]["scope"] == ["item_id"] and nodes[1]["opens"] == "enter"
+
+
+def test_a_changed_attachment_key_hides_the_page_until_the_provider_restores_it():
+    from tests import optional_fixture as f
+
+    w = f.pair()
     w.storage.tables['"user"'][0]["is_admin"] = False
-    assert "board:detail" not in [n["name"] for n in read()["tree"]]
+    assert "board:detail" not in [n["name"] for n in _read_tree(w)["tree"]]
     next(n for n in w.plugins.tables["plugin_node"] if n["full_name"] == "catalog:items")["each_key"] = "different"
-    assert read()["dependencies"]["board"] == ["catalog"]
-    assert "board:summary" not in [n["name"] for n in read()["tree"]]
+    assert _read_tree(w)["dependencies"]["board"] == ["catalog"]
+    assert "board:summary" not in [n["name"] for n in _read_tree(w)["tree"]]
     assert f.exchange(w, f.issued(w)).is_success
     page = {"organization": "atlas", "destination": "/board/summary/7"}
     assert w.client.post(f.BASE + "member-page", json=page).status_code == 404
     next(n for n in w.plugins.tables["plugin_node"] if n["full_name"] == "catalog:items")["each_key"] = "item_id"
-    assert [n["name"] for n in read()["tree"]].count("board:summary") == 1
+    assert [n["name"] for n in _read_tree(w)["tree"]].count("board:summary") == 1
 
 
 def test_panel_opens_require_the_exact_live_tab_and_current_list_while_direct_links_do_not(monkeypatch):

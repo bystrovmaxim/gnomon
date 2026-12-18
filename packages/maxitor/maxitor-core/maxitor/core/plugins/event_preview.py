@@ -4,7 +4,7 @@ from importlib.metadata import version
 from typing import Any
 from uuid import uuid4
 
-from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectResult
+from maxitor.core.plugins.actions.inspect_plugin_change_action import ChangeEffectSchema
 from maxitor.core.plugins.event_preview_schema import EventPreviewSchema
 from maxitor.core.plugins.event_source_schema import EventSourceSchema
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
@@ -52,7 +52,9 @@ async def event_preview(
     principal: tuple[str, str, str],
     extension: str | None,
     installation: str | None = None,
-    inspection: InspectResult | None = None,
+    *,
+    review: str | None = None,
+    effects: tuple[ChangeEffectSchema, ...] = (),
 ) -> EventPreviewSchema:
     journal = found["passport_id"] == JOURNAL_ID
     preview = []
@@ -98,13 +100,13 @@ async def event_preview(
         version_id=found["version_id"],
         generation=generation,
         review="",
-        effects=inspection.effects if inspection else (),
+        effects=effects,
     )
     if journal and principal[2]:
         proof = tokens.review_proof(
             [
                 principal,
-                inspection.review if inspection else None,
+                review,
                 {None: "install", "disabled": "enable", "failed": "retry"}.get(found["row_state"], "grant"),
                 organization,
                 found["row_state"],

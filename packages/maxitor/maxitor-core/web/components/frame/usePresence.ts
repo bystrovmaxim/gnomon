@@ -6,17 +6,15 @@ import type { AnchorPoint, CameraFrame, CameraPane, PanelFocus, SharedCard } fro
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { FormPreview, Surface } from "@maxitor/panel/windows";
 import type { FollowNotice } from "@/lib/notifications";
-import { TabPresence, type Presence, type ShellView } from "@/lib/presence";
-
-const empty: Presence = { people: [], unavailable: false };
+import { initialPresence, TabPresence, type Presence, type ShellView } from "@/lib/presence";
 
 export function usePresence(code: string, account: string, page: string, query: string, notify: (event: FollowNotice) => void, recheck?: (page: string) => void | Promise<void>) {
   const router = useRouter();
   const session = useRef<TabPresence | null>(null);
-  const [state, setState] = useState<Presence>(empty);
+  const [state, setState] = useState<Presence>(initialPresence);
 
   useLayoutEffect(() => {
-    setState(empty);
+    setState(initialPresence);
     const tab = new TabPresence(code, setState, {
       notify, recheck,
       pointers: batch => window.dispatchEvent(new CustomEvent("maxitor:peer-pointers", {detail:batch})),

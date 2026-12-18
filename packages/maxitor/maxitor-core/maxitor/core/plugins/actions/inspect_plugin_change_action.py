@@ -181,6 +181,9 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                     if not need.provider_name:
                         continue
                     peer = selected.get(need.passport_id)
+                    title, release, status = (
+                        (peer.title, peer.version, peer.state) if peer else (need.provider_name, None, "absent")
+                    )
                     key = (item.passport_id, need.passport_id)
                     reason = reasons.get(key, "inactive")
                     branch: set[str] = set()
@@ -208,10 +211,10 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                         consumer_title=item.title,
                         consumer_version=item.version,
                         consumer_state=item.state,
-                        provider_state=peer.state if peer else "absent",
+                        provider_state=status,
                         provider=need.passport_id,
-                        provider_title=peer.title if peer else need.provider_name,
-                        provider_version=peer.version if peer else None,
+                        provider_title=title,
+                        provider_version=release,
                         version_range=need.version_range,
                         reason=reason,
                         pages=tuple(pages),

@@ -42,7 +42,11 @@ test("record actions use primary buttons and choices have no heavy frames", () =
  for (const name of ["UserCard", "UsersPage", "InvitationCard", "InviteDialog", "PluginsPage"]) {
   const body=readFileSync(new URL(`../../maxitor/maxitor-core/web/components/${name}.tsx`,import.meta.url),"utf8");
   for(const match of body.matchAll(/<Button[^\n]*?<\/Button>/g)) {
-   if(/>(?:<Icon.mail \/>)?(?:Block|Enable|Disable|Send again|Send the letter again|Add again)<\/Button>/.test(match[0])) assert.match(match[0], /variant="primary"/, name);
+   if (name === "PluginsPage" && match[0].includes('reviewChange({kind: "disable"')) {
+    assert.match(match[0], /variant="secondary".*>Disable<\/Button>/);
+   } else if(/>(?:<Icon.mail \/>)?(?:Block|Enable|Disable|Send again|Send the letter again|Add again)<\/Button>/.test(match[0])) {
+    assert.match(match[0], /variant="primary"/, name);
+   }
   }
  }
  const css=readFileSync(new URL("../../maxitor/maxitor-core/web/components/administration/administration.css",import.meta.url),"utf8");

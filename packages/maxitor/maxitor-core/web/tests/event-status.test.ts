@@ -5,7 +5,10 @@ import {skipTarget,sameHead,alarmLabel,stoppedLabel,statusLabel,skipLabel,skipWa
 
 test("the plugin list has no delivery panel or background status poll", () => {
   const page = readFileSync(new URL("../components/PluginsPage.tsx", import.meta.url), "utf8");
-  const [list, details] = page.split("function DetailsPanel(");
+  const [list, rest] = page.split("function PluginOverview(");
+  const [details, dialog] = rest.split("function DetailsPanel(");
+  assert.ok(!list.includes("<PluginOverview"));
+  assert.match(dialog, /<PluginOverview details=\{d\}/);
   assert.ok(!list.includes("<EventStatus") && !list.includes("eventStatus("));
   assert.match(details, /d\.state === "enabled"/);
   assert.match(details, /subscriber=\{d\.passport_id\}/);

@@ -14,7 +14,7 @@ the same as one that does not exist.
 from __future__ import annotations
 
 from importlib.metadata import version
-from typing import cast
+from typing import Any, cast
 
 from maxitor.core.errors import OrganizationNotFoundError
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
@@ -23,6 +23,7 @@ from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionR
 from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     InspectParams,
     InspectPluginChangeAction,
+    InspectResult,
     OptionalDependencySchema,
 )
 from maxitor.core.plugins.actions.list_plugins_action import DependencySchema
@@ -131,10 +132,12 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
-    @result_instance("details", DetailsResult, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("catalog", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("version_id", str, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("inspection", InspectResult, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Read the visible release and both directions of its connections under one lifecycle guard")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab")
-    async def snapshot_aspect(self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, DetailsResult]:
+    async def snapshot_aspect(self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         _ = state
         store = registry(connections)
         async with store.transaction():
@@ -181,7 +184,8 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
                         str(ctx.get("user.review_tab")),
                     ),
                     extension.installed_version,
-                    inspection=inspection if journal else None,
+                    review=inspection.review,
+                    effects=inspection.effects,
                 )
             if access and access.generation and inspection.effects:
                 removal = await box.run(
@@ -190,58 +194,71 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
                     {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
                 )
                 access = access.model_copy(update={"withdrawal": removal.effects})
-            release = next(item for item in inspection.releases if item.version_id == found["version_id"])
-            paths: dict[str, tuple[str, ...]] = {"root": ()}
-            pages = []
-            for node in release.nodes:
-                if node.parent not in paths:
-                    continue
-                label = node.title
-                if not label and node.each_key:
-                    label = node.each_key.removesuffix("_id").replace("_", " ").capitalize()
-                paths[node.full_name] = paths[node.parent] + ((label,) if label else ())
-                if node.page and node.title:
-                    pages.append(PluginPageSchema(title=node.title, path=paths[node.parent], roles=node.roles))
-            details = DetailsResult(
-                pages=tuple(pages),
-                required_by=tuple(
-                    item.title
-                    for item in inspection.releases
-                    if item.state == "enabled"
-                    and any(not dep.provider_name and dep.passport_id == params.passport_id for dep in item.needs)
-                ),
-                required_versions={
-                    dep.passport_id: dep.version_range for dep in release.needs if not dep.provider_name
-                },
-                core_version=version("maxitor"),
-                tables_known=False,
-                optional_dependencies=inspection.optional.get(found["version_id"], ()),
-                event_access=access,
-                passport_id=found["passport_id"],
-                name=found["name"],
-                title=found["title"],
-                description=found["description"],
-                private=found["owner_organization_id"] is not None,
-                withdrawn=found["plugin_state"] == "withdrawn",
-                version=found["version"],
-                purl=found["purl"],
-                sha256=found["sha256"],
-                core_range=found["core_range"],
-                fits_core=fits_core(found["core_range"]),
-                extension_requirements=requirements.get(found["version_id"], []),
-                dependencies=[
+            catalog = {
+                "core_version": version("maxitor"),
+                "tables_known": False,
+                "optional_dependencies": inspection.optional.get(found["version_id"], ()),
+                "event_access": access,
+                "passport_id": found["passport_id"],
+                "name": found["name"],
+                "title": found["title"],
+                "description": found["description"],
+                "private": found["owner_organization_id"] is not None,
+                "withdrawn": found["plugin_state"] == "withdrawn",
+                "version": found["version"],
+                "purl": found["purl"],
+                "sha256": found["sha256"],
+                "core_range": found["core_range"],
+                "fits_core": fits_core(found["core_range"]),
+                "extension_requirements": requirements.get(found["version_id"], []),
+                "dependencies": [
                     DependencySchema(
                         passport_id=d["passport_id"], installed=states.get(d["passport_id"]) in ("enabled", "disabled")
                     )
                     for d in needed
                 ],
-                sections=[SectionSchema(title=s["title"], path=s["path"]) for s in sections],
-                tables=[],
-                schema_name=schema_name,
-                database_user=found["database_user"] or (f"plg_{schema_name}" if schema_name else ""),
-                deployed=deployed,
-                state=found["row_state"],
-            )
+                "sections": [SectionSchema(title=s["title"], path=s["path"]) for s in sections],
+                "tables": [],
+                "schema_name": schema_name,
+                "database_user": found["database_user"] or (f"plg_{schema_name}" if schema_name else ""),
+                "deployed": deployed,
+                "state": found["row_state"],
+            }
+        return {"catalog": catalog, "version_id": found["version_id"], "inspection": inspection}
+
+    @result_instance("details", DetailsResult, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Describe standalone pages and required plugin relationships from the same snapshot")
+    async def profile_aspect(
+        self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, DetailsResult]:
+        _ = box, connections
+        inspection = cast(InspectResult, state["inspection"])
+        version_id = cast(str, state["version_id"])
+        release = next(item for item in inspection.releases if item.version_id == version_id)
+        paths: dict[str, tuple[str, ...]] = {"root": ()}
+        pages = []
+        for node in release.nodes:
+            if node.parent not in paths:
+                continue
+            label = node.title
+            if not label and node.each_key:
+                label = node.each_key.removesuffix("_id").replace("_", " ").capitalize()
+            paths[node.full_name] = paths[node.parent] + ((label,) if label else ())
+            if node.page and node.title:
+                pages.append(PluginPageSchema(title=node.title, path=paths[node.parent], roles=node.roles))
+        details = DetailsResult(
+            pages=tuple(pages),
+            required_by=tuple(
+                item.title
+                for item in inspection.releases
+                if item.state == "enabled"
+                and any(not dep.provider_name and dep.passport_id == params.passport_id for dep in item.needs)
+            ),
+            required_versions={
+                dep.passport_id: dep.version_range for dep in release.needs if not dep.provider_name
+            },
+            **cast(dict[str, Any], state["catalog"]),
+        )
         return {"details": details}
 
     @summary_aspect("List schema tables from the exact wheel without executing package code or holding the guard")

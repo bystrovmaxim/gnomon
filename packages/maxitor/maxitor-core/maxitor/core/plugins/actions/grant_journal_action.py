@@ -140,7 +140,8 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
                 principal,
                 extension,
                 str(params.installation),
-                review,
+                review=review.review,
+                effects=review.effects,
             )
             if plan.installation != str(params.installation) or not hmac.compare_digest(params.review, plan.review):
                 raise ConflictError("stale_review")
@@ -182,14 +183,15 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
             )
             if plan.generation:
                 previous = await store.last_journal_grant(org["id"])
-                if (
-                    not previous
-                    or str(previous.generation) != plan.generation
-                    or str(previous.organization_plugin.id) != plan.installation
-                    or str(previous.plugin_version.id) != key
-                    or previous.wheel_digest != params.digest
-                    or previous.ended_at is not None
-                ):
+                if not previous or previous.ended_at is not None:
+                    raise ConflictError("stale_review")
+                current = (
+                    str(previous.generation),
+                    str(previous.organization_plugin.id),
+                    str(previous.plugin_version.id),
+                    previous.wheel_digest,
+                )
+                if current != (plan.generation, plan.installation, key, params.digest):
                     raise ConflictError("stale_review")
                 await store.end_journal_grant(previous, org["user_id"], actor, when)
             await store.save_journal_grant(grant, actor)

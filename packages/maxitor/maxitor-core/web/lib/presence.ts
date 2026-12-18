@@ -69,6 +69,9 @@ export type Presence = {
   accessRevision?: number;
   journalReadable?: boolean;
 };
+// The first snapshot must keep the frame that opened while the tab was connecting.
+export const initialPresence: Presence = { people: [], unavailable: false, accessRevision: 0 };
+
 type Callbacks = {
   notify?: (event: FollowNotice) => void;
   pointers?: (batch: PointerBatch) => void;

@@ -1007,6 +1007,7 @@ await scenario("disabling keeps the plugin, enabling brings its sections back", 
   expect((await page.locator(".mx-node", { hasText: "Notes" }).count()) === 0, "a disabled plugin stays in the tree");
   await page.goto(`${BASE}/w/${SECOND}/core/settings/plugins?tab=installed`);
   await admin.locator(".prow", { hasText: "Notes" }).getByRole("button", { name: "Enable" }).click();
+  await admin.getByRole("dialog", { name: "Plugin settings", exact: true }).getByRole("button", { name: "Enable", exact: true }).click();
   await waitForState("Notes", "enabled");
   await page.goto(`${BASE}/w/${CODE}/core/settings/plugins?tab=installed`);
   await admin.locator(".prow", { hasText: "Notes" }).locator(".stt.enabled").waitFor(); // the first organization untouched

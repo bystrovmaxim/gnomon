@@ -198,8 +198,9 @@ def test_stale_credentials_never_return_with_the_same_release(access, plugin, tr
 def test_service_calls_are_bound_to_the_selected_version_and_cannot_reuse_the_delegation(access):
     world, client, calls = access
     version = world.plugins._version_of(f.selected(world, "board")["plugin_version_id"])
-    version["service_key_hash"] = hashlib.sha256(b"board-fixture").hexdigest()
-    data = {"service_key": "board-fixture", "organization": f.ORG}
+    key = uuid4().hex
+    version["service_key_hash"] = hashlib.sha256(key.encode()).hexdigest()
+    data = {"service_key": key, "organization": f.ORG}
     service = world.client.post(f.BASE + "service-token", json=data).json()["token"]
     result = delegate(world, service, "GET")
     assert result.status_code == 200
