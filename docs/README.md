@@ -14,8 +14,9 @@ How-to guides for Maxitor and its tools. Each package also has its own README: [
 - [The plugin concept](plugins/concept.md) — what a Maxitor plugin is and how it lives in the core: the passport, compatibility, delivery, the database, one sign-in, the frame, rooms, the lifecycle, the rules, and an example plugin.
 - [Versioned storage](plugins/versioned-storage.md) — how tables, versions and time are kept so that any past moment reads by the same actions as the present, shown on the template's notes.
 - [Write a Maxitor plugin: a tutorial](plugins/tutorial/index.md) — the plugin template, chapter by chapter, each ending with something that runs.
+- [Connect two plugins](plugins/tutorial/17-depending-on-another-plugin.md) — let a plugin work on its own, call a second plugin when available or attach a page under one of its items.
 - [The history of a page](plugins/history.md) — what a page gives the time scale, what its actions answer and what the core tells it back.
-- [Which version brings what](plugins/compatibility.md) — the core and `@maxitor/panel` versions that bring the time scale and each of its parts.
+- [Which version brings what](plugins/compatibility.md) — compatible core, SDK and panel versions for plugin dependencies, events and the time scale.
 
 ## Core extensions
 

@@ -347,3 +347,48 @@ ruff check tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quo
 ```
 
 Before documentation edits, five checks failed on the missing route, discovery and authorization guidance and examples. In a disposable copy of the completed guide, changed the positive attachment flag to false and replaced the forbidden optional writer with the core. Exactly the two corresponding checks failed, with 60 passing. The working files passed all 62 tests and Ruff. The local paths and Markdown anchors in the edited pages were checked separately. The release review, full browser run on a pushed commit and CI remain pending.
+
+## Phase 7 · Release review
+
+Reviewed on 2026-12-18 after `5e1f8329` against the branch point `a1898307`. No release has been published.
+
+### Versions and packages
+
+The local build of version-gate v0.1.1 from `e0052e7d`, the same revision as CI, reported `every required version grew`. The workspace keeps `require_bump = false`. Only a test host changed in the events extension. The two new levels belong to Dashboard.
+
+| Level | Before | Release |
+| --- | --- | --- |
+| Maxitor | 4.24.0 | 4.25.0 |
+| Maxitor web | 1.31.0 | 1.32.0 |
+| Core web | 1.22.1 | 1.23.0 |
+| Plugin installer | 1.7.0 | 1.8.0 |
+| Plugin runner | 1.4.5 | 1.4.6 |
+| Plugin SDK | 2.1.0 | 2.2.0 |
+| Panel | 0.18.0 | 0.19.0 |
+| Dashboard and Dashboard web | New | 1.0.0 each |
+
+The following checks use the pinned submodule and a populated local build cache. The release directory is outside the checkout.
+
+```bash
+version-gate check --base a1898307
+uv lock --check --offline
+UV_INEXACT=1 UV_OFFLINE=1 UV_FROZEN=1 graph-builder check
+release=$(mktemp -d)
+uv build --offline --package maxitor-plugin-dashboard --out-dir "$release"
+uv build --offline --wheel --package maxitor --out-dir "$release"
+uv build --offline --wheel --package maxitor-plugin-sdk --out-dir "$release"
+```
+
+- The lock resolved 100 packages. Only the workspace, Maxitor, the SDK and the new Dashboard entry changed. Dashboard requires Maxitor `>=4.25,<5` and SDK `>=2.2,<3`. The core and plugins extras use the same SDK range. The wheel also carries that range through the installer, runner and all extras.
+- The [historical build fixture](../../packages/maxitor/maxitor-core/tests/events_host/build.py) still pins `a8c282dd`. Its Maxitor 4.22.0, SDK 1.11.0 and Notes 0.18.0 versions match the earlier admission results. No files changed under Notes, Event Log or either diagram plugin.
+- A comparison of the two new frontend locks with the local packages caught Dashboard recording tokens 0.5.2. Running `npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund` in its web directory changed just that version. Both locks now resolve panel 0.19.0 and tokens 0.6.0. A clean Dashboard install and type check passed with its corrected lock.
+- Checked the five packaged plugin frontends outside the checkout with the libraries from the Maxitor wheel. Running plain `npm ci` on extracted Notes initially failed because the wheel omits its checkout's `.npmrc`. Using the builder's `--install-links` option installed the copies correctly. The [core preparation step](../../packages/maxitor/maxitor-core/maxitor/core/plugins/frontend_build.py) verified and resolved all five locks. Notes, Event Log, Diagrams A and B and Dashboard passed `npm run typecheck` with the released libraries.
+- Rebuilt Dashboard from its source archive and inspected its wheel. It carries the corrected lock and the reviewed navigation. In another clean environment without Notes, `uv pip check` accepted all 40 packages. Running `maxitor plugin check maxitor_plugin_dashboard-1.0.0 --core 4.25.0` returned `the plugin fits maxitor 4.25.0`.
+
+### Graphs, checks and remaining delivery steps
+
+All eleven registered graphs matched their exporters. Four changed from the branch point. Maxitor has 2,146 nodes and 2,952 edges, the installer 796 and 1,020, the runner 669 and 802, and Dashboard 28 and 25. The complete event contracts in the Maxitor and Dashboard wheels matched the projections of the saved graphs. The SDK wheel includes the format 6 schema.
+
+Reviewed SC-001 through SC-007 against the [phase 5 outcomes](#results-by-acceptance-outcome) and [completed author walkthrough](#phase-6--reproducing-the-author-guide). The check runner selects the Dashboard tests, frontend build and type check once per applicable run, separates the three builds that share a directory and schedules the wheel before the CI packaging tests. The local browser journey stays outside CI.
+
+The [local guide](../../docs/how-to/run-the-core-locally.md#start-it) describes the five offers. The package notes cover [Maxitor](../../packages/maxitor/CHANGELOG.md), [the SDK](../../packages/maxitor-plugin-sdk/CHANGELOG.md), [the panel](../../packages/maxitor-panel/CHANGELOG.md) and [Dashboard](../../packages/maxitor-plugin-dashboard/CHANGELOG.md). All four new entries have the release version and a timestamp. Dashboard's source archive includes its changelog. Older entries are byte-identical to the baseline, including historical headings without a time. The full local browser checks on a pushed commit and the pull request checks remain pending.

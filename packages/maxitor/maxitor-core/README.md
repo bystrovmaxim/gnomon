@@ -46,6 +46,10 @@ Maxitor reads the enabled releases in one organization, resolves each direct dep
 
 The shell checks a direct link as the signed-in member. Opening a page from a plugin also requires the current tab, its accepted source and a permitted destination. The core checks each item on its current list, including later pages, then verifies that the tab and permissions still match. A past moment never restores access to an unreadable item. See [gateway and page access](../../../docs/plugins/core-api.md#gateway) and [the SDK example](../../maxitor-plugin-sdk/README.md#checking-a-live-connection).
 
+In **Settings → Plugins**, open **Details**. **Optional plugins** lists the providers this plugin can use. **Optional for** shows the plugins that can use it. The administrator can see why a connection or an individual page is unavailable. The list and details responses carry these connections in `optional_dependencies`. Required dependencies keep their existing fields.
+
+Before install, retry, enable or disable, the shell sends `code`, `passport_id` and `operation` to `POST /api/v1/plugins/preview`. The preview identifies the release and shows the effect on connections and pages. When a change affects an optional connection, confirm it from the same tab with the returned `review`. A stale confirmation returns HTTP 409. Fetch a fresh preview and let the administrator review the new effects. A separate approval, such as access to the organization journal, still requires its own consent.
+
 ### Extension requirements in Settings
 
 The organization list at `GET /api/v1/organizations/{code}/plugins` and details
