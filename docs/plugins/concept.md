@@ -48,7 +48,7 @@ Separate containers are not a convenience but a condition of isolation. If all p
 
 ## When plugins exchange events
 
-An ordinary receiver depends directly on its publisher or selects the core. Its passport names an event, channel and level together. New optional fields can reach an `events: any` receiver. A receiver that accepts all three dimensions can also gain new traffic when a writer adds a type. Review the [matching rules](../extensions/events/plugins.md#choose-the-recipients) before installing. A recipient that cannot process an input holds up its own organization queue until it succeeds or an administrator intervenes.
+An ordinary receiver declares its publisher as a required direct dependency or selects the core. An optional provider cannot supply a subscription. Its passport names an event, channel and level together. New optional fields can reach an `events: any` receiver. A receiver that accepts all three dimensions can also gain new traffic when a writer adds a type. Review the [matching rules](../extensions/events/plugins.md#choose-the-recipients) before installing. A recipient that cannot process an input holds up its own organization queue until it succeeds or an administrator intervenes.
 
 The [organization journal](../extensions/events/journal.md) is a separate, administrator-approved subscriber. A new writer does not require rebuilding Event Log. Plugins choose the business fields they emit. Their names and values remain separate from the verified source identity. The core contributes metadata alone. The author must keep private content out of the event, including events outside ordinary offers.
 
@@ -136,7 +136,7 @@ database:
 | `title`, `description` | for people: the page of plugins, the installation plan |
 | `version` | strictly `x.y.z` (SemVer); equal to the version in the package's `pyproject.toml` |
 | `requires.maxitor` | the range of core versions — an edge to the node `maxitor` of the dependency graph (section 3.1) |
-| `dependencies` | the plugins this one cannot work without: `id`, a `version` range and a `source` — a pip package or a wheel at an address with a mandatory `sha256` |
+| `dependencies` | Required plugins have an `id`, a `version` range and a `source`. A wheel source requires `sha256`. Format 4 adds extension requirements and format 6 adds optional plugins. |
 | `frontend.source` | the folder of the frontend's sources in the wheel: `package.json`, `package-lock.json` and the pages, without `node_modules`, `.next` or a built site (section 4.1) |
 | `frontend.navigation` | the file with the plugin's tree nodes, how each opens and their pages: the tree only (navigation format 4) |
 | `history.compare` | optional: the comparisons its pages can draw beside one moment, out of `diff` and `side_by_side`; without it every page offers one moment only (section 7.9) |
@@ -145,7 +145,7 @@ Why both `id` and `name`. `id` is unique in the world and stands in other plugin
 
 Version ranges are written as pip writes them (`>=2.1,<3`, `~=2.1`), and what "breaking" means is defined the same for the core and for plugins (section 3.4).
 
-Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Formats 1 and 2 of the plugin passport are retired.
+Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Format 6 adds [optional plugin dependencies](compatibility.md#optional-plugin-dependencies). Formats 1 and 2 of the plugin passport are retired.
 
 ## 3. The core, dependencies and compatibility
 
@@ -156,9 +156,9 @@ The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.ya
 ```yaml
 passport: 2
 id: maxitor
-version: 4.23.0
+version: 4.25.0
 reads:
-  plugin-passport: [3, 4, 5]
+  plugin-passport: [3, 4, 5, 6]
   plugin-schema: [1]
   navigation: [3, 4]
   foreign-keys: [1]
@@ -183,15 +183,16 @@ Every edge of the graph is **an identifier and a version range**, as a pip requi
 | Edge | Where it is written | Against which version |
 |---|---|---|
 | plugin → core | `requires.maxitor` | the core's version |
-| plugin → plugin | `dependencies[].version` | the version of the installed or incoming plugin |
-| plugin → extension | `dependencies[].extension` and `version` in format 4 or 5 | the active release and any selected update |
-| plugin → Python SDK | `maxitor-plugin-sdk>=2.0,<3` for an SDK 2 backend | the SDK version in the plugin's environment |
+| plugin → required plugin | `id`, `version` and `source` | the selected release of that plugin |
+| plugin → optional plugin | `id`, `name`, `version` and `optional: true` in format 6 | the enabled release in the same organization, when present |
+| plugin → extension | `dependencies[].extension` and `version` in formats 4–6 | the active release and any selected update |
+| plugin → Python SDK | `maxitor-plugin-sdk>=2.2,<3` for the format 6 example | the SDK version in the plugin's environment |
 | plugin → frontend SDK | `@maxitor/panel` in `package.json` | none: the core builds every frontend with its own copy, so the page reports the core's library in `panel.ready` whatever `package.json` names |
 | plugin → Node | `requires.node` | the Node version on the server |
 
 A range is read by the rules of PEP 440 by one library — `packaging.specifiers`, the one pip uses. Nothing parses ranges by hand.
 
-**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Format 5 requires SDK 2. The plugin must also satisfy `requires.maxitor` and every file format check.
+**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Formats 5 and 6 require SDK 2. The plugin must also satisfy `requires.maxitor` and every file format check.
 
 ### 3.3. One compatibility check
 
@@ -223,13 +224,25 @@ Each version owns its tables. Changes to stored data require a migration plan fo
 
 ### 3.5. Installation order and cycles
 
-**Without its dependencies a plugin is not installed.** The installer builds the full closure: the plugin's dependencies, their dependencies and so on, together with the plugins already installed. If some dependency cannot be fetched, a `sha256` does not match or the check of 3.3 refuses — nothing is installed. If everything resolves, the installer shows the plan and installs the whole closure in dependency order as one operation.
+**Required plugins.** The organization must already have a release in the declared range. The installer can queue a consumer while a prerequisite is disabled, but activation requires that prerequisite to be enabled. A required consumer keeps its provider from being disabled while the consumer is enabled. Omitting `optional` preserves this behavior. Format 6 also accepts `optional: false`.
 
-**One version of each plugin in an installation.** For a pip source the highest version that falls into every range is taken — of the new plugins and of the installed ones that depend on it. For a wheel source the version is fixed by the file, and it must fall into the range.
+**Optional plugins.** A release can declare several optional providers. Each declaration binds a passport ID to the provider's actual short name and a version range. The author can omit `source`. A supplied source is metadata only. Maxitor never fetches or enables the provider through that entry. The installer accepts either installation order.
 
-**A dependency cycle is forbidden.** The graph "plugin → dependency" is checked on the union of the installed and the planned plugins; a cycle is named round: `a → b → c → a`. Depending on oneself is a cycle too.
+An organization selects one release per plugin. Maxitor checks the proposed selection in both directions, including plugins already using the one being changed. An optional connection becomes available when both releases are enabled and compatible, the ID and name match and any required approval is current. A package with the same short name and a different ID cannot take its place. Replacing a release or returning to a previous one applies that release's declarations with fresh authorization.
 
-Installation order governs API availability. The [installer](../../packages/maxitor/maxitor-core/maxitor/core/plugins/core_keys.py) rejects a foreign key to another plugin even when a dependency is declared.
+**Cycles.** Maxitor checks all active connections, including those used only for API calls. If enabling a second plugin would close a cycle, the administrator sees the full path, such as `a → b → c → a`. The old selection stays active. Self-dependencies and duplicate declarations fail validation.
+
+### How an optional connection appears
+
+[Dashboard](../../packages/maxitor-plugin-dashboard/README.md) illustrates three independent decisions.
+
+| Question | What Maxitor or the provider checks | What the member sees |
+| --- | --- | --- |
+| Can Dashboard run? | Its own requirements | Overview works without Notes. |
+| Can it call Notes? | The direct connection within this organization and a current authorized request | An API-only connection changes no menu entries. A stopped provider permits a retry. |
+| Can the member open the page for one item? | The attachment, inherited key, page role and the provider's current item authorization | One Dashboard entry under each readable Notes item. A lost parent or key hides that branch. |
+
+The [installer](../../packages/maxitor/maxitor-core/maxitor/core/plugins/core_keys.py) rejects a foreign key to another plugin. Neither dependency type grants table access or prevents an owner from deleting an item. Neither grants journal access. See [chapter 17](tutorial/17-depending-on-another-plugin.md) for the declarations and [responsibilities](responsibilities.md#connecting-two-plugins) for the authorization checks.
 
 ## 4. Delivery
 
@@ -422,7 +435,11 @@ A plugin's frontend keeps and receives no secrets.
 
 ### 6.4. A plugin calls another plugin or the core
 
-On a person's behalf: a plugin's backend calls `/p/<dependency>/api/<organization>/...` through the gateway (`MAXITOR_GATEWAY_URL`) and passes on its incoming token. The gateway exchanges it by `ExchangeTokenAction`: the caller is the token's `aud`, the callee must be a direct dependency of the caller's version enabled in that organization, and the new token keeps the person, session, organization and roles. Without a person (background work) a plugin presents its service key — `MAXITOR_PLUGIN_SERVICE_KEY`, written on deployment into its environment file only — to `POST /api/v1/gateway/service-token` and gets a token with `sub: "plugin:<id>"` and the role `service`. A plugin's calls to the core's own actions come with the first core action a plugin needs (bystrovmaxim/gnomon#95).
+For each backend request, use the verified organization and original bearer with `GatewayClient`. Its [availability check](core-api.md#discover-a-connection) accepts one declared ID. It returns a connection flag and one flag per local attachment, without the administrator's diagnostics. Check the flag relevant to the feature. A missing attachment can leave the API available.
+
+Send the original bearer to `MAXITOR_GATEWAY_URL/p/<name>/api/<organization>/...`. The proxy exchanges it for one direct request. The runner checks the selected releases, current actor and exact operation before dispatch. The provider checks the object and action. User writes also require a current writable tab. Use a service identity only for an explicitly supported background operation. Never use it to repeat a refused member request.
+
+A definitive refusal clears protected content. On a temporary failure retry the same source with fresh authorization. Keep unrelated pages usable.
 
 ### 6.5. The organization in the address
 
@@ -585,14 +602,14 @@ The builder runs three times, and a refusal cancels the operation that asked for
 - **when a plugin is installed or enabled** in an organization, on the organization's enabled plugins with it added: the attachments to a dependency (2) and the parameters an attachment gives (4); the refusal is `navigation` with the reason in words;
 - **when the core starts**, on the core's own file: a core whose tree does not hold does not start.
 
-Disabling and removing only take nodes away, and an enabled plugin that needs another already keeps it from being disabled.
+A missing optional provider, target or inherited key hides the affected branch, including separately declared descendants. The core retains the declaration and restores the branch once when it becomes usable. Required parents remain strict. An API-only connection has no effect on root order.
 
 The builder refuses when:
 
 1. a file is navigation format 1 or 2 ("navigation format 2 is not read; write format 4 with tree nodes only"), a node with children says no `opens` or a node without children says it (named: "'item' has children and no opens; write opens: expand or enter"), a node declares `history`, `room` or `controls` (named: "'item-draft' declares history; …"), or the file fails the JSON schema (`navigation-4.schema.json`): an unknown field, a wrong `id`, an unknown icon, an `opens` that is neither `expand` nor `enter`;
-2. `attach` points at a node that does not exist, or at a plugin that is not a direct dependency;
+2. `attach` points at a missing required node or at a plugin outside the owner's direct dependencies,
 3. an `id` repeats within one owner;
-4. a `{name}` in `page` or in a list's parameters is not defined in the scope at the node's place;
+4. a local parameter is undefined or a required parent fails to supply an inherited parameter,
 5. two list nodes with the same `key` stand one under the other;
 6. two nodes of one owner have the same `page` template — an address must point at one node;
 7. a list's `source` names no action of the owner: no file `actions/<name>_action.py` or `history/<name>_action.py` in its package; this is checked from the wheel, before any organization can install it.
@@ -680,7 +697,8 @@ Rules:
 - A page builds its view **from its address only**: on the server from `searchParams`, after `panel.location` from the new address.
 - `/p/<name>/<organization>/...` opened outside the panel (the gateway sees `Sec-Fetch-Dest: document`) is redirected to `/w/<organization>/<name>/...`. Responses of `/p/**` carry `Content-Security-Policy: frame-ancestors 'self'`.
 - A page that has not said `panel.ready` within 15 seconds is shown as not answering, with Try again; the tree and the top row keep working.
-- `panel.open` opens a page of the core or of a direct dependency of the page's plugin, and nothing else.
+- `panel.open` checks the actual source, tab, view, direct relationship and authorized destination. Opening a saved link checks the member and destination independently.
+- `panel.pageUnavailable` reports a definitive loss of the item at the current path and scope. The host rechecks access before showing **No such page**.
 - The core draws its own pages in the panel itself, without an `iframe`, by the same rules of the address.
 
 ```tsx
@@ -886,7 +904,7 @@ The conclusion: **a plugin is installed only if its author is trusted.** Isolati
 
 ## 10. The lifecycle
 
-An organization's administrator manages its plugins on the page Settings → Plugins (`/w/<code>/settings/plugins`); the page only asks, and the installer's process does the work on its next round, every minute, so a crash of either leaves nothing stuck.
+An organization's administrator manages its plugins on the page Settings → Plugins (`/w/<code>/core/settings/plugins`); the page only asks, and the installer's process does the work on its next round, every minute, so a crash of either leaves nothing stuck.
 
 ### The marketplace
 
@@ -902,7 +920,7 @@ installing ──▶ enabled ⇄ disabled
               └────────────▶ removed
 ```
 
-Installing is refused unless the version fits the core and every plugin it needs is installed — enabled or disabled — in the organization; the refusal names what is missing. Otherwise the row waits in `installing`; the installer deploys the version if no organization has (section 5.1) and enables it, or leaves it `failed` with the reason, with nothing built and nothing of the organization changed. An organization has at most one row not `removed` per plugin.
+A missing required plugin or incompatible prerequisite blocks the request. For each optional relationship, review the current connection and pages beside their proposed state. The administrator can cancel with no change. A stale confirmation requires a fresh preview. The installer rechecks the selection before activating a queued release. A failed attempt leaves the earlier selection intact. An organization can have at most one live installation per plugin.
 
 ### Reviewing event subscriptions
 
@@ -910,7 +928,7 @@ Installing is refused unless the version fits the core and every plugin it needs
 
 ### Disabling and enabling
 
-Disabling takes the plugin's sections out of the organization's tree; its data stays. It is refused while an enabled plugin depends on it, and enabling is refused while a plugin it needs is disabled; both name the plugins in the way.
+Disabling hides the plugin's sections and preserves its data. The core names any enabled consumer that requires this provider. An optional consumer stays enabled and loses only the affected features. Enabling a compatible release restores eligible connections. Old credentials remain stale even if the same version returns immediately.
 
 ### Removing
 
@@ -1124,13 +1142,13 @@ Run these commands from the project root with Maxitor 4.23.0 installed. The chec
 1. A plugin is a Python package with the passport `maxitor-plugin.yaml` and the entry point `maxitor.plugins`.
 2. `id` is unique in the world and never changes; `name` is unique in an installation, fits a schema name and does not change after the first release.
 3. The version is `x.y.z` and equals the package's; the major version grows on a breaking change of tables, actions, roles or tree nodes.
-4. Dependencies on plugins live in the passport only, with a version range and a source; a wheel needs a `sha256`; ranges follow PEP 440.
+4. Declare plugin dependencies in the passport with a PEP 440 range. Required entries need a source. Optional entries need the provider's exact short name.
 5. The core is a node of the dependency graph with the `id` `maxitor`; an edge to it is checked the same way as an edge to a plugin.
 6. One function, `maxitor_plugin_sdk.compat`, checks compatibility — on building, installing, upgrading, removing a plugin and on upgrading the core.
-7. The plugin's `sdk` must appear in `plugin_sdk_majors`. An event declaration requires plugin format 5, SDK 2 and a compatible events extension.
+7. The plugin's `sdk` must appear in `plugin_sdk_majors`. An event declaration requires plugin format 5 or 6, SDK 2 and a compatible events extension.
 8. Tables, tree nodes, actions and roles are a contract: a breaking change of them raises the major version.
-9. Without all its dependencies a plugin is not installed; the whole closure is installed whole or not at all.
-10. A dependency cycle is forbidden and is checked on building and on installing.
+9. Required dependencies must be enabled for activation. Optional dependencies can connect later.
+10. Refuse cycles in the proposed active connections before changing the selection.
 11. A plugin does not import another plugin's code and does not read its tables: it calls its actions through the gateway.
 12. A plugin's backend and frontend run in unprivileged Docker containers of their own version, with limits and a network of their own; Python runs in the version's own image.
 13. A plugin's data is in its version's schema `<name>_<x>_<y>_<z>` of the shared database, under its version's user `plg_<name>_<x>_<y>_<z>`, which reads and writes only that schema; a plugin without a `database` section gets neither a schema nor a user.
@@ -1143,7 +1161,7 @@ Run these commands from the project root with Maxitor 4.23.0 installed. The chec
 20. A plugin's frontend is a Next.js application with `basePath: /p/<name>` on `@maxitor/panel`; its pages are shown only in the right panel.
 21. A plugin accepts only the core's token with `EdDSA`, checked by the core's JWKS, with its own `id` in `aud`; it does not see the person's session, and it declares no roles of its own: it works with `member`, `administrator` and `service`.
 22. Only the core draws the frame — the tree, the row, the panel's look; a plugin only adds nodes to the tree by a declaration in `navigation.yaml`.
-23. A plugin's node attaches to the root, to a node of the core or to a node of a direct dependency; the installer builds the tree, and a build error cancels the operation.
+23. A plugin can attach a node to the root, the core or a direct dependency. An unavailable optional target hides its branch.
 24. Everything a person sees on a page is in the panel address; a page builds its view from its address only.
 25. Inside the panel a plugin creates no history entries and does not answer `panel.location` with `panel.navigate`.
 26. The moment is the address parameter `at`; it never passes through `Date`.
@@ -1159,7 +1177,7 @@ Run these commands from the project root with Maxitor 4.23.0 installed. The chec
 Code breaks — a test catches it, each of these:
 
 1. a passport with an unknown field, a wrong `name` or a version other than the package's fails the check;
-2. a closure with an unavailable dependency or a version conflict installs no plugin at all;
+2. a missing required dependency blocks installation while a missing optional provider allows independent use,
 3. a cycle `a → b → a` and depending on oneself are refused, and the cycle is named;
 4. a version's user cannot read, write or create anything outside its schema, and `maxitor_core` cannot create a schema or a role;
 5. the plain password of a version's user reaches no statement of the database, only its environment file;

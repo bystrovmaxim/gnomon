@@ -1,6 +1,6 @@
 # Write a Maxitor plugin: a tutorial
 
-You write a working Maxitor plugin step by step, on the plugin template `packages/maxitor-plugin-template` — the plugin "Notes" (`notes`). Marked quotations come from the template or the core API, and a check keeps them equal to their source files. Optional adaptations are labelled as examples. Every chapter ends with something you run and see answer.
+You write a working Maxitor plugin step by step, on the plugin template `packages/maxitor-plugin-template` — the plugin "Notes" (`notes`). The marked quotations come from the example packages, tests and core API. An automated check compares them with their source files. Optional adaptations are labelled as examples. Every chapter ends with something you run and see answer.
 
 The [plugin concept](../concept.md) explains how plugins are built and why; [versioned storage](../versioned-storage.md) explains how a plugin keeps its data and its past. [Compatibility](../compatibility.md) names the core version required by each API. This tutorial is the path through them.
 
@@ -24,6 +24,6 @@ Use the [Core API reference](../core-api.md) to look up a call, its result and i
 | 14 | A release | The wheel, the marketplace | bystrovmaxim/gnomon#92 |
 | 15 | In an organization | Installing, disabling, enabling | bystrovmaxim/gnomon#92 |
 | 16 | Versions and compatibility | `requires.maxitor`, `sdk`, the major version | bystrovmaxim/gnomon#77 |
-| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Call Notes, subscribe to changes and make retries harmless | bystrovmaxim/gnomon#95 |
+| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Keep a provider required or make it optional, call its API, attach an item page and handle revocation. Subscribe through required dependencies. | bystrovmaxim/gnomon#95, bystrovmaxim/gnomon#142 |
 
 A chapter without a link is written by the step named beside it, once what it describes runs.

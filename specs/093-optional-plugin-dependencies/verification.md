@@ -303,3 +303,47 @@ A call to `POST /api/v1/gateway/availability` under the fixture's Board identity
 The registration tests initially failed on the missing package, frontend and batch. In a disposable Python copy, omitted the selection period, restored the old API-only ordering and let an unavailable verifier pass a request. Exactly six same-second return cases, the tree comparison and the interruption case failed, with 15 other tests passing. The copy was outside the checkout. Both new restoration cases also failed independently before the presence fix. All these cases passed on the working sources.
 
 The local scenario is part of `check-core.mjs`. The full browser run on a pushed commit, PR checks and release review are pending. No browser result here certifies a pushed revision.
+
+## Phase 6 · Reproducing the author guide
+
+Checked on 2026-12-18 after `618b5121`. The [author procedure](quickstart.md#reproduce-the-author-guide) uses [chapter 17](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-packages). The examples use a real provider without importing its implementation into the consumer.
+
+### Distributions and migration
+
+Built the kit locally. Ran all eight shell blocks from the chapter in order in a fresh Python 3.12 environment outside the checkout, with the three named example files copied from the text. Used the local uv cache offline. The installed distributions reported Maxitor 4.25.0, SDK 2.2.0 and Dashboard 1.0.0. The panel was 0.19.0. The illustrated core passport matched the YAML in the Maxitor wheel with its version added. The preparation commands in the verification guide produced byte-identical distributions.
+
+| Check | Observed result |
+| --- | --- |
+| Original optional declaration without a catalog | `the plugin fits maxitor 4.25.0`. The consumer wheel had a contract and no Python dependency on Notes. |
+| Required provider, no catalog | Exit 1 with `dependency` naming the missing provider. |
+| API-only copy, no catalog | Passed with only the overview. The installed gateway resource saw `available=true` and an empty attachment map for both test members. The in-memory HTTP transport returned Cedar to one member and 404 to the other. |
+| Catalog with Notes 0.21.0 and events 1.4.0 | All three source checks passed. The matching edge accepted the provider and rejected a changed ID with the same name, a changed name and version 1.0.0. |
+| Older reader and invalid event source | The simulated reader without passport 6 returned `['format']`. The SDK rejected the example with `events: optional dependency io.github.bystrovmaxim.notes cannot supply a subscription`. |
+| Rebuilt practice wheels | `uv pip check` passed for 40 distributions. The SDK reviewed all three wheels. Navigation validation passed for two nodes in the required and attached variants and one in the API-only variant. The provider module remained absent. |
+
+The Notes wheel had the same SHA-256 before and after the exercise, `d9bf9a6d458afbe6b8693331a9f4ac76c4726bc8898e85f1757a458f91a8be0b`. The copy used for the catalog matched it byte for byte. No provider source changed.
+
+### Connected read on the local stand
+
+Used the existing [isolated events stand](quickstart.md#reproduce-the-marketplace-journey) with the original releases. Created a fresh local organization and installed Dashboard, then Notes. The authorized member created an item named Cedar. The same public request was issued with current credentials at each step.
+
+```http
+GET /p/dashboard/api/author-5778ffe53/item?item_id=2ff09034-5aeb-4573-a52e-24ecf451c701
+```
+
+| State | HTTP status | Response |
+| --- | --- | --- |
+| Connected | 200 | `{"key":"2ff09034-5aeb-4573-a52e-24ecf451c701","title":"Cedar"}` |
+| Notes disabled | 404 | `{"error":"unavailable"}` |
+| Notes enabled again | 200 | `{"key":"2ff09034-5aeb-4573-a52e-24ecf451c701","title":"Cedar"}` |
+
+The live call used the attached page's backend. The API-only example used a controlled transport. The [phase 5 scenarios](#phase-5--member-and-item-access) covered both installation orders and two stale tabs. The practice wheels were kept outside the marketplace.
+
+### Documentation checks
+
+```bash
+python -m pytest -q tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py --tb=short
+ruff check tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py
+```
+
+Before documentation edits, five checks failed on the missing route, discovery and authorization guidance and examples. In a disposable copy of the completed guide, changed the positive attachment flag to false and replaced the forbidden optional writer with the core. Exactly the two corresponding checks failed, with 60 passing. The working files passed all 62 tests and Ruff. The local paths and Markdown anchors in the edited pages were checked separately. The release review, full browser run on a pushed commit and CI remain pending.

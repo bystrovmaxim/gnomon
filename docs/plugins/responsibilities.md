@@ -4,13 +4,29 @@ The core owns the workspace and the rules shared by applications. A plugin owns 
 
 Look up each call in the [Core API reference](core-api.md). Follow the [tutorial](tutorial/index.md) to see how the two sides work together.
 
+## Connecting two plugins
+
+Dashboard can show Overview on its own. Notes can gain a Dashboard page beneath each readable item without changing its code. [Chapter 17](tutorial/17-depending-on-another-plugin.md) shows both packages. The same rules apply to any pair.
+
+| Decision | Owner | What to check |
+| --- | --- | --- |
+| Which integration is supported? | Consumer author | Declare the full provider ID and version range. For an optional dependency, also bind its short name in [passport 6](compatibility.md#optional-plugin-dependencies). Keep an independent entry point. Add navigation only for pages you need. |
+| When does it connect? | Core and installer | Check the exact releases, required dependencies, range, cycles and approvals in this organization. Recheck the plan before activation. Preserve working selections on failure. Resolve each attachment separately. |
+| Who consents? | Organization administrator | Review the effect in Settings → Plugins. Grant protected capabilities separately when the product supports them. Installing an optional dependency never approves the organization journal. |
+| May this caller send this request? | Gateway and runner | Authenticate the original caller, enforce one direct hop and verify the delegated request before dispatch. Recheck the selected periods, membership, roles, grants and tab restrictions. |
+| May this member read or change this item? | Provider | Check the current organization, action, role and object on every call. Filter lists before returning data. Protect writes during Follow. The consumer must also protect its own endpoint and return only the requested data. |
+| What if the item disappears during a read? | Consumer page and host | The consumer discards stale results, clears sensitive content and reports the exact page scope. The host rechecks it, removes the denied page and keeps the tree usable. |
+| What if the provider stops? | Consumer and runner | The consumer offers a retry with fresh authorization and keeps independent pages usable. The runner restores the selected release. The consumer never searches another organization or version. |
+
+Use [discovery](core-api.md#discover-a-connection) to decide which controls to offer. A positive flag grants no access to records. Optional dependencies confer no event subscription, journal grant, SQL privilege or protected reference. The provider can delete an item under its own rules. The consumer must handle the missing item. A required dependency can block disabling a plugin, but cannot protect an individual record from deletion.
+
 ## When a plugin requires an extension
 
-The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4 or 5. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
+The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4, 5 or 6. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
 
 The platform administrator alone reviews the wheel, approves socket rights and runs setup. Setup writes the deployment directory and lock. A rebuild can reuse a complete prepared deployment. Do not assemble one by hand. A plugin owns its data and must use the [public API](core-api.md#installation-and-compatibility). Requiring an extension gives it no access to the extension's private schema, settings or core actions.
 
-For event declarations, use format 5 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only the affected organization can approve Event Log or stop attempts for one failed position.
+For event declarations, use format 5 or 6 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only the affected organization can approve Event Log or stop attempts for one failed position.
 
 ## Who owns each decision
 
@@ -33,13 +49,13 @@ For event declarations, use format 5 and SDK 2. The [events extension](../extens
 
 The plugin chooses when to emit a fact and which fields are safe to share. It verifies the organization, completes the business action and calls the SDK logger. The core authenticates that writer and supplies scoped installation decisions. The [extension](../extensions/events/index.md) commits acceptance and the matching queue copies in its own PostgreSQL transaction. A business commit and an event receipt can be separated by a failure.
 
-The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. A broad ordinary subscription still covers only a direct source's offers. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
+The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. An ordinary subscription can name the core or a required direct plugin. Even a wildcard matches only offers from that source. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
 
 ## What a standard panel supplies
 
 [Chapter 12](tutorial/12-presence-and-following.md) shows the full visit. A standard document, canvas and supported HTML controls get the core’s camera, pointer feedback and passive windows without a plugin-specific relay. A custom surface supplies stable record identities and a local way to locate them. The host never guesses permission from a visible label. It asks the owner through [the backend reads](core-api.md#follow-support-and-record-access) before transmitting a protected identity.
 
-## Three decisions in practice
+## Decisions in practice
 
 **An administrator chooses a time in the journal.** [Event Log](../../packages/maxitor-plugin-event-log/README.md) checks access and reads the entries saved by that time. The core draws activity bars with counts from the plugin's [history action](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/history/event_log_bars_action.py). The journal has no milestones. Open an entry in the list to see its details. Viewing the past leaves source items and deliveries unchanged.
 

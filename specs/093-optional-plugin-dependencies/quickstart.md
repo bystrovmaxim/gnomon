@@ -1,6 +1,6 @@
 # Verification guide · Optional plugin dependencies
 
-This is the acceptance procedure for the planned implementation. The new consumer, its mockup and the focused coverage described below are deliverables of later phases. Run each check in its assigned phase once. Record a failure and its fix before repeating that check.
+The [phase evidence](verification.md) records the scenarios already exercised with Dashboard and the unchanged Notes provider. Run each check in its assigned phase once. Record a failure and its fix before repeating that check.
 
 ## Prepare
 
@@ -16,13 +16,15 @@ export CORE_VERSION="$(uv run --frozen python -c 'from importlib.metadata import
 
 ## Focused evidence
 
-Extend the indicated suites in place. The commands show the targeted groups. Use explicit new test node IDs for phase checks where other cases already ran. The closing CI suite runs on the PR.
+The commands below identify the targeted suites. Use explicit new test node IDs for phase checks where other cases already ran. The closing CI suite runs on the PR.
 
 ```bash
 uv run --frozen --extra dev pytest "$SDK_DIR/tests/test_compat.py" "$SDK_DIR/tests/test_navigation_format.py" "$SDK_DIR/tests/test_event_subscriptions.py"
 uv run --frozen --extra dev pytest "$CORE_DIR/tests/test_passport.py" "$CORE_DIR/tests/test_plugins_check.py" "$CORE_DIR/tests/test_tree_builder.py"
 uv run --frozen --extra dev pytest "$CORE_DIR/tests/test_plugins_storage.py" "$CORE_DIR/tests/test_plugins_deploy.py" "$CORE_DIR/tests/test_plugins_page.py" "$CORE_DIR/tests/test_event_handover.py"
 uv run --frozen --extra dev pytest "$CORE_DIR/tests/test_plugins_tokens.py" "$CORE_DIR/tests/test_frame_tree.py" "$CORE_DIR/tests/test_plugin_networks.py"
+uv run --frozen --extra dev pytest "$CORE_DIR/tests/test_optional_access.py" "$CORE_DIR/tests/test_optional_isolation.py" "$CORE_DIR/tests/test_optional_connections.py" "$CORE_DIR/tests/test_plugin_availability.py"
+uv run --frozen --extra dev pytest tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py
 node --experimental-strip-types --test "$CORE_DIR"/web/tests/*.test.ts
 ```
 
@@ -40,7 +42,7 @@ For each new check, temporarily break its protected behavior, observe the intend
 
 ## Review the mockup
 
-Once the mockup exists, run the checks below and open [the local preview](http://127.0.0.1:8842/). Complete the [design walkthrough](contracts/marketplace.md#design-review-before-the-new-plugin) and record the maintainer's decision before building the test consumer.
+To inspect the approved mockup, run the checks below, open [the local preview](http://127.0.0.1:8842/) and follow the [design walkthrough](contracts/marketplace.md#design-review-before-the-new-plugin).
 
 ```bash
 node scripts/sync-status-disks.mjs
@@ -48,9 +50,45 @@ node scripts/sync-mockup-icons.mjs
 python3 -m http.server 8842 --bind 127.0.0.1 --directory specs/093-optional-plugin-dependencies/mockup
 ```
 
+## Reproduce the author guide
+
+From the repository root, prepare a fresh directory with the distributions from this checkout. Reuse the reviewed provider wheel from the stand if available. Keep it out of `kit/` so the consumer install cannot discover it there.
+
+```bash
+work=$(mktemp -d)
+mkdir -p "$work/kit" "$work/provider"
+for project in external/aoa/packages/aoa-action-machine external/aoa/packages/aoa-fastapi-adapter \
+               packages/maxitor-plugin-sdk packages/maxitor
+do
+  uv build --wheel --out-dir "$work/kit" "$project"
+done
+uv build --out-dir "$work/kit" packages/maxitor-plugin-dashboard
+provider=packages/maxitor-plugin-template/dist/maxitor_plugin_template-0.21.0-py3-none-any.whl
+if test -f "$provider"; then
+  cp "$provider" "$work/provider/"
+else
+  uv build --wheel --out-dir "$work/provider" packages/maxitor-plugin-template
+fi
+cd "$work"
+```
+
+In this directory, follow [chapter 17](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-packages) in order. Save `required.yaml`, `check_api.py` and `refused.yaml` as indicated. Use the same shell for all the commands. The required variant must exit with status 1 and a missing dependency before the provider catalog exists. Both optional variants pass without it. With the catalog, all three pass. The in-memory API example checks two member outcomes. The last two probes should report `format` and an invalid subscription, respectively.
+
+Rebuild the three practice wheels from the extracted sources. The copies have the same version, so keep the directories separate. Do not publish or install the practice builds on the stand.
+
+```bash
+uv pip check
+for folder in required api-only maxitor_plugin_dashboard-1.0.0
+do
+  uv build --no-sources --wheel --out-dir "dist/$folder" "$folder"
+done
+```
+
+Compare the passports and `navigation.yaml` in each wheel to the chapter. The API-only copy keeps just the overview. None should require the provider as a Python distribution. Start the next section from the repository root in a separate terminal.
+
 ## Reproduce the marketplace journey
 
-After implementing the [example packages](contracts/marketplace.md#local-demonstration), check the consumer without a provider catalog. Both author commands must succeed without downloading or enabling a provider. Use the [local events profile](../../docs/how-to/run-the-core-locally.md) because the existing provider requires it.
+For the [example packages](contracts/marketplace.md#local-demonstration), check Dashboard without a provider catalog. Both author commands must succeed without downloading or enabling a provider. Use the [local events profile](../../docs/how-to/run-the-core-locally.md) because the existing provider requires it.
 
 ```bash
 uv run --frozen maxitor plugin check packages/maxitor-plugin-dashboard --core "$CORE_VERSION"
@@ -77,5 +115,7 @@ export MAXITOR_STAND_OUTBOX="$PWD/.core-stand/outbox"
 (cd packages/maxitor/maxitor-core/web && npx playwright install chromium)
 node packages/maxitor/maxitor-core/web/scripts/check-core.mjs
 ```
+
+For the focused development journey use `node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --optional-plugins` with the same environment. The full run above already includes that journey.
 
 Record the commit, release IDs, outcomes by scenario and affected phase. Confirm the guide works from the distributed wheels. Keep local browser evidence separate from CI results. End the stand with Ctrl+C. The database is retained.
