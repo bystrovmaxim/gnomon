@@ -17,7 +17,7 @@ from packaging.utils import parse_wheel_filename
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(sys.executable).parent
-PLUGINS = ("maxitor-plugin-event-log", "maxitor-plugin-template")
+PLUGINS = ("maxitor-plugin-event-log", "maxitor-plugin-template", "maxitor-plugin-dashboard")
 
 # The local operator grants these exact operations, independently of what a new wheel might request.
 GRANTS = {

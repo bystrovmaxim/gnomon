@@ -171,3 +171,80 @@ The image test installed synthetic wheels in two disposable Python images. The r
 ### Negative controls
 
 The new tests initially failed on missing SDK discovery, page checks, delegated admission and panel behavior. In temporary copies only, removed the final view check, ignored recipient release identity, reported every attachment as present on an available connection and allowed a verifier outage through. All 11 expected assertions failed across 65 cases. In the web copy, dropping the signed query, ignoring the active view and retaining comparison frames produced four expected failures across 18 tests. Disabling the SDK retry flag failed its test. The checkout remained intact. The clean checks above passed after the fixes.
+
+## Phase 4 · Marketplace and Dashboard
+
+Checked on 2026-12-18 from `7307144c`. The maintainer [approved the revised single plugin description](mockup/review.md) before work on T038–T048. The prototype walkthrough covered 35 named scenarios, including embedded pages, dialogs, keyboard navigation, desktop and phone states. The structured description checks passed 86 assertions.
+
+### Local releases
+
+The isolated events stand ran Maxitor 4.25.0, PostgreSQL 16 and events 1.4.0. Both offers were built locally. No existing demo, server catalog or remote installation was changed.
+
+| Plugin | Version | Local release ID |
+|---|---|---|
+| Dashboard | 1.0.0 | `31a45524-fffb-40bf-9bab-b5035170c50b` |
+| Notes | 0.21.0 | `53665735-371c-424c-a952-98589e19a0ac` |
+
+```bash
+uv run --frozen maxitor plugin check packages/maxitor-plugin-dashboard --core 4.25.0
+uv run --frozen maxitor plugin build packages/maxitor-plugin-dashboard --core 4.25.0
+export MAXITOR_STAND_MAIL=outbox MAXITOR_STAND_CONTAINER=maxitor-optional-142
+export MAXITOR_STAND_DB_PORT=55542 MAXITOR_STAND_API_PORT=8142 MAXITOR_STAND_WEB_PORT=3142
+bash scripts/core-stand.sh events
+```
+
+The author check returned `the plugin fits maxitor 4.25.0`. Dashboard declares one optional provider in passport 6, uses SDK 2 and navigation 4, and works without that provider installed. Docker's automatic address pool was exhausted on this machine. The two private release networks used temporary subnets `10.245.142.0/26` and `10.245.142.64/26`. The shared networks were left alone.
+
+### Manual installation and browser checks
+
+The [local journey](quickstart.md#reproduce-the-marketplace-journey) used separate owner and member sessions. Neither offer installed automatically. Cancelling and reopening an unchanged preview left the selections and review proof unchanged. Confirmed installs went from `installing` to `enabled`.
+
+| Organization and action | Expected effect | Observed |
+|---|---|---|
+| delta142 installs Dashboard first | Inactive → missing | Overview returned 200. The contextual page was absent and the item request returned 404. |
+| delta142 adds Notes | Missing → connected | One Dashboard page appeared after Draft and Published on each readable item. |
+| atlas142 installs Notes first | Original pages only | Both items had Draft and Published. No Dashboard page appeared. |
+| atlas142 adds Dashboard | Inactive → connected | Each item gained a single attached page with order 120. Overview remained first. |
+| delta142 disables Notes | Connected → disabled, visible → hidden | Both open member tabs cleared the frame, retained the requested URL and showed one missing-page message. The old request and saved link returned 404. Overview and the other organization's titles stayed available. |
+| delta142 restores Notes and disables Dashboard | Connected → inactive on disable | The attachment came back once on restore, then disappeared. Both Notes items and their original pages remained. Re-enabling Dashboard restored one attachment per item. |
+| review142 opens Marketplace directly | Five offers and no automatic choices | The direct `?tab=market` link selected Marketplace. Cancelling Notes, Dashboard and Event Log reviews left zero installations and no approvals. |
+
+The two member sessions received 404 for administrator plugin listings. Each connected Dashboard request returned only the item key and title. The four observed titles were `delta142 Cedar`, `delta142 Maple`, `atlas142 Cedar` and `atlas142 Maple`. One authenticated request and its 200 response were as follows.
+
+```http
+GET /p/dashboard/api/delta142/item?item_id=8080d9af-de06-4f28-b181-8da124481753
+```
+
+```json
+{"key":"8080d9af-de06-4f28-b181-8da124481753","title":"delta142 Cedar"}
+```
+
+The first two-tab run sent both tabs home on provider loss. After fixing the host's presence refresh, Chromium showed **No such page** in each tab, no previous frame and a working **Back to the organization** link. A data request and a tree refresh were exercised. Live invalidation can arrive first. The deterministic ordering checks for the two paths remain in phase 5.
+
+Stopping only the isolated Notes backend produced a 502 for the item, **Page temporarily unavailable** with Retry, and 200 for Overview. A manual restart left a stale port mapping. The stand's runner recovered the same release and the original title returned. Both installations ended enabled in each of the two test organizations.
+
+Chromium exercised the compact cards, the title and Details entry points, the single description and confirmation dialogs. At 1366 × 925 and 390 × 844, Notes and Dashboard showed the page paths, requirements, optional connections, access, installation, package and database facts without horizontal overflow or a nested disclosure. Access follows declared roles and subscriptions. The Dashboard installation preview named the missing plugin on each side. The legacy, missing and incompatible extension fixtures passed after synchronizing search with the debounced catalog response.
+
+### Focused checks
+
+```bash
+core=packages/maxitor/maxitor-core
+(cd "$core" && python -m pytest -q tests/test_plugins_marketplace.py tests/test_journal_grants.py tests/test_plugins_page.py tests/test_plugins_tokens.py::test_no_direct_edge_or_stopped_provider_and_no_scope_downgrade)
+python -m pytest -q packages/maxitor-plugin-dashboard/tests tests/packaging/test_optional_plugin.py tests/scripts/test_core_stand_events.py
+(cd "$core/web" && node --experimental-strip-types --test tests/{plugin-requirements,event-access,administration,presence-tabs,optional-page}.test.ts && npm run typecheck)
+(cd packages/maxitor-plugin-dashboard/web && npm run typecheck)
+uv lock --check --offline
+node specs/093-optional-plugin-dependencies/mockup/refresh.mjs
+node scripts/sync-mockup-icons.mjs
+node scripts/sync-status-disks.mjs
+python scripts/make_npm_list.py --check
+UV_INEXACT=1 ./update-graphs.sh
+```
+
+The core group passed 57 cases, the package and stand group passed 11, and the web group passed 26. The 18 affected web cases and the core type check passed again after the confirmation labels changed. Ruff and mypy passed on the affected Python sources. Eleven graph exports completed. Only Maxitor and Dashboard changed.
+
+The offline resolver test used two locally built Dashboard wheels with and without the optional declaration and attachment. Minimal local metadata wheels represented the pinned direct libraries. `uv pip compile --offline --no-index --no-cache` selected the same packages in both runs, with no provider distribution. The stand exercised the actual installation separately.
+
+### Negative controls
+
+In disposable source copies, replaced the tab in the signed preview with a constant and omitted the final item attachment check. Running the affected suites against those copies via `PYTHONPATH` and `pytest --asyncio-mode=auto` produced exactly two failures and 58 passes. `test_optional_preview_rechecks_tab_operation_organization_and_period_before_any_write` saw 200 instead of 409. `test_history_follows_every_cursor_and_current_access_is_checked_again` saw 200 instead of 404. The originals passed. The pre-fix presence handling failed only the new frame invalidation check in its 16-test group. Removing individual profile fields from the prototype also failed its corresponding checks.

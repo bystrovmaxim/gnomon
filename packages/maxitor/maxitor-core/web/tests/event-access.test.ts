@@ -29,8 +29,10 @@ test("gaps are explicit, cancellation is local and access checks own all frame s
   assert.doesNotMatch(frame, /window.location.reload\(\)/);
 });
 
-for (const following of [false, true]) {
-  test("a permission change hides the journal and discards cards in " + (following ? "Follow" : "a regular tab"), async t => {
+for (const mode of ["regular", "follow", "attached page"]) {
+  const attached = mode === "attached page";
+  const following = mode === "follow";
+  test("permission changes discard cards and preserve the correct destination in " + mode, async t => {
     const sockets: Socket[] = [];
     class Socket {
       static OPEN = 1;
@@ -50,17 +52,19 @@ for (const following of [false, true]) {
     t.after(() => { for (const [k,v] of previous) v === undefined ? delete globals[k] : globals[k] = v; });
     const states: Presence[] = [];
     const destinations: string[] = [];
+    const rechecked: string[] = [];
     const tab = new TabPresence("pines", state => states.push(state), {
       context: () => {}, lost: () => {}, go: page => destinations.push(page),
+      recheck: page => { rechecked.push(page); },
     });
-    tab.navigate("/event_log");
-    assert.equal(states.at(-1)?.checkingAccess, true);
+    tab.navigate(attached ? "/reports/items/27" : "/event_log");
+    if (!attached) assert.equal(states.at(-1)?.checkingAccess, true);
     await tab.connect();
     const frame = {type:"follow_state", view:1, revision:1, leader:following ? "Alice" : null, readable:true};
     const a = sockets[0];
     a.receive({type:"attached", follow:1});
     a.receive({...frame, cards:{left:"old card"}});
-    assert.equal(states.at(-1)?.journalReadable, true);
+    assert.equal(states.at(-1)?.journalReadable, !attached);
     const old = states.at(-1)?.accessRevision;
     a.onclose?.({code:4411});
     assert.equal(states.at(-1)?.checkingAccess, true);
@@ -69,6 +73,15 @@ for (const following of [false, true]) {
     const b = sockets[1];
     b.receive({type:"attached", follow:1});
     b.receive({...frame, readable:false});
+    if (attached) {
+      await Promise.resolve();
+      assert.deepEqual(rechecked, ["/reports/items/27"]);
+      assert.deepEqual(destinations, []);
+      assert.equal(states.at(-1)?.checkingAccess, false);
+      assert.deepEqual(states.at(-1)?.cards, {});
+      tab.stop();
+      return;
+    }
     assert.deepEqual(destinations, ["/"]);
     assert.equal(states.at(-1)?.journalReadable, false);
     b.receive(frame);
@@ -82,7 +95,7 @@ for (const following of [false, true]) {
   });
 }
 
-test("journal review shows named sources and keeps release identifiers in the technical details", async () => {
+test("journal review shows named sources and keeps release identifiers in the single plugin description", async () => {
   const { sourceName } = await import("../lib/eventAccess.ts");
   const titles = new Map([["io.github.bystrovmaxim.notes", "Notes"]]);
   assert.equal(sourceName("core", titles), "Maxitor");
@@ -94,6 +107,8 @@ test("journal review shows named sources and keeps release identifiers in the te
   assert.doesNotMatch(access, /SHA-256|Current coverage|Events extension ·/);
   assert.match(access, /<Coverage sources=\{plan\.sources\}/);
   const page = readFileSync(new URL("../components/PluginsPage.tsx", import.meta.url), "utf8");
-  assert.match(page, /<details className="plugin-technical">[\s\S]*SHA-256[\s\S]*<\/details>/);
+  assert.doesNotMatch(page + access, /plugin-technical|<summary>/);
+  assert.match(page, /SHA-256/);
+  assert.match(access, /Receiver/);
   assert.doesNotMatch(page, /\{row\.purl\}|\{details\.purl\}.*<\/span>/);
 });

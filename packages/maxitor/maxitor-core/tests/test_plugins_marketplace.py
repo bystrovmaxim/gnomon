@@ -155,3 +155,148 @@ def test_extension_never_creates_a_disable_dependency_or_setup_route(world):
     assert act(world, "io.example.probe", "disable")[0] == 200
     assert world.client.post("/api/v1/extensions/setup", json={"extension": "probe"}).status_code == 404
     assert store.active == store.pending == {"probe": "1.1.0"}
+
+
+def _preview(w, headers, plugin="org.catalog", operation="disable", code="atlas"):
+    return w.client.post(
+        "/api/v1/plugins/preview", json=dict(code=code, passport_id=plugin, operation=operation), headers=headers
+    )
+
+
+def _bound(w, code="atlas"):
+    tab = w.client.post("/api/v1/presence/bind", json={"code": code}, headers={"Origin": "http://localhost:3000"})
+    return {"x-maxitor-tab": tab.json()["binding"], "x-maxitor-tab-revision": "0"}
+
+
+def test_preview_private_and_required_only(world):
+    from tests.test_plugins_page import CODE, SECRET, TASKS
+
+    headers = _bound(world, CODE)
+    assert _preview(world, headers, SECRET, "install", CODE).status_code == 404
+    required = _preview(world, headers, TASKS, "install", CODE).json()
+    assert required["blocked"] == [NOTES] and not required["review"]
+    assert _preview(world, headers, NOTES, "install", CODE).json()["effects"] == []
+    assert not world.plugins.tables["organization_plugin"]
+    assert act(world, NOTES, "install")[0] == 200
+
+
+def test_admin_sees_incoming_outside_filter_and_independent_page_outcomes():
+    from tests.optional_fixture import pair
+
+    w = pair()
+    headers = _bound(w)
+    url = "/api/v1/organizations/atlas/plugins"
+    detail = w.client.get(url + "/org.board").json()
+    (edge,) = detail["optional_dependencies"]
+    assert edge["consumer_state"] == edge["provider_state"] == "enabled"
+    assert any(page["parent"] == "catalog:items" for page in edge["pages"])
+    assert edge["reason"] == "connected" and edge["provider"] == "org.catalog" and not detail["dependencies"]
+    assert {p["id"]: p["reason"] for p in edge["pages"]} == {
+        "board:summary": "visible",
+        "board:detail": "visible",
+        "board:other": "target",
+    }
+    rows = w.client.get(url + "?query=Catalog").json()["installed"]
+    assert len(rows) == 1 and not rows[0]["depends_on"]
+    assert rows[0]["optional_dependencies"][0]["consumer"] == "org.board"
+    plan = _preview(w, headers).json()
+    (effect,) = plan["effects"]
+    assert effect["before"] == edge
+    assert effect["after"]["reason"] == "disabled" and effect["after"]["pages"][0]["reason"] != "visible"
+    for u in w.storage.tables['"user"']:
+        u["is_admin"] = False
+    assert _preview(w, headers).status_code == w.client.get(url + "/org.board").status_code == 404
+
+
+@pytest.mark.parametrize("case", ["missing", "disabled", "version", "approval"])
+def test_admin_reason_for_unavailable_provider(case):
+    from tests.optional_fixture import pair, selected
+
+    w = pair()
+    row = selected(w, "catalog")
+    release = w.plugins._version_of(row["plugin_version_id"])
+    if case == "version":
+        release["version"] = "2.0.0"
+    elif case == "approval":
+        release["protected"] = True
+    else:
+        row["state"] = "removed" if case == "missing" else case
+    response = w.client.get("/api/v1/organizations/atlas/plugins/org.board")
+    assert response.json()["optional_dependencies"][0]["reason"] == case
+
+
+def test_optional_preview_rechecks_tab_operation_organization_and_period_before_any_write():
+    from datetime import timedelta
+
+    from tests.optional_fixture import pair, selected
+
+    w = pair()
+    tab = _bound(w)
+    provider = selected(w, "catalog")
+    consumer = selected(w, "board")
+    draft = _preview(w, tab)
+    assert draft.status_code == 200, draft.text
+    proof = draft.json()["review"]
+    assert proof and provider["state"] == "enabled"
+    url = "/api/v1/plugins/disable"
+    body = dict(code="atlas", passport_id="org.catalog")
+    assert w.client.post(url, json=body, headers=tab).status_code == 409
+    body.update(review=proof)
+    for headers, params in [
+        (_bound(w), body),
+        (tab, dict(body, passport_id="org.board")),
+        (_bound(w, "other"), dict(body, code="other")),
+    ]:
+        assert w.client.post(url, json=params, headers=headers).status_code == 409
+    consumer["updated_at"] = w.plugins.clock + timedelta(seconds=1)
+    assert w.client.post(url, json=body, headers=tab).json()["error"] == "stale_review"
+    assert selected(w, "catalog")["state"] == "enabled"
+    first = _preview(w, tab).json()["review"]
+    assert first != proof
+    confirmed = dict(body, review=first)
+    assert w.client.post(url, json=confirmed, headers=tab).status_code == 200
+    assert w.client.post(url, json=confirmed, headers=tab).status_code == 409
+    assert w.client.post("/api/v1/plugins/enable", json=confirmed, headers=tab).status_code == 409
+    new = _preview(w, tab, operation="enable").json()
+    assert (
+        w.client.post("/api/v1/plugins/enable", json=dict(body, review=new["review"]), headers=tab).status_code == 200
+    )
+    assert w.client.post(url, json=confirmed, headers=tab).status_code == 409
+
+
+def test_preview_returns_a_closed_cycle_without_issuing_a_proof():
+    from tests.optional_fixture import pair, selected
+
+    w = pair()
+    provider = selected(w, "catalog")
+    provider["state"] = "disabled"
+    w.plugins.tables["plugin_optional_dependencies"].append(
+        dict(
+            plugin_version_id=provider["plugin_version_id"],
+            passport_id="org.board",
+            provider_name="board",
+            version_range=">=1",
+        )
+    )
+    result = _preview(w, _bound(w), operation="enable").json()
+    assert result["cycle"] == ["org.board", "org.catalog", "org.board"]
+    assert not result["review"] and provider["state"] == "disabled"
+
+
+@pytest.mark.parametrize("op", ["install", "retry"])
+def test_install_and_retry_bind_the_exact_optional_release(op):
+    from tests.optional_fixture import pair, selected
+
+    w = pair()
+    row = selected(w, "board")
+    row["state"] = "removed" if op == "install" else "failed"
+    tab = _bound(w)
+    plan = _preview(w, tab, "org.board", op).json()
+    assert plan["effects"][0]["after"]["reason"] == "connected"
+    args = dict(code="atlas", passport_id="org.board", review=plan["review"])
+    release = w.plugins._version_of(row["plugin_version_id"])
+    release["sha256"] = "b" * 64
+    assert w.client.post("/api/v1/plugins/" + op, json=args, headers=tab).status_code == 409
+    assert row["state"] != "installing"
+    args["review"] = _preview(w, tab, "org.board", op).json()["review"]
+    assert w.client.post("/api/v1/plugins/" + op, json=args, headers=tab).json() == {"state": "installing"}

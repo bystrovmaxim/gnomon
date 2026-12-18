@@ -1,0 +1,24 @@
+navigation: 4
+nodes:
+  - id: dashboard
+    attach: root
+    title: Dashboard
+    icon: note
+    order: 510
+    page: /
+    roles: [member]
+    opens: enter
+    children:
+      - id: overview
+        title: Overview
+        icon: note
+        order: 10
+        page: /overview
+        roles: [member]
+  - id: item-dashboard
+    attach: notes:item
+    title: Dashboard
+    icon: note
+    order: 120
+    page: /items/{item_id}
+    roles: [member]

@@ -85,6 +85,12 @@ class PluginRegistryStorage(PostgresStorage):
     event_process_key = PluginEventStorage.event_process_key
     plugin_histories = PluginsStorage.plugin_histories
     plugin_for = PluginsStorage.plugin_for
+    installed = PluginsStorage.installed
+    offered = PluginsStorage.offered
+    private_pending = PluginsStorage.private_pending
+    live_states = PluginsStorage.live_states
+    dependencies = PluginsStorage.dependencies
+    sections = PluginsStorage.sections
     deployment_guard = PluginsStorage.deployment_guard
     event_inventory = PluginsStorage.event_inventory
     event_sources = PluginsStorage.event_sources

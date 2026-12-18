@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "gnomon",
     "maxitor",
+    "maxitor-plugin-dashboard",
     "maxitor-plugin-diagram-a",
     "maxitor-plugin-diagram-b",
     "maxitor-plugin-event-log",
@@ -924,6 +925,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "maxitor", extra = ["all"] },
+    { name = "maxitor-plugin-dashboard" },
     { name = "maxitor-plugin-diagram-a" },
     { name = "maxitor-plugin-diagram-b" },
     { name = "maxitor-plugin-event-log" },
@@ -954,6 +956,7 @@ requires-dist = [
     { name = "detect-secrets", marker = "extra == 'dev'", specifier = ">=1.5,<2.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27,<1.0" },
     { name = "maxitor", extras = ["all"], editable = "packages/maxitor" },
+    { name = "maxitor-plugin-dashboard", editable = "packages/maxitor-plugin-dashboard" },
     { name = "maxitor-plugin-diagram-a", editable = "packages/maxitor-plugin-diagram-a" },
     { name = "maxitor-plugin-diagram-b", editable = "packages/maxitor-plugin-diagram-b" },
     { name = "maxitor-plugin-event-log", editable = "packages/maxitor-plugin-event-log" },
@@ -1486,6 +1489,29 @@ provides-extras = ["repo-graph-port", "web", "core", "plugin-installer", "plugin
 dev = [
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
+]
+
+[[package]]
+name = "maxitor-plugin-dashboard"
+version = "1.0.0"
+source = { editable = "packages/maxitor-plugin-dashboard" }
+dependencies = [
+    { name = "aoa-action-machine", extra = ["jwt"] },
+    { name = "aoa-fastapi-adapter" },
+    { name = "httpx" },
+    { name = "maxitor-plugin-sdk" },
+    { name = "pyyaml" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aoa-action-machine", extras = ["jwt"], editable = "external/aoa/packages/aoa-action-machine" },
+    { name = "aoa-fastapi-adapter", editable = "external/aoa/packages/aoa-fastapi-adapter" },
+    { name = "httpx", specifier = ">=0.27,<1" },
+    { name = "maxitor-plugin-sdk", editable = "packages/maxitor-plugin-sdk" },
+    { name = "pyyaml", specifier = ">=6.0,<7" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 
 [[package]]

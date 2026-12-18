@@ -13,9 +13,10 @@ from maxitor.core.errors import ConflictError
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
-from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
-from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
+from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
+from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import PluginEnabledEvent
+from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
@@ -41,12 +42,13 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 @meta(description="Enable a disabled plugin of the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
 @depends(
-    ReviewPluginChangeAction,
+    InspectPluginChangeAction,
     mode=UseCase.include,
     description="Check the complete proposed selection before publishing it",
 )
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify the reviewed proposal")
 @connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins")
-class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
+class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
     """
     AI-CORE-BEGIN
     ROLE: Bring a disabled plugin back into the organization's tree.
@@ -56,9 +58,7 @@ class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
 
     @access_decide("Let through only an active administrator of the organization")
     @context_requires(Ctx.User.user_id)
-    async def administrator_access_decide(
-        self, params: PluginParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
+    async def administrator_access_decide(self, params: ChangeParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         """The same refusal as for a made-up address."""
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
@@ -66,9 +66,7 @@ class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
     @summary_aspect("Refuse while a plugin it needs is disabled, then move it to enabled")
     @context_requires(Ctx.User.user_id)
     @emits(PluginEnabledEvent)
-    async def enable_summary(
-        self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> PluginStateResult:
+    async def enable_summary(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
         """Its dependencies must be enabled: a plugin never runs without what it needs."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
@@ -77,14 +75,17 @@ class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
             await admit(registry(connections), row)
             try:
                 review = await box.run(
-                    ReviewPluginChangeAction,
-                    ReviewChangeParams(
+                    InspectPluginChangeAction,
+                    InspectParams(
                         organization=organization["id"],
-                        version=row["version_id"],
-                        installation=row["row_id"],
-                        mode="enable",
+                        target=row["version_id"],
+                        operation="enable",
+                        confirmation=params.review,
                     ),
-                    {REGISTRY: registry(connections)},
+                    {
+                        REGISTRY: registry(connections),
+                        PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                    },
                 )
             except TreeRefusedError as error:
                 raise ConflictError("navigation", detail=error.reason) from None

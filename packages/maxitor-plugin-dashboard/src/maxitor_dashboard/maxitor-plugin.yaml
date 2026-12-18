@@ -1,0 +1,20 @@
+passport: 6
+id: io.github.bystrovmaxim.dashboard
+name: dashboard
+title: Dashboard
+description: Open Overview independently. When Notes is available, view a selected item's title without accessing its notes.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.25,<5"
+  node: ">=22"
+dependencies:
+  - id: io.github.bystrovmaxim.notes
+    name: notes
+    optional: true
+    version: ">=0.21,<1"
+backend:
+  app: maxitor_dashboard.app:create_app
+frontend:
+  source: maxitor_dashboard/web
+  navigation: maxitor_dashboard/navigation.yaml

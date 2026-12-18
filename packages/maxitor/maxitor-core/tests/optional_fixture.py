@@ -68,6 +68,8 @@ def pair(reverse=False):
                     plugin_id=p._version_of(release)["plugin_id"],
                     plugin_version_id=release,
                     state="enabled",
+                    reason=None,
+                    installed_by=next(u["id"] for u in w.storage.tables['"user"'] if u["organization_id"] == org["id"]),
                     created_at=p.clock,
                     updated_at=None,
                 )

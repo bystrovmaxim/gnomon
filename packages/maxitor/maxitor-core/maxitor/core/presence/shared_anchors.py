@@ -83,7 +83,7 @@ async def _page_dialog(store: PluginsStorage, organization: str, page: str, anch
         if anchor in ("dialog:private-release", "dialog:private-upload"):
             return True
         kind, _, passport = anchor.removeprefix("dialog:").partition(":")
-        if passport and kind in ("details", "install", "disable", "needed"):
+        if passport and kind in ("details", "install", "disable", "enable", "retry", "needed"):
             return await store.plugin_for(organization, passport) is not None
     return False
 

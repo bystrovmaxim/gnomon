@@ -189,19 +189,29 @@ def test_activating_a_provider_rechecks_existing_consumers_and_retry(world):
         world.plugins.tables["plugin_optional_dependencies"].append(
             dict(plugin_version_id=version, passport_id=f"io.test.{name}", provider_name=name, version_range=">=1")
         )
-    assert act(world, "io.test.b", "install")[0] == 200
+    from tests.test_journal_grants import _bind
+
+    def confirm(plugin, verb):
+        tab = _bind(world)
+        data = {"code": CODE, "passport_id": plugin}
+        plan = world.client.post("/api/v1/plugins/preview", headers=tab, json=dict(data, operation=verb))
+        response = world.client.post(f"/api/v1/plugins/{verb}", headers=tab, json=dict(data, review=plan.json()["review"]))
+        return response.status_code, response.json()
+
+    assert confirm("io.test.b", "install")[0] == 200
     world.plugins.set_state(org_id(world), "io.test.b", "failed")
-    installed(world, "io.test.a")
-    assert act(world, "io.test.b", "retry") == (
+    assert confirm("io.test.a", "install")[0] == 200
+    world.plugins.set_state(org_id(world), "io.test.a", "enabled")
+    assert confirm("io.test.b", "retry") == (
         409,
         {"error": "dependency_cycle", "chain": ["io.test.a", "io.test.b", "io.test.a"]},
     )
-    assert act(world, "io.test.a", "disable")[0] == 200
-    assert act(world, "io.test.b", "retry")[0] == 200
+    assert confirm("io.test.a", "disable")[0] == 200
+    assert confirm("io.test.b", "retry")[0] == 200
     world.plugins.set_state(org_id(world), "io.test.b", "enabled")
-    assert act(world, "io.test.a", "enable")[0] == 409
-    assert act(world, "io.test.b", "disable")[0] == 200
-    assert act(world, "io.test.a", "enable")[0] == 200
+    assert confirm("io.test.a", "enable")[0] == 409
+    assert confirm("io.test.b", "disable")[0] == 200
+    assert confirm("io.test.a", "enable")[0] == 200
 
 
 def test_another_organization_cannot_supply_a_provider_even_for_the_same_administrator(world):

@@ -14,7 +14,20 @@ export type ExtensionRequirement = {
   status: "compatible" | "extension_missing" | "extension_range";
 };
 
+export type OptionalConnection = {
+  consumer: string; consumer_title: string; consumer_version: string; consumer_state: string;
+  provider: string; provider_title: string; provider_version: string | null; provider_state: string;
+  version_range: string; reason: string; pages: { id: string; title: string; parent: string; reason: string }[];
+};
+export type PluginEffect = { before: OptionalConnection; after: OptionalConnection };
+export type PluginOperation = "install" | "retry" | "enable" | "disable" | "revoke";
+export type PluginPreview = {
+  version_id: string; version: string; digest: string; blocked: string[]; cycle: string[];
+  refusal: string | null; approval: boolean; effects: PluginEffect[]; review: string;
+};
+
 export type Installed = {
+  optional_dependencies: OptionalConnection[];
   extension_requirements: ExtensionRequirement[];
   passport_id: string;
   name: string;
@@ -32,6 +45,7 @@ export type Installed = {
 };
 
 export type Card = {
+  optional_dependencies: OptionalConnection[];
   extension_requirements: ExtensionRequirement[];
   passport_id: string;
   name: string;
@@ -56,6 +70,8 @@ export type Listing = {
 
 export type EventSource = { writer: string; version: string; capture: boolean };
 export type EventPreview = {
+  withdrawal: PluginEffect[];
+  effects: PluginEffect[];
   subscriptions: { writer: string; events: string[]; channels: string[]; levels: string[];
     future: boolean; sensitive: boolean; matches: string[]; receiver: string }[];
   journal: boolean; sources: EventSource[]; installation: string; version_id: string;
@@ -80,6 +96,12 @@ type Tab = { binding: string; revision: number };
 type Journal = { code: string; installation: string; digest: string };
 
 export type Details = {
+  optional_dependencies: OptionalConnection[];
+  core_version: string;
+  tables_known: boolean;
+  pages: { title: string; path: string[]; roles: string[] }[];
+  required_by: string[];
+  required_versions: Record<string, string>;
   event_access: EventPreview | null;
   extension_requirements: ExtensionRequirement[];
   passport_id: string;
@@ -116,9 +138,13 @@ export async function pluginDetails(tab: Tab, code: string, passportId: string):
   return outcome(await core<Details>("GET", `/api/v1/organizations/${encodeURIComponent(code)}/plugins/${encodeURIComponent(passportId)}`, undefined, undefined, tab));
 }
 
+export async function previewPluginChange(tab: Tab, code: string, passportId: string, operation: PluginOperation): Promise<Outcome<PluginPreview>> {
+  return outcome(await core<PluginPreview>("POST", "/api/v1/plugins/preview", {code, passport_id: passportId, operation}, undefined, tab));
+}
+
 /** install, retry, drop, disable or enable. */
-export async function changePlugin(tab: { binding: string; revision: number }, code: string, passportId: string, verb: "install" | "retry" | "drop" | "disable" | "enable"): Promise<Outcome<{ state: string }>> {
-  return outcome(await core<{ state: string }>("POST", `/api/v1/plugins/${verb}`, { code, passport_id: passportId }, undefined, tab));
+export async function changePlugin(tab: { binding: string; revision: number }, code: string, passportId: string, verb: "install" | "retry" | "drop" | "disable" | "enable", review?: string): Promise<Outcome<{ state: string }>> {
+  return outcome(await core<{ state: string }>("POST", `/api/v1/plugins/${verb}`, { code, passport_id: passportId, review }, undefined, tab));
 }
 
 export type Added = { version_id: string; sha256: string; purl: string; state: string };

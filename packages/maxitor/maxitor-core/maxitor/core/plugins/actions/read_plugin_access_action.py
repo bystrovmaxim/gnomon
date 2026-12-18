@@ -36,6 +36,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 class AccessParams(BaseParams):
     organization: str = Field(description="Organization under the shared lifecycle guard")
     account: str | None = Field(description="Active account, absent for a service")
+    administration: bool = Field(default=False, description="Include inactive selections for an administrator's review")
 
 
 class LiveAccessResult(BaseResult):
@@ -94,15 +95,15 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
     @result_instance("membership", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("roles", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Require a current membership period for every human principal")
-    async def membership_aspect(
-        self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def membership_aspect(self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = state, box
         if params.account is None:
+            if params.administration:
+                raise OrganizationNotFoundError("not_found")
             return {"membership": "service", "roles": ("service",)}
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         user = await store.active_member(params.organization, params.account)
-        if not user:
+        if not user or (params.administration and not user.is_admin):
             raise OrganizationNotFoundError("not_found")
         return {
             "membership": user.id + "/" + (user.updated_at or user.created_at).isoformat(),
@@ -114,12 +115,10 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
     @result_instance("rows", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Read current selections and their releases in batches")
-    async def releases_aspect(
-        self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def releases_aspect(self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = box
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
-        rows = [row for row in await store.selections(params.organization) if row.state.current_state == "enabled"]
+        rows = [row for row in await store.selections(params.organization) if params.administration or row.state.current_state == "enabled"]
         versions = {v.id: v for v in await store.releases([r.plugin_version_id for r in rows])}
         return {"roles": state["roles"], "membership": state["membership"], "rows": rows, "versions": versions}
 
@@ -127,9 +126,7 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
     @result_instance("roles", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selected", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Bind live release periods and the approval for the exact protected release")
-    async def selections_aspect(
-        self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def selections_aspect(self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = box
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         rows = cast(list[OrganizationPluginCoreEntity], state["rows"])
@@ -167,6 +164,7 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
                 replace(
                     Selection.from_release(version, params.organization, protected),
                     installation=row.id,
+                    state=row.state.current_state,
                     period=row.updated_at or row.created_at,
                     approved=not protected or generation is not None,
                     generation=generation,
@@ -175,9 +173,7 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
         return {"membership": state["membership"], "roles": state["roles"], "selected": tuple(selected)}
 
     @summary_aspect("Resolve available APIs independently of individual navigation targets")
-    async def access_summary(
-        self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> LiveAccessResult:
+    async def access_summary(self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections) -> LiveAccessResult:
         _ = connections
         selected = cast(tuple[Selection, ...], state["selected"])
         try:

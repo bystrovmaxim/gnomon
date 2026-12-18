@@ -88,6 +88,11 @@ class PluginTokensController(BaseController):
         data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
         return hashlib.sha256(self._private.sign(b"journal-review/" + data)).hexdigest()
 
+    def change_proof(self, plan: list[Any]) -> str:
+        """Seal a tab's exact marketplace proposal separately from journal consent."""
+        data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(self._private.sign(b"plugin-change/" + data)).hexdigest()
+
     def issue(
         self,
         audience: str,

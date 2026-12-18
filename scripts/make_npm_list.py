@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCKS = (
+    ROOT / "packages/maxitor-plugin-dashboard/web/package-lock.json",
     ROOT / "packages/maxitor-plugin-template/web/package-lock.json",
     ROOT / "packages/maxitor-plugin-diagram-a/web/package-lock.json",
     ROOT / "packages/maxitor-plugin-diagram-b/web/package-lock.json",

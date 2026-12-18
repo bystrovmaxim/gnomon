@@ -89,6 +89,7 @@ from maxitor.core.plugins.actions.open_plugin_page_action import (
 from maxitor.core.plugins.actions.pass_request_action import PassRequestAction
 from maxitor.core.plugins.actions.plugin_availability_action import PluginAvailabilityAction
 from maxitor.core.plugins.actions.plugin_details_action import PluginDetailsAction
+from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
 from maxitor.core.plugins.actions.revoke_journal_action import RevokeJournalAction
@@ -184,6 +185,7 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/plugins/events/journal/revoke", RevokeJournalAction),
     ("get", "/api/v1/organizations/{code}/plugins", ListPluginsAction),
     ("get", "/api/v1/organizations/{code}/plugins/{passport_id}", PluginDetailsAction),
+    ("post", "/api/v1/plugins/preview", PreviewPluginChangeAction),
     ("post", "/api/v1/plugins/install", RequestInstallAction),
     ("post", "/api/v1/plugins/retry", RetryInstallAction),
     ("post", "/api/v1/plugins/drop", DropFailedInstallAction),
@@ -229,6 +231,7 @@ def register_http(adapter: FastApiAdapter, settings: CoreSettings, shared: Mappi
         SendInvitationAction,
         ResendInvitationAction,
         WithdrawInvitationAction,
+        PreviewPluginChangeAction,
         RequestInstallAction,
         RetryInstallAction,
         DropFailedInstallAction,

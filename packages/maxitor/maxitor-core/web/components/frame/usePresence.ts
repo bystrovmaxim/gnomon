@@ -10,7 +10,7 @@ import { TabPresence, type Presence, type ShellView } from "@/lib/presence";
 
 const empty: Presence = { people: [], unavailable: false };
 
-export function usePresence(code: string, account: string, page: string, query: string, notify: (event: FollowNotice) => void, recheck?: (page: string) => void) {
+export function usePresence(code: string, account: string, page: string, query: string, notify: (event: FollowNotice) => void, recheck?: (page: string) => void | Promise<void>) {
   const router = useRouter();
   const session = useRef<TabPresence | null>(null);
   const [state, setState] = useState<Presence>(empty);

@@ -74,7 +74,7 @@ function FrameSession(props: FrameProps) {
     const source = selection.current;
     if (source.page !== requested || requested === "/" || requested.split("/")[1] === "core") return;
     const request = ++source.request;
-    void checkMemberPage(current.code, requested).catch(() => "retry" as const).then(result => {
+    return checkMemberPage(current.code, requested).catch(() => "retry" as const).then(result => {
       if (selection.current !== source || source.request !== request) return;
       setGate(previous => ({page: requested, state: transition(previous.page === requested ? previous.state : "open", result)}));
     });

@@ -30,7 +30,7 @@ function build() {
   for (const name of ["history.ts", "EventLogView.tsx", "EventFeed.tsx", "feed.module.css", "journal.ts"]) {
     copy(join(journal, "[org]", name), "app/" + name);
   }
-  for (const name of ["components/scale", "components/marks.tsx", "components/JournalAccess.tsx", "components/plugin-review.css",
+  for (const name of ["components/scale", "components/marks.tsx", "components/JournalAccess.tsx", "components/PluginEffects.tsx", "lib/pluginRequirements.ts", "components/plugin-review.css",
     "components/EventStatus.tsx", "lib/colors.ts", "lib/moment.ts", "lib/eventStatus.ts",
     "lib/eventAccess.ts", "lib/presence.ts", "lib/notifications.ts", "lib/core.ts", "lib/plugins-client.ts", "app/plugins.ts"]) copy(join(web, name), name);
   copy(join(host, "fixtures/browser/page.jsx"), "app/page.jsx");

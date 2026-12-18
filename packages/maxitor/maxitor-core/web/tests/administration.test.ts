@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compareAdministration } from "../components/administration/compare.ts";
@@ -66,4 +67,16 @@ test("a camera belongs to its administration page, filters, moment and compariso
   assert.notEqual(cameraScope(path, query, null, "a"), left);
   assert.notEqual(cameraScope(path, { ...query, changes: "removed" }, at, "a"), left);
   assert.notEqual(cameraScope("/core/settings/plugins", query, at, "a"), left);
+});
+
+test("refresh the owning tree after a release or grant change, ignoring foreign frames", async () => {
+  const { selectionKey } = await import("../lib/pluginRequirements.ts");
+  const row = {passport_id:"io.example",state:"enabled",version:"1.0.0"};
+  assert.notEqual(selectionKey([row]),selectionKey([{...row,version:"1.1.0"}]));
+  const source = readFileSync(new URL("../components/PluginsPage.tsx", import.meta.url), "utf8");
+  assert.match(source, /const onChanged =[\s\S]*?refreshTree\(code\)/);
+  const frame = readFileSync(new URL("../components/administration/AdminFrame.tsx", import.meta.url), "utf8");
+  assert.match(frame, /event\.source/);
+  assert.match(frame, /event\.origin/);
+  assert.match(frame, /router\.refresh/);
 });

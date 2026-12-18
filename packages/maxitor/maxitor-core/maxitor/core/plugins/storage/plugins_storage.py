@@ -232,7 +232,7 @@ class PluginsStorage(PluginEventStorage):
 
     # ── the page ──────────────────────────────────────────────────────────────
 
-    async def installed(self, organization_id: str, query: str) -> list[dict[str, Any]]:
+    async def installed(self: PluginsStorage | PluginRegistryStorage, organization_id: str, query: str) -> list[dict[str, Any]]:
         """The organization's plugins not removed, then the removed ones, matching ``query``."""
         rows = await self._fetch(
             "SELECT op.id::text AS row_id, op.state, op.reason, op.created_at AS installed_at, op.updated_at,"
@@ -248,7 +248,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return [dict(row) for row in rows]
 
-    async def offered(self, organization_id: str, query: str) -> list[dict[str, Any]]:
+    async def offered(self: PluginsStorage | PluginRegistryStorage, organization_id: str, query: str) -> list[dict[str, Any]]:
         """The marketplace's active versions the organization may install and does not run, matching ``query``."""
         rows = await self._fetch(
             "SELECT o.plugin_id, o.passport_id, o.name, o.title, o.description, o.owner_organization_id, o.version_id,"
@@ -261,7 +261,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return [dict(row) for row in rows]
 
-    async def private_pending(self, organization_id: str, query: str) -> list[dict[str, Any]]:
+    async def private_pending(self: PluginsStorage | PluginRegistryStorage, organization_id: str, query: str) -> list[dict[str, Any]]:
         """The organization's private versions not yet active: draft or rejected, newest first."""
         rows = await self._fetch(
             "SELECT p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description,"
@@ -460,7 +460,7 @@ class PluginsStorage(PluginEventStorage):
             for row in rows
         ]
 
-    async def dependencies(self, version_ids: list[str]) -> list[dict[str, Any]]:
+    async def dependencies(self: PluginsStorage | PluginRegistryStorage, version_ids: list[str]) -> list[dict[str, Any]]:
         """The dependencies of the versions ``version_ids``."""
         if not version_ids:
             return []
@@ -471,7 +471,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return [dict(row) for row in rows]
 
-    async def sections(self, version_ids: list[str]) -> list[dict[str, Any]]:
+    async def sections(self: PluginsStorage | PluginRegistryStorage, version_ids: list[str]) -> list[dict[str, Any]]:
         """The nodes the versions ``version_ids`` attach outside their own plugin, by their order: what each adds."""
         if not version_ids:
             return []
@@ -497,7 +497,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return [dict(row) for row in rows]
 
-    async def live_states(self, organization_id: str) -> dict[str, str]:
+    async def live_states(self: PluginsStorage | PluginRegistryStorage, organization_id: str) -> dict[str, str]:
         """The state of every plugin of the organization not removed, by passport id."""
         rows = await self._fetch(
             "SELECT p.passport_id, op.state FROM organization_plugin op JOIN plugin p ON p.id = op.plugin_id"

@@ -54,6 +54,7 @@ class Selection:
     needs: tuple[Dependency, ...] = ()
     nodes: tuple[Node, ...] = ()
     generation: str | None = None
+    title: str = ""
 
     @classmethod
     def from_release(cls, release: PluginVersionCoreEntity, organization: str, protected: bool) -> Selection:
@@ -86,6 +87,7 @@ class Selection:
             organization=organization,
             passport_id=plugin.passport_id,
             name=plugin.name,
+            title=plugin.title,
             version_id=release.id,
             version=release.version,
             state="enabled",
@@ -129,9 +131,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
 
     @result_instance("selected", dict, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Substitute a candidate by full passport identity within the selected organization")
-    async def bind_aspect(
-        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def bind_aspect(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = state, box, connections
         selected: dict[str, Selection] = {}
         for item in params.selections:
@@ -147,9 +147,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
     @result_instance("selected", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("edges", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Bind each prerequisite and optional provider to its actual identity, contract and consent")
-    async def eligibility_aspect(
-        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def eligibility_aspect(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = params, box, connections
         selected = cast(dict[str, Selection], state["selected"])
         names = {x.name for x in selected.values() if x.state in ("enabled", "disabled")}
@@ -185,9 +183,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
     @result_instance("blocked", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("cycle", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Check incoming and outgoing required edges and close the first active cycle in stable order")
-    async def graph_aspect(
-        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def graph_aspect(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = box, connections
         graph: dict[str, set[str]] = {}
         blocked = set()
@@ -212,9 +208,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
     @result_instance("blocked", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("ordered", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Order visible owners and bind optional attachment namespaces to their exact eligible provider")
-    async def order_aspect(
-        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def order_aspect(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = box, connections, params
         graph = cast(dict[str, set[str]], state["graph"])
         selected = cast(dict[str, Selection], state["selected"])
@@ -239,9 +233,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
     @result_instance("files", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("unavailable", dict, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Prune individual optional targets and descendants with an unavailable inherited key")
-    async def attachments_aspect(
-        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def attachments_aspect(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = params, box, connections
         unavailable: dict[str, str] = {}
         built = {node.full_name: node for node in build_tree(list(core_nodes()), [])}
@@ -279,9 +271,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
         }
 
     @summary_aspect("Check retained navigation against the shared tree rules and return the derived decision")
-    async def decision_summary(
-        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> ConnectionDecisionResult:
+    async def decision_summary(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> ConnectionDecisionResult:
         _ = params, box, connections
         files = cast(list[PluginFile], state["files"])
         return ConnectionDecisionResult(

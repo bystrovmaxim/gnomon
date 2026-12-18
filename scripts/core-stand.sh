@@ -171,7 +171,7 @@ open(sys.argv[1], "wb").write(pem)
       "$ROOT/.venv/bin/maxitor-core" worker events &
     worker=$!
   fi
-  say "Checking the local marketplace for Notes and Event Log"
+  say "Checking the local marketplace for Notes, Dashboard, Event Log and the diagrams"
   (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" \
     "${installer_env[@]}" .venv/bin/python scripts/core_stand_events.py publish "$CONTAINER")
   (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" MAXITOR_INSTALLER_PERIOD_SECONDS=5 \
