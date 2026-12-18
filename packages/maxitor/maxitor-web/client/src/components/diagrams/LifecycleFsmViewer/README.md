@@ -1,5 +1,6 @@
 # LifecycleFsmViewer
 
+The drawing files listed here live in [`gnomon-graph-viewer/src/lifecycle`](../../../../../../../gnomon-graph-viewer/src/lifecycle). Maxitor supplies the [reader](../../../api/diagramReader.ts).
 
 <p align="center">
   <a href="https://github.com/bystrovmaxim/gnomon"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="Apache-2.0"></a>

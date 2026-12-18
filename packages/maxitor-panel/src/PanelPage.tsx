@@ -51,7 +51,7 @@ export function PanelPage({
   readCard?: CardReader;
   actions?: PageAction[];
   /** How the page answers the core's time scale; without it the page is offered one moment only (spec 082). */
-  history?: PageHistory;
+  history?: PageHistory | null;
   /** In a comparison, the page's ChangeStepper: it stands first in the row of actions (spec 079, FR-027). */
   stepper?: ReactNode;
   /** An action of the history's `actions` chosen on the milestone the moment stands on exactly. */
@@ -61,13 +61,16 @@ export function PanelPage({
   const { send, markShell, context } = usePanel();
   // The provider sends panel.ready after its children mounted: it says then that this page renders the shell.
   markShell();
-  const cards = useAnchoredCards(readCard);
+  const drawing = bar.find(section => section.kind === "drawing");
+  const cards = useAnchoredCards(readCard, drawing?.cardSwitch ?? true);
   useEffect(() => send({ type: "panel.title", text: title }), [send, title]);
   // The page gives its history when it opens and whenever it gives a new one; the core keeps only the last. A page
   // without one says so — no comparison —, or the core would keep a comparison the address carried from another page.
-  const historyKey = JSON.stringify(history ?? null);
+  const historyKey = JSON.stringify(history);
   useEffect(() => {
-    send({ type: "panel.history", history: history ?? NO_HISTORY });
+    // An explicit null means the page is still checking its reader's allowed
+    // comparisons. Publishing an empty list now would tear down a requested split.
+    if (history !== null) send({ type: "panel.history", history: history ?? NO_HISTORY });
   }, [historyKey, send]);
 
   const query = usePanelQuery();
@@ -135,7 +138,7 @@ export function PanelPage({
   return (
     <ShellContext.Provider value={shell}>
       <div className="mx-shell" ref={filtersRef}>
-        <CardsContext.Provider value={readCard ? {enabled:cards.enabled, pin:cards.pin} : null}>
+        <CardsContext.Provider value={readCard ? {enabled:cards.enabled, setEnabled:cards.setEnabled, pin:cards.pin} : null}>
           <SharedDialogContext.Provider value={cards.dialogs}><div className={content}>{children}</div></SharedDialogContext.Provider>
         </CardsContext.Provider>
         {readCard && cards.local && <AnchoredDetail card={cards.local} read={readCard} leader={false} offset={false} />}
@@ -144,7 +147,7 @@ export function PanelPage({
         {layers ? (
           <div className="mx-layer-rail"><Layers layers={layers} query={own} write={write} /></div>
         ) : null}
-        <BottomBar zoom={zoom} sections={readCard ? [...bar, {kind:"switch", icon:"hover-cards", title:cards.enabled ? "Hide cards on hover" : "Show cards on hover", on:cards.enabled, onChange:cards.setEnabled}] : bar} query={own} write={write} />
+        <BottomBar zoom={zoom} sections={readCard && drawing?.cardSwitch === undefined ? [...bar, {kind:"switch", icon:"hover-cards", title:cards.enabled ? "Hide cards on hover" : "Show cards on hover", on:cards.enabled, onChange:cards.setEnabled}] : bar} query={own} write={write} />
         {showActions ? <Actions actions={comparing ? [] : shownActions} stepper={comparing ? stepper : undefined} /> : null}
       </div>
     </ShellContext.Provider>

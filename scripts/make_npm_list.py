@@ -3,7 +3,7 @@
 Write the core's list of npm packages: the names a plugin's frontend may install when the core builds it.
 
 The core builds every plugin's frontend with its own ``@maxitor/panel``. Before anything is downloaded, every
-package name in the plugin's lock file must be on this list. The list is the names the template's frontend
+package name in the plugin's lock file must be on this list. The list is the names each reviewed example frontend
 installs, nested dependencies included, since that is what a page drawn with the core's library needs. The
 ``@maxitor/*`` packages are left out: the build points them at the core's own copy.
 
@@ -21,11 +21,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOCKS = (ROOT / "packages/maxitor-plugin-template/web/package-lock.json",)
+LOCKS = (
+    ROOT / "packages/maxitor-plugin-template/web/package-lock.json",
+    ROOT / "packages/maxitor-plugin-diagram-a/web/package-lock.json",
+    ROOT / "packages/maxitor-plugin-diagram-b/web/package-lock.json",
+)
 LIST = ROOT / "packages/maxitor/maxitor-core/maxitor/core/plugins/builder/npm-packages.txt"
 HEADER = (
     "# The npm packages a plugin's frontend may install when the core builds it, one name per line.\n"
-    "# Made by scripts/make_npm_list.py from the template's lock file; do not edit by hand.\n"
+    "# Made by scripts/make_npm_list.py from the template and diagram example locks; do not edit by hand.\n"
 )
 
 

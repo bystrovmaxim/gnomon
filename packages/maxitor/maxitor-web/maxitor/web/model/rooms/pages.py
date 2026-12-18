@@ -108,6 +108,7 @@ _USE_CASE_SETTINGS: dict[str, Callable[[Any], bool]] = {
     "boundary": _boolean,
     # Every domain's boundary folded into one box (spec 071).
     "boundaries_folded": _boolean,
+    "boundaries_except": _strings,
     "disabled_kinds": _strings,
     "disabled_changes": _strings,
     "one_hop": _boolean,

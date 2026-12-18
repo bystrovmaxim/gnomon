@@ -11,7 +11,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -79,6 +79,14 @@ def test_ci_checks_drops_browser_and_packaging() -> None:
     assert "Maxitor client: the same layout in three engines" not in names
     assert not any(name.startswith("Build wheel/sdist") for name in names)
     assert "Graph files (graph-builder check)" in names
+
+
+def test_ci_checks_diagram_evidence_without_running_gpu_timings() -> None:
+    """Keep the comparison and verdict tests in the ordinary checks job."""
+    runner = _runner()
+    steps = runner._select(runner.STEPS, "ci", False, None, "packaging")
+    assert sum("pytest tests/shared_diagrams" in step.command for step in steps) == 1
+    assert not any("check-diagrams.py measure" in step.command for step in steps)
 
 
 EXAMPLES = "Examples: scripts, notebooks, pages, links"
@@ -170,6 +178,8 @@ def test_only_group_packaging_keeps_the_build_and_its_smoke() -> None:
         "Build wheel/sdist (packages/maxitor-plugin-sdk)",
         "Build wheel/sdist (packages/maxitor-plugin-template)",
         "Build wheel/sdist (packages/maxitor-plugin-event-log)",
+        "Build wheel/sdist (packages/maxitor-plugin-diagram-a)",
+        "Build wheel/sdist (packages/maxitor-plugin-diagram-b)",
         "Build wheel/sdist (packages/maxitor-extension-events)",
     )
     assert set(rows) == {*builds, "Packaging wheel install smoke"}
@@ -221,6 +231,20 @@ def test_the_graph_check_has_no_write_to_wait_for_in_ci() -> None:
     runner = _runner()
     rows = runner._select(runner.STEPS, "ci", False, None, "packaging")
     assert next(step for step in rows if step.name == "Graph files (graph-builder check)").after == (runner.AUTO_FIX,)
+
+
+def test_plugin_frontend_builds_share_one_builder_directory() -> None:
+    """Either build can start first, but the other must wait until the directory is free."""
+    runner = _runner()
+    for where in ("local", "ci"):
+        steps = runner._select(runner.STEPS, where, False, None, "packaging")
+        template = next(step for step in steps if "plugin build packages/maxitor-plugin-template" in step.command)
+        event_log = next(step for step in steps if "plugin build packages/maxitor-plugin-event-log" in step.command)
+        for active, waiting in ((template, event_log), (event_log, template)):
+            ended = {runner.AUTO_FIX}
+            assert runner._ready(active, ended, [], steps)
+            assert not runner._ready(waiting, ended, [SimpleNamespace(step=active)], steps)
+            assert runner._ready(waiting, ended | {active.name}, [], steps)
 
 
 def test_maxitors_build_waits_out_the_client_build() -> None:

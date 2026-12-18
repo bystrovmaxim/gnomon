@@ -1,6 +1,6 @@
 // src/lib/loadErdDomainsBundle.test.ts
 import { describe, expect, it } from "vitest";
-import { resourceMaps } from "@/lib/loadErdDomainsBundle";
+import { resourceMaps } from "gnomon-graph-viewer/source/lib/loadErdDomainsBundle.ts";
 import { deepLinkToSelection } from "@/lib/urlState";
 
 const billing = { id: "shop.BillingDatabase", label: "BillingDatabase", color: "#111111" };

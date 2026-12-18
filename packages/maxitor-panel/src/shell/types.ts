@@ -8,6 +8,8 @@ export type FilterRow = {
   label: string;
   /** A palette name of @maxitor/tokens; grey when absent. */
   colour?: string;
+  /** A self-contained production glyph supplied by the drawing. */
+  iconSrc?: string;
   /** A short mark inside the disk — a person's initials; the disk is plain without it. */
   mark?: string;
   /** The row is in the page's choice but not in its data now: drawn faint. */
@@ -24,8 +26,12 @@ export type ChoiceFilter = {
   title: string;
   param: string;
   rows: FilterRow[];
+  /** Keep every matching row in the scrollable list, including before a search. */
+  showAll?: boolean;
   /** The section can paint the drawing; with two such sections the paint switch shows. */
   paints?: boolean;
+  /** This section colours the initial view when the address has no paint choice. */
+  defaultPaint?: boolean;
   /** The words of the search of a long choice: "Find a manager". */
   search?: string;
 };
@@ -88,7 +94,16 @@ export type ButtonSection = {
 /** A switch in the bottom bar: on or off, held by the page. */
 export type SwitchSection = { kind: "switch"; title: string; icon: string; on: boolean; onChange: (on: boolean) => void };
 
-export type BarSection = ChoiceSection | ButtonSection | SwitchSection;
+/** The active drawing supplies its tools, including its own card switch when available. */
+export type DrawingSection = {
+  kind: "drawing";
+  mount: (host: HTMLDivElement | null) => void;
+  items: number;
+  /** Omit to use the shell switch, true for a drawing's own switch, false for fixed tooltips. */
+  cardSwitch?: boolean;
+};
+
+export type BarSection = ChoiceSection | ButtonSection | SwitchSection | DrawingSection;
 
 /** A button of the page at the top right, shown only at now. */
 export type PageAction = { title: string; icon?: string; onClick: () => void };

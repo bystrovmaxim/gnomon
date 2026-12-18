@@ -1,8 +1,8 @@
 // src/lib/freshGraph.test.ts
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FINGERPRINT_POLL_MS, enabledKeys, startFingerprintPoll, useModelRefresh } from "@/lib/freshGraph";
-import type { Point } from "@/rooms/coordinates";
+import { FINGERPRINT_POLL_MS, enabledKeys, startFingerprintPoll, useModelRefresh } from "gnomon-graph-viewer/source/lib/freshGraph.ts";
+import type { Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import type { DiagramSurface, SavedView } from "@/rooms/diagramSurface";
 
 function setVisibility(state: "visible" | "hidden") {

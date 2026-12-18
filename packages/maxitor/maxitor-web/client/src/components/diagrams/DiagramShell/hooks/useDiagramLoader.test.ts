@@ -2,7 +2,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NoSourceYetError } from "@/api/client";
-import { useDiagramLoader } from "./useDiagramLoader";
+import { useDiagramLoader } from "gnomon-graph-viewer/source/shared/DiagramShell/hooks/useDiagramLoader.ts";
 
 describe("a diagram's read", () => {
   it("waits, spinner on and no error, while the tab has no source yet (spec 038)", async () => {

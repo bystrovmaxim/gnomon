@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PageSettingsProvider, clearLocalPageSettings, keepRoomSettings, ownSettingsByPage, usePageSetting, type RoomSettings } from "@/lib/pageSettings";
-import { HalfProvider, type Half } from "@/lib/half";
+import { HalfProvider, type Half } from "gnomon-graph-viewer/source/lib/half.ts";
 import { seedMessages } from "@/rooms/seed";
 
 const ERD = "view=domain-erd";
@@ -123,7 +123,7 @@ describe("seeding a room the tab opens (spec 029)", () => {
 });
 
 describe("page settings in a half", () => {
-  const half = (side: "a" | "b"): Half => ({ side, read: { source: side, key: "" }, name: side });
+  const half = (side: "a" | "b"): Half => ({ side, name: side });
 
   /** Render a setting on the ERD as half ``side`` sees it. */
   function inHalf(side: "a" | "b", name: string, fallback: unknown, room: RoomSettings | null = null) {

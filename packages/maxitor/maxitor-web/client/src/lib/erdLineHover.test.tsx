@@ -2,8 +2,8 @@
 import Box from "@mui/material/Box";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ERD_DIFF_COLOUR, ERD_FADED_COLOUR } from "@/lib/buildDotSource";
-import { EDGE_HOVER_CLASS, erdLineHoverSx } from "@/lib/erdPostPass";
+import { ERD_DIFF_COLOUR, ERD_FADED_COLOUR } from "gnomon-graph-viewer/source/lib/buildDotSource.ts";
+import { EDGE_HOVER_CLASS, erdLineHoverSx } from "gnomon-graph-viewer/source/lib/erdPostPass.ts";
 
 afterEach(cleanup);
 

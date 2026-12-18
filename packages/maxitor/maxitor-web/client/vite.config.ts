@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,6 +9,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 const clientRoot = path.dirname(fileURLToPath(import.meta.url));
+const drawing = realpathSync(path.join(clientRoot, "node_modules/gnomon-graph-viewer"));
 const backend = process.env.VITE_MAXITOR_API_BASE_URL ?? "http://127.0.0.1:8000";
 
 /**
@@ -33,16 +35,28 @@ function buildId(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), buildId()],
+  plugins: [
+    react(), buildId(),
+    {
+      name: "verify-drawing-release",
+      apply: "build",
+      buildStart() {
+        execFileSync(process.execPath, [path.join(drawing, "scripts/release.mjs"), "--check", path.join(clientRoot, "renderer.lock.json")]);
+      },
+    },
+  ],
   define: {
     __MAXITOR_BUILD__: JSON.stringify(BUILD_ID),
   },
   resolve: {
+    preserveSymlinks: true,
+    dedupe: ["react", "react-dom", "@emotion/react", "@emotion/styled", "@mui/material", "@mui/icons-material"],
     alias: {
       "@": path.join(clientRoot, "src"),
     },
   },
   server: {
+    fs: { allow: [clientRoot, path.join(drawing, "src")] },
     port: 5173,
     strictPort: true,
     proxy: {

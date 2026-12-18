@@ -15,6 +15,7 @@ import type { BarSection } from "./types";
 type Write = (name: string, value: string | null) => void;
 
 function Section({ section, query, write }: { section: BarSection; query: Query; write: Write }) {
+  if (section.kind === "drawing") return <div className="mx-bar-tools" ref={section.mount} />;
   if (section.kind === "choice") {
     const current = chosen(query[section.param], section.default, section.options.map((option) => option.value));
     return (
@@ -58,28 +59,29 @@ export function BottomBar({ zoom, sections, query, write }: { zoom: Zoom | null;
   const [menu, setMenu] = useState(false);
   if (!zoom && sections.length === 0) return null;
   const folds = foldsOnPhone(sections);
+  const drawing = sections.some(section => section.kind === "drawing");
+  const fit = drawing ? "Fit to window" : "Fit";
   const drawn = sections.map((section, index) => (
     <Fragment key={index}>
-      {zoom || index > 0 ? <span className="mx-bar-hairline" aria-hidden /> : null}
+      {section.kind !== "drawing" && (index > 0 ? sections[index - 1].kind !== "drawing" : zoom) ? <span className="mx-bar-hairline" aria-hidden /> : null}
       <Section section={section} query={query} write={write} />
     </Fragment>
   ));
   return (
-    <div className={`mx-bar${folds ? " folds" : ""}`} role="toolbar" aria-label="View controls" data-shell="bar">
+    <div className={`mx-bar${folds ? " folds" : ""}${drawing ? " drawing" : ""}`} role="toolbar" aria-label="View controls" data-shell="bar">
       {zoom ? (
         <>
           <button type="button" aria-label="Zoom in" title="Zoom in" onClick={zoom.zoomIn}>+</button>
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={zoom.zoomOut}>−</button>
-          <button type="button" aria-label="Fit" title="Fit" onClick={zoom.fit}>⊡</button>
+          <button type="button" aria-label={fit} title={fit} onClick={zoom.fit}>⊡</button>
           <span className="mx-bar-value" aria-live="polite">{Math.round(zoom.zoom * 100)}%</span>
         </>
       ) : null}
-      <span className="mx-bar-sections">{drawn}</span>
+      <div className={`mx-bar-sections${menu ? " mx-bar-menu" : ""}`}>{drawn}</div>
       {folds ? (
         <span className="mx-bar-more">
           <span className="mx-bar-hairline" aria-hidden />
           <button type="button" aria-label="More" aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
-          {menu ? <span className="mx-bar-menu">{drawn}</span> : null}
         </span>
       ) : null}
     </div>

@@ -6,10 +6,10 @@ export { LAYER, PAINT, isReserved } from "./shell/address";
 export type { BarSection, ButtonSection, ChoiceFilter, ChoiceSection, FilterRow, FilterSection, LayerOption, Layers, PageAction, RangeFilter, SwitchSection, TextFilter } from "./shell/types";
 export { useBackToNow, useChangeStep, useCounts, useMoment, useNotify, useOpenPanel, usePanelHidden, usePanelPath, usePanelQuery, usePanelRouter, useWatermark } from "./hooks";
 export { momentFrom } from "./moment";
-export { MaxitorCanvas, useCanvas, type Locator } from "./canvas/MaxitorCanvas";
+export { MaxitorCanvas, useCanvas, type CanvasProjection, type Locator } from "./canvas/MaxitorCanvas";
 export type { Bounds, Camera, Insets, Point } from "./canvas/camera";
 export { Card } from "./content/Card";
-export { useSharedDialog, useSharedDialogFields, useSharedDialogInputs } from "./content/AnchoredCards";
+export { usePersonalCards, usePersonalCardsEnabled, useSharedDialog, useSharedDialogFields, useSharedDialogInputs } from "./content/AnchoredCards";
 export { Dialog } from "./content/Dialog";
 export { EmptyState } from "./content/EmptyState";
 export { PersonDisk, personColour } from "./content/PersonDisk";
@@ -26,6 +26,8 @@ export { DiffCard, shownValue, type ChangedPart, type Difference, type DiffTarge
 export { StatusIcon } from "./compare/StatusIcon";
 export { StatusDisk } from "./compare/StatusDisk";
 export { VersionsBetween, type Between } from "./compare/VersionsBetween";
-export { CHANGE_SIGN, changeFilterRows, changeLines, countsOf, nextChange, stepperText, type Change, type ChangeEntry, type ChangeLine } from "./compare/changes";
+export { CHANGE_SIGN, changeFilterRows } from "@maxitor/tokens";
+export { changeLines, countsOf, nextChange, stepperText, type Change, type ChangeEntry, type ChangeLine } from "./compare/changes";
 
 export { Button, type ButtonProps } from "./content/Button";
+export { useTabReadOnly } from "./collaboration";

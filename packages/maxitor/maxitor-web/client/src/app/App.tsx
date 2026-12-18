@@ -4,8 +4,8 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { DiagramWorkspacePage } from "@/components/pages/DiagramWorkspacePage";
 import { LeftSidebar } from "@/components/navigation/LeftSidebar";
 import { useSidebarPayload } from "@/components/navigation/LeftSidebar/hooks/useSidebarPayload";
-import type { DiagramSelection } from "@/model/diagramSelection";
-import type { SidebarPayload } from "@/model/sidebar";
+import type { DiagramSelection } from "gnomon-graph-viewer/source/model/diagramSelection.ts";
+import type { SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -26,7 +26,7 @@ import { stepOfKey } from "@/lib/stepKeys";
 import type { PickerMode } from "@/components/history/VersionPicker";
 import { loadGraph } from "@/api/load";
 import { getGraphFingerprint } from "@/api/graphFingerprint";
-import { useFingerprintPoll, useModelRefresh } from "@/lib/freshGraph";
+import { useFingerprintPoll, useModelRefresh } from "gnomon-graph-viewer/source/lib/freshGraph.ts";
 import { pushServiceUrl } from "@/lib/serviceUrlHistory";
 import { firstSelectionOfKind } from "@/lib/sidebarNavigation";
 import {
@@ -49,8 +49,7 @@ import { PointerLayer } from "@/rooms/PointerLayer";
 import { useHalfSurface, useDiagramSurface } from "@/rooms/diagramSurface";
 import { useHalfScreenSender, usePointerSender } from "@/rooms/usePointerSender";
 import { forgetElementCards } from "@/api/elementCard";
-import { forgetMiniatures } from "@/lib/lifecycleMiniature";
-import { OpenDiagramContext } from "@/lib/openDiagram";
+import { OpenDiagramContext } from "gnomon-graph-viewer/source/lib/openDiagram.ts";
 import { useGoTo } from "@/rooms/goTo";
 import { useFollow } from "@/rooms/follow";
 import { FollowFrame } from "@/rooms/FollowFrame";
@@ -126,8 +125,8 @@ export function App() {
     () =>
       shown?.split && olderSource && shownSource
         ? {
-            a: { side: "a" as const, read: { source: olderSource, key: shown.key }, name: olderName ?? "A" },
-            b: { side: "b" as const, read: { source: shownSource, key: shown.key }, name: shownName ?? "B" },
+            a: { side: "a" as const, name: olderName ?? "A" },
+            b: { side: "b" as const, name: shownName ?? "B" },
           }
         : null,
     [shown?.split, shown?.key, olderSource, shownSource, olderName, shownName],
@@ -497,7 +496,6 @@ export function App() {
   /** Rebuild the open source from its service, then read its sidebar and the current diagram again. */
   async function handleReloadFromService() {
     forgetElementCards();
-    forgetMiniatures();
     if (!serviceUrl || reloading) return;
     if (room.inRoom) {
       // Inside a room Reload rebuilds the graph for everyone and nobody leaves (FR-065).
@@ -597,7 +595,7 @@ export function App() {
           reloading={reloading}
           reloadError={reloadError}
           busy={busy}
-          comparing={Boolean(shown?.a)}
+          comparison={shown?.a ? { before: shown.a, after: shown.b ?? "live", generation: workspaceKey } : undefined}
         />
       }
     >
@@ -610,7 +608,7 @@ export function App() {
       ) : (
         <PageSettingsProvider page={page} room={sharedSettings}>
           <OpenDiagramContext.Provider value={handleSelectDiagram}>
-            <DiagramWorkspacePage key={`workspace-${workspaceKey}`} diagram={diagram} onOpenErd={() => handleSelectDiagram({ kind: "erd", qualifier: null })} onOpenDiagram={handleSelectDiagram} halves={halves} />
+            <DiagramWorkspacePage key={`workspace-${workspaceKey}`} generation={workspaceKey} revisions={shown ? { a: shown.a, b: shown.b } : undefined} diagram={diagram} onOpenErd={() => handleSelectDiagram({ kind: "erd", qualifier: null })} onOpenDiagram={handleSelectDiagram} halves={halves} />
           </OpenDiagramContext.Provider>
         </PageSettingsProvider>
       )}

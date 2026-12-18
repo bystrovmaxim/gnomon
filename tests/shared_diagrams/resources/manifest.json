@@ -1,0 +1,65 @@
+{
+  "sha256": "9a86f464fe1e1072c6e3ac65fc5463acd63db38dc4c118c6d75e244d66b4f543",
+  "graphs": [
+    "ffea872f59a6898a77c981b78c996eed5eeb41d5f9694c4b793922ee51977689",
+    "cffe71915d9550c1d742349ae2ae95bd83f1ec5016de98c706357988a5aa5e77"
+  ],
+  "reads": {
+    "B": {
+      "overview": 1,
+      "area": 16,
+      "sidebar": 1,
+      "events": 1,
+      "domains": 1,
+      "kinds": 1,
+      "useCases": 8,
+      "entities": 16,
+      "lifecycle": 5,
+      "card": 1843
+    },
+    "A": {
+      "overview": 1,
+      "area": 16,
+      "sidebar": 1,
+      "events": 1,
+      "domains": 1,
+      "kinds": 1,
+      "useCases": 8,
+      "entities": 16,
+      "lifecycle": 5,
+      "card": 1504
+    },
+    "AB": {
+      "overview": 1,
+      "area": 16,
+      "compare": 1,
+      "inside": 1,
+      "changes": 1,
+      "differences": 4386
+    },
+    "BA": {
+      "overview": 1,
+      "area": 16,
+      "compare": 1,
+      "inside": 1,
+      "changes": 1,
+      "differences": 4386
+    },
+    "AA": {
+      "overview": 1,
+      "area": 16,
+      "compare": 1,
+      "inside": 1,
+      "changes": 1,
+      "differences": 3591
+    },
+    "BB": {
+      "overview": 1,
+      "area": 16,
+      "compare": 1,
+      "inside": 1,
+      "changes": 1,
+      "differences": 4357
+    }
+  }
+}

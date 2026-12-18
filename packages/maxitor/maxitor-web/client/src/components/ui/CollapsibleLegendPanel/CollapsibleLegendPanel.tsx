@@ -7,7 +7,7 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useState, type ReactNode } from "react";
-import { floatingLegendPanelSx, floatingLegendTitleSx } from "@/lib/ui";
+import { floatingLegendPanelSx, floatingLegendTitleSx } from "gnomon-graph-viewer/source/lib/ui/index.ts";
 import { useShownPanel } from "@/rooms/focusStore";
 
 export type CollapsibleLegendPanelProps = {

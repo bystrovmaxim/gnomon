@@ -35,6 +35,7 @@ const SETTINGS: Readonly<Record<string, { param: string; kind: Kind }>> = {
   boundary: { param: "boundary", kind: "switch" },
   // The use cases' boundaries folded into one box each (spec 071).
   boundaries_folded: { param: "boundaries_folded", kind: "switch" },
+  boundaries_except: { param: "boundaries_except", kind: "list" },
   model: { param: "model", kind: "choice" },
   folded_contours: { param: "folded", kind: "list" },
   rankdir: { param: "rankdir", kind: "choice" },

@@ -35,9 +35,7 @@ from maxitor.web.model.diagrams.actions.list_node_types_action import (
 )
 from maxitor.web.model.diagrams.resources.duckdb_graph_storage import DuckDBGraphStorage
 
-_ICONS = (
-    Path(__file__).resolve().parents[1] / "client" / "src" / "lib" / "icons" / "graph_node_disk_icons.ts"
-)
+_ICONS = Path(__file__).resolve().parents[3] / "gnomon-graph-viewer/src/lib/icons/graph_node_disk_icons.ts"
 
 _NODE = "a.CancelOrderAction:cancel_order_access_decide"
 _ACTION = "a.CancelOrderAction"

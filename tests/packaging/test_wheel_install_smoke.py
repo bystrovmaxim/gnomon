@@ -30,6 +30,8 @@ _DIST_TREE = {
     "maxitor-plugin-sdk": "maxitor_plugin_sdk/",
     "maxitor-plugin-template": "maxitor_notes/",
     "maxitor-plugin-event-log": "maxitor_event_log/",
+    "maxitor-plugin-diagram-a": "maxitor_diagram_a/",
+    "maxitor-plugin-diagram-b": "maxitor_diagram_b/",
     "maxitor-extension-events": "maxitor_events/",
 }
 
@@ -81,6 +83,7 @@ def test_wheel_contains_only_its_own_tree(dist_key: str) -> None:
 @pytest.mark.parametrize(("package", "extra"), [
     ("maxitor", "core"), ("maxitor", "plugins"),
     ("maxitor-plugin-template", ""), ("maxitor-plugin-event-log", ""),
+    ("maxitor-plugin-diagram-a", ""), ("maxitor-plugin-diagram-b", ""),
 ])
 def test_event_sdk_boundary(package: str, extra: str) -> None:
     """Inspect the built distributions, including the markers pip evaluates for each extra."""
@@ -95,7 +98,7 @@ def test_event_sdk_boundary(package: str, extra: str) -> None:
     current = parse_wheel_filename(_latest_wheel("maxitor-plugin-sdk").name)[1]
     assert current in sdk.specifier and "2.1.0" in sdk.specifier
     assert all(version not in sdk.specifier for version in ("1.11.0", "2.0.0", "3.0.0"))
-    assert not {d.name for d in deps} & {"maxitor-plugin-template", "maxitor-plugin-event-log", "maxitor-extension-events"}
+    assert not {d.name for d in deps} & (set(_DIST_TREE) - {"maxitor", "maxitor-plugin-sdk"})
 
 
 def test_separate_events_wheel_matches_the_core_catalog() -> None:

@@ -1,6 +1,6 @@
 // src/rooms/coordinates.test.ts
 import { describe, expect, it } from "vitest";
-import { svgClientToDiagram, svgDiagramToClient, viewportOf } from "@/rooms/coordinates";
+import { svgClientToDiagram, svgDiagramToClient, viewportOf } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import { place } from "@/rooms/PointerLayer";
 
 /** An SVG whose screen transform is ``scale`` then a shift, as a pan and zoom make it. */

@@ -23,6 +23,13 @@ describe("the view in the address (spec 038)", () => {
     expect(paramsToView(new URLSearchParams("")).settings).toEqual({});
   });
 
+  it("keeps one use-case domain open when the other boundaries are folded", () => {
+    const settings = { boundaries_folded: true, boundaries_except: ["shop.BillingDomain"] };
+    const params = viewToParams(settings);
+    expect(params).toEqual({ boundaries_folded: "1", boundaries_except: "shop.BillingDomain" });
+    expect(paramsToView(new URLSearchParams(params))).toEqual({ settings });
+  });
+
   it("carries the resources switched off, Boundary and the paint by resource (spec 061)", () => {
     const settings = { disabled_resources: ["shop.BillingDatabase"], boundary: false, paint: "resources" };
     const params = viewToParams(settings);
@@ -131,7 +138,7 @@ describe("Side by side in the address", () => {
 
 describe("every page setting travels in the address (spec 038, spec 071)", () => {
   // Every client source that keeps a page setting, read as text: a setting the address does not know is lost on reload.
-  const sources = import.meta.glob(["../**/*.ts", "../**/*.tsx", "!../**/*.test.ts", "!../**/*.test.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const sources = import.meta.glob(["../../../../../gnomon-graph-viewer/src/**/*.{ts,tsx}", "!../../../../../gnomon-graph-viewer/src/**/*.test.*", "../**/*.ts", "../**/*.tsx", "!../**/*.test.ts", "!../**/*.test.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
   const names = new Set(Object.values(sources).flatMap((source) => [...source.matchAll(/usePageSetting(?:<[^>]*>)?\(\s*"([a-z_]+)"/g)].map((match) => match[1]!)));
 
   it("finds the settings of every diagram", () => {

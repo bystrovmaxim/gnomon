@@ -1,8 +1,8 @@
 // src/components/ui/DomainLegend/DomainLegend.tsx
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { svgDataUriForInterchangeDomainLegend } from "@/lib/icons";
-import { legendDiskImgSx, legendRowLabelSx, legendRowSx } from "@/lib/ui";
+import { svgDataUriForInterchangeDomainLegend } from "gnomon-graph-viewer/source/lib/icons/index.ts";
+import { legendDiskImgSx, legendRowLabelSx, legendRowSx } from "gnomon-graph-viewer/source/lib/ui/index.ts";
 import { CollapsibleLegendPanel } from "@/components/ui/CollapsibleLegendPanel";
 
 export type DomainLegendProps = {

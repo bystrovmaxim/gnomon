@@ -1,7 +1,8 @@
+import { ViewerTestPage } from "@/api/ViewerTestPage";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setHoverCardsOn } from "@/lib/hoverCardsOn";
-import { CARD_REST_MS, CARD_STAY_MS, useHoverCard } from "@/lib/useHoverCard";
+import { CARD_REST_MS, CARD_STAY_MS, useHoverCard } from "gnomon-graph-viewer/source/lib/useHoverCard.ts";
 import { putFocus, setFollowTarget } from "@/rooms/focusStore";
 
 const a = { key: "a" };
@@ -13,7 +14,7 @@ describe("useHoverCard", () => {
   const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
   it("opens only after the pointer has rested", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.want(a));
     wait(CARD_REST_MS - 1);
     expect(result.current.shown).toBeNull();
@@ -22,7 +23,7 @@ describe("useHoverCard", () => {
   });
 
   it("opens nothing for an element merely crossed", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.want(a));
     wait(CARD_REST_MS / 2);
     act(() => result.current.want(b));
@@ -33,7 +34,7 @@ describe("useHoverCard", () => {
   });
 
   it("stays while the pointer reaches the card", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.wantNow(a));
     act(() => result.current.want(null));
     wait(CARD_STAY_MS - 1);
@@ -43,7 +44,7 @@ describe("useHoverCard", () => {
   });
 
   it("goes from one card to the next with no gap", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.wantNow(a));
     act(() => result.current.want(null));
     act(() => result.current.want(b));
@@ -54,7 +55,7 @@ describe("useHoverCard", () => {
   });
 
   it("keeps the card when the pointer reaches it past another element", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.wantNow(a));
     act(() => result.current.want(b));
     act(() => result.current.hold());
@@ -63,7 +64,7 @@ describe("useHoverCard", () => {
   });
 
   it("ignores what the diagram reports while the pointer is on the card", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.wantNow(a));
     act(() => result.current.hold());
     act(() => result.current.want(null));
@@ -76,7 +77,7 @@ describe("useHoverCard", () => {
   });
 
   it("opens nothing with cards switched off, and closes what stands", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.wantNow(a));
     act(() => setHoverCardsOn(false));
     expect(result.current.shown).toBeNull();
@@ -93,7 +94,7 @@ describe("useHoverCard", () => {
   it("shows a followed person's cards with its own switched off", () => {
     putFocus("anna", { page: "p", hover: null, tooltip: null, selection: null, panels: { sidebar: [], filter: null, legend: false, versions: false, track: null, changes: null, why: null } });
     setFollowTarget("anna");
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => setHoverCardsOn(false));
     act(() => result.current.wantNow(a));
     expect(result.current.shown).toBe(a);
@@ -102,7 +103,7 @@ describe("useHoverCard", () => {
   });
 
   it("closes once the pointer has left", () => {
-    const { result } = renderHook(() => useHoverCard<{ key: string }>(false));
+    const { result } = renderHook(() => useHoverCard<{ key: string }>(false), { wrapper: ViewerTestPage });
     act(() => result.current.wantNow(a));
     act(() => result.current.want(null));
     wait(CARD_STAY_MS);

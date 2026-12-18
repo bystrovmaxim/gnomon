@@ -11,7 +11,7 @@ import "./index.css";
 adoptKeyFromLocation();
 
 // The same chunk the viewer imports later; starting it here only begins the download earlier.
-if (readUrlDeepLink().view === "full-graph") void import("@/components/diagrams/MapViewer/mapEngine");
+if (readUrlDeepLink().view === "full-graph") void import("gnomon-graph-viewer/source/map/mapEngine.ts");
 
 const rootEl = document.getElementById("root");
 if (rootEl) {

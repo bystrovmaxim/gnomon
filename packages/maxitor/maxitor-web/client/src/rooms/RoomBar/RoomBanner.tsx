@@ -6,7 +6,7 @@ import BlockIcon from "@mui/icons-material/Block";
 import CloseIcon from "@mui/icons-material/Close";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { useTopCentreReserved } from "@/lib/topCentre";
+import { useTopCentreReserved } from "gnomon-graph-viewer/source/lib/topCentre.ts";
 import type { RoomBanner as RoomBannerState } from "@/rooms/useRoomSession";
 
 export type RoomBannerProps = {

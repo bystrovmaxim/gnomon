@@ -6,12 +6,28 @@ import { cameraScope, type DialogFields, type DialogInput, type SharedCard } fro
 import { Card } from "./Card";
 import { besideBox } from "../compare/place";
 
-export type CardDetails = { title: string; detail?: string };
+export type CardDetails = {
+  title: string;
+  detail?: string;
+  /** The drawing renders its own interactive card. Share its anchor without a second local tooltip. */
+  inline?: boolean;
+};
 export type CardReader = (anchor: string, kind: SharedCard["kind"]) => CardDetails | null;
 export const CardsContext = createContext<{
   enabled: boolean;
+  setEnabled: (enabled: boolean) => void;
   pin: (anchor: string | null) => void;
 } | null>(null);
+
+/** Respect the page's personal card switch in a drawing with interactive details. */
+export function usePersonalCards() {
+  return useContext(CardsContext);
+}
+
+/** Readers that let the shell draw the switch only need the current preference. */
+export function usePersonalCardsEnabled(): boolean {
+  return usePersonalCards()?.enabled ?? true;
+}
 
 export const SharedDialogContext = createContext<{
   publish: (anchor: string | null) => void;
@@ -50,10 +66,11 @@ export function useSharedDialogInputs(anchor: string) {
   return context?.remote === anchor ? context.inputs : undefined;
 }
 
-export function useAnchoredCards(read?: CardReader) {
+export function useAnchoredCards(read?: CardReader, switchable = true) {
   const {path, query, at, context, send, onCore} = usePanel();
   const scope = cameraScope(path, query, at, context.side);
-  const [enabled, setLocalEnabled] = useState(true);
+  const [preference, setLocalEnabled] = useState(true);
+  const enabled = !switchable || preference;
   useEffect(() => {
     const restore = () => setLocalEnabled(sessionStorage.getItem("maxitor.personalCards") !== "off");
     restore();
@@ -130,7 +147,8 @@ export function useAnchoredCards(read?: CardReader) {
   }, [scope, supported]);
   const anchor = pinned ?? tapped ?? hovered;
   const kind = pinned ? "card" : "tooltip";
-  const own = enabled && anchor && read?.(anchor, kind) ? anchor : null;
+  const details = enabled && anchor ? read?.(anchor, kind) : null;
+  const own = details ? anchor : null;
   useEffect(() => {
     send({type:"panel.card", scope, card:dialog ? {anchor:dialog, kind:"dialog", ...(fields ? {fields} : {})} : own ? {anchor:own, kind} : null});
   }, [scope, dialog, fields, own, kind, send]);
@@ -138,7 +156,7 @@ export function useAnchoredCards(read?: CardReader) {
     if (message.type === "panel.leaderCard" && scope === message.scope) setLeader(message);
   }), [onCore, scope]);
   const remote = scope === leader?.scope ? leader.card : null;
-  const local = own && !pinned ? {anchor:own, kind} as SharedCard : null;
+  const local = own && !pinned && !details?.inline ? {anchor:own, kind} as SharedCard : null;
   return {enabled, setEnabled, pin, local, remote:remote?.kind === "dialog" ? null : remote,
     dialogs:{publish:publishDialog, setFields, inputs:remote?.kind === "dialog" ? leader?.inputs : undefined,
       fields:remote?.kind === "dialog" ? remote.fields : undefined, remote:remote?.kind === "dialog" ? remote.anchor : null}};

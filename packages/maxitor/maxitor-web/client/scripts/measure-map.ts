@@ -7,6 +7,7 @@
  *   node scripts/generate-large-graph.ts <stand graph> <folder>
  *   node scripts/measure-map.ts <graph-json URL> [front URL]
  */
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import type { Page } from "playwright";
 
@@ -42,7 +43,7 @@ async function worstFrame(page: Page, act: () => Promise<void>): Promise<number>
 }
 
 /** From a click on a filter row to the second frame after it. */
-function filterClick(page: Page, label: string): Promise<number> {
+export function filterClick(page: Page, label: string): Promise<number> {
   return page.evaluate(async (name) => {
     const row = document.querySelector<HTMLElement>(`[data-testid=erd-filter-panel] button[aria-label="${name}"]`);
     const start = performance.now();
@@ -52,66 +53,72 @@ function filterClick(page: Page, label: string): Promise<number> {
   }, label);
 }
 
-const browser = await chromium.launch({ headless: false, args: ["--use-angle=metal", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-await page.addInitScript(() => performance.setResourceTimingBufferSize(20_000));
-const address = `${front}/?${new URLSearchParams({ source, view: "full-graph" }).toString()}`;
-const opened = () => page.waitForFunction(() => document.querySelector("[data-layout-hash]")?.getAttribute("data-layout-hash"), null, { timeout: 170_000, polling: 50 });
-
-await page.goto(address);
-await opened();
-await page.waitForTimeout(1500);
-const started = Date.now();
-await page.goto(address);
-await opened();
-line("SC-001 the overview on screen", Date.now() - started, 1000);
-await page.waitForTimeout(2000);
-
-const stage = await page.locator(".ix-interchange-viewport").boundingBox();
-if (!stage) throw new Error("the map is not on screen");
-await page.mouse.move(stage.x + stage.width * 0.6, stage.y + stage.height * 0.5);
-line(
-  "SC-002 worst frame, zooming in",
-  await worstFrame(page, async () => {
-    await page.keyboard.down("Control");
-    for (let step = 0; step < 40; step += 1) {
-      await page.mouse.wheel(0, -60);
-      await page.waitForTimeout(40);
-    }
-    await page.keyboard.up("Control");
-  }),
-  100,
-);
-await page.waitForTimeout(1500);
-line(
-  "SC-002 worst frame, panning",
-  await worstFrame(page, async () => {
-    for (let step = 0; step < 60; step += 1) {
-      await page.mouse.wheel(30, 0);
-      await page.waitForTimeout(16);
-    }
-  }),
-  100,
-);
-await page.waitForTimeout(800);
-
-const areaReads = await page.evaluate(() => performance.getEntriesByType("resource").filter((each) => each.name.includes("/api/v1/map/area")).map((each) => each.duration));
-line("SC-004 the longest domain read", Math.max(...areaReads), 200);
-
-const panel = page.locator("[data-testid=erd-filter-panel]");
-await panel.getByRole("button", { name: "Node types", exact: true }).first().click();
-await page.waitForTimeout(300);
-for (const name of ["Entity", "Entity", "Action", "Action"]) {
-  line(`SC-003 filter ${name}, close`, await filterClick(page, name), 50);
-  await page.waitForTimeout(600);
+export async function zoomMap(page: Page): Promise<void> {
+  await page.keyboard.down("Control");
+  for (let step = 0; step < 40; step += 1) {
+    await page.mouse.wheel(0, -60);
+    await page.waitForTimeout(40);
+  }
+  await page.keyboard.up("Control");
 }
-await page.goto(address);
-await opened();
-await page.waitForTimeout(2000);
-await page.locator("[data-testid=erd-filter-panel]").getByRole("button", { name: "Node types", exact: true }).first().click();
-await page.waitForTimeout(300);
-for (const name of ["Entity", "Entity"]) {
-  line(`SC-003 filter ${name}, far`, await filterClick(page, name), 50);
-  await page.waitForTimeout(600);
+
+export async function panMap(page: Page): Promise<void> {
+  for (let step = 0; step < 60; step += 1) {
+    await page.mouse.wheel(30, 0);
+    await page.waitForTimeout(16);
+  }
 }
-await browser.close();
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const browser = await chromium.launch({ headless: false, args: ["--use-angle=metal", "--ignore-gpu-blocklist"] });
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(20_000));
+  const address = `${front}/?${new URLSearchParams({ source, view: "full-graph" }).toString()}`;
+  const opened = () => page.waitForFunction(() => document.querySelector("[data-layout-hash]")?.getAttribute("data-layout-hash"), null, { timeout: 170_000, polling: 50 });
+
+  await page.goto(address);
+  await opened();
+  await page.waitForTimeout(1500);
+  const started = Date.now();
+  await page.goto(address);
+  await opened();
+  line("SC-001 the overview on screen", Date.now() - started, 1000);
+  await page.waitForTimeout(2000);
+
+  const stage = await page.locator(".ix-interchange-viewport").boundingBox();
+  if (!stage) throw new Error("the map is not on screen");
+  await page.mouse.move(stage.x + stage.width * 0.6, stage.y + stage.height * 0.5);
+  line(
+    "SC-002 worst frame, zooming in",
+    await worstFrame(page, () => zoomMap(page)),
+    100,
+  );
+  await page.waitForTimeout(1500);
+  line(
+    "SC-002 worst frame, panning",
+    await worstFrame(page, () => panMap(page)),
+    100,
+  );
+  await page.waitForTimeout(800);
+
+  const areaReads = await page.evaluate(() => performance.getEntriesByType("resource").filter((each) => each.name.includes("/api/v1/map/area")).map((each) => each.duration));
+  line("SC-004 the longest domain read", Math.max(...areaReads), 200);
+
+  const panel = page.locator("[data-testid=erd-filter-panel]");
+  await panel.getByRole("button", { name: "Node types", exact: true }).first().click();
+  await page.waitForTimeout(300);
+  for (const name of ["Entity", "Entity", "Action", "Action"]) {
+    line(`SC-003 filter ${name}, close`, await filterClick(page, name), 50);
+    await page.waitForTimeout(600);
+  }
+  await page.goto(address);
+  await opened();
+  await page.waitForTimeout(2000);
+  await page.locator("[data-testid=erd-filter-panel]").getByRole("button", { name: "Node types", exact: true }).first().click();
+  await page.waitForTimeout(300);
+  for (const name of ["Entity", "Entity"]) {
+    line(`SC-003 filter ${name}, far`, await filterClick(page, name), 50);
+    await page.waitForTimeout(600);
+  }
+  await browser.close();
+}

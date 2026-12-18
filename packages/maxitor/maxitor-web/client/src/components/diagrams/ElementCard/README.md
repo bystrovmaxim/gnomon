@@ -1,5 +1,7 @@
 # ElementCard
 
+The drawing files listed here live in [`gnomon-graph-viewer/src/shared/ElementCard`](../../../../../../../gnomon-graph-viewer/src/shared/ElementCard). Maxitor supplies the [reader](../../../api/diagramReader.ts).
+
 **Role:** The one card of Maxitor (spec 043): what an element is, its description, what changed in it in Diff, a table's fields, and a lifecycle's miniature. It opens on hover, or on a tap on a phone.
 
 ## Public exports

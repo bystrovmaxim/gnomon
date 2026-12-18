@@ -6,8 +6,8 @@
  * layer subscribes and redraws on the next animation frame. Only the newest position of each person
  * is kept (FR-043).
  */
-import type { Side } from "@/lib/half";
-import type { DiagramViewport, Point } from "@/rooms/coordinates";
+import type { Side } from "gnomon-graph-viewer/source/lib/half.ts";
+import type { DiagramViewport, Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 
 /**
  * ``frame: "screen"`` — over a panel or the left panel: the position is in screen pixels from the diagram's top-left

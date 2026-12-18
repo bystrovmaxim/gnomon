@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useChangeStep } from "../hooks";
-import { CHANGE_SIGN, changeLines, nextChange, stepperText, type ChangeEntry } from "./changes";
+import { CHANGE_SIGN } from "@maxitor/tokens";
+import { changeLines, nextChange, stepperText, type ChangeEntry } from "./changes";
 
 const ROW = 30;
 const LIST = 360;

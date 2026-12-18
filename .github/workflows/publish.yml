@@ -30,7 +30,8 @@ jobs:
       - name: Build the client
         working-directory: packages/maxitor/maxitor-web/client
         run: |
-          npm ci
+          node ../../../gnomon-graph-viewer/scripts/release.mjs --check renderer.lock.json
+          npm ci --ignore-scripts
           npx vite build --base=/ --outDir ../maxitor/web/static --emptyOutDir
 
       - name: The tag names the version being built

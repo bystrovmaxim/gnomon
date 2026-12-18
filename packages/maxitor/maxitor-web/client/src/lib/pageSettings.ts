@@ -11,7 +11,7 @@
  * collapsed panels are not page settings and stay personal (FR-032).
  */
 import { createContext, createElement, useCallback, useContext, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { settingOfHalf, useHalf } from "@/lib/half";
+import { settingOfHalf, useHalf } from "gnomon-graph-viewer/source/lib/half.ts";
 import type { PageSettings } from "@/rooms/protocol";
 
 /** What the page settings need from the room the tab is in. */

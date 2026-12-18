@@ -8,10 +8,10 @@
   <a href="../../../../README.md"><img src="https://img.shields.io/badge/docs-Maxitor%20client-blue" alt="Maxitor client"></a>
 </p>
 
-**Role:** Main workspace route — switches between **`MapViewer`**, **`ErdViewer`**, and empty onboarding copy.
+Maxitor creates a [`Diagram`](../../../../../../../gnomon-graph-viewer/src/shared/Diagram.tsx) for each visible pane and supplies its selected scope, ordered revisions, refresh generation and [reader](../../../api/diagramReader.ts). The viewer owns routing, page settings, room state and saved links. See [how to add a diagram family](../../../../../../../gnomon-graph-viewer/docs/adding-a-diagram.md).
 
 ## Files
 
 | File | Responsibility |
 |------|----------------|
-| `DiagramWorkspacePage.tsx` | Conditional render by `DiagramSelection`. |
+| `DiagramWorkspacePage.tsx` | Bind the selected drawing or show the empty workspace. |

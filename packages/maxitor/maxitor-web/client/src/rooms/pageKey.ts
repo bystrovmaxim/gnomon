@@ -1,6 +1,6 @@
 // src/rooms/pageKey.ts
-import type { DiagramSelection } from "@/model/diagramSelection";
-import type { SidebarPayload } from "@/model/sidebar";
+import type { DiagramSelection } from "gnomon-graph-viewer/source/model/diagramSelection.ts";
+import type { SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 import { deepLinkToSelection, selectionToParams } from "@/lib/urlState";
 
 /**

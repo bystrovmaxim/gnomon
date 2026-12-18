@@ -109,7 +109,22 @@ async function gateway(request: NextRequest, match: RegExpExecArray): Promise<Ne
   headers.delete("x-maxitor-tab-revision");
   headers.delete("authorization");
   if (pass.token) headers.set("authorization", `Bearer ${pass.token}`);
-  const target = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, pass.address);
+  // A worker's imports send the worker URL as their Referer. Preserve the
+  // authorized organization in that URL. The plugin still serves its normal
+  // static path. Both requests must pass the same gateway decision.
+  let path = request.nextUrl.pathname;
+  if (!api && request.method === "GET" && request.headers.get("sec-fetch-dest") === "worker") {
+    const root = `/p/${plugin}`;
+    if (path.startsWith(root + "/_next/static/")) {
+      const address = new URL(request.nextUrl.href);
+      address.pathname = root + "/" + organization + path.slice(root.length);
+      return NextResponse.redirect(address, { status: 307, headers: { "cache-control": "private, no-store" } });
+    }
+    if (path.startsWith(root + "/" + organization + "/_next/static/")) {
+      path = root + path.slice((root + "/" + organization).length);
+    }
+  }
+  const target = new URL(`${path}${request.nextUrl.search}`, pass.address);
   const response = NextResponse.rewrite(target, { request: { headers } });
   response.headers.set("content-security-policy", FRAME_ANCESTORS);
   return response;

@@ -1,7 +1,7 @@
 // src/lib/urlState.ts
 import { withKey } from "@/lib/historyAddress";
 import { keyFor } from "@/lib/historyKey";
-import type { DiagramSelection } from "@/model/diagramSelection";
+import type { DiagramSelection } from "gnomon-graph-viewer/source/model/diagramSelection.ts";
 import { VIEW_PARAMS } from "@/lib/viewUrl";
 
 const PARAM_SOURCE = "source";

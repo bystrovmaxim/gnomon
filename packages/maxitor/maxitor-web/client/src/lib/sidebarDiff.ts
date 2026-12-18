@@ -6,10 +6,10 @@
  */
 
 import type { CompareResult } from "@/api/compare";
-import type { ErdEntity, ErdRelation } from "@/lib/buildDotSource";
-import type { ErdDomainsBundle } from "@/lib/loadErdDomainsBundle";
-import type { DomainUseCaseDiagramPayload } from "@/model/domainUseCaseDiagram";
-import type { NodeRow, SidebarPayload } from "@/model/sidebar";
+import type { ErdEntity, ErdRelation } from "gnomon-graph-viewer/source/lib/buildDotSource.ts";
+import type { ErdDomainsBundle } from "gnomon-graph-viewer/source/lib/loadErdDomainsBundle.ts";
+import type { DomainUseCaseDiagramPayload } from "gnomon-graph-viewer/source/model/domainUseCaseDiagram.ts";
+import type { NodeRow, SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 
 /** A page's identity across two versions. */
 export function pageKey(row: NodeRow): string {

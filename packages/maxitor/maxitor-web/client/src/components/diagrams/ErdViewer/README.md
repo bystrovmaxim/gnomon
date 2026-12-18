@@ -1,5 +1,6 @@
 # ErdViewer
 
+The drawing files listed here live in [`gnomon-graph-viewer/src/erd`](../../../../../../../gnomon-graph-viewer/src/erd). Maxitor supplies the [reader](../../../api/diagramReader.ts). The [gesture tests](hooks/useSvgPanZoom.test.tsx) still run in the client.
 
 <p align="center">
   <a href="https://github.com/bystrovmaxim/gnomon"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="Apache-2.0"></a>

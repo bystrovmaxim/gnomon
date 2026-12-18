@@ -1,0 +1,448 @@
+{
+  "conditions": {
+    "revision": "fa21a9d12b94da10728a43197df5d06fb941beff",
+    "graphs": {
+      "ed08652af9b75876c76ade18638f2253a3070126": "ffea872f59a6898a77c981b78c996eed5eeb41d5f9694c4b793922ee51977689",
+      "a438beaa427d452da370222c35a4da4901ad451b": "cffe71915d9550c1d742349ae2ae95bd83f1ec5016de98c706357988a5aa5e77"
+    },
+    "inputs": {
+      "a.json": "18d2f68612edda36f389b3d586e4905e539d610f5278cb0828a9b7d670de6854",
+      "b.json": "657b1930a1c04c8ed07f6df795e42b374c94ad7645571351d33d159745de4e37",
+      "tables-1000.json": "18d2f68612edda36f389b3d586e4905e539d610f5278cb0828a9b7d670de6854"
+    },
+    "protocol": "c3b19f5ae9a303fe09b5686ccb53ec7757bcf9508cdc3d5e24e73c93a85d9a5f",
+    "packageLock": "6265d1e83e6d86a14b6ba85836c3057aa59b787003588720b76d2c046fd693d1",
+    "uvLock": "045be69775c65673242e10aefe3882e0c3d8d0e5c78c841b673684f60bd4d1f1",
+    "aoa": "5036ae06c76c0b896b02c8d2df01fbf029586978",
+    "playwright": "1.64.1",
+    "host": {
+      "model": "Mac15,10",
+      "os": "26.6.2",
+      "build": "25G83",
+      "chip": "Apple M3 Max",
+      "memory": 38654705664,
+      "power": "Now drawing from 'AC Power'",
+      "mode": "0"
+    },
+    "python": "3.12.4",
+    "graphviz": "sfdp - graphviz version 16.1.0 (20260904.0139)",
+    "versions": {
+      "chromium": {
+        "version": "156.0.8078.4",
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+        "fontSha256": "8089367347f61c71bbeab8ef11ab8041aaa3a6f9985bac48934cc5f0f5f30862"
+      },
+      "firefox": {
+        "version": "157.0",
+        "gpu": "Apple M1, or similar",
+        "fontSha256": "e60a81b60ebb7cec4934394a9dc750466f23eb51b6b2393572baaf59fc5dfa1b"
+      },
+      "webkit": {
+        "version": "27.2",
+        "gpu": "Apple GPU",
+        "fontSha256": "85324251463bd4d378b01b00fa2746482fa25ee60dbad816a779593544856871"
+      }
+    },
+    "node": "v22.23.1",
+    "headless": true,
+    "flags": [
+      "--use-angle=metal",
+      "--ignore-gpu-blocklist"
+    ],
+    "settings": {
+      "locale": "en-US",
+      "timezoneId": "UTC",
+      "deviceScaleFactor": 1,
+      "colorScheme": "light"
+    },
+    "screens": [
+      {
+        "width": 1600,
+        "height": 900
+      },
+      {
+        "width": 375,
+        "height": 812
+      }
+    ],
+    "matrix": {
+      "views": [
+        "map",
+        "domain",
+        "roles",
+        "system",
+        "status",
+        "events",
+        "catalog",
+        "byEvent",
+        "actions",
+        "logical-gv-dot-lr",
+        "physical-gv-dot-lr",
+        "logical-gv-dot-tb",
+        "physical-gv-dot-tb",
+        "logical-gv-neato",
+        "physical-gv-neato",
+        "logical-gv-fdp",
+        "physical-gv-fdp",
+        "logical-gv-circo",
+        "physical-gv-circo"
+      ],
+      "modes": [
+        "a",
+        "b",
+        "diff",
+        "split"
+      ],
+      "conditions": [
+        "map",
+        "gv-dot-lr",
+        "gv-dot-tb",
+        "gv-neato",
+        "gv-fdp",
+        "gv-circo",
+        "no-frames",
+        "follow",
+        "follow-1000"
+      ]
+    },
+    "cache": "private empty server cache, fresh browser per condition, first and repeat in one context"
+  },
+  "invitation": {
+    "ports": [
+      "accepted_user",
+      "decided_by",
+      "invited_by"
+    ],
+    "unchanged_fields": [
+      "account_id",
+      "invitation_id",
+      "is_admin",
+      "organization_id",
+      "user_id"
+    ],
+    "added_properties": [
+      "organization",
+      "pairs",
+      "payload",
+      "qualified_name"
+    ],
+    "renamed": "maxitor.core.entities.InvitationCoreEntity",
+    "status": "changed"
+  },
+  "cases": 456,
+  "build": "4b1da0231f34",
+  "evidence": {
+    "index": "$DIAGRAM_EVIDENCE/sha256.json",
+    "sha256": "05c2d0e810055ac9868db04db42e05bed122821801b7352acf307195d4645d23",
+    "files": 2775,
+    "screenshots": 843,
+    "production": "production/",
+    "artifacts": {
+      "production/assets/erdLayout.worker-D4ntO5_9.js": "c0ab34d5aa71f5985980d1a8934f34d08b7f8a33addf896bbabcdac8d5840eb8",
+      "production/assets/index-HDMd_1Pl.js": "2b2034785086498f83185bbec7242ea0e6a70fbff7475e8718c06bef81cd3e3a",
+      "production/assets/index-wUWjggHM.css": "baf9602ddf97a803a97e2327fb69fedce77bbb5995c3cedd0c09da37a2676558",
+      "production/assets/mapEngine-CpwAS-I_.js": "c81aa362c74c581df7e35afb28a9fe429fb3482bac40520a32259fb067860d8b",
+      "production/build.json": "41a776bc8b245364e9a56d3851ce5c3f6f7c70782dfce3e3bb68cbe8db33ec9f",
+      "production/index.html": "425f76a4a474f5e728c87ce1a24b18caabf0276a89ae9e1409d67909d1e56784"
+    },
+    "journeys": "{engine}/{width}/{view}/{mode}/",
+    "bodies": "reads/{sha256}.gz",
+    "samples": "{condition}.json"
+  },
+  "unit": "ms except overviewBytes",
+  "limits": {
+    "map": {
+      "picture": 1000,
+      "prepare": 60000,
+      "overviewBytes": 1000000,
+      "detail": 200,
+      "openPause": 100,
+      "coldPause": 100,
+      "zoom.frame": 100,
+      "pan.frame": 100,
+      "zoom.mean": 16.666666666666668,
+      "pan.mean": 16.666666666666668,
+      "near.Entity.off": 50,
+      "near.Entity.on": 50,
+      "near.Action.off": 50,
+      "near.Action.on": 50,
+      "far.Entity.off": 50,
+      "far.Entity.on": 50
+    },
+    "gv-dot-lr": {
+      "picture": 3000,
+      "openPause": 100,
+      "interactionPause": 100,
+      "hover": 100,
+      "zoom.frame": 33,
+      "pan.frame": 33,
+      "paint.shown": 100,
+      "fold.shown": 100,
+      "unfold.shown": 100,
+      "filter.shown": 100,
+      "fold.settled": 1000,
+      "unfold.settled": 1000,
+      "filter.settled": 1000
+    },
+    "follow-1000": {
+      "erd.paint.shown": 500,
+      "erd.fold.shown": 500,
+      "erd.unfold.shown": 500,
+      "erd.filter.shown": 500
+    }
+  },
+  "singleCapture": true,
+  "values": {
+    "map": {
+      "picture": 311.90000009536743,
+      "openPause": 155,
+      "prepare": 119955.5,
+      "coldPause": 201,
+      "overviewBytes": 27261,
+      "zoom.shown": 25.199999809265137,
+      "zoom.frame": 44,
+      "zoom.mean": 17.150000005154997,
+      "pan.shown": 0.7000002861022949,
+      "pan.frame": 25.40000009536743,
+      "pan.mean": 16.66393442622951,
+      "detail": 31,
+      "near.Entity.off": 55.40000009536743,
+      "near.Entity.on": 38.40000009536743,
+      "near.Action.off": 37.19999980926514,
+      "near.Action.on": 34.30000019073486,
+      "far.Entity.off": 28.59999990463257,
+      "far.Entity.on": 23.09999990463257
+    },
+    "gv-dot-lr": {
+      "picture": 2349.1000003814697,
+      "openPause": 664,
+      "hover": 115.2999997138977,
+      "zoom.shown": 66.09999990463257,
+      "zoom.frame": 195.2000002861023,
+      "pan.shown": 0.5,
+      "pan.frame": 19.800000190734863,
+      "paint.shown": 77.40000009536743,
+      "paint.settled": 184.60000038146973,
+      "fold.shown": 135.89999961853027,
+      "fold.settled": 140.59999990463257,
+      "unfold.shown": 702.8999996185303,
+      "unfold.settled": 754.5,
+      "filter.shown": 37.299999713897705,
+      "filter.settled": 1243.7999997138977,
+      "interactionPause": 602
+    },
+    "gv-dot-tb": {
+      "picture": 2475.300000190735,
+      "openPause": 585,
+      "hover": 125.19999980926514,
+      "zoom.shown": 60.40000009536743,
+      "zoom.frame": 221.5,
+      "pan.shown": 0.5,
+      "pan.frame": 60.700000286102295,
+      "paint.shown": 100.09999990463257,
+      "paint.settled": 267.69999980926514,
+      "fold.shown": 115.5,
+      "fold.settled": 115.5,
+      "unfold.shown": 715.7000002861023,
+      "unfold.settled": 770.2000002861023,
+      "filter.shown": 42,
+      "filter.settled": 1176.8000001907349,
+      "interactionPause": 586
+    },
+    "gv-neato": {
+      "picture": 2705,
+      "openPause": 615,
+      "hover": 118.09999990463257,
+      "zoom.shown": 45.59999990463257,
+      "zoom.frame": 172.30000019073486,
+      "pan.shown": 0.3000001907348633,
+      "pan.frame": 38.299999713897705,
+      "paint.shown": 56.5,
+      "paint.settled": 213.30000019073486,
+      "fold.shown": 185.5,
+      "fold.settled": 185.5,
+      "unfold.shown": 675.6999998092651,
+      "unfold.settled": 738.7999997138977,
+      "filter.shown": 36.5,
+      "filter.settled": 1395.5,
+      "interactionPause": 574
+    },
+    "gv-fdp": {
+      "picture": 2710.7999997138977,
+      "openPause": 601,
+      "hover": 146.90000009536743,
+      "zoom.shown": 46.299999713897705,
+      "zoom.frame": 172.40000009536743,
+      "pan.shown": 0.3000001907348633,
+      "pan.frame": 34.90000009536743,
+      "paint.shown": 1340,
+      "paint.settled": 1785.2999997138977,
+      "fold.shown": 217.40000009536743,
+      "fold.settled": 225.59999990463257,
+      "unfold.shown": 647.3000001907349,
+      "unfold.settled": 702.4000000953674,
+      "filter.shown": 27.799999713897705,
+      "filter.settled": 1521.7999997138977,
+      "interactionPause": 548
+    },
+    "gv-circo": {
+      "picture": 2760.9000000953674,
+      "openPause": 641,
+      "hover": 143.19999980926514,
+      "zoom.shown": 40.30000019073486,
+      "zoom.frame": 176.69999980926514,
+      "pan.shown": 0.7999997138977051,
+      "pan.frame": 42.19999980926514,
+      "paint.shown": 60.90000009536743,
+      "paint.settled": 267.5,
+      "fold.shown": 215.69999980926514,
+      "fold.settled": 223.69999980926514,
+      "unfold.shown": 676.3999996185303,
+      "unfold.settled": 739.2999997138977,
+      "filter.shown": 37.799999713897705,
+      "filter.settled": 1464.5,
+      "interactionPause": 551
+    },
+    "no-frames": {
+      "picture": 2323.199999809265,
+      "openPause": 648,
+      "hover": 141.2000002861023,
+      "zoom.shown": 36.09999990463257,
+      "zoom.frame": 168.80000019073486,
+      "pan.shown": 0.5,
+      "pan.frame": 18.5,
+      "paint.shown": 63.30000019073486,
+      "paint.settled": 161.90000009536743,
+      "filter.shown": 39.19999980926514,
+      "filter.settled": 1057.5999999046326,
+      "interactionPause": 233
+    },
+    "follow": {
+      "map.zoom.shown": 34.30014705657959,
+      "map.zoom.frame": 35.09999990463257,
+      "map.pan.shown": 34.30014657974243,
+      "map.pan.frame": 18.199999809265137,
+      "erd.zoom.shown": 45.600146770477295,
+      "erd.zoom.frame": 19.300000190734863,
+      "erd.pan.shown": 35.00014686584473,
+      "erd.pan.frame": 20,
+      "domain.zoom.shown": 34.80014657974243,
+      "domain.zoom.frame": 18.100000381469727,
+      "domain.pan.shown": 34.20014667510986,
+      "domain.pan.frame": 18.5,
+      "roles.zoom.shown": 33.80014657974243,
+      "roles.zoom.frame": 18.59999990463257,
+      "roles.pan.shown": 34.600146770477295,
+      "roles.pan.frame": 19.300000190734863,
+      "status.zoom.shown": 34.600146770477295,
+      "status.zoom.frame": 17.90000009536743,
+      "status.pan.shown": 34.70014667510986,
+      "status.pan.frame": 18.300000190734863,
+      "events.zoom.shown": 35.100146770477295,
+      "events.zoom.frame": 17.899999618530273,
+      "events.pan.shown": 34.80014657974243,
+      "events.pan.frame": 21.799999713897705
+    },
+    "follow-1000": {
+      "erd.zoom.shown": 66.800048828125,
+      "erd.zoom.frame": 247.59999990463257,
+      "erd.pan.shown": 63.300048828125,
+      "erd.pan.frame": 30.5,
+      "erd.paint.shown": 143.300048828125,
+      "erd.fold.shown": 114.50004863739014,
+      "erd.unfold.shown": 40.60004901885986,
+      "erd.filter.shown": 62.500049114227295
+    }
+  },
+  "follow": {
+    "follow": [
+      {
+        "label": "map",
+        "same": true,
+        "apartPx": 0,
+        "zoomOff": 0,
+        "inkShare": 1.1058974053796715,
+        "fits": true
+      },
+      {
+        "label": "erd",
+        "same": true,
+        "apartPx": 0,
+        "zoomOff": 0,
+        "inkShare": 1.2477819620859132,
+        "fits": true
+      },
+      {
+        "label": "domain",
+        "same": true,
+        "apartPx": 0,
+        "zoomOff": 0,
+        "inkShare": 1.0578792249325892,
+        "fits": true
+      },
+      {
+        "label": "roles",
+        "same": true,
+        "apartPx": 0.0046199999999957985,
+        "zoomOff": 0,
+        "inkShare": 1.295740595889924,
+        "fits": true
+      },
+      {
+        "label": "status",
+        "same": true,
+        "apartPx": 0,
+        "zoomOff": 0,
+        "inkShare": 1.1716879900949235,
+        "fits": true
+      },
+      {
+        "label": "events",
+        "same": true,
+        "apartPx": 0,
+        "zoomOff": 0,
+        "inkShare": 1.313028627195836,
+        "fits": true
+      }
+    ],
+    "follow-1000": [
+      {
+        "label": "erd",
+        "same": true,
+        "apartPx": 0,
+        "zoomOff": 0,
+        "inkShare": null,
+        "fits": true
+      }
+    ]
+  },
+  "previousMisses": {
+    "issue": 87,
+    "metrics": [
+      "openPause",
+      "hover",
+      "zoom.frame"
+    ]
+  },
+  "misses": [
+    "map/openPause",
+    "map/prepare",
+    "map/coldPause",
+    "map/zoom.mean",
+    "map/near.Entity.off",
+    "gv-dot-lr/openPause",
+    "gv-dot-lr/hover",
+    "gv-dot-lr/zoom.frame",
+    "gv-dot-lr/fold.shown",
+    "gv-dot-lr/unfold.shown",
+    "gv-dot-lr/filter.settled",
+    "gv-dot-lr/interactionPause"
+  ],
+  "unmeasurableInk": [
+    "follow-1000/erd"
+  ],
+  "priorGaps": [
+    "Bulk folding the 1,020-table ERD exceeded the room message limit. The leader rejoined and the follower did not fold.",
+    "The invitation ERD comparison has no Removed filter row when the count is zero."
+  ]
+}

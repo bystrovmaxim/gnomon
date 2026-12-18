@@ -3,7 +3,7 @@ import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import { useMediaQuery, useTheme } from "@mui/material";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { HalfProvider, type Half, type Side } from "@/lib/half";
+import { HalfProvider, type Half, type Side } from "gnomon-graph-viewer/source/lib/half.ts";
 import { setHalfTracking, useHalfTracking } from "@/lib/halfPicking";
 
 type SideBySideProps = {

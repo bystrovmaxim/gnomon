@@ -1,7 +1,7 @@
 // src/rooms/follow.test.ts
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Point } from "@/rooms/coordinates";
+import type { Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import type { DiagramSurface, SavedView } from "@/rooms/diagramSurface";
 import { GLIDE_MAX_MS, REFIT_GRACE_MS, createGlide, followCentre, followHead, followNavigation, followTarget, followZoom, useFollow, watchOwnPan } from "@/rooms/follow";
 import { clearPointers, putViewport } from "@/rooms/pointerStore";

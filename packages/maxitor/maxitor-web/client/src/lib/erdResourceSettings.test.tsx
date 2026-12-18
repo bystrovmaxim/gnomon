@@ -1,8 +1,9 @@
+import { ViewerTestPage } from "@/api/ViewerTestPage";
 // src/lib/erdResourceSettings.test.tsx
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useErdResourceSettings } from "@/lib/erdResourceSettings";
+import { useErdResourceSettings } from "gnomon-graph-viewer/source/lib/erdResourceSettings.ts";
 import { PageSettingsProvider, clearLocalPageSettings, type RoomSettings } from "@/lib/pageSettings";
 
 const ERD = "view=domain-erd&domain=shop";
@@ -12,7 +13,7 @@ afterEach(() => clearLocalPageSettings());
 function inRoom(room: RoomSettings) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <PageSettingsProvider page={ERD} room={room}>
-      {children}
+      <ViewerTestPage>{children}</ViewerTestPage>
     </PageSettingsProvider>
   );
   return renderHook(() => useErdResourceSettings(), { wrapper });

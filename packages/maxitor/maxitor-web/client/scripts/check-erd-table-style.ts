@@ -29,10 +29,10 @@ import {
   ERD_DIFF_COLOUR,
   erdDiffMarks,
   type ErdGraphPayload,
-} from "../src/lib/buildDotSource.ts";
-import { containNodeFills } from "../src/lib/containNodeFills.ts";
-import { CAP_HALF_EM, drawErdCards, HEADER_INSET_PT, placeKindIcons } from "../src/lib/erdPostPass.ts";
-import { kindGlyphSvg } from "../src/lib/icons/entity_kind_glyphs.ts";
+} from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
+import { containNodeFills } from "../../../../gnomon-graph-viewer/src/lib/containNodeFills.ts";
+import { CAP_HALF_EM, drawErdCards, HEADER_INSET_PT, placeKindIcons } from "../../../../gnomon-graph-viewer/src/lib/erdPostPass.ts";
+import { kindGlyphSvg } from "../../../../gnomon-graph-viewer/src/lib/icons/entity_kind_glyphs.ts";
 
 let failures = 0;
 

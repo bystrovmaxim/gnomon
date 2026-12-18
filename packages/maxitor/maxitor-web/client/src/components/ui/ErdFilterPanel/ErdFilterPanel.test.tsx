@@ -1,7 +1,7 @@
 // src/components/ui/ErdFilterPanel/ErdFilterPanel.test.tsx
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ErdFilterPanel, type ErdFilterRow } from "@/components/ui/ErdFilterPanel";
+import { ErdFilterPanel, type ErdFilterRow } from "gnomon-graph-viewer/source/components/ui/ErdFilterPanel/index.ts";
 
 const narrow = vi.hoisted(() => ({ value: false }));
 vi.mock("@mui/material/useMediaQuery", () => ({ default: () => narrow.value }));

@@ -113,12 +113,15 @@ STOP_GRACE_SECONDS = 5.0
 POLL_SECONDS = 0.05
 CLIENT_BUILD = "Maxitor client: npm ci and Vite build"
 CORE_WEB_BUILD = "Maxitor core: the Next.js application builds"
+TEMPLATE_BUILD = "Plugin template: the core builds its frontend"
 GRAPH_WRITE = "Graph files (graph-builder write)"
 PACKAGES = (
     "packages/maxitor",
     "packages/maxitor-plugin-sdk",
     "packages/maxitor-plugin-template",
     "packages/maxitor-plugin-event-log",
+    "packages/maxitor-plugin-diagram-a",
+    "packages/maxitor-plugin-diagram-b",
     "packages/maxitor-extension-events",
 )
 LOCAL = "local"
@@ -206,6 +209,10 @@ STEPS: tuple[Step, ...] = (
     # Do not chase it; the steps below stay green with it in the log.
     Step(CLIENT_BUILD, f"({CLIENT} && npm ci && npm run build)", "client", after=(AUTO_FIX,)),
     _client("Maxitor client: unit tests", "npm test"),
+    _client(
+        "Gnomon graph viewer: type checks and unit tests",
+        "cd ../../../gnomon-graph-viewer && npm ci --ignore-scripts --no-audit --no-fund && npm run check && npm test",
+    ),
     # The core's Next.js application: its pages and server code compile and typecheck. Its browser check needs
     # the local stand (scripts/core-stand.sh) and runs by hand: web/scripts/check-core.mjs.
     Step(
@@ -216,7 +223,7 @@ STEPS: tuple[Step, ...] = (
     ),
     # Build the example frontends with the installed core, its panel and its npm allowlist.
     Step(
-        "Plugin template: the core builds its frontend",
+        TEMPLATE_BUILD,
         'uv run maxitor plugin build packages/maxitor-plugin-template --core "$(uv run python -c'
         " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
         "client",
@@ -228,6 +235,8 @@ STEPS: tuple[Step, ...] = (
         " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
         "client",
         after=(AUTO_FIX,),
+        # Both commands replace the same builder-image directory before hashing it.
+        not_during=(TEMPLATE_BUILD,),
     ),
     Step(
         "Event Log: history and authorization",
@@ -346,6 +355,13 @@ STEPS: tuple[Step, ...] = (
             "maxitor-plugin-event-log",
             "maxitor-extension-events",
         )
+    ),
+    # Include the viewer comparison and paired timing verdict tests. Production GPU timings run separately.
+    Step(
+        "Pytest shared diagrams, plugins and measurement gates",
+        "uv run --extra dev pytest tests/shared_diagrams -v",
+        "tests",
+        after=(AUTO_FIX,),
     ),
     Step(
         "Pytest tests/scripts (check run, graph files)",

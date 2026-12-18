@@ -17,10 +17,10 @@ import {
   erdGraphvizEngine,
   type ErdGraphPayload,
   type ErdGraphvizLayout,
-} from "../src/lib/buildDotSource.ts";
-import { buildDomainUseCaseDotBundle } from "../src/lib/buildDomainUseCaseDotSource.ts";
-import { buildLifecycleFsmDotSource } from "../src/lib/buildLifecycleFsmDotSource.ts";
-import { clipIdFor, containNodeFills, readCards, type Card } from "../src/lib/containNodeFills.ts";
+} from "../../../../gnomon-graph-viewer/src/lib/buildDotSource.ts";
+import { buildDomainUseCaseDotBundle } from "../../../../gnomon-graph-viewer/src/lib/buildDomainUseCaseDotSource.ts";
+import { buildLifecycleFsmDotSource } from "../../../../gnomon-graph-viewer/src/lib/buildLifecycleFsmDotSource.ts";
+import { clipIdFor, containNodeFills, readCards, type Card } from "../../../../gnomon-graph-viewer/src/lib/containNodeFills.ts";
 
 const MINIMUM_NODE: readonly [number, number] = [22, 6];
 const TOLERANCE = 0.05;
@@ -561,9 +561,9 @@ for (const { fixture, cards } of processedFixtures) {
   else fail("A-7 foreign nodes", problems[0]!);
 }
 
-/** Every source file under the client's `src`, as a client-relative path and its text. */
+/** Every source file under the drawing package, as a package-relative path and its text. */
 function sourceFiles(): Array<{ path: string; text: string }> {
-  const root = resolve(import.meta.dirname, "..", "src");
+  const root = resolve(import.meta.dirname, "../../../../gnomon-graph-viewer/src");
   const files: Array<{ path: string; text: string }> = [];
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) continue;

@@ -29,7 +29,7 @@ def test_a_saved_graph_holds_only_its_own_service(name: str) -> None:
     assert any(node["id"].startswith(OWN[name]) for node in document["nodes"])
 
 
-@pytest.mark.parametrize("name", ["maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "plugin-installer", "plugin-runner"])
+@pytest.mark.parametrize("name", ["maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "maxitor-plugin-diagram-a", "maxitor-plugin-diagram-b", "plugin-installer", "plugin-runner"])
 def test_saved_event_contract_is_current(name: str) -> None:
     """The release projection is reproducible from the reviewed, checked-in graph."""
     from maxitor.graph_builder.writer import build

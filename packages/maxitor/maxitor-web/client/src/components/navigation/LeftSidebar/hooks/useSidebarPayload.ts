@@ -3,7 +3,7 @@ import { getActiveBase } from "@/api/client";
 import { compareVersions } from "@/api/compare";
 import { getSidebar } from "@/api/sidebar";
 import { mergeSidebars } from "@/lib/sidebarDiff";
-import type { SidebarPayload } from "@/model/sidebar";
+import type { SidebarPayload } from "gnomon-graph-viewer/source/model/sidebar.ts";
 import { useCallback, useRef, useState } from "react";
 
 /** The sidebar of the open source — in Diff, of A and B merged (spec 038, FR-032); the page reads it after it knows which source it shows. */

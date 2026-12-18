@@ -5,18 +5,18 @@
  * fold, a filter change, and the worst frame while panning and zooming. Thresholds depend on the machine, so this runs
  * by hand and not in the check run. Measure a production build: the development server is about twice as slow.
  *
- *   node scripts/generate-large-graph.ts <stand graph> <folder> --tables=1000,5000
+ *   node scripts/generate-large-graph.ts <stand graph> <folder> --tables=1000
  *   node scripts/measure-erd.ts <graph-json URL> [front URL] [layout] [--headless]
  *
  * The browser is shown, on the machine's GPU; ``--headless`` measures without a window, where a hidden window would
  * stop the browser's frames and the run would wait for a picture forever.
  */
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import type { Page } from "playwright";
 
 const headless = process.argv.includes("--headless");
 const [source, front = "http://localhost:4173", layout = "gv-dot-lr"] = process.argv.slice(2).filter((arg) => arg !== "--headless");
-if (!source) throw new Error("usage: measure-erd.ts <graph-json URL> [front URL] [layout]");
 const WIDTH = 1600;
 const HEIGHT = 900;
 /** The model is measured in its default layout against the thresholds; other layouts are recorded without them. */
@@ -86,34 +86,24 @@ async function shownAndSettled(page: Page, name: string, label: string, settledT
   await page.waitForTimeout(800);
 }
 
-const browser = await chromium.launch({ headless, args: ["--use-angle=metal", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-await page.addInitScript(() => {
-  const seen = window as unknown as { longest_: number };
-  seen.longest_ = 0;
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) seen.longest_ = Math.max(seen.longest_, entry.duration);
-  }).observe({ type: "longtask", buffered: true });
-});
-const address = `${front}/?${new URLSearchParams({ source, view: "domain-erd", layout }).toString()}`;
-const opened = () => page.waitForFunction(() => document.querySelector("[data-layout-hash]")?.getAttribute("data-layout-hash"), null, { timeout: 300_000, polling: 50 });
+export async function zoomErd(page: Page): Promise<void> {
+  await page.keyboard.down("Control");
+  for (let step = 0; step < 30; step += 1) {
+    await page.mouse.wheel(0, -60);
+    await page.waitForTimeout(40);
+  }
+  await page.keyboard.up("Control");
+}
 
-// A first load warms the server's cache of the graph; the second is the one a reader waits for.
-await page.goto(address);
-await opened();
-await page.waitForTimeout(1500);
-const started = Date.now();
-await page.goto(address);
-await opened();
-line("first picture", Date.now() - started, 3000);
-line("longest task while it was drawn", await page.evaluate(() => (window as unknown as { longest_: number }).longest_), null);
-await page.waitForTimeout(1500);
-await page.evaluate(() => void ((window as unknown as { longest_: number }).longest_ = 0));
+export async function panErd(page: Page): Promise<void> {
+  for (let step = 0; step < 60; step += 1) {
+    await page.mouse.wheel(30, 20);
+    await page.waitForTimeout(16);
+  }
+}
 
-// A hover's own work: the event the page acts on at once (a synthetic one skips the 100 ms intent a pointer waits).
-line(
-  "hover, the work after the intent",
-  await page.evaluate(async () => {
+export function hoverTable(page: Page) {
+  return page.evaluate(async () => {
     const node = [...document.querySelectorAll("g.graph g.node")].find((each) => each.querySelector('g[id^="a_hd"]'))!;
     const start = performance.now();
     node.dispatchEvent(new MouseEvent("mouseenter"));
@@ -121,44 +111,65 @@ line(
     const took = performance.now() - start;
     node.dispatchEvent(new MouseEvent("mouseleave"));
     return took;
-  }),
-  100,
-);
+  });
+}
 
-const stage = await page.locator("svg").first().boundingBox();
-await page.mouse.move(WIDTH * 0.6, HEIGHT * 0.5);
-line(
-  "worst frame, zooming",
-  await worstFrame(page, async () => {
-    await page.keyboard.down("Control");
-    for (let step = 0; step < 30; step += 1) {
-      await page.mouse.wheel(0, -60);
-      await page.waitForTimeout(40);
-    }
-    await page.keyboard.up("Control");
-  }),
-  33,
-);
-await page.waitForTimeout(800);
-line(
-  "worst frame, panning",
-  await worstFrame(page, async () => {
-    for (let step = 0; step < 60; step += 1) {
-      await page.mouse.wheel(30, 20);
-      await page.waitForTimeout(16);
-    }
-  }),
-  33,
-);
-void stage;
-await page.waitForTimeout(800);
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!source) throw new Error("usage: measure-erd.ts <graph-json URL> [front URL] [layout]");
+  const browser = await chromium.launch({ headless, args: ["--use-angle=metal", "--ignore-gpu-blocklist"] });
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+  await page.addInitScript(() => {
+    const seen = window as unknown as { longest_: number };
+    seen.longest_ = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) seen.longest_ = Math.max(seen.longest_, entry.duration);
+    }).observe({ type: "longtask", buffered: true });
+  });
+  const address = `${front}/?${new URLSearchParams({ source, view: "domain-erd", layout }).toString()}`;
+  const opened = () => page.waitForFunction(() => document.querySelector("[data-layout-hash]")?.getAttribute("data-layout-hash"), null, { timeout: 300_000, polling: 50 });
 
-// SC-007: a repaint shows in 100 ms; a fold and a filter change show in 100 ms and settle within 1 s.
-await shownAndSettled(page, "repaint (paint by kinds)", "Paint by Kinds", null);
-await shownAndSettled(page, "fold every frame", "Collapse all boundaries", 1000);
-await shownAndSettled(page, "unfold every frame", "Expand all boundaries", 1000);
-const domainLabel = await page.locator("[data-testid=erd-filter-panel] button[aria-label]").nth(1).getAttribute("aria-label");
-await shownAndSettled(page, "filter a domain off", domainLabel!, 1000);
-line("longest task during the interactions", await page.evaluate(() => (window as unknown as { longest_: number }).longest_), 100);
-console.log(`      ${(await page.evaluate(() => document.querySelectorAll("g.graph g.node").length))} tables and boxes drawn at the end`);
-await browser.close();
+  // A first load warms the server's cache of the graph; the second is the one a reader waits for.
+  await page.goto(address);
+  await opened();
+  await page.waitForTimeout(1500);
+  const started = Date.now();
+  await page.goto(address);
+  await opened();
+  line("first picture", Date.now() - started, 3000);
+  line("longest task while it was drawn", await page.evaluate(() => (window as unknown as { longest_: number }).longest_), null);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => void ((window as unknown as { longest_: number }).longest_ = 0));
+
+  // A hover's own work: the event the page acts on at once (a synthetic one skips the 100 ms intent a pointer waits).
+  line(
+    "hover, the work after the intent",
+    await hoverTable(page),
+    100,
+  );
+
+  const stage = await page.locator("svg").first().boundingBox();
+  await page.mouse.move(WIDTH * 0.6, HEIGHT * 0.5);
+  line(
+    "worst frame, zooming",
+    await worstFrame(page, () => zoomErd(page)),
+    33,
+  );
+  await page.waitForTimeout(800);
+  line(
+    "worst frame, panning",
+    await worstFrame(page, () => panErd(page)),
+    33,
+  );
+  void stage;
+  await page.waitForTimeout(800);
+
+  // SC-007: a repaint shows in 100 ms; a fold and a filter change show in 100 ms and settle within 1 s.
+  await shownAndSettled(page, "repaint (paint by kinds)", "Paint by Kinds", null);
+  await shownAndSettled(page, "fold every frame", "Collapse all boundaries", 1000);
+  await shownAndSettled(page, "unfold every frame", "Expand all boundaries", 1000);
+  const domainLabel = await page.locator("[data-testid=erd-filter-panel] button[aria-label]").nth(1).getAttribute("aria-label");
+  await shownAndSettled(page, "filter a domain off", domainLabel!, 1000);
+  line("longest task during the interactions", await page.evaluate(() => (window as unknown as { longest_: number }).longest_), 100);
+  console.log(`      ${(await page.evaluate(() => document.querySelectorAll("g.graph g.node").length))} tables and boxes drawn at the end`);
+  await browser.close();
+}

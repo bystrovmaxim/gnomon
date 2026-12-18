@@ -9,7 +9,7 @@
  * seconds and leaves the page fitted.
  */
 import { useCallback, useEffect, useRef } from "react";
-import type { DiagramViewport, Point } from "@/rooms/coordinates";
+import type { DiagramViewport, Point } from "gnomon-graph-viewer/source/shared/coordinates.ts";
 import type { DiagramSurface } from "@/rooms/diagramSurface";
 import { currentPointers, subscribePointers, viewportOfParticipant, type RemotePointer } from "@/rooms/pointerStore";
 

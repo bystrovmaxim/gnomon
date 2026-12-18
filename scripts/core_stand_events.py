@@ -135,6 +135,32 @@ def missing_plugins(versions: list[str]) -> list[str]:
     return missing
 
 
+DIAGRAMS = ("maxitor-plugin-diagram-a", "maxitor-plugin-diagram-b")
+
+
+def diagram_offers(rows: list[str], work: Path) -> list[Path]:
+    """Preflight both wheels before changing the local catalog. Drafts belong to the running installer."""
+    offers = []
+    for project in DIAGRAMS:
+        wheel = build(project, work)
+        release = pin(wheel)
+        with (ROOT / "packages" / project / "pyproject.toml").open("rb") as stream:
+            version = tomllib.load(stream)["project"]["version"]
+        if (release["package"], release["version"]) != (project, version):
+            raise ValueError(f"Unexpected wheel for {project} {version}")
+        key = f"pkg:generic/{project}@{version}"
+        existing = [line.split("|") for line in rows if line.partition("|")[0].partition("?")[0] == key]
+        for _, checksum, state in existing:
+            if checksum != release["sha256"]:
+                raise ValueError(f"{project} {version} already has SHA-256 {checksum}, "
+                                 f"received {release['sha256']}. Raise the plugin version.")
+            if state not in ("active", "draft"):
+                raise ValueError(f"{project} {version} is {state}. Check the local installer.")
+        if not existing:
+            offers.append(wheel)
+    return offers
+
+
 def publish(container: str) -> None:
     """The installer checks each submitted wheel. Only an organization administrator can install one."""
     versions = subprocess.check_output(
@@ -150,14 +176,18 @@ def publish(container: str) -> None:
             "maxitor",
             "-At",
             "-c",
-            "SELECT v.purl FROM plugins.plugin_version v JOIN plugins.plugin p ON p.id = v.plugin_id "
-            "WHERE p.owner_organization_id IS NULL AND v.state IN ('active', 'draft')",
+            "SELECT v.purl, v.sha256, v.state FROM plugins.plugin_version v JOIN plugins.plugin p ON p.id = v.plugin_id "
+            "WHERE p.owner_organization_id IS NULL",
         ],
         text=True,
     )
-    for project in missing_plugins(versions.splitlines()):
-        with TemporaryDirectory() as work:
-            wheel = build(project, Path(work))
+    rows = versions.splitlines()
+    enabled = [row.split("|")[0] for row in rows if row.endswith(("|active", "|draft"))]
+    with TemporaryDirectory() as work:
+        offers = diagram_offers(rows, Path(work))
+        for project in missing_plugins(enabled):
+            offers.append(build(project, Path(work)))
+        for wheel in offers:
             subprocess.run([BIN / "maxitor-plugin-installer", "add-wheel", wheel], check=True)
 
 

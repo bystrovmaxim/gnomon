@@ -30,6 +30,11 @@ function placeOf(node: TreeNode, scope: Scope): string {
 }
 
 function NodeIcon({ name }: { name: string }) {
+  if (name === "graph") return <TreeMark.graph />;
+  if (name === "entity-view") return <TreeMark.entityView />;
+  if (name === "use-cases") return <TreeMark.useCases />;
+  if (name === "events") return <TreeMark.events />;
+  if (name === "lifecycle") return <TreeMark.lifecycle />;
   if (name === "settings") return <TreeMark.settings />;
   if (name === "plugins" || name === "puzzle") return <TreeMark.plugins />;
   if (name === "organization") return <TreeMark.organization />;
@@ -173,7 +178,7 @@ export function Tree({
     const inner = (
       <>
         {fold}
-        <span className="mx-node-icon"><NodeIcon name={node.icon} /></span>
+        {hasChildren && node.icon === "branch" ? null : <span className="mx-node-icon"><NodeIcon name={node.icon} /></span>}
         <span className="mx-node-title">{title || "—"}</span>
         {mark}
       </>

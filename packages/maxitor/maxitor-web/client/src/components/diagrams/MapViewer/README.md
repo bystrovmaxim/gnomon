@@ -1,5 +1,7 @@
 # MapViewer
 
+The drawing files listed here live in [`gnomon-graph-viewer/src/map`](../../../../../../../gnomon-graph-viewer/src/map). Maxitor supplies the [reader](../../../api/diagramReader.ts). The top bar keeps its own [change stepper](ChangeStepper.tsx).
+
 **Role:** The full graph as a map (spec 040): named domains far away, what they hold closer, read from the server in parts. Sigma.js draws with WebGL; it loads lazily, so no other diagram carries its weight.
 
 ## Public exports

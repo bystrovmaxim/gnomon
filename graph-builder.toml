@@ -23,6 +23,16 @@ build = "uv run --extra dev python -m maxitor_event_log.build_graph"
 file = "packages/maxitor-plugin-event-log/graph.json"
 
 [[graph]]
+name = "maxitor-plugin-diagram-a"
+build = "uv run --extra dev python -m maxitor_diagram_a.build_graph"
+file = "packages/maxitor-plugin-diagram-a/graph.json"
+
+[[graph]]
+name = "maxitor-plugin-diagram-b"
+build = "uv run --extra dev python -m maxitor_diagram_b.build_graph"
+file = "packages/maxitor-plugin-diagram-b/graph.json"
+
+[[graph]]
 name = "plugin-installer"
 build = "uv run --extra dev python -m maxitor.plugin_installer.build_graph"
 file = "packages/maxitor/tools/plugin-installer/graph.json"

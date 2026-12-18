@@ -1,6 +1,6 @@
 // src/api/eventsExplorer.ts
 import { graphFetch, type GraphRead } from "@/api/client";
-import type { EventsExplorerPayload } from "@/model/eventsExplorer";
+import type { EventsExplorerPayload } from "gnomon-graph-viewer/source/model/eventsExplorer.ts";
 
 /** The whole events graph of the explorer (spec 055), of the version ``read`` names when one is given. */
 export async function fetchEventsExplorer(read?: GraphRead): Promise<EventsExplorerPayload> {
