@@ -74,7 +74,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon-issue-73/specs/072-maxitor-core/mockup"
+        ".claude/worktrees/issue-73/specs/072-maxitor-core/mockup"
       ],
       "port": 8873,
       "autoPort": false
@@ -89,7 +89,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon-issue-73/specs/072-maxitor-core/model"
+        ".claude/worktrees/issue-73/specs/072-maxitor-core/model"
       ],
       "port": 8872,
       "autoPort": false
@@ -104,7 +104,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon-issue-73/specs"
+        ".claude/worktrees/issue-73/specs"
       ],
       "port": 8871,
       "autoPort": false
@@ -113,7 +113,7 @@
       "name": "core-stand-73",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "/Users/bystrovmaxim/PythonDev/gnomon-issue-73/scripts/core-stand.sh",
+        ".claude/worktrees/issue-73/scripts/core-stand.sh",
         "up"
       ],
       "port": 3000,
@@ -132,7 +132,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon/specs/073-plugin-marketplace/mockup"
+        "specs/073-plugin-marketplace/mockup"
       ],
       "port": 8882,
       "autoPort": false
@@ -141,18 +141,33 @@
       "name": "core-stand-82",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "/Users/bystrovmaxim/PythonDev/gnomon/scripts/core-stand.sh",
+        "scripts/core-stand.sh",
         "up"
       ],
       "port": 3001,
       "autoPort": false,
       "env": {
-        "MAXITOR_STAND_CONTAINER": "maxitor-plugins-pg",
-        "MAXITOR_STAND_DB_PORT": "55433",
+        "MAXITOR_STAND_CONTAINER": "maxitor-82-pg",
+        "MAXITOR_STAND_DB_PORT": "55440",
         "MAXITOR_STAND_API_PORT": "8021",
         "MAXITOR_STAND_WEB_PORT": "3001",
         "MAXITOR_STAND_MAIL": "postbox"
       }
+    },
+    {
+      "name": "mockup-121",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8921",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "specs/084-notes-draft-published/mockup"
+      ],
+      "port": 8921,
+      "autoPort": false
     },
     {
       "name": "mockup-97",
@@ -164,7 +179,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon/specs/074-notes-history/mockup"
+        "specs/074-notes-history/mockup"
       ],
       "port": 8897,
       "autoPort": false
@@ -179,10 +194,26 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon/packages/maxitor/maxitor-web"
+        "packages/maxitor/maxitor-web"
       ],
       "port": 8890,
       "autoPort": false
+    },
+    {
+      "name": "core-stand-109",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "scripts/core-stand.sh",
+        "up"
+      ],
+      "port": 3002,
+      "autoPort": false,
+      "env": {
+        "MAXITOR_STAND_CONTAINER": "maxitor-shell-pg",
+        "MAXITOR_STAND_DB_PORT": "55441",
+        "MAXITOR_STAND_API_PORT": "8024",
+        "MAXITOR_STAND_WEB_PORT": "3002"
+      }
     },
     {
       "name": "mockup-13",
@@ -194,7 +225,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "/Users/bystrovmaxim/PythonDev/gnomon/.claude/worktrees/issue-13-sign-in-and-invitation/specs/072-maxitor-core/mockup"
+        ".claude/worktrees/issue-13-sign-in-and-invitation/specs/072-maxitor-core/mockup"
       ],
       "port": 8813,
       "autoPort": false
