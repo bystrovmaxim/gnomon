@@ -1,12 +1,12 @@
 # maxitor-plugin-sdk
 
-SDK 2.1.0 checks the format 2 core and the independent format 5 plugin catalog. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
+SDK 2.2.0 reads core passport 2 and plugin passports 3–6. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
 
 File formats and compatibility checks for Maxitor, plugins and core extensions.
 
 | Module | What it holds |
 |---|---|
-| `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3 carries frontend sources, 4 adds core extension requirements and 5 adds event declarations), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
+| `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3 carries frontend sources, 4 adds core extension requirements, 5 adds event declarations and 6 adds optional plugin dependencies), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
 | `maxitor_plugin_sdk.extensions` | The [extension passport schema](src/maxitor_plugin_sdk/schemas/extension-passport-1.schema.json), wheel inspection and checks of socket requests against the selected core. |
 | `maxitor_plugin_sdk.core_target` | Selects the installed Maxitor distribution or an explicit local wheel and reads its version, passport and optional socket catalog. |
 | `maxitor_plugin_sdk.events` | Export and compare typed event contracts from [graph 2.1](../open-gnomon-protocol/README.md). |
@@ -182,11 +182,34 @@ For a managed plugin, call `ReceiverAuthCoordinator.for_plugin(passport["id"], r
 
 The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the organization journal. A current administrator and a new core check are required for each read, including a page of older events and activity bars.
 
+## Checking an optional plugin dependency
+
+Use [passport 6](src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) with SDK 2 and a core that lists 6 in `reads.plugin-passport`. For Maxitor 4.25.0, set the project's SDK requirement to `maxitor-plugin-sdk>=2.2,<3`. This fragment declares a provider called `catalog` whose ID ends in `inventory`.
+
+```yaml
+passport: 6
+sdk: 2
+requires:
+  maxitor: ">=4.25,<5"
+dependencies:
+  - id: org.example.inventory
+    name: catalog
+    version: ">=2.1,<3"
+    optional: true
+```
+
+Run `maxitor plugin check . --core 4.25.0` from the consumer project. An otherwise valid project passes with no provider present. Omit `source` or retain a valid locator as metadata. The checker never downloads an optional provider. Keep it out of Python dependencies. The checker uses the declared pip name and explicitly supplied local wheels to identify plugin distributions.
+
+An API-only dependency needs no navigation entry. A page under `catalog:item` uses the exact declared short name. The checker validates the local branch even when the provider is absent. The selected parent supplies inherited keys. An optional edge cannot authorize a subscription, including `events: any`. An SDK 2 wheel must include `event-contract.json` even with no event declarations.
+
+For offline simulation, pass the proposed set to `decide`. Only an exact ID, name and matching version complete an optional edge. A cycle refusal includes the closed path. A local check gives no runtime permissions.
+
 ## Declaring extension requirements
 
 Passport format 4 adds an entry with exactly `extension` and `version` under
-`dependencies`. Ordinary plugin entries still require `id`, `version` and
-`source`. A target may appear once per kind. Format 3 keeps its existing shape.
+`dependencies`. Required plugin entries still require `id`, `version` and
+`source`. In format 6, omitting `optional` or setting it to `false` keeps that behavior.
+An extension entry never accepts the flag. A target may appear once per kind. Format 3 keeps its existing shape.
 See the [mixed example](../../docs/plugins/compatibility.md#requiring-a-core-extension).
 
 ## Deciding compatibility

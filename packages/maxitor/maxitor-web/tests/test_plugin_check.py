@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import importlib
+import json
 import re
 import shutil
 import socket
 import sys
+from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
 
@@ -72,6 +74,74 @@ def legacy_passport(plugin: Path) -> None:
 
 def test_the_template_fits_maxitor_4(plugin: Path) -> None:
     assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == []
+
+
+OPTIONAL = {"id": "org.team.inventory", "name": "catalog", "version": ">=1,<2", "optional": True}
+
+
+def _format6(plugin, edge):
+    legacy_passport(plugin)
+    path = plugin / PACKAGE / "maxitor-plugin.yaml"
+    data = yaml.safe_load(path.read_bytes())
+    data.update(passport=6, sdk=2, id="org.team.digest", name="summary", dependencies=[edge])
+    path.write_text(yaml.safe_dump(data))
+    graph = {"schema_version": "2.1", "event_source": {"writer": data["id"], "capture": False}, "edges": [], "nodes": []}
+    (plugin / "graph.json").write_text(json.dumps(graph))
+    return data
+
+
+def test_format6_cli_offline_without_a_provider(plugin, capsys):
+    source = {"pip": "team-stock", "index": "https://example.invalid/simple"}
+    _format6(plugin, OPTIONAL | {"source": source})
+    assert main([str(plugin), "--core", INSTALLED]) == 0
+    assert f"the plugin fits maxitor {INSTALLED}" in capsys.readouterr().out
+    [reason] = check(plugin, "4.24.0", core_wheel=target(plugin, "4.24.0"))
+    assert reason.startswith("format:") and "format 6" in reason
+    required = {"id": OPTIONAL["id"], "version": ">=1", "source": source, "optional": False}
+    edit(plugin, "maxitor-plugin.yaml", "dependencies", [required])
+    [reason] = check(plugin, INSTALLED)
+    assert "not installed" in reason
+
+
+def test_format6_source_can_be_checked_before_exporting_a_graph(plugin):
+    _format6(plugin, OPTIONAL)
+    (plugin / "graph.json").unlink()
+    assert check(plugin, INSTALLED) == []
+    (plugin / "graph.json").write_text("{}")
+    assert "graph.json" in check(plugin, INSTALLED)[0]
+
+
+def test_format6_catalog_identifies_distribution_without_selecting_it(plugin, offline):
+    data = _format6(plugin, OPTIONAL)
+    provider = data | {
+        "passport": 4, "sdk": 1, "id": OPTIONAL["id"], "name": "catalog", "version": "1.0.0",
+        "dependencies": [{"extension": "unavailable", "version": ">=1"}],
+    }
+    metadata = b"Metadata-Version: 2.1\nName: Store.Tools\nVersion: 1.0.0\nRequires-Dist: maxitor-plugin-sdk<2\n"
+    raw = offline.wheel("Store.Tools", "1.0.0", {"provider/maxitor-plugin.yaml": yaml.safe_dump(provider).encode()},
+                        {"store_tools-1.0.0.dist-info/METADATA": metadata})
+    (plugin / "provider.whl").write_bytes(raw)
+    item = {"id": provider["id"], "version": provider["version"], "wheel": "provider.whl", "sha256": sha256(raw).hexdigest()}
+    catalog = plugin / "catalog.json"
+    catalog.write_text(json.dumps({"releases": [item]}))
+    assert check(plugin, INSTALLED, event_catalogs=[catalog]) == []
+    (plugin / "pyproject.toml").write_text(
+        f'[project]\nname = "digest"\nversion = "{VERSION}"\ndependencies = ["maxitor-plugin-sdk>=2.2,<3", "store_tools"]'
+    )
+    assert check(plugin, INSTALLED) == []
+    [reason] = check(plugin, INSTALLED, event_catalogs=[catalog])
+    assert "installed separately" in reason and provider["id"] in reason
+    (plugin / "pyproject.toml").write_text(
+        f'[project]\nname = "digest"\nversion = "{VERSION}"\ndependencies = ["maxitor-plugin-sdk>=2.2,<3"]'
+    )
+    edit(plugin, "maxitor-plugin.yaml", "dependencies", [
+        {"id": provider["id"], "version": ">=1", "source": {"pip": "something-else"}},
+    ])
+    nav_path = plugin / PACKAGE / "navigation.yaml"
+    navigation = yaml.safe_load(nav_path.read_bytes())
+    navigation["nodes"][0]["attach"] = "different:item"
+    nav_path.write_text(yaml.safe_dump(navigation))
+    assert any("different" in problem for problem in check(plugin, INSTALLED, event_catalogs=[catalog]))
 
 
 @pytest.mark.parametrize("core", ["3.29.0", "4.12.0", "4.22.99", "5.0.0"])

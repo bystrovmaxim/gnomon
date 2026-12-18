@@ -1,5 +1,11 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.2.0 — 2026-12-18 04:41
+
+### Added
+
+[Plugin passport 6](README.md#checking-an-optional-plugin-dependency) lets authors declare an optional provider by full ID, short name and version range. The SDK checks local navigation, rejects subscriptions to optional providers and reports cycles in the proposed set. Existing passports 3–5 keep their rules. ([#142](https://github.com/bystrovmaxim/gnomon/issues/142))
+
 ## 2.1.0 — 2026-12-17 01:55
 
 ### Breaking

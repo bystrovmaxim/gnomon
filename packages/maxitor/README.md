@@ -74,6 +74,10 @@ order, private resources and recovery after a failed start.
 
 ## Checking plugin requirements
 
+Maxitor 4.25.0 adds [plugin passport 6](../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency).
+Use `maxitor plugin check ./my-plugin --core 4.25.0` to check a consumer with its optional providers absent.
+The command still requires every mandatory provider. The core passport stays at format 2 and lists plugin formats 3–6.
+
 A plugin can require a core extension with a version range in passport format 4.
 Format 3 still works. In **Settings → Plugins**, the card and details show the
 active release or explain which requirement is missing. Only a platform

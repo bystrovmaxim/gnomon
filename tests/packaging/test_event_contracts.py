@@ -8,11 +8,13 @@ import subprocess
 import sys
 import tarfile
 import tomllib
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
 import pytest
+import yaml
 from maxitor.graph_builder.config import read_config
 from maxitor.graph_builder.schemas import check_graph
 from maxitor.graph_builder.writer import build
@@ -196,6 +198,30 @@ export({})""", "ambiguous"),
 def test_inconsistent_declarations_fail_at_export(program: str, reason: str) -> None:
     result = subprocess.run([sys.executable, "-c", ADAPTER + program], cwd=ROOT, capture_output=True, text=True)
     assert result.returncode != 0 and "ValueError" in result.stderr and reason in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("sdk,requires,reason", [
+    (2, ">=2.2,<3", "missing event-contract.json"),
+    (2, "<2", "SDK requirement"),
+    (1, "<2", "sdk"),
+])
+def test_format6_wheel_needs_sdk2_evidence_even_without_events(sdk: int, requires: str, reason: str) -> None:
+    from maxitor_plugin_sdk.events.catalog import plugin_evidence
+
+    passport = {
+        "passport": 6, "id": "org.team.digest", "name": "summary", "sdk": sdk, "version": "1.0.0",
+        "title": "Digest", "description": "Daily digest.", "requires": {"maxitor": ">=4.25,<5"},
+        "backend": {"app": "digest.app:create_app"},
+        "frontend": {"source": "digest/web", "navigation": "digest/navigation.yaml"},
+    }
+    path = "digest/maxitor-plugin.yaml"
+    metadata = f"Name: daily-views\nVersion: 1.0.0\nRequires-Dist: maxitor-plugin-sdk{requires}\n"
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr(path, yaml.safe_dump(passport))
+        archive.writestr("daily_views-1.0.0.dist-info/METADATA", metadata)
+    with ZipFile(data) as archive, pytest.raises(ValueError, match=reason):
+        plugin_evidence(archive, path)
 
 
 @pytest.fixture(scope="module")

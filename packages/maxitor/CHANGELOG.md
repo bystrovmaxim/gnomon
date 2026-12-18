@@ -5,6 +5,12 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.25.0 — 2026-12-18 04:41
+
+### Added
+
+`maxitor plugin check` and wheel review accept [plugin passport 6](../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) without the optional provider. The core advertises formats 3–6. Both `maxitor[core]` and `maxitor[plugins]` require SDK 2.2 or later in the 2.x series. ([#142](https://github.com/bystrovmaxim/gnomon/issues/142))
+
 ## 4.24.0 — 2026-12-18 02:04
 
 ### Added

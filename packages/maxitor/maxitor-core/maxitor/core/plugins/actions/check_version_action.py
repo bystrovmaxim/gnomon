@@ -7,7 +7,7 @@ CheckVersionAction — the installer checks one draft version: active, rejected 
     the wheel ──► in the store by its sha256? ── no ──► download it (limits, allowed hosts) ──► store it
         │                                                    └── timeout / unreachable ──► stays draft, with the reason
         ▼
-    read it as a zip only ──► passport 3, 4 or 5 ──► schema.yaml ──► navigation, its sources and its attachments to the core
+    read it as a zip only ──► passport 3–6 ──► schema.yaml ──► navigation, its sources and its attachments to the core
         ──► keys to the core ──► the core's range
         ──► its id and name are free, or the plugin is the same owner's ──► active
     any fault ──► rejected, with its reason
@@ -113,7 +113,9 @@ def _nodes(contents: WheelContents) -> list[Node]:
     if text is None:
         raise VersionRejectedError("navigation", "the passport's navigation file is not in the wheel")
     try:
-        return check_version(str(contents.passport["name"]), yaml.safe_load(text), contents.actions)
+        return check_version(
+            str(contents.passport["name"]), yaml.safe_load(text), contents.actions, passport=contents.passport
+        )
     except TreeRefusedError as error:
         raise VersionRejectedError("navigation", error.reason) from None
 
@@ -299,6 +301,9 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
                     "plugin", {"id": found["plugin_id"]}, {"state": "withdrawn", "updated_at": changed}, changed, None, operation
                 )
             for dependency in passport.get("dependencies") or []:
+                if dependency.get("optional"):
+                    # Only prerequisites belong in the registry used for installation and event subscriptions.
+                    continue
                 extension = "extension" in dependency
                 await store.insert(
                     "plugin_extension_requirements" if extension else "plugin_dependency",

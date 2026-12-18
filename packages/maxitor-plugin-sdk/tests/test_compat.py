@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import permutations
 
 import pytest
 from maxitor_plugin_sdk.compat import Change, CorePassport, Dependency, PluginPassport, decide, decide_change
@@ -197,8 +198,8 @@ def test_only_plugin_edges_make_cycles_and_names_do_not_alias():
 
 
 def test_versioned_sdk_and_file_matrix():
-    target = CorePassport("4.23.0", {"plugin-passport": [3, 4, 5]}, 2, (1, 2))
-    for number in (3, 4, 5):
+    target = CorePassport("4.25.0", {"plugin-passport": [3, 4, 5, 6]}, 2, (1, 2))
+    for number in (3, 4, 5, 6):
         for major in (1, 2, 3):
             build = replace(plugin(sdk=major), formats={"plugin-passport": number})
             problems = [item.kind for item in decide(target, [build])]
@@ -206,3 +207,61 @@ def test_versioned_sdk_and_file_matrix():
     assert [item.kind for item in decide(replace(target, reads={"plugin-passport": [3, 4]}),
                                             [replace(build, sdk=2)])] == ["format"]
     assert [item.kind for item in decide(target, [replace(build, sdk=2, maxitor=">=5")])] == ["core_range"]
+
+
+CURRENT = CorePassport("4.25.0", {"plugin-passport": [3, 4, 5, 6]}, 2, (1, 2))
+
+
+def release(identity, name, *edges):
+    return PluginPassport.of({
+        "passport": 6, "sdk": 2, "requires": {"maxitor": ">=4,<5"}, "version": "1.0.0",
+        "id": identity, "name": name, "dependencies": edges,
+    })
+
+
+def optional(identity, name):
+    return {"id": identity, "name": name, "optional": True, "version": ">=1,<2"}
+
+
+@pytest.mark.parametrize("consumer,provider,short", [
+    ("org.team.digest", "org.team.inventory", "catalog"),
+    ("net.app.board", "net.data.directory", "contacts"),
+])
+def test_format6_install_order_and_removal(consumer, provider, short):
+    left = release(consumer, "summary", optional(provider, short))
+    right = release(provider, short)
+    assert left.dependencies[0].name == right.name == short and left.dependencies[0].optional
+    for a, b in permutations((left, right)):
+        assert decide_change(CURRENT, [], Change("install", a)) == []
+        assert decide_change(CURRENT, [a], Change("install", b)) == []
+    assert decide_change(CURRENT, [left, right], Change("remove", removed=provider)) == []
+    assert decide_change(CURRENT, [left, right], Change("upgrade", replace(right, version="2.0.0"))) == []
+    older = CorePassport("4.24.0", {"plugin-passport": [3, 4, 5]}, 2, (1, 2))
+    assert [r.kind for r in decide(older, [left])] == ["format"]
+
+
+@pytest.mark.parametrize("flags", [{}, {"optional": False}])
+def test_format6_required_provider_and_resolved_names(flags):
+    edge = {"id": "org.b", "version": ">=1,<2", "source": {"pip": "books"}, **flags}
+    a = release("org.a", "viewer", edge, optional("org.c", "library"))
+    b = release("org.b", "shelf")
+    assert [r.kind for r in decide(CURRENT, [a])] == ["dependency"]
+    assert [r.kind for r in decide(CURRENT, [a, replace(b, version="2.1.0")])] == ["dependency"]
+    assert decide(CURRENT, [a, b]) == []
+    [conflict] = decide(CURRENT, [a, replace(b, name="library")])
+    assert conflict.kind == "dependency" and "library" in conflict.message
+
+
+def test_format6_only_matching_optional_edges_close_cycles():
+    a = release("org.a", "summary", optional("org.b", "catalog"))
+    b = release("org.b", "catalog", optional("org.a", "summary"))
+    for other in (replace(b, name="other"), replace(b, id="net.b"), replace(b, version="2.0.0")):
+        assert decide(CURRENT, [a, other]) == []
+    c = release("org.c", "archive", optional("org.a", "summary"))
+    mixed = replace(b, dependencies=(Dependency(c.id, ">=1"),))
+    incompatible = replace(c, version="0.9.0")
+    assert [r.kind for r in decide(CURRENT, [a, mixed, incompatible])] == ["dependency"]
+    for group, path in [((a, b), "org.a → org.b → org.a"), ((a, mixed, c), "org.a → org.b → org.c → org.a")]:
+        for order in permutations(group):
+            [refusal] = decide(CURRENT, order)
+            assert refusal.kind == "cycle" and refusal.message.endswith(path)
