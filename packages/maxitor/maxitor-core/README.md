@@ -40,6 +40,16 @@ An organization's administrator finds them in Settings at the foot of the organi
 
 A plugin without a database receives its service key without a version schema, database login or DSN. A plugin using Maxitor storage declares its tables in `schema.yaml`, and the installer builds each version once — the schema `<name>_<x>_<y>_<z>`, the user `plg_<name>_<x>_<y>_<z>`, the tables with their version tables, the rights. The user sees nothing but its schema and reaches the core through five functions of the schema `organization`. Every line the domain writes is a typed event. The concept is in [plugins](../../../docs/plugins/concept.md); the addresses in [contracts/actions.md](../../../specs/073-plugin-marketplace/contracts/actions.md).
 
+### Optional connections in a workspace
+
+Maxitor reads the enabled releases in one organization, resolves each direct dependency and shows the pages the current person can open. When a parent or a required item key disappears, its attached pages disappear with it. A compatible provider can still serve an authorized API call. Standalone pages remain in place. Restoring the parent restores the declared branch.
+
+The shell checks a direct link as the signed-in member. Opening a page from a plugin also requires the current tab, its accepted source and a permitted destination. The core checks each item on its current list, including later pages, then verifies that the tab and permissions still match. A past moment never restores access to an unreadable item. See [gateway and page access](../../../docs/plugins/core-api.md#gateway) and [the SDK example](../../maxitor-plugin-sdk/README.md#checking-a-live-connection).
+
+In **Settings → Plugins**, open **Details**. **Optional plugins** lists the providers this plugin can use. **Optional for** shows the plugins that can use it. The administrator can see why a connection or an individual page is unavailable. The list and details responses carry these connections in `optional_dependencies`. Required dependencies keep their existing fields.
+
+Before install, retry, enable or disable, the shell sends `code`, `passport_id` and `operation` to `POST /api/v1/plugins/preview`. The preview identifies the release and shows the effect on connections and pages. When a change affects an optional connection, confirm it from the same tab with the returned `review`. A stale confirmation returns HTTP 409. Fetch a fresh preview and let the administrator review the new effects. A separate approval, such as access to the organization journal, still requires its own consent.
+
 ### Extension requirements in Settings
 
 The organization list at `GET /api/v1/organizations/{code}/plugins` and details

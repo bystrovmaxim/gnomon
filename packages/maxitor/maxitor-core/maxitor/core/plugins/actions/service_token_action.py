@@ -19,12 +19,13 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from typing import Literal, Self, cast
 
-from maxitor.core.errors import SignInRefusedError
+from maxitor.core.errors import OrganizationNotFoundError, SignInRefusedError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.pass_request_action import ORGANIZATION_CODE
+from maxitor.core.plugins.actions.read_plugin_access_action import AccessParams, ReadPluginAccessAction
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from pydantic import Field, SecretStr, model_validator
 
 from aoa.action_machine.auth import GuestRole
@@ -32,6 +33,7 @@ from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -61,8 +63,9 @@ class ServiceResult(BaseResult):
 @meta(description="Give a plugin a token for itself by its service key", domain=PluginsDomain)
 @check_roles(GuestRole)
 @connection(EventIntakeController, key=INTAKE, description="Selected events service")
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="The core's signing key")
+@depends(ReadPluginAccessAction, mode=UseCase.extend, description="Check the exact keyed release")
+@connection(PluginRegistryStorage, key=REGISTRY, description="Live authority for service credentials")
 class ServiceTokenAction(BaseAction[ServiceParams, ServiceResult]):
     """
     AI-CORE-BEGIN
@@ -81,7 +84,7 @@ class ServiceTokenAction(BaseAction[ServiceParams, ServiceResult]):
     ) -> dict[str, str]:
         _ = state, box
         key_hash = hashlib.sha256(params.service_key.get_secret_value().encode("utf-8")).hexdigest()
-        store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
         if params.organization is not None:
             target = await store.service_target(key_hash, params.organization)
             if target is None:
@@ -112,5 +115,27 @@ class ServiceTokenAction(BaseAction[ServiceParams, ServiceResult]):
             tag = hashlib.sha256(digest.encode()).hexdigest()
             release, process = cast(str, state["release"]), cast(str, state["process"])
             return ServiceResult(token=tokens.issue_writer(writer, release, process, tag))
-        token = tokens.issue(writer, f"plugin:{writer}", None, params.organization, ["service"], datetime.now(UTC))
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        digest = hashlib.sha256(params.service_key.get_secret_value().encode("utf-8")).hexdigest()
+        try:
+            async with store.read_period(params.organization) as oid:
+                access = await box.run(
+                    ReadPluginAccessAction, AccessParams(organization=oid, account=None), {REGISTRY: store}
+                )
+                identity = access.by_id(writer)
+                release_key = await store.keyed_release(digest)
+                if not release_key or release_key.id != identity.version_id or identity.generation:
+                    raise SignInRefusedError("unauthorized")
+                token = tokens.issue(
+                    writer,
+                    f"plugin:{writer}",
+                    None,
+                    params.organization,
+                    ["service"],
+                    datetime.now(UTC),
+                    binding=tokens.review_proof(access.identity(identity)),
+                    edges=tokens.review_proof(access.direct_periods(identity)),
+                )
+        except OrganizationNotFoundError:
+            raise SignInRefusedError("unauthorized") from None
         return ServiceResult(token=token)

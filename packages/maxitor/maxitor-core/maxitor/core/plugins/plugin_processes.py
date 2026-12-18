@@ -59,9 +59,11 @@ _LOOPBACK = "127.0.0.1"
 
 BACKEND_DOCKERFILE = """FROM python:{python}-slim
 COPY wheels/ /wheels/
+COPY delegation_guard.py /maxitor_guard.py
+ENV MAXITOR_BACKEND_FACTORY={app} MAXITOR_REVIEWED_PLUGIN={plugin}
 RUN pip install --no-cache-dir --disable-pip-version-check --find-links /wheels /wheels/{wheel} && rm -rf /wheels
 USER {user}
-CMD ["python", "-m", "uvicorn", "{app}", "--factory", "--host", "0.0.0.0", "--port", "{port}"]
+CMD ["python", "-m", "uvicorn", "maxitor_guard:create_app", "--factory", "--host", "0.0.0.0", "--port", "{port}"]
 """
 
 
@@ -96,6 +98,8 @@ class Plan:
     sdk: int = 1
     capture: bool = False
     subscriber: bool = False
+    plugin: str = ""
+    passport: int = 3
 
 
 @dataclass(frozen=True)
@@ -228,20 +232,25 @@ class PluginProcessesController(BaseController):
         wheel = read_wheel(self._wheel(sha256), expected_sha256=sha256)
         passport = wheel.passport
         return Plan(
-            str((passport.get("backend") or {})["app"]), frontend_image,
-            subscriber=bool(passport.get("events",{}).get("receives") or passport.get("events",{}).get("journal")),
-            sdk=passport.get("sdk", 1), capture=bool(wheel.contract and wheel.contract["capture"]),
+            str((passport.get("backend") or {})["app"]),
+            frontend_image,
+            subscriber=bool(passport.get("events", {}).get("receives") or passport.get("events", {}).get("journal")),
+            sdk=passport.get("sdk", 1),
+            plugin=passport["name"],
+            passport=passport["passport"],
+            capture=bool(wheel.contract and wheel.contract["capture"]),
         )
 
     async def ensure_images(self, schema: str, sha256: str, plan: Plan) -> Images:
         """The backend's image, built the first time, and the frontend's when the host has it; raise ``EnvironmentInstallError``."""
         active = self._writer is not None and plan.sdk == 2 and (plan.capture or plan.subscriber)
         suffix = "-events" if active else ""
-        backend = f"maxitor-plugin/{schema}-backend:{sha256[:12]}-sdk{plan.sdk}{suffix}"
+        guard = hashlib.sha256(Path(__file__).with_name("delegation_guard.py").read_bytes()).hexdigest()[:12]
+        backend = f"maxitor-plugin/{schema}-backend:{sha256[:12]}-sdk{plan.sdk}{suffix}-guard{guard}"
         if not await self._has_image(backend):
             await self._build(backend, self._backend_context(schema, sha256, plan))
         if self._backends.get(backend) != (sha256, plan):
-            await self._verify_sdk(backend, plan.sdk)
+            await self._verify_sdk(backend, plan.sdk, plan.passport)
             if self._writer is not None and not active:
                 logging.getLogger(__name__).warning("events capture unsupported for %s", schema)
             self._backends[backend] = (sha256, plan)
@@ -253,13 +262,35 @@ class PluginProcessesController(BaseController):
     # ── containers ────────────────────────────────────────────────────────────
 
     @staticmethod
-    async def _verify_sdk(image: str, expected: int) -> None:
+    async def _verify_sdk(image: str, expected: int, passport: int = 3) -> None:
         """Inspect the isolated interpreter, including a cached build, before giving it credentials."""
         code, installed = await docker(
-            "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--read-only", "--user", UNPRIVILEGED,
-            "--entrypoint", "python", image, "-I", "-c",
-            "from importlib.metadata import version; print(version('maxitor-plugin-sdk').split('.')[0])",
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--cap-drop",
+            "ALL",
+            "--read-only",
+            "--user",
+            UNPRIVILEGED,
+            "--entrypoint",
+            "python",
+            image,
+            "-I",
+            "-c",
+            (
+                "from importlib.metadata import version,distributions; "
+                + (
+                    "import runpy; runpy.run_path('/maxitor_guard.py')['check_image'](distributions()); "
+                    if passport == 6
+                    else ""
+                )
+                + "print(version('maxitor-plugin-sdk').split('.')[0])"
+            ),
         )
+        if code and "exactly one plugin passport" in installed:
+            raise EnvironmentInstallError("a format 6 backend must contain exactly one plugin distribution")
         if code or expected not in (1, 2) or installed.strip() != str(expected):
             raise EnvironmentInstallError("installed SDK major differs from the plugin passport")
 
@@ -294,6 +325,7 @@ class PluginProcessesController(BaseController):
         ]
         if kind == "backend":
             command.extend(self.backend_events(version_id, image))
+            command.extend(["--env", f"MAXITOR_REVIEWED_RELEASE={version_id}"])
         for key, value in self._environment(schema, kind).items():
             command += ["--env", f"{key}={value}"]
         code, output = await docker(*command, image)
@@ -403,7 +435,9 @@ class PluginProcessesController(BaseController):
         if self._find_links is not None:
             for extra in self._find_links.glob("*.whl"):
                 shutil.copy(extra, context / "wheels" / extra.name)
+        shutil.copyfile(Path(__file__).with_name("delegation_guard.py"), context / "delegation_guard.py")
         dockerfile = BACKEND_DOCKERFILE.format(
+            plugin=plan.plugin,
             python=f"{sys.version_info.major}.{sys.version_info.minor}",
             wheel=wheel,
             user=UNPRIVILEGED,

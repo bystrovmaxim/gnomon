@@ -11,6 +11,7 @@ SPEC = importlib.util.spec_from_file_location("core_stand_events", ROOT / "scrip
 assert SPEC is not None and SPEC.loader is not None
 stand = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(stand)
+DASHBOARD = "maxitor-plugin-dashboard"
 NOTES = "maxitor-plugin-template"
 JOURNAL = "maxitor-plugin-event-log"
 
@@ -28,21 +29,22 @@ def test_existing_notes_still_gets_the_journal_offer(monkeypatch):
     monkeypatch.setattr(stand, "build", lambda project, folder: folder / f"{project}.whl")
     monkeypatch.setattr(stand.subprocess, "run", lambda args, *, check: calls.append([str(arg) for arg in args]))
     stand.publish("local-stand")
-    (command,) = calls
+    command, dashboard = calls
+    assert [Path(part).name for part in dashboard] == ["maxitor-plugin-installer", "add-wheel", DASHBOARD + ".whl"]
     assert [Path(part).name for part in command] == ["maxitor-plugin-installer", "add-wheel", JOURNAL + ".whl"]
 
 
 def test_legacy_notes_does_not_hide_the_current_release():
-    assert stand.missing_plugins([_purl(JOURNAL), f"pkg:generic/{NOTES}@0.16.0"]) == [NOTES]
+    assert stand.missing_plugins([_purl(JOURNAL), f"pkg:generic/{NOTES}@0.16.0"]) == [NOTES, DASHBOARD]
 
 
 def test_restarting_a_prepared_marketplace_has_no_work():
-    assert stand.missing_plugins([_purl(JOURNAL), _purl(NOTES)]) == []
+    assert stand.missing_plugins([_purl(JOURNAL), _purl(NOTES), _purl(DASHBOARD)]) == []
 
 
 def test_diagrams_require_manual_installation_and_exact_bytes(monkeypatch):
     submitted = []
-    catalog = [_purl(NOTES) + "|hash|active", _purl(JOURNAL) + "|hash|active"]
+    catalog = [_purl(NOTES) + "|hash|active", _purl(JOURNAL) + "|hash|active", _purl(DASHBOARD) + "|hash|active"]
 
     def build_example(project, folder):
         name = project.replace("-", "_")
@@ -66,13 +68,13 @@ def test_diagrams_require_manual_installation_and_exact_bytes(monkeypatch):
     catalog[:] = [row.replace("|draft", "|active") for row in catalog]
     stand.publish("demo")
     assert submitted == list(stand.DIAGRAMS)
-    previous = catalog[2].partition("@")[0] + "@0.9.0|older|active"
-    catalog[2] = previous
+    previous = catalog[3].partition("@")[0] + "@0.9.0|older|active"
+    catalog[3] = previous
     stand.publish("demo")
     assert submitted == [*stand.DIAGRAMS, stand.DIAGRAMS[0]]
     assert previous in catalog
     catalog.pop()
-    catalog[3] = catalog[3].split("|")[0] + "|different|active"
+    catalog[4] = catalog[4].split("|")[0] + "|different|active"
     with pytest.raises(ValueError, match=r"diagram-b .*different.*Raise"):
         stand.publish("demo")
     assert len(submitted) == 3  # B's conflict was detected before submitting A again.
@@ -94,3 +96,12 @@ def test_diagram_wheels_are_not_in_the_core_profile(monkeypatch, tmp_path):
     for project in stand.DIAGRAMS:
         assert project not in profile.read_text() + manifest
         assert project.replace("-", "_") not in profile.read_text() + manifest
+
+def test_journal_stand_offers_both_examples_without_installation(monkeypatch):
+    commands = []
+    monkeypatch.setattr(stand.subprocess, "check_output", lambda *a, **kw: _purl(JOURNAL) + "|hash|active")
+    monkeypatch.setattr(stand, "diagram_offers", lambda rows, work: [])
+    monkeypatch.setattr(stand, "build", lambda project, folder: folder / (project + ".whl"))
+    monkeypatch.setattr(stand.subprocess, "run", lambda args, *, check: commands.append((args[1], args[2].name)))
+    stand.publish("isolated")
+    assert commands == [("add-wheel", project + ".whl") for project in (NOTES, DASHBOARD)]

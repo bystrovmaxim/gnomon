@@ -12,6 +12,7 @@ export const pluginDetails = bound(actions.pluginDetails);
 export const grantJournal = bound(actions.grantJournal);
 export const revokeJournal = bound(actions.revokeJournal);
 export const skipDelivery = bound(actions.skipDelivery);
+export const previewPluginChange = bound(actions.previewPluginChange);
 export const changePlugin = bound(actions.changePlugin);
 export const addPrivatePlugin = bound(actions.addPrivatePlugin);
 export const uploadPrivatePlugin = bound(actions.uploadPrivatePlugin);

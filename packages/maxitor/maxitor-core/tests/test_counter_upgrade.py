@@ -7,7 +7,7 @@ import asyncpg
 import pytest
 from maxitor.core.plugins.ddl import build_statements
 from maxitor.core.plugins.entities import PluginVersionCoreEntity
-from maxitor.core.plugins.storage.deploy_storage import DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 from maxitor_plugin_sdk.plugin_schema import read_plugin_schema, with_receipts
 
 from tests.events_host.plugin_database import ATLAS, BIRCH
@@ -42,7 +42,7 @@ async def test_counter_and_receipts_survive_switch(postgres):
                     f"INSERT INTO notes_0_19_0.{table} (id,organization_id,{field},created_at) VALUES ($1,$1,2,now())",
                     UUID(org),
                 )
-        store = DeployStorage(connection_params=dsn)
+        store = PluginRegistryStorage(connection_params=dsn)
         await store.open()
         try:
             await store.copy_organization(UUID(ATLAS), *versions)

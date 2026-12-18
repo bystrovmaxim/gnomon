@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import * as optional from "../lib/optional-page.ts";
 import * as address from "../lib/address.ts";
 
 const ts = createRequire(import.meta.url)("typescript");
@@ -11,7 +12,10 @@ const compiled = ts.transpileModule(readFileSync(new URL("../components/frame/Pa
 }).outputText;
 
 // Keep one iframe mounted while the panel's navigation and the shell's route commit arrive independently.
-function mount() {
+function mount(check: () => Promise<string> = async () => "ready") {
+  const pushes: string[] = [], calls: unknown[] = [];
+  const source = {source: "", tab: "A", tab_revision: 0, view: 1};
+  let rechecks = 0;
   const hooks: any[] = [], locations: string[] = [];
   let cursor = 0, receive: (event: any) => void, history: unknown = null;
   const effects: Array<() => void> = [];
@@ -38,30 +42,36 @@ function mount() {
       useLayoutEffect: effect, useEffect: effect,
     },
     "react/jsx-runtime": { jsx(type: string, props: any) {
-      if (type === "iframe") props.ref.current = { contentWindow, dataset: {} };
+      if (type === "iframe") props.ref.current = { contentWindow, dataset: {}, isConnected: true };
     }, jsxs() {} },
-    "next/navigation": { useRouter: () => ({ push() {} }) },
+    "next/navigation": { useRouter: () => ({ push(href: string) { pushes.push(href); } }) },
     "@maxitor/panel/collaboration": { tabContext: () => ({}), watchTab() {} },
     "@maxitor/panel/address": { changedReserved: () => [] },
     "@maxitor/panel/protocol": {
-      cameraScope: () => "", trusted: () => true, pageMessage: (data: unknown) => data,
+      cameraScope: () => "", trusted: (event: MessageEvent, frame: unknown) => event.source === frame && event.origin === window.location.origin, pageMessage: (data: unknown) => data,
       checkHistory: (kept: unknown) => ({ kept, refused: [] }),
     },
     "@/components/scale/bridge": { useScale: () => scale },
     "@/lib/address": address,
+    "@/lib/optional-page": optional,
+    "@/app/actions": {checkPanelOpen: (...args: unknown[]) => {calls.push(args); return check();}},
   };
   const exports: any = {};
   runInNewContext(compiled, { exports, require: (id: string) => modules[id] ?? {}, window, Event, process });
   let committed: string | undefined;
   function render(path: string) {
     cursor = 0;
-    exports.PageFrame({ owner: "notes", code: "org", address: { path, query: {}, at: null }, pathNames: [] });
+    source.source = "/notes" + path;
+    exports.PageFrame({ owner: "notes", code: "org", address: { path, query: {}, at: null }, pathNames: [],
+      authority: {source: () => ({...source}), recheck: () => rechecks++}, canOpen: (other: string) => other === "board",
+      itemScope: {item: "one"} });
     if (committed !== path) history = null; // Frame clears the previous page's scale on commit.
     committed = path;
     effects.splice(0).forEach(run => run());
     return history;
   }
-  return { render, locations, send: (data: unknown) => receive({ data }) };
+  return { render, locations, pushes, source, calls, rechecks: () => rechecks,
+    send: (data: unknown, sender = contentWindow, origin = window.location.origin) => receive({ data, source: sender, origin }) };
 }
 
 const draft = "/items/one", published = draft + "/published";
@@ -71,6 +81,7 @@ for (const early of [true, false]) {
   test(`the panel can send Published history ${early ? "before" : "after"} the shell changes page`, () => {
     const { render, locations, send } = mount();
     render(draft);
+    render(draft); // Hydrate the iframe before sending its first trusted message.
     send({ type: "panel.ready", shell: true });
     render(draft);
     send({ type: "panel.navigate", path: published, query: {}, mode: "push" });
@@ -83,3 +94,44 @@ for (const early of [true, false]) {
     assert.deepEqual(locations, [draft], "Back must still reach the panel");
   });
 }
+
+test("the mounted panel rechecks only its own page and scope and never navigates on a stale decision", async () => {
+  let finish!: (result: string) => void;
+  const frame = mount(() => new Promise(resolve => {finish = resolve;}));
+  frame.render(draft);
+  frame.render(draft);
+  const notice = {type: "panel.pageUnavailable", path: draft, scope: {item: "one"}};
+  frame.send(notice, {postMessage() {}});
+  frame.send(notice, undefined, "https://elsewhere.test");
+  frame.send({...notice, path: published});
+  frame.send({...notice, scope: {item: "two"}});
+  assert.equal(frame.rechecks(), 0);
+  frame.send(notice);
+  assert.equal(frame.rechecks(), 1);
+  const open = {type: "panel.open", owner: "board", path: "/summary/one", query: {}};
+  frame.send({...open, owner: "unrelated"});
+  frame.send(open, {postMessage() {}});
+  assert.equal(frame.calls.length, 0);
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  frame.send(open);
+  assert.equal(frame.calls.length, 1);
+  assert.equal(JSON.stringify(frame.calls[0]), JSON.stringify(["org", "/board/summary/one", frame.source]));
+  frame.source.view++;
+  finish("ready");
+  await flush();
+  for (const result of ["denied", "retry"]) {
+    frame.send(open);
+    finish(result);
+    await flush();
+  }
+  assert.deepEqual(frame.pushes, []);
+  frame.send(open);
+  finish("ready");
+  await flush();
+  assert.deepEqual(frame.pushes, ["/w/org/board/summary/one"]);
+  frame.send({type: "panel.navigate", path: published, query: {}, mode: "push"});
+  finish("denied");
+  await flush();
+  assert.deepEqual(frame.locations, [draft]);
+  assert.equal(frame.pushes.length, 1);
+});

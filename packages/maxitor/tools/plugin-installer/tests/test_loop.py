@@ -19,6 +19,7 @@ from maxitor.core.plugins.frontend_builder import FrontendBuilderController
 from maxitor.core.plugins.gateways.wheel_source_gateway import WheelSourceGateway
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.storage.deploy_storage import DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WheelStorage
 from maxitor.plugin_installer.loop import INSTALLER, declared, one_round
@@ -55,6 +56,7 @@ class Machine:
 async def test_a_round_takes_up_the_queue_then_each_install(tmp_path: Path) -> None:
     machine = Machine()
     connections = {
+        REGISTRY: PluginRegistryStorage(connection_params="postgresql://unused"),
         "deploy": DeployStorage(connection_params="postgresql://unused"),
         "wheels": WheelStorage(tmp_path / "wheels"),
         "runtime": PluginRuntimeStorage(tmp_path / "runtime", "postgresql://u@db/maxitor"),
@@ -72,9 +74,9 @@ async def test_a_round_takes_up_the_queue_then_each_install(tmp_path: Path) -> N
     assert [p.version_id for _c, a, p, _k in machine.runs if isinstance(a, BuildFrontendAction)] == ["v1", "v2"]
     deploys = [(p.organization_id, p.row_id) for _c, a, p, _k in machine.runs if isinstance(a, DeployAndInstallAction)]
     assert deploys == [("o1", "r1"), ("o2", "r2")]
-    assert machine.runs[0][3] == {"deploy"} and machine.runs[3][3] == {"deploy", "wheels", "runtime"}
+    assert machine.runs[0][3] == {"deploy"} and machine.runs[3][3] == {REGISTRY, "wheels", "runtime"}
     assert machine.runs[2][3] == {"deploy", "wheels", "frontend_builder"}
-    assert machine.runs[1][3] == {"deploy", "wheels", "wheel_source"}
+    assert machine.runs[1][3] == {REGISTRY, "wheels", "wheel_source"}
     assert all(context is INSTALLER for context, *_ in machine.runs)
     assert INSTALLER.user.roles == (InstallerRole,)
 
@@ -84,6 +86,7 @@ async def test_the_upgrade_round_builds_what_the_core_lacks_one_at_a_time_then_m
 
     machine = Machine(to_build=["v3", "v4"])
     connections = {
+        REGISTRY: PluginRegistryStorage(connection_params="postgresql://unused"),
         "deploy": DeployStorage(connection_params="postgresql://unused"),
         "wheels": WheelStorage(tmp_path / "wheels"),
         "frontend_builder": FrontendBuilderController(tmp_path / "builds", version="9.9.9"),
@@ -119,6 +122,7 @@ async def test_an_install_cut_off_by_a_stop_is_finished_by_the_next_start(tmp_pa
             return await super().run(context, action, params, connections)
 
     connections = {
+        REGISTRY: PluginRegistryStorage(connection_params="postgresql://unused"),
         "deploy": DeployStorage(connection_params="postgresql://unused"),
         "wheels": WheelStorage(tmp_path / "wheels"),
         "runtime": PluginRuntimeStorage(tmp_path / "runtime", "postgresql://u@db/maxitor"),

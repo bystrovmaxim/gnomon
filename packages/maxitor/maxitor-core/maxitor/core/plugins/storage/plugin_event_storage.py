@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
@@ -27,6 +27,9 @@ from maxitor.core.storage.core_storage import CoreStorage
 from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
+
+if TYPE_CHECKING:
+    from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 
 # Follow contiguous enabled versions back to the start of this installation period.
 ENABLED_PERIODS = """
@@ -71,12 +74,12 @@ _SUBSCRIPTION_FIELDS = """
 class PluginEventStorage(CoreStorage):
     """Resolve delivery targets and contracts within the caller's transaction and lifecycle locks."""
 
-    async def event_installations(self, organization: UUID, writer: str, *, recipient: str | None = None) -> list[EventInstallationCoreEntity]:
+    async def event_installations(self: PluginEventStorage | PluginRegistryStorage, organization: UUID, writer: str, *, recipient: str | None = None) -> list[EventInstallationCoreEntity]:
         directory = await self.event_directory(organization, writer, recipient=recipient)
         return list(directory.event_installations.entities) if directory else []
 
     async def event_directory(
-        self, organization: UUID, writer: str, *, recipient: str | None = None
+        self: PluginEventStorage | PluginRegistryStorage, organization: UUID, writer: str, *, recipient: str | None = None
     ) -> OrganizationCoreEntity | None:
         """Read the address and eligible periods together, including an organization without recipients."""
         rows = await self._fetch(
@@ -136,7 +139,7 @@ class PluginEventStorage(CoreStorage):
             channels=AssociationMany(ids=tuple(row["channels"])), levels=AssociationMany(ids=tuple(row["levels"])),
         )
 
-    async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
+    async def event_rules(self: PluginEventStorage | PluginRegistryStorage, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
         """Read rules alone, including during handover under the installer's narrower privileges."""
         rows = await self._fetch(
             f"""SELECT {_SUBSCRIPTION_FIELDS}
@@ -186,7 +189,7 @@ class PluginEventStorage(CoreStorage):
         return PluginProcessCoreEntity.partial(id=row["id"],address=row["address"],
                                                  plugin_version=AssociationOne(id=release,entity=active))
 
-    async def event_process_key(self, process: str) -> EventServiceKeyCoreEntity | None:
+    async def event_process_key(self: PluginEventStorage | PluginRegistryStorage, process: str) -> EventServiceKeyCoreEntity | None:
         row = await self._fetchrow("SELECT id, process_name, key_hash, revoked_at FROM event_service_keys WHERE process_name=$1", (process,))
         return EventServiceKeyCoreEntity.partial(**row) if row else None
 
@@ -205,7 +208,7 @@ class PluginEventStorage(CoreStorage):
             (item.id, item.process_name, item.key_hash, item.revoked_at, item.created_at, item.updated_at),
         )
 
-    async def event_writer(self, key_hash: str | None, release_id: str | None = None) -> PluginVersionCoreEntity | None:
+    async def event_writer(self: PluginEventStorage | PluginRegistryStorage, key_hash: str | None, release_id: str | None = None) -> PluginVersionCoreEntity | None:
         """Load one exact release and its plugin from the reviewed capture registry."""
         rows = await self._fetch(
             "SELECT p.id::text AS plugin_id, p.passport_id, v.id::text AS id, v.service_key_hash"

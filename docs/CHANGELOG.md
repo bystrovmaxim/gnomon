@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-18] — Use a plugin on its own or connect it to another
+
+Install [Dashboard](../packages/maxitor-plugin-dashboard/README.md) from the [local marketplace](how-to/run-the-core-locally.md#start-it) and open **Overview**. If your organization also uses Notes, expand a Notes item and choose **Dashboard**. The page shows the title of that item. Notes decides who may read it and keeps the text of the notes private.
+
+The plugins can be installed in either order. In **Settings → Plugins**, open **Details** to see what each plugin can use. Before you confirm a change, Maxitor shows which pages will appear or disappear. Disable Notes and the item pages close. Dashboard's Overview stays available. Enable Notes again and the pages return for members who still have access.
+
+For plugin authors, [chapter 17](plugins/tutorial/17-depending-on-another-plugin.md) shows how to change a required dependency to an optional one, use just the other plugin's API or add a page under its items. Existing required dependencies keep their behavior. To adopt optional dependencies, use [Maxitor 4.25.0, SDK 2.2 and plugin passport 6](plugins/compatibility.md#optional-plugin-dependencies). When upgrading the core, run `maxitor-core migrate` to apply [migration 0013](../packages/maxitor/maxitor-core/schema/plugins/README.md#optional-plugin-declarations). ([#142](https://github.com/bystrovmaxim/gnomon/issues/142))
+
 ## [2026-12-18] — Explore the same graph together in Maxitor
 
 In the graph viewer, open the application-wide use case diagram, collapse the domains and select **OrganizationDomain**. Its actions appear while the other domains stay folded. You can inspect a single area without losing your place in the larger graph. A colleague using **Follow** sees which domain you opened and where you point.

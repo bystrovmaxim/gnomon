@@ -7,6 +7,7 @@ under its hash, the gateway opening only allowed https hosts within its limits, 
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime
 from importlib.metadata import version as package_version
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Any
 
 import httpx
 import pytest
+import yaml
 from maxitor.core.plugins.actions.check_version_action import (
     CheckParams,
     CheckVersionAction,
@@ -22,9 +24,10 @@ from maxitor.core.plugins.actions.check_version_action import (
 )
 from maxitor.core.plugins.gateways.wheel_source_gateway import WheelSourceError, WheelSourceGateway, release_url
 from maxitor.core.plugins.installer_role import InstallerRole
-from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelHashError, WheelStorage
 from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
+from maxitor_plugin_sdk.events.projection import project
 
 from aoa.action_machine.context.context import Context
 from aoa.action_machine.context.user_info import UserInfo
@@ -46,6 +49,62 @@ def _reason(files: dict[str, str | None]) -> str:
 
 
 # ── what a wheel alone shows ──────────────────────────────────────────────────
+
+
+def _format6_wheel(edges, navigation=NAVIGATION, requirements=""):
+    data = yaml.safe_load(PASSPORT)
+    data.update(passport=6, sdk=2, id="org.example.digest", name="summary", dependencies=edges)
+    graph = {"schema_version": "2.1", "event_source": {"writer": data["id"], "capture": False}, "edges": [], "nodes": []}
+    return wheel({
+        "maxitor_notes/maxitor-plugin.yaml": yaml.safe_dump(data),
+        "maxitor_notes/navigation.yaml": navigation,
+        "maxitor_notes/event-contract.json": json.dumps(project(graph, data["version"])),
+        "maxitor_notes-0.4.0.dist-info/METADATA": (
+            "Metadata-Version: 2.1\nName: maxitor-notes\nVersion: 0.4.0\nRequires-Dist: maxitor-plugin-sdk>=2.2,<3\n"
+            "Requires-Dist: httpx\n" + requirements
+        ),
+    })
+
+
+CATALOG = {"id": "org.example.inventory", "name": "catalog", "version": ">=2,<3", "optional": True}
+IDENTITY = {"id": "org.example.identity", "version": ">=1", "source": {"pip": "team-accounts"}}
+
+
+@pytest.mark.parametrize("edge", [CATALOG, CATALOG | {"source": {"pip": "stock-tools"}}, IDENTITY, IDENTITY | {"optional": False}])
+def test_format6_wheel_accepts_api_only_declarations(edge):
+    passport, nodes = inspect(read_wheel(_format6_wheel([edge])))
+    assert passport["dependencies"] == [edge]
+    assert [n.parent for n in nodes] == ["root", "root"]
+
+
+@pytest.mark.parametrize("edges", [
+    [CATALOG, CATALOG | {"id": "net.other.product"}],
+    [CATALOG, CATALOG | {"name": "stock"}],
+    [CATALOG, IDENTITY | {"id": CATALOG["id"]}],
+    [CATALOG | {"name": "summary"}],
+    [CATALOG | {"id": "org.example.digest"}],
+    [CATALOG | {"version": ">=3,<2"}],
+    [CATALOG | {"optional": False}],
+    [{"extension": "events", "version": ">=1", "optional": False}],
+])
+def test_format6_wheel_matches_source_rejections(edges):
+    with pytest.raises(WheelRefusedError, match="dependencies"):
+        read_wheel(_format6_wheel(edges))
+
+
+def test_format6_wheel_refuses_a_provider_in_python_requirements():
+    edge = CATALOG | {"source": {"pip": "Stock_Tools"}}
+    with pytest.raises(WheelRefusedError, match="installed separately"):
+        read_wheel(_format6_wheel([edge], requirements="Requires-Dist: stock.tools>=2\n"))
+
+
+def test_format6_wheel_checks_attachments_before_installation():
+    navigation = NAVIGATION.replace("attach: root", "attach: catalog:item", 1).replace("/tags", "/tags/{item_id}")
+    _, nodes = inspect(read_wheel(_format6_wheel([CATALOG], navigation)))
+    assert [n.parent for n in nodes] == ["catalog:item", "root"]
+    for parent in ("inventory:item", "core:missing", "summary:tags"):
+        with pytest.raises(VersionRejectedError, match="navigation"):
+            inspect(read_wheel(_format6_wheel([CATALOG], navigation.replace("catalog:item", parent))))
 
 
 def test_the_templates_wheel_passes_with_its_nodes_in_the_files_order() -> None:
@@ -235,23 +294,40 @@ class World:
             return self.taken.get("id")
         if "FROM plugin WHERE name = $1" in query:
             return self.taken.get("name")
-        if query.startswith("SELECT * FROM"):
+        if query.startswith("UPDATE ") and " RETURNING " in query:
             return {"id": VERSION, "state": "active", "updated_at": MOMENT}
         return None
 
     async def run(self) -> str:
-        storage = DeployStorage(pool=self.pool)
+        storage = PluginRegistryStorage(pool=self.pool)
         await storage.open()
         machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
         result = await machine.run(
             INSTALLER, CheckVersionAction(), CheckParams(version_id=VERSION),
-            {DEPLOY_CONNECTION_KEY: storage, WHEELS_CONNECTION_KEY: self.store, "wheel_source": self.gateway},
+            {REGISTRY: storage, WHEELS_CONNECTION_KEY: self.store, "wheel_source": self.gateway},
         )
         await storage.close()
         return str(result.state)
 
     def updates(self, table: str) -> list[tuple[str, tuple[Any, ...]]]:
         return [(q, p) for q, p in self.connection.statements if q.startswith(f"UPDATE {table} SET")]
+
+
+async def test_format6_optional_edges_never_become_required_rows(tmp_path: Path) -> None:
+    world = World(tmp_path, data=_format6_wheel([CATALOG, IDENTITY]))
+    assert await world.run() == "active"
+    required = [p[2] for q, p in world.connection.statements if q.startswith("INSERT INTO plugin_dependency (")]
+    assert required == [IDENTITY["id"]]
+    statements = world.connection.statements
+    (edge,) = [p for q, p in statements if q.startswith("INSERT INTO plugin_optional_dependencies (")]
+    (history,) = [p for q, p in statements if q.startswith("INSERT INTO plugin_optional_dependency_versions (")]
+    assert edge[2:5] == (CATALOG["id"], CATALOG["name"], CATALOG["version"])
+    assert history[0] == edge[0] and history[1] == edge[5]
+    assert all(
+        p[-2] == edge[5]
+        for q, p in statements
+        if q.startswith(("INSERT INTO plugin_dependency (", "INSERT INTO plugin_node ("))
+    )
 
 
 async def test_a_good_version_becomes_active_under_its_passports_identity(tmp_path: Path) -> None:

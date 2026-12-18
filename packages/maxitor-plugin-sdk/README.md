@@ -1,12 +1,12 @@
 # maxitor-plugin-sdk
 
-SDK 2.1.0 checks the format 2 core and the independent format 5 plugin catalog. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
+SDK 2.2.0 reads core passport 2 and plugin passports 3–6. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
 
 File formats and compatibility checks for Maxitor, plugins and core extensions.
 
 | Module | What it holds |
 |---|---|
-| `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3 carries frontend sources, 4 adds core extension requirements and 5 adds event declarations), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
+| `maxitor_plugin_sdk.schemas` | The JSON schemas of a plugin's files: the passport `maxitor-plugin.yaml` (format 3 carries frontend sources, 4 adds core extension requirements, 5 adds event declarations and 6 adds optional plugin dependencies), `navigation.yaml` (format 4: the tree and the way each node opens; format 2 and a node declaring `history`, `room` or `controls` are refused by name, and so is a node with children and no `opens`, or a node without children that says it, the node named) and `foreign-keys.yaml`; the history a page's actions answer the time scale, `history-2.schema.json` (format 2: milestones of the kinds a page declares, a card of blocks). |
 | `maxitor_plugin_sdk.extensions` | The [extension passport schema](src/maxitor_plugin_sdk/schemas/extension-passport-1.schema.json), wheel inspection and checks of socket requests against the selected core. |
 | `maxitor_plugin_sdk.core_target` | Selects the installed Maxitor distribution or an explicit local wheel and reads its version, passport and optional socket catalog. |
 | `maxitor_plugin_sdk.events` | Export and compare typed event contracts from [graph 2.1](../open-gnomon-protocol/README.md). |
@@ -94,16 +94,16 @@ It prints each problem and exits with 1, or prints nothing and exits with 0.
 
 ### Select the core for a project check
 
-Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.23.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the format 3 template.
+Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.25.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the current format 5 Notes template.
 
 ```bash
 PROJECT=packages/maxitor-plugin-template
-maxitor plugin check "$PROJECT" --core 4.23.0
+maxitor plugin check "$PROJECT" --core 4.25.0 --extension events=1.4.0
 maxitor plugin check "$PROJECT" --core 4.21.1 \
   --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
 ```
 
-Expect `the plugin fits maxitor 4.23.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
+Expect `the plugin fits maxitor 4.25.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
 
 ## Recording an organization event
 
@@ -126,7 +126,7 @@ The sender also reports [writer health](../../docs/extensions/events/index.md#di
 
 Maxitor 4.23.0 uses SDK 2. Its format 2 core passport lists `plugin_sdk_majors: [1, 2]`. A format 3 or 4 plugin can use either SDK in its own backend. An SDK 1.x plugin without `event-contract.json` remains usable with ordinary logging. The journal cannot recover events for that release. An SDK 2.x wheel includes the projection even when its public offer set is empty.
 
-Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) to declare events. Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
+Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) or 6 to declare events. In format 6, an ordinary subscription may name the core or a required direct plugin. Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
 
 ```yaml
 dependencies:
@@ -182,11 +182,65 @@ For a managed plugin, call `ReceiverAuthCoordinator.for_plugin(passport["id"], r
 
 The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the organization journal. A current administrator and a new core check are required for each read, including a page of older events and activity bars.
 
+## Checking an optional plugin dependency
+
+Use [passport 6](src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) with SDK 2 and a core that lists 6 in `reads.plugin-passport`. For Maxitor 4.25.0, set the project's SDK requirement to `maxitor-plugin-sdk>=2.2,<3`. This fragment declares a provider called `catalog` whose ID ends in `inventory`.
+
+```yaml
+passport: 6
+sdk: 2
+requires:
+  maxitor: ">=4.25,<5"
+dependencies:
+  - id: org.example.inventory
+    name: catalog
+    version: ">=2.1,<3"
+    optional: true
+```
+
+Run `maxitor plugin check . --core 4.25.0` from the consumer project. An otherwise valid project passes with no provider present. Omit `source` or retain a valid locator as metadata. The checker never downloads an optional provider. Keep it out of Python dependencies. The checker uses the declared pip name and explicitly supplied local wheels to identify plugin distributions.
+
+Before serving a format 6 release, the runner also inspects installed distributions for a second `maxitor.plugins` entry point or plugin passport. This catches names that the offline checker could not identify. An erroneous Python requirement may already have fetched a package by that point. The [migration walkthrough](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-packages) checks source, wheel and a required variant against a local catalog.
+
+An API-only dependency needs no navigation entry. A page under `catalog:item` uses the exact declared short name. The checker validates the local branch even when the provider is absent. The selected parent supplies inherited keys. An optional edge cannot authorize a subscription, including `events: any`. An SDK 2 wheel must include `event-contract.json` even with no event declarations.
+
+For offline simulation, pass the proposed set to `decide`. Only an exact ID, name and matching version complete an optional edge. A cycle refusal includes the closed path. A local check gives no runtime permissions.
+
+### Checking a live connection
+
+A backend can ask whether its own declaration is active in the current organization. Pass the verified organization code and the original bearer received by this backend, without the `Bearer ` prefix. Create one `GatewayClient` per request. The runner sets `MAXITOR_GATEWAY_URL`. The client sends no browser cookie and follows no redirects.
+
+```python
+from maxitor_plugin_sdk.availability import AvailabilityError, GatewayClient
+
+
+async def inventory_state(organization: str, bearer: str) -> str:
+    gateway = GatewayClient(organization, bearer)
+    try:
+        status = await gateway.availability("org.example.inventory")
+    except AvailabilityError as error:
+        if error.retryable:
+            return "retry"
+        raise
+    if not status.available:
+        return "standalone"
+    return "item-page" if status.attachments.get("summary") else "api-only"
+```
+
+`Availability.available` describes the direct connection. `attachments` maps the consumer's local attachment IDs to booleans. For example, `{"available":true,"attachments":{"summary":false}}` means you can try the provider's API while its item page is absent. An API-only declaration has an empty map. The four cases of an absent, disabled, incompatible or unapproved provider all yield `false` with every declared attachment set to `false`.
+
+The [Core API examples](../../docs/plugins/core-api.md#discover-a-connection) use the same client with Dashboard. For example, `await gateway.availability("io.github.bystrovmaxim.notes")` sends `POST /api/v1/gateway/availability` with `{"organization":"atlas","provider_id":"io.github.bystrovmaxim.notes"}`. A connected release can return `Availability(available=True, attachments={"item-dashboard": True})`. Only the administrator sees diagnostic reasons.
+
+`AvailabilityError.status` carries the status code. `retryable` covers 408, 429 and 5xx, including 502 for transport or response validation failures. A 401 requires a fresh original bearer. A 404 can mean the caller never declared this ID. Keep a temporary failure separate from a disabled feature. The provider still checks the requested operation and item. Send the original bearer through the runner's gateway for each call, as in [the backend example](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#read-as-the-current-member). For example, a backend can call `GET /p/notes/api/atlas/lists/list_items` under `MAXITOR_GATEWAY_URL`. Keep the verified organization and the same subject on retry. The proxy owns `/pass` and `/exchange`. The shell owns `/panel-open`. The runner verifies each delegated request before dispatch. An exchanged credential cannot start another exchange.
+
+If an attached item becomes inaccessible, clear the data and use the panel's `usePageUnavailable()` hook. The `panel.pageUnavailable` message carries the exact path and item scope for a fresh host check. For a temporary outage offer Retry. See [authorization responsibilities](../../docs/plugins/responsibilities.md#connecting-two-plugins).
+
 ## Declaring extension requirements
 
 Passport format 4 adds an entry with exactly `extension` and `version` under
-`dependencies`. Ordinary plugin entries still require `id`, `version` and
-`source`. A target may appear once per kind. Format 3 keeps its existing shape.
+`dependencies`. Required plugin entries still require `id`, `version` and
+`source`. In format 6, omitting `optional` or setting it to `false` keeps that behavior.
+An extension entry never accepts the flag. A target may appear once per kind. Format 3 keeps its existing shape.
 See the [mixed example](../../docs/plugins/compatibility.md#requiring-a-core-extension).
 
 ## Deciding compatibility
@@ -226,6 +280,6 @@ The two functions return all refusals. An empty list means every requirement fit
 | `two_versions` | Two versions of one plugin in one installation. |
 | `cycle` | Plugins depend on each other in a circle. |
 | `sdk_major` | The core does not list the plugin SDK major, or the passport format requires a different major. |
-| `dependency` | A plugin needs another that is missing or of a version outside its range; after an upgrade or a removal the refusal also names the change. |
+| `dependency` | A required dependency is missing or incompatible, or an attachment uses an undeclared or ambiguous name. An absent optional provider alone never blocks a release. |
 
 A core describes itself with its passport, `GET /api/v1/core/passport`; a plugin with `maxitor-plugin.yaml`. `maxitor plugin check <path> --core <version>` puts both together.

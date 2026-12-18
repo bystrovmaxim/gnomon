@@ -1,0 +1,491 @@
+{
+  "edges": [
+    {
+      "id": "aoa.action_machine.auth.any_role.AnyRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "aoa.action_machine.auth.any_role.AnyRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "aoa.action_machine.auth.guest_role.GuestRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemParams|field|maxitor_dashboard.actions.read_item_action.ItemParams:at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ItemParams",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ItemParams:at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemParams|field|maxitor_dashboard.actions.read_item_action.ItemParams:item_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ItemParams",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ItemParams:item_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemResult|field|maxitor_dashboard.actions.read_item_action.ItemResult:key",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ItemResult",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ItemResult:key",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemResult|field|maxitor_dashboard.actions.read_item_action.ItemResult:title",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ItemResult",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ItemResult:title",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect|@required_context|maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect:reqctx:user.credential",
+      "is_dag": false,
+      "properties": {
+        "key": "user.credential"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect:reqctx:user.credential",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect|@required_context|maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect:reqctx:user.organization",
+      "is_dag": false,
+      "properties": {
+        "key": "user.organization"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect:reqctx:user.organization",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect|@required_context|maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:reqctx:user.credential",
+      "is_dag": false,
+      "properties": {
+        "key": "user.credential"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:reqctx:user.credential",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect|@required_context|maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:reqctx:user.organization",
+      "is_dag": false,
+      "properties": {
+        "key": "user.organization"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:reqctx:user.organization",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect|@result_checker|maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:item",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:item",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary|@required_context|maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary:reqctx:user.credential",
+      "is_dag": false,
+      "properties": {
+        "key": "user.credential"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary:reqctx:user.credential",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary|@required_context|maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary:reqctx:user.organization",
+      "is_dag": false,
+      "properties": {
+        "key": "user.organization"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary:reqctx:user.organization",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|@check_roles|maxitor_plugin_sdk.roles.MemberRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_plugin_sdk.roles.MemberRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|@connection|maxitor_dashboard.provider_gateway.ProviderGatewayController",
+      "is_dag": true,
+      "properties": {
+        "description": "Request-bound provider calls",
+        "key": "provider"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.provider_gateway.ProviderGatewayController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|@regular_aspect|maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|@regular_aspect|maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|@summary_aspect|maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|domain|maxitor_dashboard.dashboard_domain.DashboardDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.dashboard_domain.DashboardDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|generic:params|maxitor_dashboard.actions.read_item_action.ItemParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ItemParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction|generic:result|maxitor_dashboard.actions.read_item_action.ItemResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "target_id": "maxitor_dashboard.actions.read_item_action.ItemResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor_dashboard.dashboard_domain.DashboardDomain|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_dashboard.dashboard_domain.DashboardDomain",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor_plugin_sdk.roles.AdministratorRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_plugin_sdk.roles.AdministratorRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor_plugin_sdk.roles.MemberRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_plugin_sdk.roles.MemberRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    },
+    {
+      "id": "maxitor_plugin_sdk.roles.ServiceRole|application|aoa.action_machine.application.application.Application",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_plugin_sdk.roles.ServiceRole",
+      "target_id": "aoa.action_machine.application.application.Application",
+      "type": "application"
+    }
+  ],
+  "event_source": {
+    "capture": false,
+    "writer": "io.github.bystrovmaxim.dashboard"
+  },
+  "nodes": [
+    {
+      "id": "aoa.action_machine.application.application.Application",
+      "label": "Application",
+      "properties": {
+        "description": "Logical application root for interchange graphs.",
+        "name": "application"
+      },
+      "type": "Application"
+    },
+    {
+      "id": "aoa.action_machine.auth.any_role.AnyRole",
+      "label": "AnyRole",
+      "properties": {
+        "description": "Engine sentinel: at least one assignable role required.",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "label": "GuestRole",
+      "properties": {
+        "description": "Engine sentinel: no authentication required for the action.",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "aoa.action_machine.model.stub_params.StubParams",
+      "label": "StubParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "aoa.action_machine.model.stub_result.StubResult",
+      "label": "StubResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "aoa.fastapi.socket_channel_controller.SocketChannelController",
+      "label": "SocketChannelController",
+      "properties": {
+        "description": "One WebSocket connection an action can send events through"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemParams",
+      "label": "ItemParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemParams:at",
+      "label": "at",
+      "properties": {
+        "description": "Panel moment for the title",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemParams:item_id",
+      "label": "item_id",
+      "properties": {
+        "description": "Exact key inherited from the selected item",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemResult",
+      "label": "ItemResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemResult:key",
+      "label": "key",
+      "properties": {
+        "description": "Readable item key",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ItemResult:title",
+      "label": "title",
+      "properties": {
+        "description": "Current item title",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction",
+      "label": "ReadItemAction",
+      "properties": {
+        "description": "Show one accessible item title on its attached dashboard"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect",
+      "label": "attachment_aspect",
+      "properties": {
+        "description": "Require the optional connection and the specific attachment before accessing the list"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect:reqctx:user.credential",
+      "label": "user.credential",
+      "properties": {
+        "key": "user.credential"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:attachment_aspect:reqctx:user.organization",
+      "label": "user.organization",
+      "properties": {
+        "key": "user.organization"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect",
+      "label": "match_aspect",
+      "properties": {
+        "description": "Follow provider cursors until the exact key is returned or the authorized list ends"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:item",
+      "label": "item",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:reqctx:user.credential",
+      "label": "user.credential",
+      "properties": {
+        "key": "user.credential"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:match_aspect:reqctx:user.organization",
+      "label": "user.organization",
+      "properties": {
+        "key": "user.organization"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary",
+      "label": "title_summary",
+      "properties": {
+        "description": "Recheck the attachment after the remote read and return only its key and title"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary:reqctx:user.credential",
+      "label": "user.credential",
+      "properties": {
+        "key": "user.credential"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_dashboard.actions.read_item_action.ReadItemAction:title_summary:reqctx:user.organization",
+      "label": "user.organization",
+      "properties": {
+        "key": "user.organization"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor_dashboard.dashboard_domain.DashboardDomain",
+      "label": "DashboardDomain",
+      "properties": {
+        "description": "Read a title through the current member's optional connection",
+        "name": "dashboard",
+        "typed_events": true
+      },
+      "type": "Domain"
+    },
+    {
+      "id": "maxitor_dashboard.provider_gateway.ProviderGatewayController",
+      "label": "ProviderGatewayController",
+      "properties": {
+        "description": "Read Notes through the caller's authenticated Maxitor gateway"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor_plugin_sdk.roles.AdministratorRole",
+      "label": "AdministratorRole",
+      "properties": {
+        "description": "An administrator of the organization of the address",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "maxitor_plugin_sdk.roles.MemberRole",
+      "label": "MemberRole",
+      "properties": {
+        "description": "An active user of the organization of the address",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    },
+    {
+      "id": "maxitor_plugin_sdk.roles.ServiceRole",
+      "label": "ServiceRole",
+      "properties": {
+        "description": "The plugin itself, with no person behind the call",
+        "role_mode": "alive"
+      },
+      "type": "Role"
+    }
+  ],
+  "schema_version": "2.1"
+}

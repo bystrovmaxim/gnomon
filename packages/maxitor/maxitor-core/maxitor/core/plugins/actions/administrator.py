@@ -9,6 +9,7 @@ from __future__ import annotations
 from importlib.metadata import version
 from typing import Any, cast
 
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
@@ -22,9 +23,19 @@ def plugins(connections: Connections) -> PluginsStorage:
     return cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
 
 
+def registry(connections: Connections) -> PluginRegistryStorage:
+    """The per-call registry for a lifecycle action."""
+    return cast(PluginRegistryStorage, connections[REGISTRY])
+
+
+def lifecycle_store(connections: Connections) -> PluginsStorage | PluginRegistryStorage:
+    """Read authorization on the same resource that holds this operation's lock."""
+    return registry(connections) if REGISTRY in connections else plugins(connections)
+
+
 async def administrator(connections: Connections, code: str, account_id: str) -> dict[str, Any] | None:
     """The organization ``code`` and the account's user in it, when that user is an active administrator."""
-    found = await plugins(connections).organization_for(code, account_id)
+    found = await lifecycle_store(connections).organization_for(code, account_id)
     return found if found is not None and found["is_admin"] else None
 
 

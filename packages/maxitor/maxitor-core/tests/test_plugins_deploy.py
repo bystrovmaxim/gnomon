@@ -20,7 +20,7 @@ import pytest
 from maxitor.core.plugins.actions.deploy_and_install_action import DeployAndInstallAction, DeployParams
 from maxitor.core.plugins.frontend_builder import core_version
 from maxitor.core.plugins.installer_role import InstallerRole
-from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 
@@ -87,6 +87,12 @@ class FailingConnection(RecordingConnection):
         super().__init__(answer)
         self.fail_on = fail_on
 
+    async def fetchrow(self, query, *params):
+        if self.fail_on and self.fail_on in query:
+            self.statements.append((query, params))
+            raise RuntimeError(f"the database refused: {self.fail_on}")
+        return await super().fetchrow(query, *params)
+
     async def execute(self, query: str, *params: Any) -> str:
         if self.fail_on and self.fail_on in query:
             self.statements.append((query, params))
@@ -133,7 +139,41 @@ class World:
         )
         self.connection = FailingConnection(self.answer, fail_on)
 
+    def periods(self):
+        return [
+            dict(
+                id=ROW,
+                organization_id=ORG,
+                plugin_id="p1",
+                plugin_version_id=VERSION,
+                state="installing",
+                since=MOMENT,
+                created_at=MOMENT,
+                updated_at=None,
+            )
+        ]
+
+    def releases(self):
+        return [
+            dict(
+                id=VERSION,
+                plugin_id="p1",
+                passport_id="run.aoa.maxitor.notes",
+                name="notes",
+                title="Notes",
+                version="0.4.0",
+                state="active",
+                core_range=">=4,<5",
+                sha256=self.sha,
+                protected=False,
+            )
+        ]
+
     def answer(self, query: str, params: tuple[Any, ...]) -> Any:
+        if "AS registry_period" in query:
+            return self.periods()
+        if "AS protected" in query:
+            return self.releases()
         if query.startswith("SELECT pg_try_advisory_xact_lock"):
             return self.claimed
         if query.startswith("SELECT greatest"):
@@ -148,19 +188,19 @@ class World:
                     "name": "notes", "title": "Notes", "owner_organization_id": None}
         if "FROM plugin_build" in query:
             return self.build
-        if query.startswith("SELECT * FROM"):
+        if query.startswith("UPDATE ") and " RETURNING " in query:
             return {"id": VERSION, "organization_id": ORG, "state": "enabled", "updated_at": MOMENT}
         return None
 
     async def run(self) -> str:
-        storage = DeployStorage(pool=PostgresPool(pool=Pool(self.connection)),selection_link=getattr(self,"selection_link",None))
+        storage = PluginRegistryStorage(pool=PostgresPool(pool=Pool(self.connection)),selection_link=getattr(self,"selection_link",None))
         await storage.open()
         machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
         result = await machine.run(
             INSTALLER,
             DeployAndInstallAction(),
             DeployParams(organization_id=ORG, row_id=ROW),
-            {DEPLOY_CONNECTION_KEY: storage, WHEELS_CONNECTION_KEY: self.store, RUNTIME_CONNECTION_KEY: self.runtime},
+            {REGISTRY: storage, WHEELS_CONNECTION_KEY: self.store, RUNTIME_CONNECTION_KEY: self.runtime},
         )
         await storage.close()
         return str(result.state)
@@ -294,3 +334,108 @@ async def test_storage_free_deployment_has_only_a_service_key(tmp_path: Path) ->
     assert await world.run() == "enabled"
     assert not any(q.startswith(("CREATE SCHEMA","CREATE ROLE","CREATE TABLE")) for q in world.queries())
     assert [line.split("=")[0] for line in world.env().read_text().splitlines()]==["MAXITOR_PLUGIN_SERVICE_KEY"]
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ("incoming", "failed"),
+        ("missing_period", "failed"),
+        ("disabled", "failed"),
+        ("lost_provider", "failed"),
+        ("same_second", "failed"),
+        ("foreign_org", "failed"),
+        ("wrong_owner", "failed"),
+        ("missing_proof", "failed"),
+        ("absent", "enabled"),
+        ("connected", "enabled"),
+        ("restored", "failed"),
+    ],
+)
+async def test_activation_compares_the_pinned_attempt_in_both_directions(tmp_path, change, expected):
+    from datetime import timedelta
+    from uuid import uuid4
+
+    site = World(tmp_path)
+    other_id, other_version, other_plugin = (str(uuid4()) for _ in range(3))
+    provider = dict(
+        id=other_id,
+        organization_id=ORG,
+        plugin_id=other_plugin,
+        plugin_version_id=other_version,
+        state="disabled" if change == "disabled" else "enabled",
+        since=MOMENT - timedelta(seconds=1),
+    )
+    if change == "foreign_org":
+        provider["organization_id"] = str(uuid4())
+    if change == "wrong_owner":
+        provider["plugin_id"] = str(uuid4())
+    protected = change in {"same_second", "missing_proof", "absent"}
+
+    def answer(sql, args):
+        if "FROM installing_approvals_view" in sql:
+            assert site.connection.is_in_transaction()
+            if change == "missing_proof" or ("AND same_generation" in sql and change == "same_second"):
+                return []
+            if change == "absent" and any(s in sql for s in ("AND approved_now", "AND approved_at_review")):
+                return []
+            return [dict(id=other_id, plugin_version_id=other_version, organization_id=ORG)]
+        if "AS registry_period" in sql:
+            if change == "missing_period":
+                return []
+            rows = site.periods()
+            if (change == "incoming" and args[1]) or (change == "lost_provider" and not args[1]):
+                return rows
+            period = MOMENT + timedelta(microseconds=1) if change == "restored" and not args[1] else provider["since"]
+            return [*rows, dict(provider, since=period, created_at=provider["since"], updated_at=period)]
+        if "AS protected" in sql:
+            return [
+                *site.releases(),
+                dict(
+                    id=other_version,
+                    plugin_id=other_plugin,
+                    passport_id="io.test.peer",
+                    title="Peer",
+                    name="peer",
+                    version="1.0.0",
+                    state="active",
+                    core_range=">=4",
+                    sha256="a" * 64,
+                    protected=protected,
+                ),
+            ]
+        if "FROM plugin_dependency" in sql and change == "disabled":
+            return [dict(id=str(uuid4()), version_id=VERSION, passport_id="io.test.peer", version_range=">=0")]
+        if "FROM plugin_optional_dependencies" in sql and change != "disabled":
+            incoming = change == "incoming"
+            return [
+                dict(
+                    id=uuid4(),
+                    version_id=other_version if incoming else VERSION,
+                    passport_id="run.aoa.maxitor.notes" if incoming else "io.test.peer",
+                    provider_name="notes" if incoming else "peer",
+                    version_range=">=0",
+                    created_at=MOMENT,
+                    updated_at=None,
+                )
+            ]
+        return site.answer(sql, args)
+
+    site.connection.answer = answer
+    assert await site.run() == expected
+    if change == "connected":
+        # Connecting a compatible peer must leave the installer's permissions and references unchanged.
+        standalone = World(tmp_path / "standalone")
+        assert await standalone.run() == "enabled"
+
+        def grants_and_references(world):
+            return [q for q in world.queries() if q.startswith(("GRANT ", "ALTER ROLE ")) or "REFERENCES " in q]
+
+        actual = grants_and_references(site)
+        assert any(q.startswith("GRANT SELECT") for q in actual)
+        assert actual == grants_and_references(standalone)
+    if expected == "failed":
+        assert not site.env().exists()
+        assert [
+            p[0] for q, p in site.connection.statements if q.startswith("UPDATE organization_plugin SET state")
+        ] == ["failed"]

@@ -11,11 +11,19 @@ from packaging.version import Version
 from maxitor_plugin_sdk.checks import passport_problems
 from maxitor_plugin_sdk.compat import PluginPassport, event_refusals
 from maxitor_plugin_sdk.core_target import core_from_bytes
-from maxitor_plugin_sdk.events.catalog import MAX_CONTRACT_BYTES, PLUGIN, plugin_evidence, read_json, verify_digest
+from maxitor_plugin_sdk.events.catalog import (
+    MAX_CONTRACT_BYTES,
+    PLUGIN,
+    PluginWheel,
+    read_json,
+    review_wheel,
+    verify_digest,
+)
 from maxitor_plugin_sdk.events.release import Release
 from maxitor_plugin_sdk.extensions.files import open_wheel
 from maxitor_plugin_sdk.extensions.passport import DOCUMENT
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+from maxitor_plugin_sdk.plugin_requirements import check_separate_plugins
 
 
 @dataclass(frozen=True)
@@ -24,6 +32,7 @@ class Inventory:
     plugins: tuple[PluginPassport, ...]
     active: tuple[ExtensionRelease, ...]
     selected: tuple[ExtensionRelease, ...] | None
+    distributions: tuple[tuple[str, str], ...] = ()
 
 
 def _read(path: Path) -> bytes:
@@ -33,7 +42,7 @@ def _read(path: Path) -> bytes:
         raise ValueError(f"cannot read event catalog input {path.name}") from None
 
 
-def _entry(root: Path, item: dict[str, str]) -> tuple[Release, PluginPassport | None]:
+def _entry(root: Path, item: dict[str, str]) -> tuple[Release, PluginWheel | None]:
     if (
         not isinstance(item, dict)
         or set(item) != {"id", "version", "sha256", "wheel"}
@@ -52,11 +61,12 @@ def _entry(root: Path, item: dict[str, str]) -> tuple[Release, PluginPassport | 
         passports = [n for n in archive.namelist() if n.count("/") == 1 and n.endswith("/" + PLUGIN)]
         if len(passports) != 1:
             raise ValueError(f"{identity} {version}: expected exactly one {PLUGIN}")
-        _, actual, passport, contract = plugin_evidence(archive, passports[0])
-        if passport_problems(passport) or (passport["id"], passport["version"], actual) != (identity, version, version):
+        wheel = review_wheel(archive, passports[0])
+        passport = wheel.passport
+        if passport_problems(passport) or (passport["id"], passport["version"], wheel.version) != (identity, version, version):
             raise ValueError(f"{identity} {version}: inconsistent plugin passport")
-        contract = contract or {"producer": identity, "version": version, "events": {}, "capture": False}
-        return Release.of(contract, digest), PluginPassport.of(passport)
+        contract = wheel.contract or {"producer": identity, "version": version, "events": {}, "capture": False}
+        return Release.of(contract, digest), wheel
 
 
 def checked_writers(writers: Sequence[Release]) -> tuple[Release, ...]:
@@ -80,7 +90,7 @@ def checked_writers(writers: Sequence[Release]) -> tuple[Release, ...]:
 
 def read_catalogs(paths: Sequence[Path]) -> Inventory:
     writers = []
-    plugins = []
+    wheels: list[PluginWheel] = []
     states: dict[str, dict[str, ExtensionRelease]] = {"active": {}}
     for path in paths:
         raw = _read(path)
@@ -90,18 +100,23 @@ def read_catalogs(paths: Sequence[Path]) -> Inventory:
         if set(catalog) - {"releases", "active", "selected"} or not isinstance(catalog.get("releases", []), list):
             raise ValueError(f"{path.name}: invalid event catalog")
         for item in catalog.get("releases", []):
-            release, passport = _entry(path.parent, item)
+            release, wheel = _entry(path.parent, item)
             writers.append(release)
-            if passport is not None:
-                plugins.append(passport)
+            if wheel is not None:
+                wheels.append(wheel)
         for state in ("active", "selected"):
             if state in catalog:
                 _merge(states.setdefault(state, {}), catalog[state])
+    distributions = tuple(sorted({(w.passport["id"], w.dist) for w in wheels}))
+    for wheel in wheels:
+        if wheel.passport["passport"] == 6:
+            check_separate_plugins(wheel.packages, distributions)
     return Inventory(
         checked_writers(writers),
-        tuple(plugins),
+        tuple(PluginPassport.of(w.passport) for w in wheels),
         tuple(states["active"].values()),
         tuple(states["selected"].values()) if "selected" in states else None,
+        distributions,
     )
 
 

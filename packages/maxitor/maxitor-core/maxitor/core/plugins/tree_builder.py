@@ -123,7 +123,7 @@ def nodes_of(owner: str, navigation: Mapping[str, Any]) -> list[Node]:
     return found
 
 
-def _one_file(owner: str, navigation: Any) -> list[str]:
+def _one_file(owner: str, navigation: Any, passport: Mapping[str, Any] | None = None) -> list[str]:
     if not isinstance(navigation, Mapping):
         return ["navigation: the file is not a mapping"]
     if navigation.get("navigation") == 1:
@@ -137,7 +137,7 @@ def _one_file(owner: str, navigation: Any) -> list[str]:
     if version not in NAVIGATION_FORMATS:
         return [f"navigation: {NAVIGATION_FORMAT_UNKNOWN.format(version=version)}"]
     problems = [f"navigation: {error.message}" for error in _validator(int(version)).iter_errors(navigation)]
-    return problems or navigation_problems(navigation)
+    return problems or navigation_problems(navigation, passport)
 
 
 @lru_cache(maxsize=1)
@@ -150,14 +150,16 @@ def core_nodes() -> tuple[Node, ...]:
     return tuple(build_tree(nodes_of(CORE, navigation), []))
 
 
-def check_version(owner: str, navigation: Any, actions: Iterable[str]) -> list[Node]:
+def check_version(
+    owner: str, navigation: Any, actions: Iterable[str], *, passport: Mapping[str, Any] | None = None
+) -> list[Node]:
     """
     The nodes of one version's file, when every rule one file shows holds; raise ``TreeRefusedError`` otherwise.
 
     A node attached to the core must find its node there; one attached to a dependency is checked when an
     organization installs or enables the version, against the dependency it has.
     """
-    problems = _one_file(owner, navigation)
+    problems = _one_file(owner, navigation, passport)
     if not problems:
         problems = source_problems(navigation, actions)
     if problems:
@@ -256,3 +258,10 @@ def visible(nodes: Sequence[Node], roles: frozenset[str]) -> list[Node]:
         return any(keeps(child) for child in shown if child.parent == node.full_name)
 
     return [node for node in shown if keeps(node) and (node.parent == ROOT or node.parent in names)]
+
+
+def attachment_ids(nodes: Sequence[Node], provider: str) -> dict[str, str]:
+    """Direct attachment declarations only. Descendants inherit the fate of their root."""
+    return {
+        node.full_name.partition(":")[2]: node.full_name for node in nodes if node.parent.partition(":")[0] == provider
+    }

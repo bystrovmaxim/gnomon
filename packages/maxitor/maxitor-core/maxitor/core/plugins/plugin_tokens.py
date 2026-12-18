@@ -26,6 +26,7 @@ from typing import Any
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from maxitor.core.errors import SignInRefusedError
 from maxitor_plugin_sdk.roles import CORE_ROLES
 
 from aoa.action_machine.intents.meta import meta
@@ -45,7 +46,9 @@ def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-@meta(description="Signs the tokens the core issues for plugins with its Ed25519 key and publishes the key's public half")
+@meta(
+    description="Signs the tokens the core issues for plugins with its Ed25519 key and publishes the key's public half"
+)
 class PluginTokensController(BaseController):
     """
     AI-CORE-BEGIN
@@ -85,6 +88,11 @@ class PluginTokensController(BaseController):
         data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
         return hashlib.sha256(self._private.sign(b"journal-review/" + data)).hexdigest()
 
+    def change_proof(self, plan: list[Any]) -> str:
+        """Seal a tab's exact marketplace proposal separately from journal consent."""
+        data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(self._private.sign(b"plugin-change/" + data)).hexdigest()
+
     def issue(
         self,
         audience: str,
@@ -97,9 +105,17 @@ class PluginTokensController(BaseController):
         tab: str | None = None,
         tab_revision: int = 0,
         journal: dict[str, str] | None = None,
+        binding: str | None = None,
+        edges: str | None = None,
+        source: str | None = None,
+        scope: str | None = None,
+        expires: int | None = None,
     ) -> str:
         """A token for the plugin ``audience``: the person or service, the organization and the roles, for 60 s."""
         claims = {
+            "purpose": "delegated" if source else "original" if binding else "host",
+            **({"binding": binding, "edges": edges} if binding else {}),
+            **({"source": source, "scope": scope} if source else {}),
             **({"tab": tab, "tab_revision": tab_revision} if tab else {}),
             **({"journal": journal} if journal else {}),
             "iss": ISSUER,
@@ -109,7 +125,7 @@ class PluginTokensController(BaseController):
             "org": organization,
             "roles": [name for name in roles if name in CORE_ROLES],
             "iat": int(now.timestamp()),
-            "exp": int((now + TOKEN_LIFETIME).timestamp()),
+            "exp": min(expires or 2**63, int((now + TOKEN_LIFETIME).timestamp())),
         }
         return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
 
@@ -127,6 +143,41 @@ class PluginTokensController(BaseController):
             return None
         return claims
 
+    def gateway_claims(self, token: str, organization: str, *, delegated: bool = False) -> dict[str, Any]:
+        """Only explicitly scoped plugin credentials enter discovery and delegation."""
+
+        claims = self.read(token)
+        purpose = "delegated" if delegated else "original"
+        if not claims or claims.get("purpose") != purpose or claims["org"] != organization:
+            raise SignInRefusedError("unauthorized")
+        required = ("sid", "aud", "sub", "binding", "edges")
+        if any(not isinstance(claims.get(key), str) or not claims[key] for key in required):
+            raise SignInRefusedError("unauthorized")
+        if {"journal", "receiver"} & claims.keys() or not isinstance(claims.get("roles"), list):
+            raise SignInRefusedError("unauthorized")
+        if (
+            any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("iat", "exp"))
+            or not 0 < claims["exp"] - claims["iat"] <= 60
+        ):
+            raise SignInRefusedError("unauthorized")
+        self.check_subject(claims, delegated)
+        return claims
+
+    @staticmethod
+    def check_subject(claims: dict[str, Any], delegated: bool) -> None:
+        """Bind the signed identity to the original audience for both user and service calls."""
+        origin = claims.get("source") if delegated else claims["aud"]
+        if not isinstance(origin, str) or not origin:
+            raise SignInRefusedError("unauthorized")
+        claims["roles"] = [role for role in claims["roles"] if role in ("service", "member", "administrator")]
+        if claims["roles"] == ["service"]:
+            if claims["sub"] != "plugin:" + origin:
+                raise SignInRefusedError("unauthorized")
+        elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(
+            ("plugin:", "core:")
+        ):
+            raise SignInRefusedError("unauthorized")
+
     def jwks(self) -> dict[str, list[dict[str, str]]]:
         """The public key as a JSON Web Key Set."""
         return {"keys": [{"kty": "OKP", "crv": "Ed25519", "x": self._x, "kid": self.kid, "use": "sig", "alg": "EdDSA"}]}
@@ -135,37 +186,68 @@ class PluginTokensController(BaseController):
         """Sign an organization-independent writer credential for exactly one release."""
         issued = int(datetime.now(UTC).timestamp())
         claims = {
-            "iss": ISSUER, "aud": "maxitor", "sub": subject, "roles": ["service"], "sid": str(uuid.uuid4()),
-            "iat": issued, "exp": issued + 60, "release": release, "process": process, "credential_tag": tag,
+            "iss": ISSUER,
+            "aud": "maxitor",
+            "sub": subject,
+            "roles": ["service"],
+            "sid": str(uuid.uuid4()),
+            "iat": issued,
+            "exp": issued + 60,
+            "release": release,
+            "process": process,
+            "credential_tag": tag,
         }
         return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
 
     def issue_delivery(
-        self, *, recipient: str, release: str, organization: uuid.UUID, code: str, generation: str, receiver: str, grant: uuid.UUID|None=None
+        self,
+        *,
+        recipient: str,
+        release: str,
+        organization: uuid.UUID,
+        code: str,
+        generation: str,
+        receiver: str,
+        grant: uuid.UUID | None = None,
     ) -> str:
         """Bind the one-minute service credential to one recipient and one organization."""
         issued = int(datetime.now(UTC).timestamp())
         claims = {
-            "iss": ISSUER, "sub":"core:events", "roles":["events"], "aud":recipient, "release":release,
-            "org":code, "organization_id":str(organization), "generation":generation, "receiver":receiver,
-            "iat":issued, "exp":issued+60, "sid":str(uuid.uuid4()),
+            "iss": ISSUER,
+            "sub": "core:events",
+            "roles": ["events"],
+            "aud": recipient,
+            "release": release,
+            "org": code,
+            "organization_id": str(organization),
+            "generation": generation,
+            "receiver": receiver,
+            "iat": issued,
+            "exp": issued + 60,
+            "sid": str(uuid.uuid4()),
         }
         if grant is not None:
-            claims["grant"]=str(grant)
+            claims["grant"] = str(grant)
         return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
 
     def read_writer(self, token: str) -> dict[str, Any] | None:
         required = ["iss", "aud", "sub", "roles", "sid", "iat", "exp", "release", "process", "credential_tag"]
         try:
             claims: dict[str, Any] = jwt.decode(
-                token, self._private.public_key(), algorithms=["EdDSA"], issuer=ISSUER, audience="maxitor",
+                token,
+                self._private.public_key(),
+                algorithms=["EdDSA"],
+                issuer=ISSUER,
+                audience="maxitor",
                 options={"strict_aud": True, "require": required},
             )
         except (jwt.InvalidTokenError, TypeError, ValueError):
             return None
         if set(claims) != set(required) or claims["roles"] != ["service"]:
             return None
-        if not all(isinstance(claims[k], str) and claims[k] for k in ("sub", "sid", "release", "process", "credential_tag")):
+        if not all(
+            isinstance(claims[k], str) and claims[k] for k in ("sub", "sid", "release", "process", "credential_tag")
+        ):
             return None
         if any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("exp", "iat")):
             return None

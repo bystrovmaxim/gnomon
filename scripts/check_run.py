@@ -113,13 +113,18 @@ STOP_GRACE_SECONDS = 5.0
 POLL_SECONDS = 0.05
 CLIENT_BUILD = "Maxitor client: npm ci and Vite build"
 CORE_WEB_BUILD = "Maxitor core: the Next.js application builds"
-TEMPLATE_BUILD = "Plugin template: the core builds its frontend"
+PLUGIN_FRONTENDS = {
+    "template": "Plugin template: the core builds its frontend",
+    "event-log": "Event Log: the core builds its frontend",
+    "dashboard": "Dashboard: the core builds its frontend",
+}
 GRAPH_WRITE = "Graph files (graph-builder write)"
 PACKAGES = (
     "packages/maxitor",
     "packages/maxitor-plugin-sdk",
     "packages/maxitor-plugin-template",
     "packages/maxitor-plugin-event-log",
+    "packages/maxitor-plugin-dashboard",
     "packages/maxitor-plugin-diagram-a",
     "packages/maxitor-plugin-diagram-b",
     "packages/maxitor-extension-events",
@@ -222,21 +227,17 @@ STEPS: tuple[Step, ...] = (
         after=(AUTO_FIX,),
     ),
     # Build the example frontends with the installed core, its panel and its npm allowlist.
-    Step(
-        TEMPLATE_BUILD,
-        'uv run maxitor plugin build packages/maxitor-plugin-template --core "$(uv run python -c'
-        " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
-        "client",
-        after=(AUTO_FIX,),
-    ),
-    Step(
-        "Event Log: the core builds its frontend",
-        'uv run maxitor plugin build packages/maxitor-plugin-event-log --core "$(uv run python -c'
-        " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
-        "client",
-        after=(AUTO_FIX,),
-        # Both commands replace the same builder-image directory before hashing it.
-        not_during=(TEMPLATE_BUILD,),
+    # Each plugin build replaces the same builder directory before hashing it.
+    *(
+        Step(
+            name,
+            f'uv run maxitor plugin build packages/maxitor-plugin-{slug} --core "$(uv run python -c'
+            " 'import importlib.metadata as m; print(m.version(\"maxitor\"))')\"",
+            "client",
+            after=(AUTO_FIX,),
+            not_during=tuple(other for other in PLUGIN_FRONTENDS.values() if other != name),
+        )
+        for slug, name in PLUGIN_FRONTENDS.items()
     ),
     Step(
         "Event Log: history and authorization",
@@ -247,6 +248,12 @@ STEPS: tuple[Step, ...] = (
     Step(
         "Event Log: typecheck",
         "cd packages/maxitor-plugin-event-log/web && npm ci --ignore-scripts && npm run typecheck",
+        "client",
+        after=(AUTO_FIX,),
+    ),
+    Step(
+        "Dashboard: typecheck",
+        "cd packages/maxitor-plugin-dashboard/web && npm ci --ignore-scripts && npm run typecheck",
         "client",
         after=(AUTO_FIX,),
     ),
@@ -353,6 +360,7 @@ STEPS: tuple[Step, ...] = (
             "maxitor-plugin-sdk",
             "maxitor-plugin-template",
             "maxitor-plugin-event-log",
+            "maxitor-plugin-dashboard",
             "maxitor-extension-events",
         )
     ),

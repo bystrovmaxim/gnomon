@@ -9,16 +9,20 @@ EnablePluginAction — an administrator enables a disabled plugin; its sections 
 
 from __future__ import annotations
 
+from typing import cast
+
 from maxitor.core.errors import ConflictError
-from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
-from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
+from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
+from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import PluginEnabledEvent
-from maxitor.core.plugins.organization_tree import organization_tree
+from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 
 from aoa.action_machine.context.context_view import ContextView
@@ -29,6 +33,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -39,8 +44,15 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Enable a disabled plugin of the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
-class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
+@depends(
+    InspectPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify the reviewed proposal")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Refresh optional connections in open tabs")
+@connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins")
+class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
     """
     AI-CORE-BEGIN
     ROLE: Bring a disabled plugin back into the organization's tree.
@@ -50,9 +62,7 @@ class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
 
     @access_decide("Let through only an active administrator of the organization")
     @context_requires(Ctx.User.user_id)
-    async def administrator_access_decide(
-        self, params: PluginParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
+    async def administrator_access_decide(self, params: ChangeParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         """The same refusal as for a made-up address."""
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
@@ -60,28 +70,43 @@ class EnablePluginAction(BaseAction[PluginParams, PluginStateResult]):
     @summary_aspect("Refuse while a plugin it needs is disabled, then move it to enabled")
     @context_requires(Ctx.User.user_id)
     @emits(PluginEnabledEvent)
-    async def enable_summary(
-        self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> PluginStateResult:
+    async def enable_summary(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
         """Its dependencies must be enabled: a plugin never runs without what it needs."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
             row = await live_row(connections, organization["id"], params.passport_id, "disabled")
-            await admit(plugins(connections),row)
-            states = await plugins(connections).live_states(organization["id"])
-            needed = await plugins(connections).dependencies([row["version_id"]])
-            disabled = [d["passport_id"] for d in needed if states.get(d["passport_id"]) != "enabled"]
-            if disabled:
-                raise ConflictError("dependency_disabled", dependencies=disabled)
+            await admit(registry(connections), row)
             try:
-                await organization_tree(plugins(connections), organization["id"], row)
+                review = await box.run(
+                    InspectPluginChangeAction,
+                    InspectParams(
+                        organization=organization["id"],
+                        target=row["version_id"],
+                        operation="enable",
+                        confirmation=params.review,
+                    ),
+                    {
+                        REGISTRY: registry(connections),
+                        PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                    },
+                )
             except TreeRefusedError as error:
                 raise ConflictError("navigation", detail=error.reason) from None
-            await move(connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__, changed)
+            if review.proposed.blocked:
+                raise ConflictError("dependency_disabled", dependencies=list(review.proposed.blocked))
+            if review.proposed.cycle:
+                raise ConflictError("dependency_cycle", chain=list(review.proposed.cycle))
+            await move(
+                connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__, changed
+            )
+        if review.effects:
+            cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
         await box.info(
             Channel.business,
             "{%var.passport_id} enabled in {%var.organization_id}",
-            PluginEnabledEvent(organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id),
+            PluginEnabledEvent(
+                organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id
+            ),
         )
         return PluginStateResult(state="enabled")

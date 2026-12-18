@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Notifications } from "../lib/notifications.ts";
-import { TabPresence, type Presence } from "../lib/presence.ts";
+import { initialPresence, TabPresence, type Presence } from "../lib/presence.ts";
 
 test("two tabs bind independently; only explicit activity selects a tab; a reconnect reuses its binding", async (t) => {
   let issued = 0;
@@ -52,6 +52,7 @@ test("two tabs bind independently; only explicit activity selects a tab; a recon
   assert.equal(updates.at(-1)?.people.length,0);
   a.receive({...chunk, chunk:1, complete:true,people:[]});
   assert.deepEqual(updates.at(-1)?.people,[row]);
+  assert.equal(updates.at(-1)?.accessRevision, initialPresence.accessRevision, "the first snapshot reset the open frame");
   first.navigate("/");
   a.receive({...chunk,complete:true});
   assert.deepEqual(updates.at(-1)?.people,[]);

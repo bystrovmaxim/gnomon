@@ -22,6 +22,7 @@ from typing import Any, Literal, cast
 
 from maxitor.core.errors import ConflictError
 from maxitor.core.plugins.actions.admit_requirements import admit
+from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
 from maxitor.core.plugins.events import (
     DeployFailedEvent,
@@ -34,7 +35,7 @@ from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.scram import scram_verifier
-from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wheel
@@ -45,6 +46,7 @@ from aoa.action_machine.exceptions.handle_error import HandleError
 from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -88,7 +90,8 @@ class DeployResult(BaseResult):
 
 @meta(description="Deploy an install's version if it is not deployed yet, and enable the plugin", domain=PluginsDomain)
 @check_roles(InstallerRole)
-@connection(DeployStorage, key=DEPLOY_CONNECTION_KEY, description="The schema plugins, as maxitor_installer")
+@depends(ReviewPluginChangeAction, mode=UseCase.extend, description="Check the complete proposed selection before publishing it")
+@connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins, as maxitor_installer")
 @connection(WheelStorage, key=WHEELS_CONNECTION_KEY, description="The wheels Maxitor keeps, by SHA-256")
 @connection(PluginRuntimeStorage, key=RUNTIME_CONNECTION_KEY, description="The environment files of deployed versions")
 class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
@@ -108,7 +111,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
     ) -> DeployResult:
         """One transaction; on failure a second one records it."""
         _ = state
-        store = cast(DeployStorage, connections[DEPLOY_CONNECTION_KEY])
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
         runtime = cast(PluginRuntimeStorage, connections[RUNTIME_CONNECTION_KEY])
         row = await store.row(params.organization_id, params.row_id)
         if (
@@ -168,6 +171,9 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     operation,
                 )
             changed = await store.organization_lock(params.organization_id)
+            await box.run(ReviewPluginChangeAction,ReviewChangeParams(
+                organization=params.organization_id,installation=params.row_id,version=version["id"],mode="install"
+            ),{REGISTRY:store})
             await store.update(
                 "organization_plugin",
                 {"organization_id": params.organization_id, "id": params.row_id},
@@ -188,7 +194,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
         return await self._report(box, params, row, outcome, reason, schema_name)
 
     @staticmethod
-    async def _storage(contents: WheelContents, store: DeployStorage, schema_name: str) -> tuple[str, str]:
+    async def _storage(contents: WheelContents, store: PluginRegistryStorage, schema_name: str) -> tuple[str, str]:
         user, password = "", ""
         database = contents.passport.get("database") or {}
         if database:
@@ -247,7 +253,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
 
     @staticmethod
     async def _fail(
-        store: DeployStorage, params: DeployParams, row: dict[str, Any], reason: str, operation: str
+        store: PluginRegistryStorage, params: DeployParams, row: dict[str, Any], reason: str, operation: str
     ) -> str:
         """A rollback releases the original claim. Reacquire it before recording a build failure."""
 
@@ -272,7 +278,7 @@ def _same_request(expected: dict[str, Any], current: dict[str, Any] | None) -> b
     )
 
 
-async def _mark_failed(store: DeployStorage, params: DeployParams, reason: str, operation: str) -> None:
+async def _mark_failed(store: PluginRegistryStorage, params: DeployParams, reason: str, operation: str) -> None:
     changed = await store.organization_lock(params.organization_id)
     await store.update(
         "organization_plugin",
@@ -284,7 +290,7 @@ async def _mark_failed(store: DeployStorage, params: DeployParams, reason: str, 
     )
 
 
-async def _require_frontend(store: DeployStorage, version_id: str) -> None:
+async def _require_frontend(store: PluginRegistryStorage, version_id: str) -> None:
     """Raise ``FrontendNotBuiltError`` unless the version's frontend is built for the running core version."""
     core = core_version()
     problem = frontend_problem(await store.build(version_id, core), core)

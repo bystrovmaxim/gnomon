@@ -7,14 +7,14 @@ from uuid import UUID, uuid4
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
 from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
-from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, display_requirements, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import move
+from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.event_preview import event_preview
-from maxitor.core.plugins.organization_tree import organization_tree
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
@@ -31,6 +31,7 @@ from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -73,25 +74,26 @@ class GrantResult(BaseResult):
 
 @meta(description="Authorize the organization journal for this reviewed release", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="Current organization and verified releases")
+@depends(
+    InspectPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginRegistryStorage, key=REGISTRY, description="Current organization and verified releases")
 @connection(EventIntakeController, key=INTAKE, description="Selected events extension")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify review proof")
 @connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Refresh approved navigation")
 class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
     @access_decide("Require an administrator of the addressed organization")
     @context_requires(Ctx.User.user_id)
-    async def administrator_access_decide(
-        self, params: GrantParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
+    async def administrator_access_decide(self, params: GrantParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
     @result_instance("principal", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Identify the account, session and authorized browser tab")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab")
-    async def principal_aspect(
-        self, params: GrantParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> dict[str, tuple[str, str, str]]:
+    async def principal_aspect(self, params: GrantParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, tuple[str, str, str]]:
         _ = box, state, connections, params
         return {
             "principal": (
@@ -102,13 +104,10 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
         }
 
     @summary_aspect("Rebuild the preview under exclusive access and commit the grant with the installation")
-    async def grant_summary(
-        self, params: GrantParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> GrantResult:
-        _ = box
+    async def grant_summary(self, params: GrantParams, state: BaseState, box: ToolsBox, connections: Connections) -> GrantResult:
         principal = cast(tuple[str, str, str], state["principal"])
         actor = principal[0]
-        store = plugins(connections)
+        store = registry(connections)
         generation = uuid4()
         async with lifecycle(connections, params.code, actor) as (org, when):
             row = await store.plugin_for(org["id"], JOURNAL_ID)
@@ -118,6 +117,21 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
             extension = next((r.installed_version for r in requirements.get(key, []) if r.extension == "events"), None)
             if not extension or not cast(EventIntakeController, connections[INTAKE]).delivery_active:
                 raise ConflictError("events_unavailable")
+            try:
+                review = await box.run(
+                    InspectPluginChangeAction,
+                    InspectParams(organization=org["id"], target=row["version_id"], operation="grant"),
+                    {
+                        REGISTRY: registry(connections),
+                        PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                    },
+                )
+            except TreeRefusedError as error:
+                raise ConflictError("navigation", detail=error.reason) from None
+            if review.proposed.blocked:
+                raise ConflictError("missing_dependency", missing=list(review.proposed.blocked))
+            if review.proposed.cycle:
+                raise ConflictError("dependency_cycle", chain=list(review.proposed.cycle))
             plan = await event_preview(
                 store,
                 org["id"],
@@ -126,23 +140,12 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
                 principal,
                 extension,
                 str(params.installation),
+                review=review.review,
+                effects=review.effects,
             )
-            if (
-                plan.generation
-                or plan.installation != str(params.installation)
-                or not hmac.compare_digest(params.review, plan.review)
-            ):
+            if plan.installation != str(params.installation) or not hmac.compare_digest(params.review, plan.review):
                 raise ConflictError("stale_review")
             await admit(store, row, journal_transition=True)
-            states = await store.live_states(org["id"])
-            if any(
-                d["passport_id"] and states.get(d["passport_id"]) != "enabled" for d in await store.dependencies([key])
-            ):
-                raise ConflictError("missing_dependency")
-            try:
-                await organization_tree(store, org["id"], row)
-            except TreeRefusedError:
-                raise ConflictError("navigation") from None
             destination = "installing" if row["row_state"] in (None, "failed") else "enabled"
             if not row["row_id"]:
                 await store.insert(
@@ -178,6 +181,19 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
                 created_at=when,
                 updated_at=None,
             )
+            if plan.generation:
+                previous = await store.last_journal_grant(org["id"])
+                if not previous or previous.ended_at is not None:
+                    raise ConflictError("stale_review")
+                current = (
+                    str(previous.generation),
+                    str(previous.organization_plugin.id),
+                    str(previous.plugin_version.id),
+                    previous.wheel_digest,
+                )
+                if current != (plan.generation, plan.installation, key, params.digest):
+                    raise ConflictError("stale_review")
+                await store.end_journal_grant(previous, org["user_id"], actor, when)
             await store.save_journal_grant(grant, actor)
             if row["row_state"] in ("disabled", "failed"):
                 await move(connections, org["id"], plan.installation, destination, actor, type(self).__name__, when)

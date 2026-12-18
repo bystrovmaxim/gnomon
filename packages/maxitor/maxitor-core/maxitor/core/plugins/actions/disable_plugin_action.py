@@ -15,13 +15,15 @@ from uuid import UUID
 
 from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
-from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
-from maxitor.core.plugins.actions.request_install_action import PluginParams, PluginStateResult
+from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
+from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import DisableRefusedEvent, PluginDisabledEvent
+from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
@@ -34,6 +36,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -45,9 +48,15 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 @meta(description="Disable an enabled plugin of the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
 @connection(EventIntakeController, key=INTAKE, description="Resolve the ended delivery period after commit")
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
+@depends(
+    InspectPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify the reviewed proposal")
+@connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins")
 @connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Invalidate the old membership grants")
-class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
+class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
     """
     AI-CORE-BEGIN
     ROLE: Take a plugin out of the organization's tree without touching its data.
@@ -57,9 +66,7 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
 
     @access_decide("Let through only an active administrator of the organization")
     @context_requires(Ctx.User.user_id)
-    async def administrator_access_decide(
-        self, params: PluginParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
+    async def administrator_access_decide(self, params: ChangeParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         """The same refusal as for a made-up address."""
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
@@ -67,9 +74,7 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
     @summary_aspect("Refuse while an enabled plugin needs it, then move it to disabled")
     @context_requires(Ctx.User.user_id)
     @emits(DisableRefusedEvent, PluginDisabledEvent)
-    async def disable_summary(
-        self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> PluginStateResult:
+    async def disable_summary(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
         """Every enabled plugin that needs it is named in the refusal."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
@@ -77,7 +82,24 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
         ended = None
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
             row = await live_row(connections, organization["id"], params.passport_id, "enabled")
-            dependents = await plugins(connections).enabled_dependents(organization["id"], params.passport_id)
+            review = await box.run(
+                InspectPluginChangeAction,
+                InspectParams(
+                    organization=organization["id"],
+                    target=row["version_id"],
+                    operation="disable",
+                    confirmation=params.review,
+                ),
+                {
+                    REGISTRY: registry(connections),
+                    PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                },
+            )
+            dependents = (
+                await registry(connections).enabled_dependents(organization["id"], params.passport_id)
+                if review.proposed.blocked
+                else []
+            )
             if dependents:
                 names = [d["passport_id"] for d in dependents]
                 await box.warning(
@@ -93,16 +115,18 @@ class DisablePluginAction(BaseAction[PluginParams, PluginStateResult]):
                 raise ConflictError(
                     "needed_by", dependents=[{"passport_id": d["passport_id"], "title": d["title"]} for d in dependents]
                 )
+            if review.proposed.blocked or review.proposed.cycle:
+                raise ConflictError("stale_review")
             if intake.delivery_active:
                 org = UUID(organization["id"])
-                for item in await plugins(connections).event_installations(org, params.passport_id):
+                for item in await registry(connections).event_installations(org, params.passport_id):
                     if str(item.id) == row["row_id"]:
                         grant = item.grant.entity if item.grant else None
                         ended = (org, params.passport_id, item.since, grant.generation if grant else None)
             if params.passport_id == JOURNAL_ID:
-                grant_to_end = await plugins(connections).last_journal_grant(organization["id"])
+                grant_to_end = await registry(connections).last_journal_grant(organization["id"])
                 if grant_to_end and not grant_to_end.ended_at:
-                    await plugins(connections).end_journal_grant(
+                    await registry(connections).end_journal_grant(
                         grant_to_end, organization["user_id"], account_id, changed
                     )
             await move(

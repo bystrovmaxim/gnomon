@@ -3,50 +3,52 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 
 import httpx
-from maxitor.core.plugins.actions.pass_request_action import roles_of
-from maxitor.core.plugins.organization_tree import organization_tree
+from maxitor.core.errors import PluginNotRunningError
+from maxitor.core.plugins.organization_tree import roles_of
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
-from maxitor.core.plugins.tree_builder import Node, visible
+from maxitor.core.plugins.tree_builder import Node
 
 
-async def includes_instance(
-    store: PluginsStorage,
-    tokens: PluginTokensController,
-    node: Node,
-    scope: dict[str, str],
-    code: str,
-    account: str,
-    session: str,
-) -> bool:
-    """Use today's authorized list, even when the browser is showing a past moment."""
-    target = await store.pass_target(code, account, node.owner, "backend")
-    if not target or not target["address"] or not node.each_key or not node.each_source:
+async def instance_in_list(address: str, token: str, node: Node, scope: dict[str, str], code: str) -> bool:
+    """Only a complete list can establish absence. Do not follow redirects with a host credential."""
+    if not node.each_key or node.each_key not in scope:
         return False
-    token = tokens.issue(target["passport_id"], account, session, code, roles_of(target["is_admin"]), datetime.now(UTC))
-    url = f"{target['address']}/p/{node.owner}/api/{code}/lists/{node.each_source}"
+    url = f"{address}/p/{node.owner}/api/{code}/lists/{node.each_source}"
     query = {key: scope[key] for key in node.scope if key in scope}
     query["limit"] = "200"
-    async with httpx.AsyncClient(trust_env=False) as client:
-        while True:
-            response = await client.get(url, params=query, headers={"authorization": f"Bearer {token}"})
-            if response.status_code != 200:
-                return False
-            result = response.json()
-            if any(entry["key"] == scope[node.each_key] for entry in result["entries"]):
-                return True
-            after = result["next"]
-            if not isinstance(after, str) or after == query.get("after"):
-                return False
-            query["after"] = after
+    cursors: set[str] = set()
+    try:
+        async with asyncio.timeout(3), httpx.AsyncClient(trust_env=False) as client:
+            while True:
+                response = await client.get(url, params=query, headers={"authorization": f"Bearer {token}"})
+                if response.status_code in (401, 403, 404):
+                    return False
+                if response.status_code != 200:
+                    raise PluginNotRunningError("list_unavailable")
+                data = response.json()
+                if not isinstance(data["entries"], list):
+                    raise ValueError
+                if any(entry["key"] == scope[node.each_key] for entry in data["entries"]):
+                    return True
+                cursor = data["next"]
+                if cursor is None:
+                    return False
+                if not isinstance(cursor, str) or not cursor or cursor in cursors:
+                    raise ValueError
+                cursors.add(cursor)
+                query["after"] = cursor
+    except (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
+        raise PluginNotRunningError("list_unavailable") from exc
 
 
-def _match_page(page: str, parts: list[str]) -> dict[str, str] | None:
+def match_page(page: str, parts: list[str]) -> dict[str, str] | None:
     template = page.strip("/").split("/") if page != "/" else []
     if len(parts) != len(template):
         return None
@@ -59,57 +61,18 @@ def _match_page(page: str, parts: list[str]) -> dict[str, str] | None:
     return scope
 
 
-async def _visible_ancestors(
-    store: PluginsStorage, tokens: PluginTokensController, node: Node, by_name: dict[str, Node],
-    scope: dict[str, str], code: str, account: str, session: str,
-) -> bool:
-    ancestor: Node | None = node
-    try:
-        async with asyncio.timeout(3):
-            while ancestor:
-                if ancestor.each_key and (
-                    ancestor.each_key not in scope
-                    or not await includes_instance(store, tokens, ancestor, scope, code, account, session)
-                ):
-                    return False
-                ancestor = by_name.get(ancestor.parent)
-    except (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError):
-        return False
-    return True
+PageAccess = Callable[[str, str, str, str], Awaitable[bool]]
 
 
 async def readable_page(
-    store: PluginsStorage,
-    tokens: PluginTokensController,
-    member: dict[str, Any],
-    account: str,
-    session: str,
-    requested: str,
+    check: PageAccess | None, member: dict[str, Any], account: str, session: str, requested: str
 ) -> str | None:
     if requested == "/":
         return "/"
-    if (
-        not requested.startswith("/")
-        or "//" in requested
-        or any(unquote(p) in (".", "..") for p in requested.split("/"))
-    ):
-        return None
-    owner, _, path = requested[1:].partition("/")
-    parts = path.split("/") if path else []
     if requested.startswith("/core/panel-test/") or requested == "/core/panel-test":
         return requested if member["is_admin"] else None
-    nodes, _ = await organization_tree(store, member["id"])
-    shown = visible(nodes, frozenset(roles_of(member["is_admin"])))
-    by_name = {node.full_name: node for node in shown}
-    for node in shown:
-        if node.owner != owner or node.page is None:
-            continue
-        scope = _match_page(node.page, parts)
-        if scope is not None:
-            if not await _visible_ancestors(store, tokens, node, by_name, scope, member["code"], account, session):
-                return None
-            canonical = "/".join(quote(unquote(part), safe="-_.!~*'()") for part in parts)
-            return f"/{owner}/{canonical}" if canonical else f"/{owner}"
+    if check and await check(member["code"], account, session, requested):
+        return requested
     return None
 
 

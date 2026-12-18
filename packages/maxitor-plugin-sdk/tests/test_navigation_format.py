@@ -77,3 +77,52 @@ def test_retired_node_field_names_the_node_and_its_replacement(tmp_path: Path, k
     document = _template()
     _item_draft(document)[key] = value
     assert check_plugin(_copy(tmp_path, document)) == [f"navigation.yaml: 'item-draft' declares {key}; {guidance}"]
+
+
+def _attached() -> list[dict]:
+    return [
+        {"id": "home", "attach": "root", "title": "Home", "page": "/"},
+        {"id": "detail", "attach": "catalog:item", "title": "Detail", "page": "/detail/{item_id}"},
+        {"id": "other", "attach": "summary:detail", "title": "Other", "page": "/other/{item_id}"},
+    ]
+
+
+def _format6(tmp_path: Path, nodes: list[dict], version: int = 4) -> list[str]:
+    root = _copy(tmp_path, {"navigation": version, "nodes": nodes})
+    path = root / NAVIGATION.with_name("maxitor-plugin.yaml")
+    passport = yaml.safe_load(path.read_bytes())
+    passport.pop("events")
+    edge = {"id": "org.team.inventory", "name": "catalog", "version": ">=1", "optional": True}
+    passport.update(passport=6, name="summary", dependencies=[edge])
+    path.write_text(yaml.safe_dump(passport))
+    return check_plugin(root)
+
+
+@pytest.mark.parametrize("version", [3, 4])
+def test_format6_keeps_independent_root_and_defers_inherited_keys(tmp_path, version):
+    assert _format6(tmp_path, _attached(), version) == []
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({"attach": "inventory:item"}, "inventory"),
+    ({"attach": "root:item"}, "root:item"),
+    ({"attach": "summary:missing"}, "missing"),
+    ({"attach": "summary:other"}, "cycle"),
+    ({"attach": "summary:detail"}, "cycle"),
+    ({"attach": "summary:home"}, "item_id"),
+    ({"page": "/detail/../bad"}, "page"),
+    ({"page": "/other/{other_id}"}, "same page"),
+    ({"opens": "expand", "children": [{"id": "home", "title": "Hidden"}]}, "twice"),
+])
+def test_format6_unavailable_branch_still_has_to_be_valid(tmp_path, change, reason):
+    nodes = _attached()
+    nodes[1].update(change)
+    assert any(reason in problem for problem in _format6(tmp_path, nodes))
+
+
+def test_format6_hidden_descendant_cannot_reuse_a_local_list_key(tmp_path):
+    item = {"source": "list_items", "key": "row_id"}
+    nodes = _attached()
+    nodes[1].update(opens="expand", children=[{"id": "rows", "each": item}])
+    nodes[2] = {"id": "nested", "attach": "summary:rows", "each": dict(item)}
+    assert any("row_id" in problem for problem in _format6(tmp_path, nodes))

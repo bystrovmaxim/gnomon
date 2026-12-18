@@ -59,7 +59,11 @@ def _matches(rule: Document, events: Document, writer: str) -> list[Document | N
 
 def _sources(passport: Mapping[str, Any], rule: Document, writers: Sequence[Release]) -> list[Release]:
     writer = rule["from"]
-    ranges = {edge["id"]: edge["version"] for edge in passport.get("dependencies", ()) if "id" in edge}
+    ranges = {
+        edge["id"]: edge["version"]
+        for edge in passport.get("dependencies", ())
+        if "id" in edge and not edge.get("optional")
+    }
     ranges["core"] = passport["requires"]["maxitor"]
     if writer not in ranges or writer == passport["id"]:
         raise ValueError(f"from: {writer} must be the core or a direct dependency")

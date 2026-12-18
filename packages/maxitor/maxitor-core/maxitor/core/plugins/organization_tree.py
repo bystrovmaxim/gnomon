@@ -1,36 +1,9 @@
-# packages/maxitor/maxitor-core/maxitor/core/plugins/organization_tree.py
-"""
-An organization's tree (spec 077, R3 and R4): the core's nodes and the nodes of the plugin versions enabled in it,
-joined by the tree builder in dependency order. Installing and enabling a plugin build it with that plugin added and
-refuse when it would not hold; the tree action builds it as it is.
-"""
+"""Stable provider-first assembly shared by registry review and live navigation."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from typing import Any
-
-from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
-from maxitor.core.plugins.tree_builder import Node, PluginFile, build_tree, core_nodes
-from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
-
-
-def node_from_row(owner: str, row: Mapping[str, Any]) -> Node:
-    """A node as ``PluginsStorage.nodes`` reads it."""
-    return Node(
-        full_name=str(row["full_name"]),
-        owner=owner,
-        parent=str(row["parent"]),
-        position=int(row["position"]),
-        order=int(row["node_order"]),
-        title=row["title"],
-        icon=row["icon"],
-        page=row["page"],
-        each_source=row["each_source"],
-        each_key=row["each_key"],
-        roles=tuple(row["roles"] or ()),
-        opens=str(row["opens"]),
-    )
 
 
 def dependency_order(plugins: Sequence[Mapping[str, Any]], needs: Mapping[str, set[str]]) -> list[Mapping[str, Any]]:
@@ -48,54 +21,6 @@ def dependency_order(plugins: Sequence[Mapping[str, Any]], needs: Mapping[str, s
     return placed
 
 
-async def admitted_plugins(
-    store: PluginsStorage, organization_id: str, adding: Mapping[str, Any] | None
-) -> list[Mapping[str, Any]]:
-    """Only the current approved journal has a place in live navigation."""
-    enabled: list[Mapping[str, Any]] = list(await store.enabled_plugins(organization_id))
-    if adding is None and any(p["passport_id"] == JOURNAL_ID for p in enabled):
-        grant = await store.journal_access(organization_id)
-        enabled = [
-            p
-            for p in enabled
-            if p["passport_id"] != JOURNAL_ID or (grant and str(grant.plugin_version.id) == str(p["version_id"]))
-        ]
-    if adding is not None and all(p["passport_id"] != adding["passport_id"] for p in enabled):
-        enabled.append(adding)
-    return enabled
-
-
-async def organization_tree(
-    store: PluginsStorage, organization_id: str, adding: Mapping[str, Any] | None = None
-) -> tuple[list[Node], list[PluginFile]]:
-    """
-    The organization's tree and its plugins in dependency order, each with its direct dependencies; raise
-    ``TreeRefusedError``.
-
-    ``adding`` is a plugin about to be installed or enabled (``passport_id``, ``name``, ``version_id``): the tree is
-    built with it, so a plugin that would break the tree is refused before anyone sees it.
-    """
-    enabled = await admitted_plugins(store, organization_id, adding)
-    versions = [str(p["version_id"]) for p in enabled]
-    name_of = {str(p["passport_id"]): str(p["name"]) for p in enabled}
-    owner_of = {str(p["version_id"]): str(p["name"]) for p in enabled}
-    needs: dict[str, set[str]] = {}
-    passport_of = {str(p["version_id"]): str(p["passport_id"]) for p in enabled}
-    for dependency in await store.dependencies(versions):
-        needs.setdefault(passport_of[str(dependency["version_id"])], set()).add(str(dependency["passport_id"]))
-    rows: dict[str, list[Node]] = {}
-    for row in await store.nodes(versions):
-        version = str(row["version_id"])
-        if passport_of[version] == JOURNAL_ID:
-            row = {**row, "roles": ["administrator"]}
-        rows.setdefault(version, []).append(node_from_row(owner_of[version], row))
-    ordered = dependency_order(enabled, needs)
-    files = [
-        PluginFile(
-            owner=str(p["name"]),
-            dependencies=frozenset(name_of[d] for d in needs.get(str(p["passport_id"]), set()) if d in name_of),
-            nodes=rows.get(str(p["version_id"]), []),
-        )
-        for p in ordered
-    ]
-    return build_tree(list(core_nodes()), files), files
+def roles_of(is_admin: bool) -> list[str]:
+    """The core's roles a user carries into a plugin."""
+    return ["member", "administrator"] if is_admin else ["member"]

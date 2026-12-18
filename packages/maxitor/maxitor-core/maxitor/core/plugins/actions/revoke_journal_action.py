@@ -7,10 +7,11 @@ from uuid import UUID
 
 from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
-from maxitor.core.plugins.actions.administrator import administrator_verdict, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
+from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
@@ -25,6 +26,7 @@ from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -44,7 +46,12 @@ class RevokeResult(BaseResult):
 
 @meta(description="End the selected approval and invalidate the organization's open tabs", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="Current organization and verified releases")
+@depends(
+    ReviewPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginRegistryStorage, key=REGISTRY, description="Current organization and verified releases")
 @connection(EventIntakeController, key=INTAKE, description="Selected events extension")
 @connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current organization tabs")
 class RevokeJournalAction(BaseAction[RevokeParams, RevokeResult]):
@@ -65,7 +72,7 @@ class RevokeJournalAction(BaseAction[RevokeParams, RevokeResult]):
     ) -> dict[str, Any]:
         _ = state, box
         actor = str(ctx.get(Ctx.User.user_id))
-        store = plugins(connections)
+        store = registry(connections)
         async with lifecycle(connections, params.code, actor) as (org, when):
             grant = await store.last_journal_grant(org["id"])
             row = await store.plugin_for(org["id"], JOURNAL_ID)
@@ -84,6 +91,13 @@ class RevokeJournalAction(BaseAction[RevokeParams, RevokeResult]):
                 or row["version_id"] != str(grant.plugin_version.id)
             ):
                 raise ConflictError("stale_grant")
+            await box.run(
+                ReviewPluginChangeAction,
+                ReviewChangeParams(
+                    organization=org["id"], version=row["version_id"], installation=row["row_id"], mode="revoke"
+                ),
+                {REGISTRY: store},
+            )
             since = [
                 r.since
                 for r in await store.event_installations(UUID(org["id"]), JOURNAL_ID, recipient=JOURNAL_ID)

@@ -11,6 +11,8 @@ import { cameraScope, checkHistory, coreMessage, NO_HISTORY, pageMessage, truste
 import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { checkPanelOpen } from "@/app/actions";
+import { currentFrame, matchesNotice, type PageAuthority } from "@/lib/optional-page";
 import { colorOf } from "@/lib/colors";
 import type { PointerBatch } from "@/lib/presence";
 import { FormMirror, watchForm, watchGroupPointers, observePanelFocus, reflectPanelFocus } from "@maxitor/panel/windows";
@@ -80,6 +82,8 @@ export function PageFrame({
   title,
   canOpen,
   pathNames = [],
+  authority,
+  itemScope = {},
   historyAllowed = { actions: [], compare: [] },
   onTitle,
   context: given,
@@ -97,6 +101,8 @@ export function PageFrame({
   canOpen: (owner: string) => boolean;
   /** The open node's path parameters: a page may not put them in its query. */
   pathNames?: readonly string[];
+  authority?: PageAuthority;
+  itemScope?: Record<string, string>;
   /** The plugin version's actions and its passport's comparisons: what a page's history is checked against. */
   historyAllowed?: HistoryAllowed;
   onTitle: (title: string | null) => void;
@@ -252,18 +258,54 @@ export function PageFrame({
     return connect(tell);
   }, [connect, state, tell]);
 
+  const navigation = useRef(0);
+  useLayoutEffect(() => {
+    return () => { navigation.current++; };
+  }, [owner, current, attempt, workspace?.blockNavigation]);
+
   // The page's messages: only from this origin and this frame, and only of a known shape. The listener is set in the
   // same commit that puts the frame in the document — a layout effect, before any task can run — so a page that loads
   // fast says panel.ready to a listener already there, never to nobody while a busy screen still renders.
   useLayoutEffect(() => {
     const receive = (event: MessageEvent) => {
       if (!trusted(event, frame.current?.contentWindow)) return;
+
+      const navigate = (target: string, path: string, push: () => void, optimistic = false) => {
+        const request = ++navigation.current;
+        if (owner === "core") return push();
+        const mounted = frame.current;
+        const source = authority?.source();
+        const reject = (retry: boolean) => {
+          // Legacy routers may already have shown the requested page inside the frame.
+          if (optimistic) {
+            shown.current = { path: address.path, key: current };
+            setReport(null);
+            tell({ type: "panel.location", path: address.path, query: address.query, ...context });
+          }
+          notify?.(owner, retry ? "Page temporarily unavailable. Try again" : "Page unavailable");
+        };
+        const expected = "/" + owner + (address.path === "/" ? "" : address.path);
+        if (!mounted || !source || source.source !== expected) return reject(true);
+        const destination = "/" + target + (path === "/" ? "" : path);
+        void checkPanelOpen(code, destination, source).catch(() => "retry" as const).then(result => {
+          const live = authority?.source();
+          if (request !== navigation.current || !mounted.isConnected || mounted !== frame.current ||
+              !live || live.tab !== source.tab || live.tab_revision !== source.tab_revision || live.source !== expected ||
+              !currentFrame(event.source, mounted.contentWindow, event.origin, window.location.origin, source.view, live.view)) return;
+          if (result === "ready") push();
+          else reject(result === "retry");
+        });
+      };
       if (event.data?.type === "panel.escape") {
         window.dispatchEvent(new Event("maxitor:panel-escape"));
         return;
       }
       const message = pageMessage(event.data);
       if (!message) return;
+      if (message.type === "panel.pageUnavailable") {
+        if (authority && matchesNotice(message, address.path, itemScope)) authority.recheck();
+        return;
+      }
       if (message.type === "panel.notify") {
         notify?.(owner, message.text);
         return;
@@ -326,15 +368,22 @@ export function PageFrame({
         }
         shown.current = { path: message.path, key: keyOf(message.path, message.query, context) };
         const href = windowAddress(code, owner, message.path, message.query, address.at);
-        if (message.mode === "push") router.push(href, { scroll: false });
-        else router.replace(href, { scroll: false });
+        const commit = () => {
+          if (message.mode === "push") router.push(href, { scroll: false });
+          else router.replace(href, { scroll: false });
+        };
+        if (address.path === message.path) {
+          navigation.current++;
+          commit();
+        } else navigate(owner, message.path, commit, true);
       } else if (message.type === "panel.open" && canOpen(message.owner) && changedReserved(message.query, {}).length === 0) {
-        router.push(windowAddress(code, message.owner, message.path, message.query, address.at));
+        navigate(message.owner, message.path, () =>
+          router.push(windowAddress(code, message.owner, message.path, message.query, address.at)));
       }
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
+  }, [authority, itemScope, current, notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
 
   // A page that never says it is ready is shown as not answering.
   useEffect(() => {

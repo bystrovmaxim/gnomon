@@ -69,6 +69,9 @@ export type Presence = {
   accessRevision?: number;
   journalReadable?: boolean;
 };
+// The first snapshot must keep the frame that opened while the tab was connecting.
+export const initialPresence: Presence = { people: [], unavailable: false, accessRevision: 0 };
+
 type Callbacks = {
   notify?: (event: FollowNotice) => void;
   pointers?: (batch: PointerBatch) => void;
@@ -77,6 +80,7 @@ type Callbacks = {
   preserveDrafts?: (binding: string) => void;
   go: (page: string, query: string) => void;
   lost: () => void;
+  recheck?: (page: string) => void | Promise<void>;
 };
 type Chunk = {
   type: "snapshot" | "delta"; version: number; view: number; revision: number; chunk: number;
@@ -230,6 +234,12 @@ export class TabPresence {
     const delay = this.lastMotion + 50 - performance.now();
     if (delay <= 0) flush();
     else this.motionTimer = setTimeout(flush, Math.ceil(delay));
+  }
+
+  panelSource() {
+    return this.binding && this.socket?.readyState === WebSocket.OPEN
+      ? {tab: this.binding, tab_revision: this.modeRevision, view: this.view, source: this.page}
+      : null;
   }
 
   navigate(page: string, query = "") {
@@ -558,6 +568,23 @@ export class TabPresence {
             this.blocked = message.blocked;
             this.modeRevision = message.mode_revision;
             if (this.binding) this.callbacks?.context(this.binding, this.modeRevision, !!this.leader || !!this.pendingFollow);
+            // A reconnect after a lifecycle change must keep the member's own plugin URL.
+            // The frame distinguishes a missing attachment from a temporarily offline provider.
+            const ownPage = !this.leader && !this.pendingFollow && !message.destination && !this.journalPage()
+              && this.page !== "/" && !this.page.startsWith("/core/");
+            if (message.readable === false && ownPage && this.callbacks?.recheck) {
+              const revision = this.accessRevision;
+              const check = this.callbacks.recheck(this.page);
+              if (this.checkingAccess) {
+                void Promise.resolve(check).then(() => {
+                  if (this.socket !== socket || this.view !== message.view || revision !== this.accessRevision || !this.checkingAccess) return;
+                  this.checkingAccess = false;
+                  this.callbacks?.lost();
+                  this.show();
+                });
+                break;
+              }
+            }
             if (this.journalPage() && message.readable === false && !this.checkingAccess) this.checkAgain();
             const dst = message.destination ?? (this.checkingAccess && message.readable === false ? ["/", ""] : null);
             if (this.checkingAccess && message.readable && (!dst || (dst[0] === this.page && dst[1] === this.query))) {

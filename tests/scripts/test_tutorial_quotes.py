@@ -6,10 +6,17 @@ line, a run of that file's lines, and every chapter the index links to exists an
 
 from __future__ import annotations
 
+import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import yaml
+from jsonschema import Draft202012Validator
+from maxitor_plugin_sdk.checks import navigation_problems, passport_problems
+from maxitor_plugin_sdk.compat import CorePassport, PluginPassport, decide
+from maxitor_plugin_sdk.extensions.release import Release
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TUTORIAL = REPO_ROOT / "docs" / "plugins" / "tutorial"
@@ -63,3 +70,91 @@ def test_dependency_chapter_shows_real_sender_receiver_and_receipt() -> None:
     assert "POST /api/v1/gateway/exchange" in text
     assert "GET /p/notes/api/atlas/lists/list_items" in text
     assert "ItemRenamedEvent" in text
+
+
+DEPENDENCY_CHAPTER = TUTORIAL / "17-depending-on-another-plugin.md"
+CONSUMER = REPO_ROOT / "packages/maxitor-plugin-dashboard/src/maxitor_dashboard"
+PROVIDER = REPO_ROOT / "packages/maxitor-plugin-template/src/maxitor_notes"
+SCHEMAS = REPO_ROOT / "packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas"
+
+
+def example(name: str) -> dict:
+    match = re.search(rf"<!-- example: {name} -->\n```yaml\n(.*?)\n```", DEPENDENCY_CHAPTER.read_text(), re.S)
+    assert match, name
+    return yaml.safe_load(match[1])
+
+
+def test_required_optional_and_api_only_examples_use_the_distributed_contracts() -> None:
+    fragments = [
+        yaml.safe_load(body) for chapter, path, body in quotes()
+        if chapter == DEPENDENCY_CHAPTER.name and "maxitor_dashboard/" in path and path.endswith(".yaml")
+    ]
+    source = yaml.safe_load((CONSUMER / "maxitor-plugin.yaml").read_text())
+    navigation = yaml.safe_load((CONSUMER / "navigation.yaml").read_text())
+    assert {"dependencies": source["dependencies"]} in fragments
+    standalone, attached = navigation["nodes"]
+    api_only = {"navigation": 4, "nodes": [standalone]}
+    assert api_only in fragments and [attached] in fragments
+    assert not navigation_problems(api_only, source) and not navigation_problems(navigation, source)
+    assert navigation_problems(navigation, {**source, "dependencies": []})
+
+    required = {**source, **example("required")}
+    provider = PluginPassport.of(yaml.safe_load((PROVIDER / "maxitor-plugin.yaml").read_text()))
+    schema = Draft202012Validator(json.loads((SCHEMAS / "plugin-passport-6.schema.json").read_text()))
+    core_file = REPO_ROOT / "packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml"
+    core = CorePassport.of(dict(yaml.safe_load(core_file.read_text()), version="4.25.0"))
+    for doc, expected in ((required, ["dependency"]), (source, [])):
+        schema.validate(doc)
+        assert passport_problems(doc) == []
+        consumer = PluginPassport.of(doc)
+        issues = decide(core, [consumer])
+        assert [r.kind for r in issues] == expected
+        assert decide(core, [consumer, provider], extensions=[Release("events", "1.4.0")]) == []
+        assert consumer.dependencies[0].matches(provider)
+    assert required["dependencies"][0]["source"] == {"pip": "maxitor-plugin-template"}
+    optional = PluginPassport.of(source)
+    edge, = optional.dependencies
+    assert not edge.matches(replace(provider, id="org.unrelated.notes"))
+    assert not edge.matches(replace(provider, name="different"))
+    assert not edge.matches(replace(provider, version="1.0.0"))
+    older = replace(core, reads={**core.reads, "plugin-passport": [3, 4, 5]})
+    assert [r.kind for r in decide(older, [optional])] == ["format"]
+
+
+def test_optional_subscription_example_is_rejected_for_the_documented_reason() -> None:
+    document = yaml.safe_load((CONSUMER / "maxitor-plugin.yaml").read_text())
+    document["dependencies"].append({"extension": "events", "version": ">=1.4,<2"})
+    document.update(example("refused-subscription"))
+    message = "optional dependency io.github.bystrovmaxim.notes cannot supply a subscription"
+    assert any(message in reason for reason in passport_problems(document))
+    assert message in DEPENDENCY_CHAPTER.read_text()
+
+
+def test_api_only_read():
+    import asyncio
+    from unittest.mock import patch
+
+    import httpx
+    from maxitor_dashboard.provider_gateway import ItemUnavailableError, ProviderGatewayController
+    from pydantic import SecretStr
+
+    def respond(request):
+        if request.url.path == "/api/v1/gateway/availability":
+            return httpx.Response(200, json={"available": True, "attachments": {}})
+        assert request.url.path == "/p/notes/api/atlas/lists/list_items"
+        if request.headers["authorization"] == "Bearer allowed":
+            return httpx.Response(200, json={"entries": [{"key": "7", "title": "Cedar"}], "next": None})
+        return httpx.Response(404)
+
+    url = "https://gateway.invalid"
+    provider = ProviderGatewayController(url, transport=httpx.MockTransport(respond))
+    with patch.dict("os.environ", MAXITOR_GATEWAY_URL=url):
+        for actor in ("allowed", "denied"):
+            credential = SecretStr(actor)
+            access = asyncio.run(provider.availability("atlas", credential))
+            assert access.available and access.attachments == {}
+            try:
+                page = asyncio.run(provider.items("atlas", credential, after=None, at=None))
+                assert actor == "allowed" and page.entries[0].title == "Cedar"
+            except ItemUnavailableError as error:
+                assert actor == "denied" and error.status == 404

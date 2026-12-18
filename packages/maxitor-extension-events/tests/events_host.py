@@ -23,6 +23,7 @@ from maxitor.core.extensions.migrate import Script, apply_pending, pending
 from maxitor.core.extensions.preflight import Candidate, Plan, Prepared
 from maxitor.core.extensions.registered_socket import registered_sockets
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.server import create_app
 from maxitor.core.settings import CoreSettings
@@ -218,9 +219,17 @@ async def service(database, *, credentials=None, service_key=SERVICE, resources=
         ),
         finalize=lambda storage: storage.close(),
     )
+    registry = PerCallConnection(
+        factory=lambda: (
+            PluginRegistryStorage(pool=plugin_pool)
+            if plugin_pool is not None
+            else PluginRegistryStorage(connection_params=database["app"])
+        ),
+        finalize=lambda storage: storage.close(),
+    )
     app = create_app(
         CoreSettings(session_secret="test-only"),
-        resources={"event_intake": intake, "plugin_tokens": tokens, "plugins": plugins},
+        resources={"event_intake": intake, "plugin_tokens": tokens, "plugins": plugins, REGISTRY: registry},
     )
     async with PostgresPool(database["ext_events"], min_size=1, max_size=4) as pool, AsyncExitStack() as stack:
         ledger = ExtensionMigrationsStorage(pool=pool)

@@ -2,21 +2,19 @@
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from email.parser import BytesHeaderParser
 from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Any
 from zipfile import ZipFile
 
-from packaging.requirements import Requirement
-from packaging.specifiers import SpecifierSet
-from packaging.utils import canonicalize_name
-
-from maxitor_plugin_sdk.checks import passport_problems
+from maxitor_plugin_sdk.checks import PASSPORT_FORMATS, passport_problems
 from maxitor_plugin_sdk.events.evidence import MEMBER, validate_contract
 from maxitor_plugin_sdk.events.journal_policy import journal_entry
 from maxitor_plugin_sdk.events.projection import canonical
 from maxitor_plugin_sdk.extensions.files import MAX_YAML_BYTES, distribution, read_yaml
+from maxitor_plugin_sdk.plugin_requirements import applicable_packages
 
 type Document = dict[str, Any]
 MAX_CONTRACT_BYTES = 2 * 1024 * 1024
@@ -63,46 +61,40 @@ def member(archive: ZipFile, path: str, limit: int, *, optional: bool = False) -
 
 
 def check_sdk(requirements: Sequence[str], passport: Mapping[str, Any]) -> None:
-    """The intersection of all applicable package requirements must admit the declared major."""
-    major = passport.get("sdk")
-    packages = set()
-    specs = (
-        SpecifierSet(f">={major},<{major + 1}")
-        if isinstance(major, int) and not isinstance(major, bool)
-        else SpecifierSet()
-    )
-    try:
-        for raw in requirements:
-            requirement = Requirement(raw)
-            if requirement.marker and not requirement.marker.evaluate():
-                continue
-            name = canonicalize_name(requirement.name)
-            packages.add(name)
-            if name == "maxitor-plugin-sdk":
-                specs &= requirement.specifier
-    except ValueError:
-        raise ValueError("invalid SDK requirement in wheel metadata") from None
-    if "maxitor-plugin-sdk" not in packages or specs.is_unsatisfiable():
-        raise ValueError(f"wheel SDK requirement does not admit SDK {major}")
-    for edge in passport.get("dependencies", []):
-        pip = edge.get("source", {}).get("pip")
-        if pip and canonicalize_name(pip) in packages:
-            raise ValueError(f"plugin dependency {edge['id']} must be installed separately")
+    """Validate the declared SDK and package boundaries for callers checking event metadata."""
+    applicable_packages(requirements, passport)
+
+
+@dataclass(frozen=True)
+class PluginWheel:
+    """Keep the reviewed distribution and its applicable requirements together for offline catalog checks."""
+
+    dist: str
+    version: str
+    passport: Document
+    contract: Document | None
+    packages: frozenset[str]
 
 
 def plugin_evidence(archive: ZipFile, passport_path: str) -> tuple[str, str, Document, Document | None]:
+    reviewed = review_wheel(archive, passport_path)
+    return reviewed.dist, reviewed.version, reviewed.passport, reviewed.contract
+
+
+def review_wheel(archive: ZipFile, passport_path: str) -> PluginWheel:
     dist, version, folder = distribution(archive)
     raw = member(archive, passport_path, MAX_YAML_BYTES)
     passport: Document = read_yaml(raw or b"", PLUGIN)
     owner = PurePosixPath(passport_path).parent
     projection = member(archive, str(owner / MEMBER), MAX_CONTRACT_BYTES, optional=True)
-    if passport.get("passport") == 5 or projection is not None:
+    if passport.get("passport") in (5, 6) or projection is not None:
         problems = passport_problems(passport)
         if problems:
             raise ValueError(f"{dist} {version} {PLUGIN}: {problems[0]}")
-    if passport.get("passport") in (3, 4, 5):
+    packages: frozenset[str] = frozenset()
+    if passport.get("passport") in PASSPORT_FORMATS:
         headers = BytesHeaderParser().parsebytes(archive.read(f"{folder}/METADATA"))
-        check_sdk(headers.get_all("Requires-Dist", []), passport)
+        packages = applicable_packages(headers.get_all("Requires-Dist", []), passport)
     contract = None
     if projection is not None:
         contract = read_json(projection)
@@ -115,9 +107,9 @@ def plugin_evidence(archive: ZipFile, passport_path: str) -> tuple[str, str, Doc
         validate_contract(
             contract, passport["id"], version, passport.get("events", {}).get("sends", ()), passport=passport, dist=dist
         )
-    elif passport.get("passport") in (3, 4, 5) and passport.get("sdk") != 1:
+    elif passport.get("passport") in PASSPORT_FORMATS and passport.get("sdk") != 1:
         raise ValueError(f"{dist} {version}: missing {MEMBER}")
-    return dist, version, passport, contract
+    return PluginWheel(dist, version, passport, contract, packages)
 
 
 def verify_loaded(reviewed: Document | None, actual: Document | None, runtime_sdk: int, declared_sdk: int) -> None:

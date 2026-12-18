@@ -21,9 +21,8 @@ from maxitor.core.actions.common import storage
 from maxitor.core.domains import OrganizationDomain
 from maxitor.core.errors import ConflictError, CoreRefusalError
 from maxitor.core.events import AddressCodeLostRaceEvent, ForeignOrganizationRefusedEvent, OrganizationRegisteredEvent
-from maxitor.core.plugins.organization_tree import organization_tree
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
-from maxitor.core.plugins.tree_builder import visible
+from maxitor.core.plugins.actions.read_plugin_access_action import AccessParams, ReadPluginAccessAction
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.roles import AccountRole
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage, UniqueRowError
 from pydantic import Field
@@ -37,6 +36,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -268,8 +268,8 @@ class OpenedResult(BaseResult):
 
 @meta(description="Open an organization the account has an active user in", domain=OrganizationDomain)
 @check_roles(AccountRole)
-@connection(CoreStorage, key=CORE_CONNECTION_KEY, description="The core's database")
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins: the enabled plugins' nodes")
+@connection(PluginRegistryStorage, key=REGISTRY, description="Organization registry for live connections")
+@depends(ReadPluginAccessAction, mode=UseCase.include, description="Resolve permitted navigation")
 class OpenOrganizationAction(BaseAction[OpenParams, OpenedResult]):
     """
     AI-CORE-BEGIN
@@ -287,7 +287,8 @@ class OpenOrganizationAction(BaseAction[OpenParams, OpenedResult]):
     ) -> Verdict:
         """An active user of the account in the organization of the address, or a refusal that says nothing more."""
         account_id = str(ctx.get(Ctx.User.user_id))
-        if await storage(connections).organization_for(params.code, account_id) is not None:
+        registry = cast(PluginRegistryStorage, connections[REGISTRY])
+        if await registry.organization_for(params.code, account_id) is not None:
             return Allowed()
         await box.warning(
             Channel.security,
@@ -302,13 +303,21 @@ class OpenOrganizationAction(BaseAction[OpenParams, OpenedResult]):
         self, params: OpenParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
     ) -> OpenedResult:
         """The membership may end between the decision and this step; then it refuses alike."""
-        _ = (state, box)
-        found = await storage(connections).organization_for(params.code, str(ctx.get(Ctx.User.user_id)))
-        if found is None:
-            raise AccessDenied(FORBIDDEN_OBJECT)
-        store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
-        nodes, files = await organization_tree(store, found["id"])
-        roles = frozenset({"member", "administrator"} if found["is_admin"] else {"member"})
+        _ = state
+        registry = cast(PluginRegistryStorage, connections[REGISTRY])
+        account = str(ctx.get(Ctx.User.user_id))
+        async with registry.read_period(params.code) as organization:
+            found = await registry.organization_for(params.code, account)
+            if found is None or organization != found["id"]:
+                raise AccessDenied(FORBIDDEN_OBJECT)
+            access = await box.run(
+                ReadPluginAccessAction,
+                AccessParams(organization=organization, account=account),
+                {REGISTRY: registry},
+            )
+            histories = await registry.plugin_histories(organization)
+        shown = access.shown
+        owners = [name for name in access.decision.owners if any(n.owner == name for n in shown)]
         return OpenedResult(
             code=found["code"],
             name=found["name"],
@@ -331,11 +340,18 @@ class OpenOrganizationAction(BaseAction[OpenParams, OpenedResult]):
                     scope=list(node.scope),
                     opens=node.opens,
                 )
-                for node in visible(nodes, roles)
+                for node in shown
             ],
-            owners=[file.owner for file in files],
-            dependencies={file.owner: sorted(file.dependencies) for file in files},
-            histories=await store.plugin_histories(found["id"]),
+            owners=owners,
+            dependencies={
+                name: sorted(
+                    peer.name
+                    for peer in access.selections
+                    if peer.name in owners and peer.passport_id in access.providers(access.named(name).passport_id)
+                )
+                for name in owners
+            },
+            histories={name: history for name, history in histories.items() if name in owners},
         )
 
 

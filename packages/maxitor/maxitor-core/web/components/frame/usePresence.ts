@@ -6,19 +6,17 @@ import type { AnchorPoint, CameraFrame, CameraPane, PanelFocus, SharedCard } fro
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { FormPreview, Surface } from "@maxitor/panel/windows";
 import type { FollowNotice } from "@/lib/notifications";
-import { TabPresence, type Presence, type ShellView } from "@/lib/presence";
+import { initialPresence, TabPresence, type Presence, type ShellView } from "@/lib/presence";
 
-const empty: Presence = { people: [], unavailable: false };
-
-export function usePresence(code: string, account: string, page: string, query: string, notify: (event: FollowNotice) => void) {
+export function usePresence(code: string, account: string, page: string, query: string, notify: (event: FollowNotice) => void, recheck?: (page: string) => void | Promise<void>) {
   const router = useRouter();
   const session = useRef<TabPresence | null>(null);
-  const [state, setState] = useState<Presence>(empty);
+  const [state, setState] = useState<Presence>(initialPresence);
 
   useLayoutEffect(() => {
-    setState(empty);
+    setState(initialPresence);
     const tab = new TabPresence(code, setState, {
-      notify,
+      notify, recheck,
       pointers: batch => window.dispatchEvent(new CustomEvent("maxitor:peer-pointers", {detail:batch})),
       preserveDrafts,
       canRecover: page => {
@@ -87,7 +85,7 @@ export function usePresence(code: string, account: string, page: string, query: 
       setTabContext({binding:"",revision:0,readOnly:false});
       session.current = null;
     };
-  }, [code, account, router, notify]);
+  }, [code, account, router, notify, recheck]);
   useLayoutEffect(() => session.current?.navigate(page,query), [page, query, code, account]);
   const observe = useCallback((side: CameraPane, frame: CameraFrame, personal: boolean) => {
     session.current?.observeCamera(side, frame, personal);
@@ -97,5 +95,6 @@ export function usePresence(code: string, account: string, page: string, query: 
   const observeCard = useCallback((side: CameraPane, card: SharedCard | null) => session.current?.observeCard(side, card), []);
   const observeFocus = useCallback((side: CameraPane, focus: PanelFocus | null) => session.current?.observeFocus(side, focus), []);
   const motion = useCallback((side: CameraPane, point: AnchorPoint | null, click?: boolean) => session.current?.motion(side, point, click), []);
-  return {...state, observeFocus, observePreview, observeShell, motion, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
+  const panelSource = useCallback(() => session.current?.panelSource() ?? null, []);
+  return {...state, panelSource, observeFocus, observePreview, observeShell, motion, takeLead: () => session.current?.takeLead(), observe, observeCard, returnToCamera: () => session.current?.returnToCamera(), command: (target: string | null) => session.current?.command(target)};
 }

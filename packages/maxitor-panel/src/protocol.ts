@@ -106,6 +106,7 @@ export type PageMessage =
   /** How the page answers the core's time scale, given when it opens and whenever it gives a new one (spec 082). */
   | { type: "panel.history"; history: PageHistory }
   | { type: "panel.navigate"; path: string; query: Query; mode: "push" | "replace" }
+  | { type: "panel.pageUnavailable"; path: string; scope: Query }
   | { type: "panel.title"; text: string }
   | { type: "panel.notify"; text: string }
   | { type: "panel.open"; owner: string; path: string; query: Query }
@@ -191,6 +192,16 @@ export function pageMessage(data: unknown): PageMessage | null {
           /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(m.text)) return null;
       const body = m.text.trim().replace(/\s+/gu, " ").replace(/(?<!\.)\.$/u, "").trimEnd();
       return body && Array.from(body).length <= 240 ? { type: m.type, text: body } : null;
+    }
+    case "panel.pageUnavailable": {
+      if (Object.keys(m).length !== 3 || !path(m.path) || !query(m.scope) || /[?#\\\\]/.test(m.path)) return null;
+      try {
+        for (const part of m.path.split("/")) {
+          const decoded = decodeURIComponent(part);
+          if (decoded === "." || decoded === ".." || /[\/\\\\]/.test(decoded)) return null;
+        }
+      } catch { return null; }
+      return {type: m.type, path: m.path, scope: m.scope};
     }
     case "panel.title":
       return text(m.text) ? { type: m.type, text: m.text.slice(0, 200) } : null;

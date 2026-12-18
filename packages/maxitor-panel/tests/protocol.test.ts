@@ -195,3 +195,11 @@ test("panel.notify accepts a short plain message and never accepts a sender or a
   }
   assert.equal(coreMessage({type:"panel.notify", text:"Hello"}), null);
 });
+
+test("only an owner-relative unavailable page and explicit item scope pass", () => {
+  const notice = {type: "panel.pageUnavailable", path: "/items/7", scope: {item_id: "7"}};
+  assert.deepEqual(pageMessage(notice), notice);
+  for (const changed of [{scope: null}, {scope: {id: 7}}, {path: "//other"}, {path: "/../other"}, {path: "/items?query"}]) {
+    assert.equal(pageMessage({...notice, ...changed}), null);
+  }
+});

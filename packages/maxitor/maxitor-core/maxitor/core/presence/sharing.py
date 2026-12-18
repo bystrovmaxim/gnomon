@@ -10,7 +10,7 @@ from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.presence.index import LeaderView, PresenceIndex
 from maxitor.core.presence.live import Tab
-from maxitor.core.presence.page_access import follow_capable, readable_page
+from maxitor.core.presence.page_access import PageAccess, follow_capable, readable_page
 from maxitor.core.presence.previews import readable_previews
 from maxitor.core.presence.shared_anchors import readable_cards
 
@@ -22,9 +22,10 @@ class Viewer:
     member: dict[str, Any]
     account: str
     session: str
+    check: PageAccess | None = None
 
     async def readable(self, page: str) -> str | None:
-        return await readable_page(self.store, self.tokens, self.member, self.account, self.session, page)
+        return await readable_page(self.check, self.member, self.account, self.session, page)
 
     async def destination(
         self, tab: Tab, desired: str | None, query: str
@@ -130,7 +131,16 @@ async def _overlays(viewer: Viewer, source: Tab, page: str, query: str) -> dict[
     visible_previews = {}
     if previews:
         visible_previews = await readable_previews(
-            viewer.store, viewer.tokens, viewer.member, source, page, query, previews, viewer.account, viewer.session
+            viewer.store,
+            viewer.tokens,
+            viewer.member,
+            source,
+            page,
+            query,
+            previews,
+            viewer.account,
+            viewer.session,
+            viewer.check,
         )
     return {
         "shell": visible_shell if source.shell is shell else {},

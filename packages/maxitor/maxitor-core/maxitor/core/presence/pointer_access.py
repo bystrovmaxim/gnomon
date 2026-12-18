@@ -28,8 +28,11 @@ async def pointer_readers(
             return False
         member = await store.organization_for(code, tab.account)
         if point.anchor in (CANVAS_BACKGROUND, PANEL_VIEWPORT):
-            return bool(member and member["id"] == org and
-                        await readable_page(store, tokens, member, tab.account, tab.session, page) == page)
+            return bool(
+                member
+                and member["id"] == org
+                and await readable_page(registry.page_access, member, tab.account, tab.session, page) == page
+            )
         return bool(
             member
             and member["id"] == org

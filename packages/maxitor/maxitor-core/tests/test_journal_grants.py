@@ -102,8 +102,8 @@ def _check_coverage(world, monkeypatch, token, org):
         async def sources(_store, organization):
             assert organization == org
             return [
-                EventSourceSchema(writer="io.test.legacy",version="1.0.0",capture=False),
-                EventSourceSchema(writer="core",version="4.23.0",capture=True),
+                EventSourceSchema(writer="io.test.legacy", version="1.0.0", capture=False),
+                EventSourceSchema(writer="core", version="4.23.0", capture=True),
             ]
 
         m.setattr(check_journal_action, "source_coverage", sources)
@@ -113,8 +113,7 @@ def _check_coverage(world, monkeypatch, token, org):
 
 def _check_failed_revocation(world, monkeypatch, stop, first, changes, closed, org, token):
     assert (
-        world.client.post(BASE + "revoke", json={**stop, "generation": str(uuid4())}, headers=first).status_code
-        == 409
+        world.client.post(BASE + "revoke", json={**stop, "generation": str(uuid4())}, headers=first).status_code == 409
     )
     assert changes == [(org, False)]
     from maxitor.core.errors import ConflictError
@@ -199,3 +198,52 @@ def test_grant_is_bound_to_review_tab_and_current_release_then_invalidates_after
         ok = world.client.post(BASE + "grant", json={**request, "review": new["review"]}, headers=first)
         assert ok.status_code == 200 and ok.json()["generation"] != stop["generation"]
         assert world.client.post(BASE + "check", json={"proof": token, "code": CODE}).status_code in (403, 404)
+
+
+def test_approval_rechecks_optional_effects_and_disallows_a_regular_proof(world, monkeypatch):
+    from tests.test_plugins_page import NOTES, installed, org_id
+
+    installed(world, NOTES)
+    version = _installable(world, monkeypatch)
+    world.plugins.tables["plugin_optional_dependencies"].append(
+        dict(plugin_version_id=version, passport_id=NOTES, provider_name="notes", version_range=">=0")
+    )
+    tab = _bind(world)
+    url = f"/api/v1/organizations/{CODE}/plugins/{JOURNAL_ID}"
+    with world.intake.connected(lambda _: None, operations={"reconcile": lambda _: None}):
+        detail = world.client.get(url, headers=tab).json()
+        scope = detail["event_access"]
+        assert scope["effects"][0]["after"]["reason"] == "connected"
+        form = dict(
+            code=CODE,
+            version_id=version,
+            digest=detail["sha256"],
+            confirmed=True,
+            review=scope["review"],
+            installation=scope["installation"],
+        )
+        regular = world.client.post(
+            "/api/v1/plugins/preview", headers=tab, json={"code": CODE, "operation": "disable", "passport_id": NOTES}
+        ).json()
+        assert (
+            world.client.post(BASE + "grant", json=dict(form, review=regular["review"]), headers=tab).status_code == 409
+        )
+        world.plugins.set_state(org_id(world), NOTES, "disabled")
+        assert world.client.post(BASE + "grant", json=form, headers=tab).status_code == 409
+        assert (
+            len(world.plugins.tables["organization_plugin"]) == 1
+            and not world.plugins.tables["organization_journal_grants"]
+        )
+        fresh = world.client.get(url, headers=tab).json()["event_access"]
+        form.update(review=fresh["review"], installation=fresh["installation"])
+        accepted = world.client.post(BASE + "grant", json=form, headers=tab)
+        assert accepted.status_code == 200, accepted.text
+        world.plugins.set_state(org_id(world), JOURNAL_ID, "disabled")
+        renewed = world.client.get(url, headers=tab).json()["event_access"]
+        assert renewed["generation"] == accepted.json()["generation"]
+        again = world.client.post(BASE + "grant", json=dict(form, review=renewed["review"]), headers=tab)
+        assert again.status_code == 200, again.text
+        old = dict(
+            code=CODE, generation=renewed["generation"], installation=form["installation"], digest=form["digest"]
+        )
+        assert world.client.post(BASE + "revoke", json=old, headers=tab).status_code == 409

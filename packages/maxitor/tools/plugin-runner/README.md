@@ -23,6 +23,12 @@ The backend receives its own `MAXITOR_PLUGIN_SERVICE_KEY` and, only for a versio
 
 With the approved events extension active, the runner gives a verified SDK 2 writer its deployment fingerprint in `MAXITOR_EVENTS_DEPLOYMENT`. Subscribers get `MAXITOR_PLUGIN_RELEASE` and `MAXITOR_EVENTS_GENERATION` to [verify deliveries](../../../../docs/extensions/events/index.md#receive-one-event-safely). The worker key stays with the worker.
 
+### Verifying a delegated call
+
+The runner starts each backend behind an ASGI guard packaged with the core. The guard revision participates in the image tag. Reconciliation replaces an older image before use. The original wheel and its SDK remain unchanged. On passport 6 the isolated interpreter also checks installed distribution records for a single plugin passport. Ordinary Python libraries can accompany it.
+
+For a delegated request the guard verifies the actual release, organization, method, path and query through `POST /api/v1/gateway/delegation/check` before calling the backend. A failed verification stops dispatch. A verifier outage returns 502. The provider still verifies the bearer and its own permissions. First-party requests, host reads and event deliveries need no extra verification call.
+
 ## Settings
 
 | Variable | What it is |

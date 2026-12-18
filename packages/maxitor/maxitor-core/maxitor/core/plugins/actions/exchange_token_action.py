@@ -1,111 +1,198 @@
-# packages/maxitor/maxitor-core/maxitor/core/plugins/actions/exchange_token_action.py
-"""
-ExchangeTokenAction — a plugin calls a plugin it depends on: the gateway exchanges the caller's token for the callee.
-
-::
-
-    POST /api/v1/gateway/exchange   {token, plugin, organization, kind}
-        a token this core signed, for the same organization       ──┐
-        the callee a direct dependency of the caller's version      ├─► a token for the callee: same person, session,
-        enabled there, and the callee enabled there too           ──┘   organization and roles; the callee's address
-        a token that fails, or another organization ──► 401
-        not a dependency, or not enabled            ──► 404
-        not running                                 ──► 502
-
-Only the core's own application asks: its gateway refuses this address from outside the site. A dependency of a
-dependency is out of reach, as the plugin concept says.
-"""
+"""Issue one hop for an exact request. Its destination rechecks the same facts before dispatch."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Literal, cast
+from typing import Any, Literal, cast
+from urllib.parse import unquote
 
-from maxitor.core.errors import OrganizationNotFoundError, PluginNotRunningError, SignInRefusedError
+from maxitor.core.errors import NotAllowedError, OrganizationNotFoundError, PluginNotRunningError, SignInRefusedError
+from maxitor.core.plugins.actions.check_plugin_caller_action import CallerParams, CallerResult, CheckPluginCallerAction
+from maxitor.core.plugins.actions.check_plugin_page_action import CheckPluginPageAction, PageCheckParams
 from maxitor.core.plugins.actions.pass_request_action import ORGANIZATION_CODE, PLUGIN_NAME
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
+from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
-from pydantic import Field
+from pydantic import Field, SecretStr
 
 from aoa.action_machine.auth import GuestRole
-from aoa.action_machine.intents.aspects import summary_aspect
+from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
+from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
 
-class ExchangeParams(BaseParams):
-    """The caller's token and the request it makes."""
+class RouteParams(BaseParams):
+    organization: str = Field(pattern=ORGANIZATION_CODE)
+    plugin: str = Field(pattern=PLUGIN_NAME)
+    method: str = Field(pattern="^[A-Z]{3,12}$")
+    scope: str = Field(min_length=1, max_length=8192)
 
-    token: str = Field(min_length=1, max_length=4096, description="The token the core issued for the caller")
-    plugin: str = Field(pattern=PLUGIN_NAME, description="The callee's name, the segment after /p/")
-    organization: str = Field(pattern=ORGANIZATION_CODE, description="The organization's address code from the path")
+
+class ExchangeParams(RouteParams):
+    token: SecretStr = Field(min_length=1, max_length=4096)
     write: bool = False
-    kind: Literal["backend", "frontend"] = Field(description="backend for /p/<name>/api/**, frontend otherwise")
+    kind: Literal["backend", "frontend"]
 
 
 class ExchangeResult(BaseResult):
-    """The callee's token and where it listens."""
-
-    token: str = Field(description="A token for the callee with the caller's person, organization and roles")
-    address: str = Field(description="The callee's inner address")
+    token: str = Field(repr=False)
+    address: str
 
 
-@meta(description="Exchange a plugin's token for a plugin it depends on", domain=PluginsDomain)
+class DirectParams(ExchangeParams):
+    locked: str
+    recipient: str | None = None
+
+
+class DirectResult(BaseResult):
+    caller: CallerResult
+    destination: str
+    release: str
+    scope: str
+
+
+@meta(description="Validate an exact direct destination against current periods", domain=PluginsDomain)
 @check_roles(GuestRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
-@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab write mode")
-@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="The core's signing key")
-class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
-    """
-    AI-CORE-BEGIN
-    ROLE: Let a plugin call a direct dependency on behalf of the same person.
-    CONTRACT: Only a token this core signed, for the organization of the request; only to a direct dependency of the
-        caller's version enabled there; the new token keeps the person, session, organization and roles.
-    INVARIANTS: The caller is the token's audience, never a field of the request.
-    AI-CORE-END
-    """
+@depends(CheckPluginCallerAction, mode=UseCase.include, description="Check live origin and current write mode")
+@connection(PluginRegistryStorageWrapper, key=REGISTRY, description="Guarded declarations")
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Signed credential")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab")
+class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
+    @result_instance("caller", CallerResult, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Bind the signed origin to the exact organization and normalized method and path")
+    async def route_aspect(
+        self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = state
+        path = params.scope.partition("?")[0]
+        root = "/p/" + params.plugin + ("/api/" if params.kind == "backend" else "/") + params.organization
+        write = params.method not in ("GET", "HEAD", "OPTIONS")
+        if params.write != write:
+            raise NotAllowedError("method_mismatch")
+        if (
+            not (path == root or path.startswith(root + "/"))
+            or "#" in params.scope
+            or "//" in path
+            or any(unquote(p) in (".", "..") or "/" in unquote(p) or "\\" in unquote(p) for p in path.split("/"))
+        ):
+            raise OrganizationNotFoundError("not_found")
+        caller = await box.run(
+            CheckPluginCallerAction,
+            CallerParams(
+                code=params.organization,
+                organization=params.locked,
+                token=params.token,
+                delegated=params.recipient is not None,
+                write=write,
+            ),
+            connections,
+        )
+        return {"caller": caller}
 
-    @summary_aspect("Read the caller's token, check the dependency, issue the callee's token")
+    @summary_aspect("Require the current direct connection and the exact release and request proof")
+    async def decision_summary(
+        self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> DirectResult:
+        _ = box
+        caller = cast(CallerResult, state["caller"])
+        tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
+        target = caller.access.named(params.plugin)
+        if (
+            target.passport_id == JOURNAL_ID
+            or target.generation
+            or target.passport_id not in caller.access.providers(caller.origin.passport_id)
+        ):
+            raise OrganizationNotFoundError("not_found")
+        if tokens.review_proof(caller.access.direct_periods(caller.origin)) != caller.claims["edges"]:
+            raise SignInRefusedError("unauthorized")
+        proof = tokens.review_proof(
+            [caller.access.identity(target), params.kind, params.method, params.scope, params.write]
+        )
+        if params.recipient is not None and (
+            params.recipient != target.version_id
+            or caller.claims["aud"] != target.passport_id
+            or caller.claims.get("scope") != proof
+        ):
+            raise SignInRefusedError("unauthorized")
+        return DirectResult(caller=caller, destination=target.passport_id, release=target.version_id, scope=proof)
+
+
+@meta(description="Exchange an original bearer for a single request to a direct dependency", domain=PluginsDomain)
+@check_roles(GuestRole)
+@connection(PluginRegistryStorage, key=REGISTRY, description="Guarded routing")
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Sign one request")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab")
+@depends(AuthorizeDelegationAction, mode=UseCase.include, description="Verify the direct link")
+@depends(CheckPluginPageAction, mode=UseCase.extend, description="Check frontend page access")
+class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
+    @result_instance("reviewed", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Check delegated frontend paths without holding locks during list reads")
+    async def frontend_aspect(
+        self, params: ExchangeParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = state
+        if params.kind == "backend":
+            return {"reviewed": []}
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        async with store.read_period(params.organization, if_missing=SignInRefusedError("unauthorized")) as oid:
+            direct = await box.run(
+                AuthorizeDelegationAction, DirectParams(**params.model_dump(), locked=oid), connections
+            )
+        caller = direct.caller
+        if "service" in caller.access.roles:
+            raise OrganizationNotFoundError("not_found")
+        rest = params.scope.partition("?")[0].removeprefix(f"/p/{params.plugin}/{params.organization}")
+        await box.run(
+            CheckPluginPageAction,
+            PageCheckParams(
+                access=caller.access,
+                account=caller.claims["sub"],
+                session=caller.claims["sid"],
+                code=params.organization,
+                page="/" + params.plugin + rest.rstrip("/"),
+            ),
+            {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+        )
+        return {"reviewed": [direct]}
+
+    @summary_aspect("Resolve the process last and cap delegation at the caller's original expiry")
     async def exchange_summary(
         self, params: ExchangeParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> ExchangeResult:
-        """One check of the token, one reading, one signature."""
-        _ = (state, box)
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
         tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
-        claims = tokens.read(params.token)
-        if claims is None or claims["org"] != params.organization:
-            raise SignInRefusedError("unauthorized")
-        store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
-        target = await store.exchange_target(params.organization, str(claims["aud"]), params.plugin, params.kind)
-        if target is None or target["passport_id"] == JOURNAL_ID:
-            raise OrganizationNotFoundError("not_found")
-        if not target["address"]:
-            raise PluginNotRunningError("not_running")
-        supplied = claims["roles"]
-        if not isinstance(supplied, list):
-            raise SignInRefusedError("unauthorized")
-        roles = [role for role in supplied if role in ("member", "administrator", "service")]
-        if not roles or claims["sub"] == "core:events":
-            raise SignInRefusedError("unauthorized")
-        if params.write and "service" not in roles:
-            member = await store.organization_for(params.organization, str(claims["sub"]))
-            if not member:
+        async with store.read_period(params.organization, if_missing=SignInRefusedError("unauthorized")) as oid:
+            direct = await box.run(
+                AuthorizeDelegationAction, DirectParams(**params.model_dump(), locked=oid), connections
+            )
+            if state["reviewed"] and state["reviewed"] != [direct]:
                 raise OrganizationNotFoundError("not_found")
-            cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).require_write(
-                member["id"], str(claims["sub"]), str(claims["sid"]), claims.get("tab", ""), claims.get("tab_revision", -1))
-        token = tokens.issue(
-            str(target["passport_id"]),
-            str(claims["sub"]),
-            str(claims["sid"]),
-            params.organization,
-            roles,
-            datetime.now(UTC), tab=claims.get("tab"), tab_revision=claims.get("tab_revision", 0),
-        )
-        return ExchangeResult(token=token, address=str(target["address"]))
+            process = await store.running(direct.release, params.kind)
+            if not process or not process.address:
+                raise PluginNotRunningError("not_running")
+            claims = direct.caller.claims
+            bearer = tokens.issue(
+                direct.destination,
+                claims["sub"],
+                claims["sid"],
+                params.organization,
+                claims["roles"],
+                datetime.now(UTC),
+                tab=claims.get("tab"),
+                tab_revision=claims.get("tab_revision", 0),
+                binding=claims["binding"],
+                edges=claims["edges"],
+                source=direct.caller.origin.passport_id,
+                scope=direct.scope,
+                expires=claims["exp"],
+            )
+            return ExchangeResult(token=bearer, address=process.address)

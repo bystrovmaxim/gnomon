@@ -36,3 +36,15 @@ def assert_parity(
         assert column.type.python_type == kind, f"{label} expected {kind}, found {column.type}"
         if kind is datetime:
             assert column.type.timezone, label
+
+
+def assert_history(table: Table, history: Table) -> None:
+    """The history preserves every stored field, including its nullability and time zone."""
+    assert list(history.primary_key.columns.keys()) == ["id", "valid_from_at"]
+    for field in table.columns:
+        copy = history.c[field.name]
+        assert copy.nullable == field.nullable and str(copy.type) == str(field.type)
+        assert copy.comment and field.default is field.server_default is None
+        if field.type.python_type is datetime:
+            assert copy.type.timezone
+    assert history.c.valid_during.computed and history.c.valid_during.computed.persisted

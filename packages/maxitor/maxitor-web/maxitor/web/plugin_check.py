@@ -14,7 +14,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from maxitor_plugin_sdk.checks import read_plugin
-from maxitor_plugin_sdk.compat import PluginPassport, decide, extension_refusals, inventory, within
+from maxitor_plugin_sdk.compat import PluginPassport, decide, extension_refusals, inventory
 from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.catalog import check_sdk, read_json
 from maxitor_plugin_sdk.events.evidence import MEMBER, validate_contract
@@ -89,17 +89,20 @@ def _releases(items: Sequence[str]) -> list[ExtensionRelease]:
     return list(found.values())
 
 
-def _contract(path: Path, passport: dict[str, Any], dist: str) -> dict[str, Any]:
+def _contract(path: Path, passport: dict[str, Any], dist: str) -> dict[str, Any] | None:
     """Use exported data only. Never execute an author's project to discover its routes."""
     member = next((path / "src").glob("*/maxitor-plugin.yaml")).with_name(MEMBER)
     try:
         if member.is_file():
             contract = read_json(member.read_bytes())
+        elif "events" not in passport and not (path / "graph.json").exists():
+            # A source tree may precede its first export. An SDK 2 wheel must always carry the projection.
+            return None
         else:
             contract = project(json.loads((path / "graph.json").read_bytes()), passport["version"])
     except (OSError, KeyError, TypeError):
         raise ValueError(f"{passport['id']} {passport['version']}: missing or invalid graph.json or {MEMBER}") from None
-    validate_contract(contract, passport["id"], passport["version"], passport["events"].get("sends", []),
+    validate_contract(contract, passport["id"], passport["version"], passport.get("events", {}).get("sends", []),
                       passport=passport, dist=dist)
     return contract
 
@@ -112,14 +115,16 @@ def check(
     catalog = read_catalogs(event_catalogs)
     releases = [*_releases(extensions), *catalog.active]
     writers = checked_writers([*catalog.writers, *([target.writer] if target.writer else [])])
-    passport, problems = read_plugin(path)
+    passport, problems = read_plugin(path, plugin_distributions=catalog.distributions)
     for package in sorted(p.parent for p in (path / "src").glob("*/maxitor-plugin.yaml")):
         problems += domain_problems(package)
     if passport is not None:
         plugin = PluginPassport.of(passport)
         dependencies = []
         for edge in plugin.dependencies:
-            choices = [p for p in catalog.plugins if p.id == edge.id and within(p.version, edge.versions)]
+            if edge.optional:
+                continue
+            choices = [p for p in catalog.plugins if edge.matches(p)]
             if choices:
                 dependencies.append(max(choices, key=lambda p: Version(p.version)))
         refusals = decide(target.passport, [plugin, *dependencies], extensions=releases)
@@ -127,13 +132,15 @@ def check(
             refusals.extend(extension_refusals(plugin.label, plugin.extension_requirements,
                                                inventory(catalog.selected), inventory_name="selected"))
         problems.extend(f"{refusal.kind}: {refusal.message}" for refusal in refusals)
-        if "events" in passport:
+        if "events" in passport or passport["passport"] == 6:
             metadata = tomllib.loads((path / "pyproject.toml").read_text())["project"]
             dist = metadata["name"]
             try:
-                check_sdk(metadata.get("dependencies", []), passport)
+                if passport["passport"] != 6:
+                    check_sdk(metadata.get("dependencies", []), passport)
                 contract = _contract(path, passport, dist)
-                check_subscriptions(passport, contract["receivers"], writers, distribution=dist)
+                if contract is not None:
+                    check_subscriptions(passport, contract["receivers"], writers, distribution=dist)
             except ValueError as error:
                 problems.append(f"event_contract: {error}")
     return problems

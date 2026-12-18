@@ -65,8 +65,7 @@ class TakeLeadAction(BaseAction[TakeLeadParams, EmptyResult]):
         if (
             not page
             or not await readable_page(
-                store,
-                cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY]),
+                registry.page_access,
                 member,
                 tab.account,
                 tab.session,

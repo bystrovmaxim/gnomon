@@ -17,6 +17,7 @@ from .runtime import initialize, setup
 BUNDLE = ROOT / "bundle"
 BASELINE = ROOT / "baseline"
 OLD = "4.22.0"
+CURRENT_SDK = "2.2.0"
 
 
 def resolve(package, expected):
@@ -88,7 +89,8 @@ def verify():
     with ZipFile(core) as wheel:
         assert installed.read_bytes() == wheel.read("maxitor/core/maxitor-core.yaml")
     assert info == dict(yaml.safe_load(installed.read_bytes()), version=version("maxitor"))
-    assert version("maxitor-plugin-sdk") == "2.1.0"
+    assert version("maxitor-plugin-sdk") == CURRENT_SDK
+    assert info["reads"]["plugin-passport"] == [3, 4, 5, 6]
     assert sorted(rows("SELECT code FROM organization.organization")) == [["atlas"], ["birch"]]
     assert value("""SELECT bool_and(tableowner=CASE WHEN tablename='extension_migrations'
                  THEN 'maxitor_installer' ELSE 'ext_events' END) FROM pg_tables WHERE schemaname='ext_events'""")
@@ -99,18 +101,18 @@ def verify():
     ):
         assert not value("SELECT has_table_privilege($1::name,$2::text,'SELECT')", role, table)
     matrix = {}
-    for release, sdk in ((OLD, "1.11.0"), (current, "2.1.0")):
+    for release, sdk in ((OLD, "1.11.0"), (current, CURRENT_SDK)):
         for extra in ("core", "plugins"):
             package = f"maxitor[{extra}]=={release}"
             matrix[package] = resolve(package, sdk)
     for project, sdk in (
         ("maxitor-plugin-template==0.18.0", "1.11.0"),
-        ("maxitor-plugin-template==0.21.0", "2.1.0"),
-        ("maxitor-plugin-event-log==1.3.0", "2.1.0"),
+        ("maxitor-plugin-template==0.21.0", CURRENT_SDK),
+        ("maxitor-plugin-event-log==1.3.0", CURRENT_SDK),
     ):
         matrix[project] = resolve(project, sdk)
     resolve("maxitor-plugin-template==0.21.0 maxitor-plugin-sdk==1.11.0", None)
-    resolve("maxitor-plugin-template==0.18.0 maxitor-plugin-sdk==2.1.0", None)
+    resolve(f"maxitor-plugin-template==0.18.0 maxitor-plugin-sdk=={CURRENT_SDK}", None)
     refuse(current)
     print(json.dumps(dict(passport=info, resolved=matrix, refused=["format 1", "missing skip"], isolated=True)))
 

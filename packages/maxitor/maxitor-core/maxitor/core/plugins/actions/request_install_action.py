@@ -16,12 +16,13 @@ from __future__ import annotations
 import uuid
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
-from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, plugins
+from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
+from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.events import InstallRefusedEvent
-from maxitor.core.plugins.organization_tree import organization_tree
+from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
 from maxitor.core.roles import AccountRole
 from maxitor.core.storage.core_storage import UniqueRowError
@@ -35,6 +36,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -50,6 +52,12 @@ class PluginParams(BaseParams):
     passport_id: str = Field(min_length=1, max_length=200, description="The plugin's id from its passport")
 
 
+class ChangeParams(PluginParams):
+    review: str = Field(
+        default="", max_length=64, pattern="^[0-9a-f]*$", description="Optional change confirmation", repr=False
+    )
+
+
 class PluginStateResult(BaseResult):
     """The plugin's state in the organization after the action."""
 
@@ -58,8 +66,14 @@ class PluginStateResult(BaseResult):
 
 @meta(description="Ask to install a plugin of the marketplace into the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
-class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
+@depends(
+    InspectPluginChangeAction,
+    mode=UseCase.include,
+    description="Check the complete proposed selection before publishing it",
+)
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify the reviewed proposal")
+@connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins")
+class RequestInstallAction(BaseAction[ChangeParams, PluginStateResult]):
     """
     AI-CORE-BEGIN
     ROLE: Start an install the installer will finish.
@@ -71,9 +85,7 @@ class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
 
     @access_decide("Let through only an active administrator of the organization")
     @context_requires(Ctx.User.user_id)
-    async def administrator_access_decide(
-        self, params: PluginParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
+    async def administrator_access_decide(self, params: ChangeParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         """The same refusal as for a made-up address."""
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
@@ -81,65 +93,73 @@ class RequestInstallAction(BaseAction[PluginParams, PluginStateResult]):
     @summary_aspect("Check the version and its dependencies, then write the row in installing")
     @context_requires(Ctx.User.user_id)
     @emits(InstallRefusedEvent)
-    async def install_summary(
-        self, params: PluginParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> PluginStateResult:
+    async def install_summary(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
         """Refusals first, each written as an event; then one change."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
-            store = plugins(connections)
+            store = registry(connections)
             found = await store.plugin_for(organization["id"], params.passport_id)
             if found is None:
                 raise OrganizationNotFoundError("not_found")
 
-            async def refuse(reason: str, **details: object) -> ConflictError:
+            try:
+                if found["row_id"] is not None:
+                    raise ConflictError("already_installed", state=found["row_state"])
+                if found["plugin_state"] != "listed" or found["version_state"] != "active":
+                    raise ConflictError("not_installable")
+                if not fits_core(found["core_range"]):
+                    raise ConflictError("core_range", range=found["core_range"])
+                await admit(store, found)
+                row_id = str(uuid.uuid4())
+                try:
+                    plan = await box.run(
+                        InspectPluginChangeAction,
+                        InspectParams(
+                            organization=organization["id"],
+                            target=found["version_id"],
+                            operation="install",
+                            confirmation=params.review,
+                        ),
+                        {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+                    )
+                except TreeRefusedError as error:
+                    raise ConflictError("navigation", detail=error.reason) from None
+                if plan.proposed.blocked:
+                    raise ConflictError("missing_dependency", missing=list(plan.proposed.blocked))
+                if plan.proposed.cycle:
+                    raise ConflictError("dependency_cycle", chain=list(plan.proposed.cycle))
+                try:
+                    await store.insert(
+                        "organization_plugin",
+                        {
+                            "organization_id": organization["id"],
+                            "id": row_id,
+                            "plugin_id": found["plugin_id"],
+                            "plugin_version_id": found["version_id"],
+                            "state": "installing",
+                            "reason": None,
+                            "installed_by": organization["user_id"],
+                            "created_at": changed,
+                            "updated_at": None,
+                        },
+                        changed,
+                        account_id,
+                        type(self).__name__,
+                    )
+
+                except UniqueRowError:
+                    raise ConflictError("already_installed", state="installing") from None
+            except ConflictError as error:
                 await box.warning(
                     Channel.business,
                     "Install of {%var.passport_id} refused in {%var.organization_id}: {%var.reason}",
                     InstallRefusedEvent(
-                        organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id, reason=reason
+                        organization_id=organization["id"],
+                        passport_id=params.passport_id,
+                        account_id=account_id,
+                        reason=error.reason,
                     ),
                 )
-                return ConflictError(reason, **details)
-
-            if found["row_id"] is not None:
-                raise await refuse("already_installed", state=found["row_state"])
-            if found["plugin_state"] != "listed" or found["version_state"] != "active":
-                raise await refuse("not_installable")
-            if not fits_core(found["core_range"]):
-                raise await refuse("core_range", range=found["core_range"])
-            await admit(store,found)
-            states = await store.live_states(organization["id"])
-            needed = await store.dependencies([found["version_id"]])
-            missing = [d["passport_id"] for d in needed if states.get(d["passport_id"]) not in ("enabled", "disabled")]
-            if missing:
-                raise await refuse("missing_dependency", missing=missing)
-            try:
-                await organization_tree(store, organization["id"], found)
-            except TreeRefusedError as error:
-                raise await refuse("navigation", detail=error.reason) from None
-            row_id = str(uuid.uuid4())
-
-            try:
-                await store.insert(
-                    "organization_plugin",
-                    {
-                        "organization_id": organization["id"],
-                        "id": row_id,
-                        "plugin_id": found["plugin_id"],
-                        "plugin_version_id": found["version_id"],
-                        "state": "installing",
-                        "reason": None,
-                        "installed_by": organization["user_id"],
-                        "created_at": changed,
-                        "updated_at": None,
-                    },
-                    changed,
-                    account_id,
-                    type(self).__name__,
-                )
-
-            except UniqueRowError:
-                raise await refuse("already_installed", state="installing") from None
+                raise
         return PluginStateResult(state="installing")

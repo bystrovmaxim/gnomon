@@ -7,6 +7,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Show an action result to the current person | [Notifications](#notifications) |
 | Know whether my plugin can run | [Installation and compatibility](#installation-and-compatibility) |
 | Authenticate a request or call a dependency | [Gateway](#gateway) |
+| Check an optional integration or handle a disappearing item | [Discover a connection](#discover-a-connection) |
 | Enable following and check a record | [Follow support and record access](#follow-support-and-record-access) |
 | Save safely during Follow | [Writes and private editors](#writes-and-private-editors) |
 | Read versioned data | [Organization and time](#organization-and-time) |
@@ -15,7 +16,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.24.0, `maxitor-plugin-sdk` 2.1.0 and `@maxitor/panel` 0.18.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.25.0, `maxitor-plugin-sdk` 2.2.0 and `@maxitor/panel` 0.19.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -49,7 +50,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Maxitor 4.23.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4 and 5 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.25.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5 and 6 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 
@@ -60,6 +61,8 @@ An organization administrator can inspect `GET /api/v1/organizations/{code}/plug
 The other statuses are `compatible` and `extension_range`. A write can still fail if the platform has selected an incompatible update. See [immediate and queued refusals](compatibility.md#read-the-result-in-settings). Private core reads have no plugin route or token scope. A plugin cannot supply an extension profile or invoke setup over HTTP.
 
 Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Use format 3 for a basic plugin, format 4 for extension requirements or format 5 with SDK 2 to [declare events](../extensions/events/index.md). Ship `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile and `frontend.navigation` at the tree. If the plugin needs tables, supply `database.schema` and any `database.foreign_keys`. A plugin without tables may omit `database`. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
+
+Use [passport 6 and SDK 2.2](../../packages/maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) to declare optional providers. Keep the provider in its own distribution. In `plugin_requirements`, `dependency_problems` checks dependency IDs, names and version ranges. `project_problems` checks the local project's metadata before acquisition. `applicable_packages` applies environment markers and the declared SDK range. `check_separate_plugins` rejects packaging a known plugin as an ordinary Python dependency. Event subscriptions still require a mandatory dependency or the core.
 
 From the checkout, with the workspace installed, this check reads the template without installing it in an organization.
 
@@ -99,7 +102,12 @@ The [Notes backend](tutorial/06-the-backend.md) shows token verification and the
 |---|---|---|
 | `/w/demo/notes/…`, `/p/notes/api/demo/…` | Use the first address for a workspace page. A browser read or write to the second reaches the enabled Notes version for organization `demo`. The gateway replaces the session cookie with a short-lived bearer token scoped to that plugin. A server-rendered panel forwards its incoming authorization only to its own backend via `MAXITOR_PLUGIN_API`. | Refuse an invalid session, mismatched organization or unavailable plugin. Never turn a failed read into a write. |
 | `GET /api/v1/jwks` | Use `MAXITOR_CORE_JWKS_URL` to obtain verification keys. Verify EdDSA, expiry, audience (passport `id`), organization and actor before the action. Map verified roles with `roles.CORE_ROLES`. | Reject unknown keys, invalid tokens and a role that lacks permission. A hidden menu item provides no authorization. |
-| `POST /api/v1/gateway/exchange` | A backend uses `MAXITOR_GATEWAY_URL` with `{token, plugin, organization, kind, write}`. Give a direct dependency’s short name, the current organization code, `backend` or `frontend` and `write: true` for a mutation. The response contains the dependency’s `address` and its own `token` for the same actor. | Invalid credentials or organization give 401, a missing or disabled dependency 404 and a stopped version 502. Respect tab write refusals. Never reuse the caller’s token at the destination. |
+| `POST /api/v1/gateway/availability` | A backend sends its original bearer and `{organization, provider_id}`. The [availability module](../../packages/maxitor-plugin-sdk/README.md#checking-a-live-connection) exposes `GatewayClient.availability` and returns `Availability` with `available` and `attachments`. | `AvailabilityError` distinguishes a retryable failure from a 401 for invalid credentials or a 404 for an undeclared ID. |
+| `/p/{owner}/api/{organization}/…` | Send the original bearer to the runner's gateway for a direct dependency. The proxy supplies the actual method, path and query. The provider receives a bearer for this request and the same actor. | 401 requires authentication, 403 refuses a write, 404 hides an inaccessible destination and 502 indicates a temporary failure. |
+| `POST /api/v1/gateway/pass` | Private proxy call. The core resolves the current session, organization, selected plugin and requested backend or frontend page. Only the proxy gets an address and an original bearer. | Requests for this decision from outside the proxy return 404. |
+| `POST /api/v1/gateway/exchange` | Private proxy call with `{token, plugin, organization, kind, method, scope, write}`. Only the proxy receives the selected address and scoped token. | A credential for one hop cannot start a second hop. Keep the original scope on retries. |
+| `POST /api/v1/gateway/delegation/check` | The runner guard sends the delegated bearer, actual `plugin`, `release`, `organization`, `method` and `scope`. Only `{"accepted":true}` allows dispatch. | A stale selection, revoked membership or changed method stops the request. An unavailable verifier stops dispatch with 502. |
+| `POST /api/v1/gateway/member-page` and `POST /api/v1/gateway/panel-open` | Private shell decisions. Direct links check the member and every current ancestor key. A panel open also verifies the source, live tab, view and write revision before and after list reads. | A missing page offers a link back to the organization. A temporary failure allows a retry. |
 | `POST /api/v1/gateway/service-token` | A backend gives `{service_key, organization}` to obtain its own service token for work without a person. Keep the deployed key in the backend. | A wrong key or organization gives 401. Service access cannot replace a refused user mutation. |
 | `POST /api/v1/gateway/service-token` for events | The SDK sends `{service_key, aud: "maxitor"}` for a token bound to the writer release, valid for 60 seconds. | Combining `aud` and `organization` returns 422. The writer credential covers submission and process health. |
 | `POST /api/v1/plugins/events/journal/check` | The [Event Log backend](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/journal_auth_coordinator.py) submits the organization code and signed proof for each request. The core returns the organization id, installation, grant generation and uncovered writer ids for an authorized reader. A worker receives no coverage details. |
@@ -115,7 +123,38 @@ The [Notes backend](tutorial/06-the-backend.md) shows token verification and the
 
 On Maxitor 4.23.0, SDK 2.1.0 and `events` 1.4.0, the [administration checks](../../packages/maxitor/maxitor-core/tests/test_event_operations.py) use the same backend routes as the web application. For example, an administrator calling `GET /api/v1/organizations/severny-veter/plugins/events/status` on a host without delivery gets HTTP 200 and `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}`. That account gets HTTP 404 from `GET /api/v1/events/status` unless explicitly allowed. The account menu uses `GET /api/v1/me`'s `event_operator` value for visibility. The status action checks access independently.
 
-Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. Check the target object and action with the current actor on each request. The host’s `/api/v1/gateway/pass` and the collaboration socket are internal.
+Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. The core keeps the collaboration socket and the pass, exchange, member-page and panel-open decisions private. A plugin calls the public gateway and uses the panel hooks.
+
+### Discover a connection
+
+A backend can ask about a direct dependency declared by its own release. In an AOA resource, create `GatewayClient(organization, bearer)` from `maxitor_plugin_sdk.availability` for this request. Use the verified organization code and the original token without its `Bearer ` prefix. `await client.availability(provider_id)` returns `Availability`. The client uses the runner's `MAXITOR_GATEWAY_URL` and sends no browser cookies.
+
+For example, Dashboard calls `POST /api/v1/gateway/availability` with its original authorization header and this body.
+
+```json
+{"organization":"atlas","provider_id":"io.github.bystrovmaxim.notes"}
+```
+
+With compatible Notes enabled and its item node present, HTTP 200 returns this body.
+
+```json
+{"available":true,"attachments":{"item-dashboard":true}}
+```
+
+| Result | What the consumer can do |
+| --- | --- |
+| `available: false` | Keep the independent feature working. Every declared attachment is false. Only the administrator sees whether the cause is absence, disablement, a version mismatch or missing approval. |
+| `available: true` and `attachments: {}` | Call the provider's API. The consumer declared no contextual page for this provider. |
+| `available: true` and `attachments["item-dashboard"] == false` | The provider can serve API calls. Hide the branch whose parent or inherited key is missing. Other attachments have their own flags. |
+| Both true | The branch exists. Check the current member and item before returning data, including from a direct URL. |
+
+The keys are the consumer's local attachment IDs. The response carries no addresses, installed versions, inventory or diagnostic reasons. The administrator can inspect `optional_dependencies` in plugin details and the before and after effects in `POST /api/v1/plugins/preview`. The confirmation belongs to the reviewed change, organization and tab. A stale preview requires a new review.
+
+**Read the item.** For `GET /p/notes/api/atlas/lists/list_items` send the original bearer from the backend to the same trusted gateway. Use the declared route name and verified organization. Follow `next` as `after` until the item is found or a complete list ends. Only the proxy exchanges the token. The delegated credential covers one hop, the exact method, path and query, the selected releases and the current actor. It expires within 60 seconds and no later than the original. The runner verifies it before dispatch. The provider still authorizes the action and item. Recheck current access on retries and after a long read. [Chapter 17](tutorial/17-depending-on-another-plugin.md#read-as-the-current-member) shows the resource.
+
+**Handle errors.** `AvailabilityError.status` is the HTTP status. On `401` obtain a fresh authenticated request. Treat `403` as a refusal. An undeclared provider gives `404` even if it exists. `AvailabilityError.retryable` is true for `408`, `429` and server errors. The SDK maps transport failures and invalid responses to `502`. A permitted operation can also fail with 502 while a process or verifier is unavailable. Offer Retry against the same provider. Do not infer that an unavailable process has been disabled or switch to a service identity.
+
+**Clear a denied page.** On definitive loss of the item, clear its title and data immediately. Call `const unavailable = usePageUnavailable()` during render and `unavailable({ item_id: item })` from the denial handler. The hook sends `panel.pageUnavailable` with the current `path` and exact `scope`. The host checks the mounted frame and revalidates the page before showing **No such page**. A late response must never repaint it. A temporary failure keeps a retry available. See [who owns each check](responsibilities.md#connecting-two-plugins).
 
 ### Event identities and scope
 
@@ -172,6 +211,7 @@ Import from [@maxitor/panel](../../packages/maxitor-panel/src/index.ts) unless a
 | `PanelPage` | Supply a `title` and content. Add `filters`, `layers`, `bar`, `actions`, `history`, `readCard`, `stepper` and `onMilestoneAction` as needed. The host and shell reserve space and render the controls. Use `FilterSection` with `ChoiceFilter`, `TextFilter`, `RangeFilter` and `FilterRow`, `Layers` with `LayerOption`, `BarSection` with `ButtonSection`, `ChoiceSection` or `SwitchSection`, and `PageAction` for page operations. |
 | `usePanelPath()`, `usePanelQuery()` | Read the owner-relative path and `Query` string map, including an optional `at`. `momentFrom(query)` also works on the server and returns the exact string or `null`. Keep the original precision. |
 | `usePanelRouter()` | For a discrete action use `router.push({ path: "/items", query: { view: "table" } })`. Use `router.replace({ query: { ...query, search: "pay" } })` while typing. Supply the full desired query. A missing path keeps the current path. A follower cannot redirect the host. |
+| `usePageUnavailable()` | Report a definitive loss of the current item with its exact scope. The host validates `panel.pageUnavailable` and rechecks the page. [Example](../../packages/maxitor-panel/README.md#when-a-selected-item-disappears). |
 | `useOpenPanel()` | Ask the host to open an authorized page, for example `open("core", "/settings/plugins", {})`. Use the owner and its internal path. The host checks access and permitted dependencies. An inaccessible target must never be assumed open. |
 | `isReserved(name)`, `LAYER`, `PAINT` | The host owns `at`, `mode`, `from` and all leading underscores, case insensitive. Changing them through the page router throws in development and is reported and ignored in production. The shell uses `layer` and `paint`. |
 | `openDatePicker(options)`, `openDateRangePicker(options)` | Pass `DatePickerOptions` or `RangePickerOptions` with the appropriate `Anchor` and optional `Preset` choices. Await a `Bound` or `Range`, or `null` on cancellation. `readRange(value)`, `writeRange(range)` and `resolveBound(bound, end, today)` convert address values and edges. `inRange(day, range)` tests a row. |

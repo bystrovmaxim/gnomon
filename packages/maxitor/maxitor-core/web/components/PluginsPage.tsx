@@ -13,7 +13,7 @@ import { journalId, sourceName } from "@/lib/eventAccess";
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useNotify, usePanelQuery, usePanelRouter } from "@maxitor/panel";
-import { useRouter } from "next/navigation";
+import { PluginEffects } from "./PluginEffects";
 import { useAdministrationLayers } from "./administration/AdministrationLayers";
 import { AdministrationActions } from "./administration/AdministrationPanel";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -23,6 +23,9 @@ import {
   changePlugin,
   listPlugins,
   pluginDetails,
+  previewPluginChange,
+  type PluginPreview,
+  type OptionalConnection,
   uploadPrivatePlugin,
   type Card,
   type Details,
@@ -30,7 +33,8 @@ import {
   type Installed,
   type Listing,
 } from "@/lib/plugins-client";
-import { requirementRefusal, requirementText } from "@/lib/pluginRequirements";
+import { TreeMark } from "@/components/frame/treeMarks";
+import { connectionStatus, pageExplanation, pageRoutes, prettyRange, requirementRefusal, requirementText, selectionKey } from "@/lib/pluginRequirements";
 import { Icon } from "@/components/marks";
 import { pluginTab } from "./administration/compare";
 import { colorOf } from "@/lib/colors";
@@ -41,7 +45,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 
 type Dialog =
   | { kind: "install"; passportId: string }
-  | { kind: "disable"; row: Installed }
+  | { kind: "disable" | "enable" | "retry"; row: Installed }
   | { kind: "needed"; row: Installed; dependents: { passport_id: string; title: string }[] }
   | { kind: "private"; mode: "release" | "upload" }
   | null;
@@ -109,8 +113,8 @@ function StateBadge({ state }: { state: string }) {
   return <span className={`stt ${label}`}>{busy ? <span className="spin" /> : null}{label}</span>;
 }
 
-function day(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+function refreshTree(code: string) {
+  window.parent.postMessage({ type: "core.plugins.changed", code }, window.location.origin);
 }
 
 async function sha256Of(data: ArrayBuffer): Promise<string> {
@@ -130,9 +134,13 @@ function ExtensionRequirements({ requirements }: { requirements: ExtensionRequir
   return requirements.map((item) => {
     const fits = item.status === "compatible";
     return (
-      <div key={item.extension} className={`req ${fits ? "ok" : "bad"}`}>
-        {fits ? <Icon.check /> : <Icon.x />}
-        <span>{requirementText(item)}</span>
+      <div key={item.extension} className="plugin-fact" role="group" aria-label={requirementText(item)}>
+        <strong>{item.extension[0].toUpperCase() + item.extension.slice(1)} <small>{prettyRange(item.version)}</small></strong>
+        <span className={fits ? "plugin-sending" : "plugin-gap"}>
+          {fits ? <Icon.check /> : <Icon.alert />}
+          {fits ? "Available" : item.installed_version ? "Incompatible" : "Missing"}
+          {item.installed_version && " · " + item.installed_version}
+        </span>
       </div>
     );
   });
@@ -158,14 +166,13 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     { value: "market", label: "Marketplace", count: listing.counts.marketplace },
   ] });
   // A plugin enabled, disabled or removed changes the organization's tree: the frame is drawn again from the core.
-  const router = useRouter();
-  const states = listing.installed.map((row) => `${row.passport_id}:${row.state}`).join(",");
+  const states = selectionKey(listing.installed);
   const drawn = useRef(states);
   useEffect(() => {
     if (drawn.current === states) return;
     drawn.current = states;
-    router.refresh();
-  }, [router, states]);
+    refreshTree(code);
+  }, [code, states]);
   const [localDialog, setDialog] = useState<Dialog>(null);
   const following = useTabReadOnly();
   const setActions = useContext(AdministrationActions);
@@ -199,8 +206,8 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     dialog = {kind:"private", mode:kind === "private-release" ? "release" : "upload"};
   } else if (kind === "install" && passport) {
     dialog = {kind:"install", passportId:passport};
-  } else if (kind === "disable" && installed) {
-    dialog = {kind:"disable", row:installed};
+  } else if ((kind === "disable" || kind === "retry" || kind === "enable") && installed) {
+    dialog = {kind, row:installed};
   } else if (kind === "needed" && installed) {
     dialog = {kind:"needed", row:installed, dependents:listing.installed.filter(row =>
       row.state === "enabled" && row.depends_on.includes(passport))};
@@ -227,29 +234,32 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     return () => clearInterval(timer);
   }, [waiting, reload]);
 
-  async function change(row: { passport_id: string; title: string }, verb: "install" | "retry" | "drop" | "disable" | "enable", done: string) {
+  async function change(row: { passport_id: string; title: string }, verb: Change | "drop", done: string, review?: string): Promise<boolean> {
     setFailure(null);
-    if (following) return;
-    const answer = await changePlugin(code, row.passport_id, verb);
+    if (following) return false;
+    const answer = await changePlugin(code, row.passport_id, verb, review);
     if (!answer.ok) {
+      if (answer.refusal.error === "stale_review") return false;
       if (answer.refusal.error === "needed_by" && "state" in row) {
         setDialog({ kind: "needed", row: row as Installed, dependents: answer.refusal.dependents as { passport_id: string; title: string }[] });
-        return;
+        return true;
       }
       setDialog(null);
       setFailure(`${row.title}: ${refusalText(answer.refusal)}`);
-      return;
+      return true;
     }
     setDialog(null);
     setPanel(null);
-    if (verb === "install") setTab("installed");
+    if (verb === "install") panelRouter.push({ query: { tab: "installed" } });
     notify(done);
     await reload();
+    return true;
   }
 
   async function openDetails(passportId: string) {
     const answer = await pluginDetails(code, passportId);
     if (answer.ok) setPanel(answer.data);
+    else setFailure(refusalText(answer.refusal));
   }
 
   const onChanged = (message: string) => {
@@ -258,25 +268,29 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
     setTab("installed");
     notify(message);
     void reload();
-    router.refresh();
+    refreshTree(code);
   };
 
-  const rowActions = (row: Installed) => {
+  const reviewChange = (next: Dialog) => { setPanel(null); setDialog(next); };
+  const rowActions = (row: Installed, inProfile = false) => {
     if (row.passport_id === journalId && (row.state === "disabled" || row.state === "failed")) {
       return <>
-        <Button type="button" variant="primary" disabled={following} onClick={() => void openDetails(row.passport_id)}>Review access</Button>
+        <Button type="button" variant="primary" disabled={following} onClick={() => reviewChange({kind: row.state === "failed" ? "retry" : "enable", row})}>Review access</Button>
         {row.state === "failed" ? <Button type="button" variant="danger" disabled={following} onClick={() => void change(row, "drop", "Failed installation dropped.")}>Drop</Button> : null}
       </>;
     }
     switch (row.state) {
       case "enabled":
-        return <Button type="button" variant="primary" disabled={following} onClick={() => setDialog({ kind: "disable", row })}>Disable</Button>;
+        return <>
+          {row.passport_id === journalId && !inProfile && <Button type="button" variant="secondary" onClick={() => void openDetails(row.passport_id)}>Review access</Button>}
+          <Button type="button" variant="secondary" disabled={following} onClick={() => reviewChange({kind: "disable", row})}>Disable</Button>
+        </>;
       case "disabled":
-        return <Button type="button" variant="primary" disabled={following} onClick={() => void change(row, "enable", `${row.title} is enabled again.`)}>Enable</Button>;
+        return <Button type="button" variant="primary" disabled={following} onClick={() => reviewChange({kind: "enable", row})}>Enable</Button>;
       case "failed":
         return (
           <>
-            <Button type="button" variant="primary" disabled={following} onClick={() => void change(row, "retry", `${row.title} is being installed again.`)}>Retry</Button>
+            <Button type="button" variant="primary" disabled={following} onClick={() => reviewChange({kind: "retry", row})}>Retry</Button>
             <Button type="button" variant="danger" disabled={following} onClick={() => void change(row, "drop", `The failed install of ${row.title} is dropped.`)}>Drop</Button>
           </>
         );
@@ -299,18 +313,17 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
         {query.trim() && row.passport_id.toLowerCase().includes(query.trim().toLowerCase()) ? (
           <div className="pmeta matched">{marked(row.passport_id, query)}</div>
         ) : null}
-        <div className="pmeta">
-          {row.state === "removed" ? `Removed from ${orgName} · History kept` : `Installed by ${row.installed_by} on ${day(row.installed_at)}`}
-          {row.depends_on.length ? <> · Needs {row.depends_on.map(id => sourceName(id, titles)).join(", ")}</> : null}
-        </div>
-        <ExtensionRequirements requirements={row.extension_requirements} />
+        {row.state === "removed" && <div className="pmeta">Removed from {orgName} · History kept</div>}
         {row.state === "installing" ? <div className="prog"><div className="cur"><span className="spin" />The installer is building and enabling it…</div></div> : null}
         {row.state === "failed" ? <div className="pnote bad"><Icon.alert /><div><b>The install failed:</b> {row.reason}. Nothing of {orgName} was changed.</div></div> : null}
         {row.withdrawn && row.state !== "removed" ? (
           <div className="pnote warn"><Icon.info /><div><b>Withdrawn from the marketplace.</b> It keeps working here; no organization can install it anew.</div></div>
         ) : null}
       </div>
-      <div className="pacts">{rowActions(row)}</div>
+      <div className="pacts">
+        {row.state !== "removed" && <Button type="button" variant="secondary" onClick={() => void openDetails(row.passport_id)}>Details</Button>}
+        {rowActions(row)}
+      </div>
     </div>
   );
 
@@ -320,7 +333,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
         <Tile id={c.passport_id} title={c.title} />
         <div className="pmain">
           <div className="ptitle">
-            {marked(c.title, query)}
+            {c.state === "active" ? <Button type="button" variant="link" className="plink" onClick={() => void openDetails(c.passport_id)}>{marked(c.title, query)}</Button> : marked(c.title, query)}
             <span className="ver">{c.version}</span>
             {c.state !== "active" ? <StateBadge state={c.state} /> : null}
             {c.private ? <span className="stt private">private</span> : null}
@@ -334,15 +347,8 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
       {c.state === "active" ? (
         <>
           {c.description ? <div className="desc">{marked(c.description, query)}</div> : null}
-          <div className="reqs">
-            <div className={`req ${c.fits_core ? "ok" : "bad"}`}>{c.fits_core ? <Icon.check /> : <Icon.x />}{c.fits_core ? "Works with this Maxitor" : "Needs another version of the core"}</div>
-            <ExtensionRequirements requirements={c.extension_requirements} />
-            {c.dependencies.map((d) => (
-              <div key={d.passport_id} className={`req ${d.installed ? "ok" : "bad"}`}>{d.installed ? <Icon.check /> : <Icon.x />}Needs {sourceName(d.passport_id, titles)}{d.installed ? " · Installed" : " · Missing"}</div>
-            ))}
-          </div>
           <div className="ft">
-            <Button type="button" variant="link" className="lnk2" onClick={() => void openDetails(c.passport_id)}>Details</Button>
+            <Button type="button" variant="secondary" onClick={() => void openDetails(c.passport_id)}>Details</Button>
             <Button type="button" variant="primary" disabled={following || !c.fits_core || !fitsExtensions(c.extension_requirements)} onClick={() => setDialog({ kind: "install", passportId: c.passport_id })}>Install</Button>
           </div>
         </>
@@ -414,31 +420,19 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
         {failure ? <div className="alert bad"><Icon.alert /><div>{failure}</div></div> : null}
         <div id="plugin-list">{body}</div>
       </div>
-      {panel ? <DetailsPanel titles={titles} code={code} onChanged={onChanged} details={panel} orgName={orgName} onClose={() => setPanel(null)} onInstall={() => setDialog({ kind: "install", passportId: panel.passport_id })} /> : null}
-      {dialog?.kind === "install" ? (
-        <InstallDialog
-          key={code + ":" + dialog.passportId}
-          titles={titles}
-          onChanged={onChanged}
-          code={code}
-          orgName={orgName}
-          passportId={dialog.passportId}
-          onClose={() => setDialog(null)}
-          onInstall={(d) => void change({ passport_id: d.passport_id, title: d.title }, "install", `${d.title} ${d.version} is being installed; its sections appear in the tree once it is enabled.`)}
-          onFirst={(passportId) => setDialog({ kind: "install", passportId })}
-        />
-      ) : null}
-      {dialog?.kind === "disable" ? (
-        <Sheet onClose={() => setDialog(null)}>
-          <h3>Disable {dialog.row.title}?</h3>
-          <div className="sub">For everyone in <b>{orgName}</b>.</div>
-          <ul className="bul"><li>Its sections leave the tree.</li><li>Its data stays as it is. Enabling it brings everything back.</li></ul>
-          <div className="ft">
-            <Button type="button" variant="secondary" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button type="button" variant="primary" disabled={following} onClick={() => void change(dialog.row, "disable", `${dialog.row.title} is disabled. Its data stays.`)}>Disable</Button>
-          </div>
-        </Sheet>
-      ) : null}
+      {panel && !dialog && <DetailsPanel titles={titles} code={code} onChanged={onChanged} details={panel} orgName={orgName}
+        installed={listing.installed.find(row => row.passport_id === panel.passport_id)} onClose={() => setPanel(null)}
+        actions={panel.state ? listing.installed.filter(row => row.passport_id === panel.passport_id).map(row =>
+          <span key={row.passport_id}>{rowActions(row,true)}</span>) : panel.fits_core && fitsExtensions(panel.extension_requirements) &&
+          <Button type="button" variant="primary" disabled={following} onClick={() => reviewChange({kind:"install",passportId:panel.passport_id})}>Install</Button>} />}
+      {dialog && dialog.kind !== "needed" && dialog.kind !== "private" && <ChangeDialog
+        key={localAnchor ?? remote} titles={titles} onChanged={onChanged} code={code} orgName={orgName}
+        passportId={dialog.kind === "install" ? dialog.passportId : dialog.row.passport_id}
+        operation={dialog.kind} onClose={() => setDialog(null)}
+        onConfirm={(details, proof) => change(details, dialog.kind as Change,
+          dialog.kind === "disable" ? details.title + " is disabled. Its data stays." :
+          dialog.kind === "enable" ? details.title + " is enabled again." : details.title + " is being installed.", proof)}
+        onFirst={passportId => setDialog({kind:"install",passportId})} />}
       {dialog?.kind === "needed" ? (
         <Sheet onClose={() => setDialog(null)}>
           <h3>{dialog.row.title} cannot be disabled yet</h3>
@@ -483,135 +477,216 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
 }
 
 type PluginNames = ReadonlyMap<string, string>;
+type Change = "install" | "retry" | "disable" | "enable";
+const verbs = { install: "Install", retry: "Retry", enable: "Enable", disable: "Disable" };
 
-function PluginOverview({ details: d, titles, orgName }: { details: Details; titles: PluginNames; orgName: string }) {
+function OptionalRows({ connections, titles, incoming = false }: {
+  connections: OptionalConnection[]; titles: PluginNames; incoming?: boolean;
+}) {
+  return connections.map(item => {
+    const provider = titles.get(item.provider) ?? item.provider_title;
+    const name = incoming ? item.consumer_title : provider;
+    const version = incoming ? item.consumer_version : item.provider_version;
+    const connected = item.reason === "connected";
+    return <div className="plugin-peer" key={incoming ? item.consumer : item.provider}>
+      <Tile id={incoming ? item.consumer : item.provider} title={name} />
+      <div>
+        <div className="plugin-fact">
+          <strong>{name}{version && <small> {version}</small>}
+            {!incoming && <small> Requires {prettyRange(item.version_range)}</small>}
+          </strong>
+          <span className={connected ? "plugin-sending" : "muted"}>
+            {connected ? <Icon.check /> : <Icon.info />}{connectionStatus(item, incoming)}
+          </span>
+        </div>
+        {item.pages.length ? item.pages.map(page =>
+          <p key={page.id}>{pageExplanation(item, page, provider)}</p>) : <p>API access only. No attached pages.</p>}
+      </div>
+    </div>;
+  });
+}
+
+function PluginOverview({ details: d, titles, orgName, code, installed, onChanged, onClose }: {
+  details: Details; titles: PluginNames; orgName: string; code: string; installed?: Installed;
+  onChanged: (message: string) => void; onClose: () => void;
+}) {
+  const locked = useTabReadOnly();
   const checksum = "?checksum=sha256:" + d.sha256;
   const source = d.purl.endsWith(checksum) ? d.purl.slice(0, -checksum.length) : d.purl;
+  const outgoing = d.optional_dependencies.filter(row => row.consumer === d.passport_id);
+  const incoming = d.optional_dependencies.filter(row => row.provider === d.passport_id);
+  const hasScope = d.event_access?.journal || !!d.event_access?.subscriptions.length;
+  const routes = pageRoutes(d.pages);
+  const audience = [...new Set(routes.map(route => route.audience))];
+  const singleAudience = audience.length === 1;
   return <div className="plugin-overview">
-    {d.description ? <p className="desc">{d.description}</p> : null}
-    {d.withdrawn ? <div className="pnote warn"><Icon.info />Withdrawn from the marketplace. Existing installations keep working.</div> : null}
-    <div className="plugin-requirements">
-      <div className={`req ${d.fits_core ? "ok" : "bad"}`}>
-        {d.fits_core ? <Icon.check /> : <Icon.x />}
-        {d.fits_core ? "Works with this Maxitor" : `Requires Maxitor ${d.core_range}`}
-      </div>
-      <ExtensionRequirements requirements={d.extension_requirements} />
-      {d.dependencies.map(dep => (
-        <div key={dep.passport_id} className={`req ${dep.installed ? "ok" : "bad"}`}>
-          {dep.installed ? <Icon.check /> : <Icon.x />}
-          <span>{sourceName(dep.passport_id, titles)} {dep.installed ? "is installed" : "must be installed first"}</span>
-        </div>
-      ))}
+    <div className="plugin-main">
+      {d.description && <p className="desc">{d.description}</p>}
+      {d.withdrawn && <div className="pnote warn"><Icon.info />Withdrawn from the marketplace. Existing installations keep working.</div>}
+      {installed?.reason && <p className="alert bad">{installed.reason}</p>}
+      {(d.pages.length > 0 || d.sections.length > 0) && <section>
+        <h4>Pages</h4>
+        {routes.length ? routes.map(({parts, audience},i) => <div className="plugin-path" key={i}>
+          <TreeMark.page />
+          {parts.map((part, index) => <span key={index}>{index > 0 && <Icon.chevron />}{part}</span>)}
+          {!singleAudience && <small>{audience}</small>}
+        </div>) : d.sections.map(section => <div className="plugin-path" key={section.path}><TreeMark.page />{section.title}</div>)}
+        <p>{singleAudience && audience[0] + " · "}{d.state === "enabled" ? "Available in the sidebar" : "Appears when enabled"}</p>
+      </section>}
+      <section className="plugin-requirements">
+        <h4>Requirements</h4>
+        <div className="plugin-fact"><strong>Maxitor <small>{d.core_range && prettyRange(d.core_range)}</small></strong>
+          <span className={d.fits_core ? "plugin-sending" : "plugin-gap"}>{d.fits_core ? <Icon.check /> : <Icon.alert />}
+            {d.fits_core ? "Compatible" : "Incompatible"} · {d.core_version}</span></div>
+        {d.dependencies.length > 0 && <h5>Required plugins</h5>}
+        {d.dependencies.map(dep => <div className="plugin-fact" key={dep.passport_id}>
+          <strong>{sourceName(dep.passport_id, titles)} <small>{prettyRange(d.required_versions[dep.passport_id] ?? "")}</small></strong>
+          <span>{dep.installed ? "Installed" : "Not installed"}</span>
+        </div>)}
+        {d.extension_requirements.length > 0 && <h5>Required extensions</h5>}
+        <ExtensionRequirements requirements={d.extension_requirements} />
+        {d.required_by.length > 0 && <><h5>Required by</h5><p>Disable {d.required_by.join(", ")} before disabling {d.title}.</p></>}
+        {outgoing.length > 0 && <><h5>Optional plugins</h5><OptionalRows connections={outgoing} titles={titles} /></>}
+        {incoming.length > 0 && <><h5>Optional for</h5><OptionalRows connections={incoming} titles={titles} incoming /></>}
+      </section>
+      {(hasScope || routes.length > 0) && <section>
+        <h4>Access</h4>
+        {!d.event_access?.journal && <p>
+          {singleAudience ? audience[0] + " can open the listed pages." : "Page access depends on the roles listed above."}
+          {outgoing.some(row => row.pages.length) && " Attached pages require access to the selected item in the other plugin."}
+        </p>}
+        <EventAccess details={d} titles={titles} code={code} onClose={onClose} onChanged={d.state ? onChanged : undefined} />
+        {hasScope && d.state === "enabled" && <EventStatus key={code + ":" + d.passport_id} code={code} subscriber={d.passport_id} following={locked} />}
+      </section>}
     </div>
-    <details className="plugin-technical">
-      <summary>Technical details<Icon.chevron /></summary>
-      <dl className="plugin-fields">
-        <dt>Plugin ID</dt><dd><code>{d.passport_id}</code></dd>
-        <dt>Source</dt><dd>{d.private ? orgName : "Maxitor marketplace"}</dd>
-        <dt>Package</dt><dd><code>{source}</code></dd>
-        <dt>SHA-256</dt><dd><code className="plugin-digest">{d.sha256}</code></dd>
-        <dt>Maxitor</dt><dd>{d.core_range || "Any version"}</dd>
-        {d.extension_requirements.length ? <>
-          <dt>Core extensions</dt><dd>{d.extension_requirements.map(item => item.extension + " " + item.version).join(", ")}</dd>
-        </> : null}
-        <dt>Schema</dt><dd><code>{d.schema_name}</code></dd>
-        <dt>Database user</dt><dd><code>{d.database_user}</code></dd>
-        <dt>Tables</dt><dd>{d.tables.length ? <code>{d.tables.join(", ")}</code> : "Not available"}</dd>
-        <dt>Deployed</dt><dd>{d.deployed ? "Yes" : "No"}</dd>
-        {d.sections.length ? <><dt>Navigation</dt><dd>{d.sections.map(section => section.title).join(", ")}</dd></> : null}
-      </dl>
-    </details>
+    <aside className="plugin-meta" aria-label="Installation and package">
+      <section>
+        <h4>Installation</h4>
+        <dl className="plugin-fields">
+          <dt>Organization</dt><dd>{orgName}</dd>
+          {installed ? <>
+            <dt>Installed by</dt><dd>{installed.installed_by}</dd>
+            <dt>Installed on</dt><dd><time dateTime={installed.installed_at}>{new Date(installed.installed_at).toLocaleString("en-GB", {dateStyle:"medium", timeStyle:"short"})}</time></dd>
+          </> : <><dt>Status</dt><dd>{d.state ?? "Not installed"}</dd></>}
+        </dl>
+      </section>
+      <section>
+        <h4>Package</h4>
+        <dl className="plugin-fields plugin-package">
+          <dt>Plugin ID</dt><dd><code>{d.passport_id}</code></dd>
+          <dt>Package URL</dt><dd><code>{source}</code></dd>
+          <dt>SHA-256</dt><dd><code className="plugin-digest">{d.sha256}</code></dd>
+        </dl>
+      </section>
+      <section>
+        <h4>Database</h4>
+        <dl className="plugin-fields">
+          {d.schema_name && <><dt>Schema</dt><dd><code>{d.schema_name}</code></dd></>}
+          {d.database_user && <><dt>Database user</dt><dd><code>{d.database_user}</code></dd></>}
+          <dt>Deployment</dt><dd>{d.deployed ? "Deployed" : "Pending"}</dd>
+        </dl>
+        {d.tables.length ? <dl className="plugin-fields plugin-package"><dt>Tables ({d.tables.length})</dt>
+          <dd><code>{d.tables.join(", ")}</code></dd></dl> : <p>{d.tables_known ? "No business tables." : "Table information unavailable."}</p>}
+      </section>
+    </aside>
   </div>;
 }
 
-function DetailsPanel({ details: d, titles, orgName, code, onChanged, onClose, onInstall }: { titles: PluginNames; code: string; onChanged: (message: string) => void; details: Details; orgName: string; onClose: () => void; onInstall: () => void }) {
+function DetailsPanel({ details: d, titles, code, orgName, onChanged, onClose, installed, actions }: {
+  details: Details; titles: PluginNames; code: string; orgName: string; installed?: Installed; actions: ReactNode;
+  onChanged: (message: string) => void; onClose: () => void;
+}) {
   const locked = useTabReadOnly();
-  return (
-    <AdminDialog title={d.title} onClose={onClose}>
-      <div className="panel" inert={locked || undefined}>
-        <div className="pb">
-          <Button type="button" variant="link" className="pback" onClick={onClose}><Icon.left />Plugins</Button>
-          <div className="phd">
-            <Tile id={d.passport_id} title={d.title} large />
-            <div><h3>{d.title}</h3><div className="ver">{d.version} {d.state ? <StateBadge state={d.state} /> : null} {d.private ? <span className="stt private">private</span> : null}</div></div>
-            <Button type="button" variant="icon" className="close" aria-label="Close" onClick={onClose}><Icon.x /></Button>
-          </div>
-          <PluginOverview details={d} titles={titles} orgName={orgName} />
-          <EventAccess details={d} titles={titles} code={code} onClose={onClose} onChanged={d.state && d.state !== "removed" ? onChanged : undefined} />
-          {d.state === "enabled" && (d.event_access?.journal || d.event_access?.subscriptions.length) ? (
-            <EventStatus key={code + ":" + d.passport_id} code={code} subscriber={d.passport_id} following={locked} />
-          ) : null}
-        </div>
-        <div className="pf">
-          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-          {d.state === null && d.fits_core && fitsExtensions(d.extension_requirements) ? <Button type="button" variant="primary" onClick={onInstall}>Install</Button> : null}
-        </div>
-      </div>
-    </AdminDialog>
-  );
+  return <AdminDialog title={d.title} onClose={onClose}>
+    <div className="panel plugin-profile" inert={locked || undefined}>
+      <header>
+        <Tile id={d.passport_id} title={d.title} large />
+        <div><h3>{d.title}</h3><div className="plugin-release">Version {d.version}
+          {d.state && <StateBadge state={d.state} />}
+          <span>{d.private ? `Private to ${orgName}` : "Maxitor marketplace"}</span>
+        </div></div>
+        <Button type="button" variant="icon" aria-label="Close dialog" onClick={onClose}><Icon.x /></Button>
+      </header>
+      <PluginOverview details={d} titles={titles} code={code} installed={installed} orgName={orgName} onChanged={onChanged} onClose={onClose} />
+      <div className="pf"><Button type="button" variant="secondary" onClick={onClose}>Close</Button>{actions}</div>
+    </div>
+  </AdminDialog>;
 }
 
-function InstallDialog({
-  titles,
-  code,
-  orgName,
-  passportId,
-  onClose,
-  onInstall,
-  onFirst,
-  onChanged,
-}: {
-  titles: PluginNames;
-  onChanged: (message: string) => void;
-  code: string;
-  orgName: string;
-  passportId: string;
-  onClose: () => void;
-  onInstall: (d: Details) => void;
-  onFirst: (passportId: string) => void;
+function ChangeDialog({ code, orgName, titles, passportId, operation, onClose, onConfirm, onFirst, onChanged }: {
+  code: string; orgName: string; titles: PluginNames; passportId: string; operation: Change;
+  onConfirm: (details: Details, proof: string) => Promise<boolean>; onFirst: (passport: string) => void;
+  onChanged: (message: string) => void; onClose: () => void;
 }) {
-  const [details, setDetails] = useState<Details | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [view, setView] = useState<{ details: Details; plan: PluginPreview }>();
+  const [refused, setRefused] = useState("");
+  const [pending, setPending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const following = useTabReadOnly();
   useEffect(() => {
     let active = true;
-    void pluginDetails(code, passportId).then(answer => {
-      if (active) answer.ok ? setDetails(answer.data) : setRefused(refusalText(answer.refusal));
-    });
+    async function read() {
+      const result = await pluginDetails(code, passportId);
+      if (!active) return;
+      if (!result.ok) return setRefused(refusalText(result.refusal));
+      const preview = await previewPluginChange(code, passportId, operation);
+      if (!active) return;
+      if (!preview.ok) return setRefused(refusalText(preview.refusal));
+      const details = result.data, plan = preview.data;
+      if (plan.digest !== details.sha256 || plan.version !== details.version) return setRefused("The release changed. Review it again.");
+      setView({ details, plan });
+    }
+    void read().catch(() => { if (active) setRefused("Unable to read the change. Please retry."); });
     return () => { active = false; };
-  }, [code, passportId]);
-  const missing = useMemo(() => details?.dependencies.filter((d) => !d.installed) ?? [], [details]);
-  if (!details) {
-    return <Sheet onClose={onClose}>{refused ? <div className="alert bad"><Icon.alert /><div>{refused}</div></div> : <div className="sub">Reading the plugin…</div>}</Sheet>;
+  }, [attempt, code, passportId, operation]);
+  function retry() {
+    setRefused("");
+    setView(undefined);
+    setAttempt(value => value + 1);
   }
-  return (
-    <Sheet onClose={onClose}>
-      <div className="plugin-install-heading">
-        <Tile id={details.passport_id} title={details.title} />
-        <div>
-          <h3>Install {details.title} <span className="ver">{details.version}</span></h3>
-          <div className="by">For {orgName} · {details.private ? "Private plugin" : "Maxitor marketplace"}</div>
-        </div>
+  if (refused || !view) return <Sheet onClose={onClose}>
+    {refused ? <p role="alert">{refused}</p> : <p>Reading the change…</p>}
+    <div className="ft"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+      {refused && <Button type="button" onClick={retry}>Review again</Button>}</div>
+  </Sheet>;
+  const { details, plan } = view;
+  const missing = details.dependencies.find(dep => !dep.installed);
+  const blocked = !!(plan.blocked.length || plan.cycle.length || plan.refusal);
+  const disable = operation === "disable";
+  const queued = operation === "install" || operation === "retry";
+  async function submit() {
+    if (blocked || pending || following || !plan.review) return;
+    setPending(true);
+    try {
+      if (!await onConfirm(details, plan.review)) setRefused("The installation or its connections changed. Review the latest effects.");
+    } catch { setRefused("Unable to confirm the change. Review its current state."); }
+    finally { setPending(false); }
+  }
+  return <Sheet onClose={onClose}>
+    <div className="plugin-install-heading">
+      <Tile id={passportId} title={details.title} />
+      <div><h3>{verbs[operation]} {details.title} <span className="ver">{details.version}</span></h3>
+        <div className="by">For {orgName} · {details.private ? "Private plugin" : "Maxitor marketplace"}</div>
       </div>
-      <PluginOverview details={details} titles={titles} orgName={orgName} />
-      <EventAccess details={details} titles={titles} code={code} onClose={onClose} onChanged={onChanged} />
-      {details.event_access?.journal ? null : <>
-      {missing.length === 0 && fitsExtensions(details.extension_requirements) && details.fits_core ? (
-        <p className="plugin-install-note">{details.deployed
-          ? `Version ${details.version} is already deployed in Maxitor. It will be enabled for ${orgName}.`
-          : "When this version is deployed for the first time, Maxitor creates a separate database schema for the plugin."}</p>
-      ) : null}
-      <div className="ft">
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-        {missing.length ? (
-          <Button type="button" variant="primary" onClick={() => onFirst(missing[0].passport_id)}>Install {sourceName(missing[0].passport_id, titles)} first</Button>
-        ) : (
-          <Button type="button" variant="primary" disabled={!details.fits_core || !fitsExtensions(details.extension_requirements)} onClick={() => onInstall(details)}>Install {details.title}</Button>
-        )}
-      </div>
-      </>}
-    </Sheet>
-  );
+    </div>
+    {operation === "install" && <p>{details.title} {details.deployed ? "is already deployed in Maxitor" : "is deployed for the first time"}. Its pages will appear after activation.</p>}
+    {disable ? <p>Its pages will leave the tree for everyone in {orgName}. Saved data will stay available after reactivation.</p>
+      : <div className="plugin-requirements"><ExtensionRequirements requirements={details.extension_requirements} /></div>}
+    {plan.refusal && <p role="alert">{plan.refusal === "core_range" ? "This release requires a different Maxitor version." : "This release does not meet the current installation requirements."}</p>}
+    {!!plan.cycle.length && <p role="alert">Dependency cycle · {plan.cycle.map(id => sourceName(id, titles)).join(" → ")}</p>}
+    {!!plan.blocked.length && <p role="alert">{disable ? "Disable these plugins first" : "Required plugins unavailable"} · {plan.blocked.map(id => sourceName(id,titles)).join(", ")}</p>}
+    {!blocked && !plan.approval && <PluginEffects effects={plan.effects} queued={queued} titles={titles} />}
+    {!disable && <EventAccess details={details} titles={titles} code={code} onClose={onClose} onChanged={blocked ? undefined : onChanged} />}
+    {(!plan.approval || blocked) && <div className="ft">
+      <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>
+      {missing && !disable ? <Button type="button" variant="primary" onClick={() => onFirst(missing.passport_id)}>Install {sourceName(missing.passport_id, titles)} first</Button> :
+        !blocked && <Button type="button" variant={disable ? "danger" : "primary"} disabled={!plan.review || pending || following} onClick={() => void submit()}>
+          {verbs[operation]}{operation === "install" ? " " + details.title : ""}
+        </Button>}
+    </div>}
+  </Sheet>;
 }
+
 
 function PrivateDialog({
   code,

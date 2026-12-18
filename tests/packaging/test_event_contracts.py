@@ -8,11 +8,14 @@ import subprocess
 import sys
 import tarfile
 import tomllib
+from collections.abc import Iterator
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
 import pytest
+import yaml
 from maxitor.graph_builder.config import read_config
 from maxitor.graph_builder.schemas import check_graph
 from maxitor.graph_builder.writer import build
@@ -20,14 +23,21 @@ from maxitor.graph_builder.writer import build
 ROOT = Path(__file__).resolve().parents[2]
 NOTES = "io.github.bystrovmaxim.notes"
 DIAGRAMS = {f"maxitor-plugin-diagram-{letter}": f"maxitor_diagram_{letter}" for letter in ("a", "b")}
-SERVICES = ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "plugin-installer", "plugin-runner")
+SERVICE_EXAMPLES = {
+    "maxitor": "ReportExtensionRefusalAction",
+    "maxitor-plugin-template": "RenameItemAction",
+    "maxitor-plugin-event-log": "OrganizationEventAction",
+    "maxitor-plugin-dashboard": "ReadItemAction",
+    "plugin-installer": "TakeUpPendingAction",
+    "plugin-runner": "TakeUpRunningAction",
+}
 
 
 @pytest.fixture(scope="module")
 def exports() -> dict[str, dict[str, Any]]:
     graphs = {g.name: g for g in read_config(ROOT / "graph-builder.toml")}
     result = {}
-    for name in (*SERVICES, *DIAGRAMS):
+    for name in (*SERVICE_EXAMPLES, *DIAGRAMS):
         first = build(graphs[name])
         assert first == build(graphs[name]), name
         assert first["schema_version"] == "2.1", name
@@ -37,7 +47,7 @@ def exports() -> dict[str, dict[str, Any]]:
 
 def test_actions_are_local_including_internal_actions(exports: dict[str, dict[str, Any]]) -> None:
     actions = {name: {node["label"] for node in doc["nodes"] if node["type"] == "Action"} for name, doc in exports.items()}
-    for name, own in zip(SERVICES, ("ReportExtensionRefusalAction", "RenameItemAction", "OrganizationEventAction", "TakeUpPendingAction", "TakeUpRunningAction"), strict=True):
+    for name, own in SERVICE_EXAMPLES.items():
         assert [key for key, values in actions.items() if own in values] == [name]
     assert [key for key, values in actions.items() if "DeployAndInstallAction" in values] == ["plugin-installer"]
     for name in DIAGRAMS:
@@ -49,18 +59,18 @@ def test_actions_are_local_including_internal_actions(exports: dict[str, dict[st
             assert any(node["id"].startswith("maxitor.web.") for node in doc["nodes"])
 
 
-def test_every_declared_service_action_has_one_owner(exports: dict[str, dict[str, Any]]) -> None:
-    """Include internal classes without a public route. Classify shared plugin actions by the role they check."""
+def _declared_actions() -> Iterator[tuple[str, str, ast.ClassDef]]:
+    """Find actions independently of the service exporters, including internal modules."""
     packages = ROOT / "packages"
     folders = {
         "maxitor": ("maxitor/maxitor-web/maxitor/web", "maxitor/maxitor-core/maxitor/core"),
         "maxitor-plugin-template": ("maxitor-plugin-template/src/maxitor_notes",),
         "maxitor-plugin-event-log": ("maxitor-plugin-event-log/src/maxitor_event_log",),
+        "maxitor-plugin-dashboard": ("maxitor-plugin-dashboard/src/maxitor_dashboard",),
         **{name: (f"{name}/src/{module}",) for name, module in DIAGRAMS.items()},
         "plugin-installer": ("maxitor/tools/plugin-installer/maxitor/plugin_installer",),
         "plugin-runner": ("maxitor/tools/plugin-runner/maxitor/plugin_runner",),
     }
-    actual = {name: {n["id"] for n in doc["nodes"] if n["type"] == "Action"} for name, doc in exports.items()}
     for service, roots in folders.items():
         for folder in roots:
             root = packages / folder
@@ -72,14 +82,43 @@ def test_every_declared_service_action_has_one_owner(exports: dict[str, dict[str
                     if not isinstance(item, ast.ClassDef) or not item.name.endswith("Action") or not item.bases:
                         continue
                     name = ".".join((*file.relative_to(package).with_suffix("").parts, item.name))
-                    owner = service
-                    if name.startswith("maxitor.core.plugins."):
-                        checks = {ast.unparse(decorator) for decorator in item.decorator_list}
-                        if "check_roles(InstallerRole)" in checks:
-                            owner = "plugin-installer"
-                        if "check_roles(RunnerRole)" in checks:
-                            owner = "plugin-runner"
-                    assert [key for key, ids in actual.items() if name in ids] == [owner], name
+                    yield service, name, item
+
+
+def _action_services(service: str, name: str, item: ast.ClassDef) -> set[str]:
+    """Only the shared plugin package assigns actions to processes by their accepted roles."""
+    processes = {"InstallerRole": "plugin-installer", "RunnerRole": "plugin-runner"}
+    owners = {service}
+    if name.startswith("maxitor.core.plugins."):
+        roles = {
+            ast.unparse(role)
+            for check in item.decorator_list
+            if isinstance(check, ast.Call) and ast.unparse(check.func) == "check_roles"
+            for role in check.args
+        }
+        owners = {processes.get(role, service) for role in roles} or {service}
+    return owners
+
+
+def test_every_action_belongs_to_exactly_the_services_that_use_it(exports: dict[str, dict[str, Any]]) -> None:
+    """A shared plugin action must have both a role and a caller in every service that loads it."""
+    actual = {name: {n["id"] for n in doc["nodes"] if n["type"] == "Action"} for name, doc in exports.items()}
+    called = {
+        owner: {
+            edge["target_id"]
+            for edge in doc["edges"]
+            if edge["type"] == "@depends"
+            and edge["source_id"] != edge["target_id"]
+            and edge["source_id"] in actual[owner]
+        }
+        for owner, doc in exports.items()
+    }
+    for service, name, item in _declared_actions():
+        owners = _action_services(service, name, item)
+        assert {key for key, ids in actual.items() if name in ids} == owners, name
+        if len(owners) > 1:
+            missing = {owner for owner in owners if name not in called[owner]}
+            assert not missing, (name, missing)
 
 
 def test_discovery_includes_a_new_internal_module(tmp_path: Path) -> None:
@@ -198,11 +237,35 @@ def test_inconsistent_declarations_fail_at_export(program: str, reason: str) -> 
     assert result.returncode != 0 and "ValueError" in result.stderr and reason in result.stderr, result.stderr
 
 
+@pytest.mark.parametrize("sdk,requires,reason", [
+    (2, ">=2.2,<3", "missing event-contract.json"),
+    (2, "<2", "SDK requirement"),
+    (1, "<2", "sdk"),
+])
+def test_format6_wheel_needs_sdk2_evidence_even_without_events(sdk: int, requires: str, reason: str) -> None:
+    from maxitor_plugin_sdk.events.catalog import plugin_evidence
+
+    passport = {
+        "passport": 6, "id": "org.team.digest", "name": "summary", "sdk": sdk, "version": "1.0.0",
+        "title": "Digest", "description": "Daily digest.", "requires": {"maxitor": ">=4.25,<5"},
+        "backend": {"app": "digest.app:create_app"},
+        "frontend": {"source": "digest/web", "navigation": "digest/navigation.yaml"},
+    }
+    path = "digest/maxitor-plugin.yaml"
+    metadata = f"Name: daily-views\nVersion: 1.0.0\nRequires-Dist: maxitor-plugin-sdk{requires}\n"
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr(path, yaml.safe_dump(passport))
+        archive.writestr("daily_views-1.0.0.dist-info/METADATA", metadata)
+    with ZipFile(data) as archive, pytest.raises(ValueError, match=reason):
+        plugin_evidence(archive, path)
+
+
 @pytest.fixture(scope="module")
 def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     out = tmp_path_factory.mktemp("wheels")
     result = {}
-    for package in ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", *DIAGRAMS):
+    for package in ("maxitor", "maxitor-plugin-template", "maxitor-plugin-event-log", "maxitor-plugin-dashboard", *DIAGRAMS):
         subprocess.run(["uv", "build", "--package", package, "--out-dir", str(out)], cwd=ROOT, check=True)
         wheel, = out.glob(f"{package.replace('-', '_')}-*.whl")
         result[package] = wheel
@@ -213,6 +276,7 @@ def wheels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     ("maxitor", "maxitor/core/event-contract.json"),
     ("maxitor-plugin-template", "maxitor_notes/event-contract.json"),
     ("maxitor-plugin-event-log", "maxitor_event_log/event-contract.json"),
+    ("maxitor-plugin-dashboard", "maxitor_dashboard/event-contract.json"),
     *((name, f"{module}/event-contract.json") for name, module in DIAGRAMS.items()),
 ])
 def test_built_wheel_matches_graph_and_detects_drift(

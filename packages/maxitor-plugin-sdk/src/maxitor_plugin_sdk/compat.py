@@ -76,6 +76,16 @@ class Dependency:
 
     id: str
     versions: str
+    optional: bool = False
+    name: str | None = None
+
+    def matches(self, provider: PluginPassport) -> bool:
+        """An optional connection also binds the public name used for navigation."""
+        return (
+            self.id == provider.id
+            and (not self.optional or (self.name is not None and self.name == provider.name))
+            and within(provider.version, self.versions)
+        )
 
 
 @dataclass(frozen=True)
@@ -89,18 +99,31 @@ class PluginPassport:
     formats: Mapping[str, int] = field(default_factory=dict)
     dependencies: tuple[Dependency, ...] = ()
     extension_requirements: tuple[ExtensionRequirement, ...] = ()
+    name: str | None = None
+    attachment_owners: tuple[str, ...] = ()
 
     @classmethod
     def of(cls, document: Mapping[str, Any]) -> PluginPassport:
         """From a passport as ``checks.read_plugin`` answers it; formats default to the passport's own."""
         edges = tuple(document.get("dependencies") or ())
+        formats = dict(document.get("formats") or {"plugin-passport": int(document["passport"])})
         return cls(
             id=str(document["id"]),
             version=str(document["version"]),
             maxitor=str(document["requires"]["maxitor"]),
             sdk=int(document["sdk"]) if document.get("sdk") is not None else None,
-            formats=dict(document.get("formats") or {"plugin-passport": int(document["passport"])}),
-            dependencies=tuple(Dependency(str(d["id"]), str(d["version"])) for d in edges if "id" in d),
+            formats=formats,
+            name=document.get("name"),
+            attachment_owners=tuple(document.get("attachment_owners", ())),
+            dependencies=tuple(
+                Dependency(
+                    str(d["id"]), str(d["version"]),
+                    optional=formats.get("plugin-passport") == 6 and d.get("optional") is True,
+                    name=d.get("name"),
+                )
+                for d in edges
+                if "id" in d
+            ),
             extension_requirements=tuple(
                 ExtensionRequirement(str(d["extension"]), str(d["version"])) for d in edges if "extension" in d
             ),
@@ -227,7 +250,12 @@ def _decide(
         refusals += build_refusals(core, plugin)
         refusals += _dependencies(plugin, by_id)
         refusals += extension_refusals(plugin.label, plugin.extension_requirements, releases)
-    cycle = find_cycle({p.id: [d.id for d in p.dependencies] for p in plugins})
+    cycle = find_cycle(
+        {
+            p.id: [d.id for d in p.dependencies if d.id == p.id or (d.id in by_id and d.matches(by_id[d.id]))]
+            for p in plugins
+        }
+    )
     if cycle is not None:
         refusals.append(
             Refusal(
@@ -331,7 +359,7 @@ def _core_range(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
 
 def _sdk_major(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
     majors = core.plugin_sdk_majors or (core.sdk,)
-    if plugin.sdk in majors and (plugin.formats.get("plugin-passport") != 5 or plugin.sdk == 2):
+    if plugin.sdk in majors and (plugin.formats.get("plugin-passport") not in (5, 6) or plugin.sdk == 2):
         return []
     built = f"SDK {plugin.sdk}" if plugin.sdk is not None else "no SDK major in its passport"
     return [
@@ -345,8 +373,9 @@ def _sdk_major(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
 
 def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -> list[Refusal]:
     refusals = []
+    names = {edge.name for edge in plugin.dependencies if edge.optional}
     for needed in plugin.dependencies:
-        if needed.id == plugin.id:
+        if needed.optional or needed.id == plugin.id:
             continue
         present = by_id.get(needed.id)
         if present is None:
@@ -357,7 +386,7 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
                     f"{plugin.label} needs {needed.id} {needed.versions}, and {needed.id} is not installed",
                 )
             )
-        elif not within(present.version, needed.versions):
+        elif not needed.matches(present):
             refusals.append(
                 Refusal(
                     "dependency",
@@ -365,6 +394,19 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
                     f"{plugin.label} needs {needed.id} {needed.versions}, and {present.label} is installed",
                 )
             )
+        elif present.name and plugin.formats.get("plugin-passport") == 6:
+            if present.name == plugin.name or present.name in names:
+                refusals.append(Refusal(
+                    "dependency", (plugin.label, present.label),
+                    f"{plugin.label} has an ambiguous dependency name {present.name} for {present.id}",
+                ))
+            names.add(present.name)
+    if not refusals:
+        for name in plugin.attachment_owners:
+            if name not in names:
+                refusals.append(Refusal(
+                    "dependency", (plugin.label, name), f"{plugin.label} attaches to undeclared dependency {name}",
+                ))
     return refusals
 
 

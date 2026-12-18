@@ -14,7 +14,8 @@ from typing import Any
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
-from maxitor.core.plugins.entities import OrganizationJournalGrantCoreEntity, PluginCoreEntity, PluginVersionCoreEntity
+from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
 from maxitor.core.storage.core_storage import UniqueRowError
 
@@ -22,7 +23,7 @@ from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from tests.fakes import MemoryCoreStorage
 from tests.plugin_event_fakes import MemoryEventReadings
-from tests.plugin_runtime_fakes import MemoryRuntimeReadings
+from tests.plugin_registry_fakes import MemoryRegistryReadings
 
 
 def _matches(query: str, *words: str) -> bool:
@@ -31,14 +32,8 @@ def _matches(query: str, *words: str) -> bool:
 
 
 @meta(description="The schema plugins in memory, for tests")
-@entities(
-    PluginExtensionRequirementCoreEntity,
-    EnabledExtension,
-    OrganizationJournalGrantCoreEntity,
-    PluginVersionCoreEntity,
-    PluginCoreEntity,
-)
-class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsStorage):
+@entities(*REGISTRY_ENTITIES)
+class MemoryPluginsStorage(MemoryEventReadings, MemoryRegistryReadings, PluginsStorage):
     """Lists for the five tables; the core's organizations and users read from the core's memory."""
 
     def __init__(self, core: MemoryCoreStorage) -> None:
@@ -55,6 +50,7 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsSt
                 "plugin",
                 "plugin_version",
                 "plugin_dependency",
+                "plugin_optional_dependencies",
                 "plugin_node",
                 "organization_plugin",
                 "plugin_process",
@@ -63,6 +59,13 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsSt
         }
         self.versions: dict[str, list[dict[str, Any]]] = {v: [] for v, _k in PLUGIN_VERSIONED.values()}
         self.clock = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
+
+    @classmethod
+    def get_wrapper_class(cls):
+        return PluginRegistryStorageWrapper
+
+    transaction = PluginRegistryStorage.transaction
+    read_period = PluginRegistryStorage.read_period
 
     # ── filling the marketplace as the installer leaves it ─────────────────────
 
@@ -164,12 +167,6 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRuntimeReadings, PluginsSt
 
     async def organization_for(self, code: str, account_id: str) -> dict[str, Any] | None:
         return await self.core.organization_for(code, account_id)
-
-    def _plugin_by(self, field: str, value: Any) -> dict[str, Any]:
-        return next(p for p in self.tables["plugin"] if p[field] == value)
-
-    def _version_of(self, version_id: str) -> dict[str, Any]:
-        return next(v for v in self.tables["plugin_version"] if v["id"] == version_id)
 
     def _visible(self, plugin: dict[str, Any], organization_id: str) -> bool:
         return plugin["owner_organization_id"] in (None, organization_id)

@@ -72,6 +72,14 @@ def test_release_snapshot_and_direct_identity():
             check(**args)
 
 
+@pytest.mark.parametrize("rule,model", [(RULE, NAMED), (WILD, ReceivedAnyEvent)])
+def test_format6_optional_writer_is_not_a_subscription_source(rule, model):
+    required, extension = PLUGIN["dependencies"]
+    assert check([rule], model, passport=6, dependencies=[required | {"optional": False}, extension]) is None
+    with pytest.raises(ValueError, match="direct dependency"):
+        check([rule], model, passport=6, dependencies=[required | {"optional": True, "name": "writer"}, extension])
+
+
 @pytest.mark.parametrize("key", ["events", "levels", "channels"])
 def test_explicit_dimensions_on_each_endpoint(key):
     for v in ("1.0", "1.9"):

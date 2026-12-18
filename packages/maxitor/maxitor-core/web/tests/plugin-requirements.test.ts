@@ -14,13 +14,61 @@ test("each active version and missing release is named", () => {
   assert.equal(requirementRefusal({extension:"probe", range:base.version, installed_version:"2.0.0", inventory:"selected"}),"Requires probe >=1.0,<2, selected 2.0.0");
 });
 
-test("cards, details and confirmation share a read-only requirement list", () => {
+test("both lists stay compact and the same single description exposes the important facts", () => {
   const source = readFileSync(new URL("../components/PluginsPage.tsx",import.meta.url),"utf8");
-  assert.match(source, /<ExtensionRequirements requirements=\{c\.extension_requirements\}/);
-  assert.match(source, /<ExtensionRequirements requirements=\{row\.extension_requirements\}/);
-  for (const name of ["d", "details"]) assert.ok(source.includes(`<PluginOverview details={${name}}`));
-  const overview = source.split("function PluginOverview(")[1].split("function DetailsPanel(")[0];
-  assert.match(overview, /<ExtensionRequirements requirements=\{d\.extension_requirements\}/);
+  const cards = source.slice(source.indexOf("const installedRow"),source.indexOf("const nothing"));
+  assert.equal(cards.match(/>Details<\/Button>/g)?.length, 2);
+  assert.doesNotMatch(cards, /ExtensionRequirements|className="reqs"|Depends on|Needs |Optional plugins|plugin-digest/);
+  const profile = source.slice(source.indexOf("function PluginOverview("),source.indexOf("function PrivateDialog("));
+  for (const text of ["Pages", "Required plugins", "Required extensions", "Optional plugins", "Optional for",
+    "Installation", "Installed by", "Package", "SHA-256", "Database", "Database user", "EventAccess"]) assert.ok(profile.includes(text), text);
+  assert.doesNotMatch(profile, /<details|<summary|Technical details/);
   assert.doesNotMatch(source,/installExtension|setupExtension|Install extension|\/extensions\//);
-  assert.match(source,/if \(!requirements.length\) return null/);
+  assert.match(source, /previewPluginChange/);
+  assert.match(source, /stale_review/);
+});
+
+test("a connected API can lose a page and an administrator can see the reason", async () => {
+  const { connectionText, pageText } = await import("../lib/pluginRequirements.ts");
+  assert.equal(connectionText("connected"), "Connected");
+  assert.equal(pageText("target"), "Target missing");
+  assert.equal(pageText("visible"), "Visible");
+  assert.equal(new Set(["missing","disabled","version","approval"].map(connectionText)).size, 4);
+  const source = readFileSync(new URL("../components/PluginEffects.tsx", import.meta.url),"utf8");
+  assert.match(source, /effectStatus\(before, provider\)/);
+  assert.match(source, /effectStatus\(after, provider\)/);
+  assert.match(source, /before\.pages/);
+  assert.match(source, /after\.pages/);
+});
+
+test("a page trail keeps its dynamic level and groups siblings only for the same audience", async () => {
+  const { pageRoutes, prettyRange } = await import("../lib/pluginRequirements.ts");
+  const roles = ["member"];
+  const path = ["Library", "Book"];
+  assert.deepEqual(pageRoutes([
+    {title:"Library", path:[], roles},
+    {title:"Draft", path, roles}, {title:"Published", path, roles},
+    {title:"Remove", path, roles:["administrator"]},
+  ]), [
+    {parts:["Library", "Book", "Draft and Published"], audience:"Members"},
+    {parts:["Library", "Book", "Remove"], audience:"Administrators"},
+  ]);
+  assert.equal(prettyRange(">=1.2,<2"), "≥1.2, <2");
+});
+
+test("the same relationship names the disabled plugin and explains the attachment in both directions", async () => {
+  const { connectionStatus, effectStatus, pageExplanation } = await import("../lib/pluginRequirements.ts");
+  const page = {id:"reader:summary", title:"Summary", parent:"library:book", reason:"provider"};
+  const edge = {
+    provider:"org.library",provider_title:"Library",provider_version:"1.3.0",provider_state:"disabled",
+    consumer:"org.reader",consumer_title:"Reader",consumer_version:"1.0.0",consumer_state:"enabled",
+    version_range:">=1",reason:"disabled",pages:[page],
+  };
+  assert.equal(effectStatus({...edge, reason:"inactive", consumer_state:"absent"}, "Library"), "Reader not installed");
+  assert.equal(effectStatus({...edge, reason:"missing", provider_title:"library", provider_state:"absent"}, "Library"), "Library not installed");
+  assert.equal(effectStatus(edge, "Library"), "Library disabled");
+  assert.equal(connectionStatus(edge,false),"Disabled");
+  assert.equal(connectionStatus(edge,true),"Library disabled");
+  assert.match(pageExplanation(edge,page,"Library"), /Enable Library to show Summary under each readable Library book/);
+  assert.match(pageExplanation({...edge, reason:"connected"},{...page, reason:"target"},"Library"),/API access continues/);
 });

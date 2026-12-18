@@ -1,5 +1,11 @@
 # Changelog of @maxitor/panel
 
+## 0.19.0 — 2026-12-18 06:20
+
+### Added
+
+A page can [report a lost item](README.md#when-a-selected-item-disappears) with `usePageUnavailable()`. The host checks the current path and item before acting on `panel.pageUnavailable`. When access has ended, the host clears the page and both comparison frames. Temporary outages offer Retry. ([#142](https://github.com/bystrovmaxim/gnomon/issues/142))
+
 ## 0.18.0 — 2026-12-18 02:04
 
 ### Added

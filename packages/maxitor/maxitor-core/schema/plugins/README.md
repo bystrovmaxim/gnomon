@@ -48,3 +48,17 @@ Every declaration and grant has a separate half-open version history. The instal
 The [activation trigger](../../maxitor/core/migrations/plugins/0012_journal_approval.sql) checks the active release against the current grant when enabling Event Log or changing its selected version. The installer retains its original privileges. A missing, closed or mismatched approval aborts the activation.
 
 Run `python packages/maxitor/maxitor-core/tests/event_registry_postgres.py` from the repository root in the development environment to compare a fresh database with an upgrade. The test uses two disposable PostgreSQL 16 containers with no network or persistent volumes.
+
+## Optional plugin declarations
+
+[Migration 0013](../../maxitor/core/migrations/plugins/0013_plugin_optional_dependencies.sql) adds
+`plugin_optional_dependencies` and `plugin_optional_dependency_versions`. Each reviewed release owns the
+provider ID, short name and accepted range. The provider can be absent. Existing releases have no optional
+declarations. The installer may select and insert both records. Only required edges authorize event sources.
+
+`installing_approvals_view` shows the installer the presence and continuity of consent for a pending installation
+and its protected peers. The period start distinguishes retries. The core retains grant contents. The view loses
+the attempt when its installing period closes. Application rollback leaves these additive objects in place.
+
+Run `python packages/maxitor/maxitor-core/tests/optional_dependencies_postgres.py` to exercise fresh and
+populated PostgreSQL 16 databases in isolated containers.

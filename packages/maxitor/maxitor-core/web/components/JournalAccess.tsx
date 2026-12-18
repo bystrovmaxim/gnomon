@@ -1,5 +1,6 @@
 "use client";
 
+import { PluginEffects } from "./PluginEffects";
 import { useState } from "react";
 import "./plugin-review.css";
 import { Button } from "@maxitor/panel";
@@ -47,15 +48,10 @@ export function EventAccess({ details, ...props }: Props) {
         <dt>Events</dt><dd>{rule.events.join(", ")}</dd>
         <dt>Channels</dt><dd>{rule.channels.join(", ")}</dd>
         <dt>Levels</dt><dd>{rule.levels.join(", ")}</dd>
+        <dt>Source ID</dt><dd><code>{rule.writer}</code></dd>
+        <dt>Receiver</dt><dd><code>{rule.receiver}</code></dd>
+        <dt>Matches</dt><dd>{rule.matches.length ? rule.matches.join(", ") : "No current matches"}</dd>
       </dl>
-      <details className="plugin-technical">
-        <summary>Subscription details<Icon.chevron /></summary>
-        <dl className="plugin-fields">
-          <dt>Source ID</dt><dd><code>{rule.writer}</code></dd>
-          <dt>Receiver</dt><dd><code>{rule.receiver}</code></dd>
-          <dt>Matches</dt><dd>{rule.matches.length ? rule.matches.join(", ") : "No current matches"}</dd>
-        </dl>
-      </details>
       {rule.future ? <p>New events matching these filters will also be delivered.</p> : null}
       {rule.sensitive ? <div className="alert info"><Icon.info />This subscription includes sensitive channels.</div> : null}
     </div>)}
@@ -65,6 +61,7 @@ export function EventAccess({ details, ...props }: Props) {
 function JournalAccess({ details, code, titles, onChanged, onClose }: Props) {
   const [approved, setApproved] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
+  const [renewing, setRenewing] = useState(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const following = useTabReadOnly();
@@ -77,14 +74,14 @@ function JournalAccess({ details, code, titles, onChanged, onClose }: Props) {
   const consent = ready && canApprove(!!approved, approved, digest);
 
   async function submit() {
-    if (!onChanged || blocked || !(generation ? withdrawing : consent)) return;
+    if (!onChanged || blocked || !(withdrawing ? generation : consent)) return;
     setPending(true);
     try {
-      const result = generation
+      const result = generation && withdrawing
         ? await revokeJournal({ code, installation, digest, generation })
         : await grantJournal({ code, installation, digest, review, version_id, confirmed: true });
       if (result.ok) {
-        onChanged(generation ? "Journal access withdrawn." : "Journal access approved for this release.");
+        onChanged(withdrawing ? "Journal access withdrawn." : "Journal access approved for this release.");
         return;
       }
     } catch { /* A lost reply requires a new review. */ }
@@ -100,10 +97,13 @@ function JournalAccess({ details, code, titles, onChanged, onClose }: Props) {
     <h4>Event sources</h4>
     <Coverage sources={plan.sources} titles={titles} />
     {failed ? <p className="alert bad" role="alert">Could not confirm the change. Reopen the plugin to check its access.</p> : null}
-    {generation ? <>
+    {!withdrawing && (!generation || renewing) && <PluginEffects effects={plan.effects} titles={titles} queued={!details.state || details.state === "failed"} />}
+    {generation && !renewing ? <>
       <p>Access approved for this release.</p>
+      {onChanged && !withdrawing && <Button type="button" variant="secondary" disabled={blocked} onClick={() => setRenewing(true)}>Renew access</Button>}
       {onChanged && !withdrawing ? <Button type="button" variant="danger" disabled={blocked} onClick={() => setWithdrawing(true)}>Withdraw journal access</Button> : null}
       {withdrawing ? <>
+        <PluginEffects effects={plan.withdrawal} titles={titles} />
         <p>All administrators will lose access, including open history views. Pending journal deliveries will stop.</p>
         <div className="ft">
           <Button type="button" variant="secondary" disabled={pending} onClick={() => setWithdrawing(false)}>Cancel</Button>
@@ -118,7 +118,7 @@ function JournalAccess({ details, code, titles, onChanged, onClose }: Props) {
       <div className="ft">
         <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="button" variant="primary" disabled={blocked || !consent} onClick={() => void submit()}>
-          {details.state === "enabled" ? "Grant journal access" : details.state === "disabled" ? "Approve and enable" : "Approve and install"}
+          {renewing ? "Approve renewal" : details.state === "enabled" ? "Grant journal access" : details.state === "disabled" ? "Approve and enable" : "Approve and install"}
         </Button>
       </div>
     </> : <p>An administrator must approve access during installation.</p>}

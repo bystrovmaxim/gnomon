@@ -16,23 +16,23 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tomllib
 from collections.abc import Iterable, Iterator, Mapping
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any
 
 import yaml
 from jsonschema import Draft202012Validator
-from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
 from maxitor_plugin_sdk.extensions.files import read_yaml
 from maxitor_plugin_sdk.frontend import frontend_problems
 from maxitor_plugin_sdk.history import HISTORY_FOLDER
+from maxitor_plugin_sdk.plugin_requirements import PASSPORT_FILE, dependency_problems, project_problems
 from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_schema
 from maxitor_plugin_sdk.roles import NODE_ROLES
 
 SCHEMAS = Path(__file__).parent / "schemas"
-PASSPORT_FILE = "maxitor-plugin.yaml"
+PASSPORT_FORMATS = (3, 4, 5, 6)
 # A plugin's YAML is read before anything is installed; a larger file is refused unread.
 MAX_YAML_BYTES = 64 * 1024
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
@@ -64,7 +64,9 @@ def check_plugin(root: Path) -> list[str]:
     return read_plugin(root)[1]
 
 
-def read_plugin(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
+def read_plugin(
+    root: Path, *, plugin_distributions: Iterable[tuple[str, str]] = ()
+) -> tuple[dict[str, Any] | None, list[str]]:
     """
     The plugin's passport and every problem of its files.
 
@@ -78,13 +80,13 @@ def read_plugin(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
     passport = _read(package / PASSPORT_FILE, "plugin-passport", problems)
     if passport is None:
         return None, problems
-    _check_version(root, passport, problems)
+    problems.extend(project_problems(root, passport, plugin_distributions))
     problems.extend(_source_problems(root))
     problems.extend(frontend_problems(root))
     problems.extend(passport_role_problems(passport))
     navigation = _read(package.parent / passport["frontend"]["navigation"], "navigation", problems)
     if navigation is not None:
-        problems.extend(navigation_problems(navigation))
+        problems.extend(navigation_problems(navigation, passport))
         problems.extend(source_problems(navigation, action_names(package)))
     schema_file = passport.get("database", {}).get("schema")
     if schema_file is not None:
@@ -94,7 +96,10 @@ def read_plugin(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
         keys = _read(package.parent / keys_file, "foreign-keys-1", problems)
         if keys is not None:
             problems.extend(foreign_key_problems(keys, own_schema=passport["name"]))
-    return {**passport, "formats": _formats(passport, navigation, keys_file, schema_file)}, problems
+    result = {**passport, "formats": _formats(passport, navigation, keys_file, schema_file)}
+    if passport["passport"] == 6 and navigation is not None and not problems:
+        result["attachment_owners"] = sorted(_foreign_owners(navigation, passport["name"]))
+    return result, problems
 
 
 def retired_node(navigation: Mapping[str, Any]) -> str | None:
@@ -211,7 +216,7 @@ def opens_problems(navigation: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-def navigation_problems(navigation: Mapping[str, Any]) -> list[str]:
+def navigation_problems(navigation: Mapping[str, Any], passport: Mapping[str, Any] | None = None) -> list[str]:
     """Rules of ``navigation.yaml`` across nodes, which a schema cannot express."""
     problems: list[str] = []
     seen_ids: set[str] = set()
@@ -243,7 +248,62 @@ def navigation_problems(navigation: Mapping[str, Any]) -> list[str]:
                         problems.append(
                             f"navigation: {node_id!r} uses {{{name}}}, which neither it nor a list node above it defines"
                         )
+    if not problems and passport is not None and passport.get("passport") == 6:
+        problems.extend(_attachment_problems(navigation, passport))
     return problems
+
+
+def _foreign_owners(navigation: Mapping[str, Any], owner: str) -> set[str]:
+    return {node["attach"].partition(":")[0] for node in navigation["nodes"]} - {owner, "core", "root"}
+
+
+def _attachment_problems(navigation: Mapping[str, Any], passport: Mapping[str, Any]) -> list[str]:
+    """Follow both nested and separately attached local children, even below a missing provider."""
+    owner = passport["name"]
+    edges = [edge for edge in passport.get("dependencies", ()) if "id" in edge]
+    optional = {edge["name"] for edge in edges if edge.get("optional")}
+    nodes = {node["id"]: node for node, _ in _walk(navigation["nodes"])}
+    parents = {child["id"]: key for key, node in nodes.items() for child in node.get("children", ())}
+    foreign = _foreign_owners(navigation, owner) - optional
+    for node in navigation["nodes"]:
+        prefix, _, parent = node["attach"].partition(":")
+        if prefix == owner:
+            if parent not in nodes:
+                return [f"navigation: {node['id']!r} refers to missing local parent {parent!r}"]
+            parents[node["id"]] = parent
+        elif prefix == "root" and parent:
+            return [f"navigation: invalid parent {node['attach']!r}"]
+    # A required edge has no short name until a release is selected. Never infer it from its ID.
+    if len(foreign) > sum(not edge.get("optional") for edge in edges):
+        return [f"navigation: undeclared dependency in {', '.join(sorted(foreign))}"]
+    return _local_scope_problems(nodes, parents)
+
+
+def _local_scope_problems(nodes: Mapping[str, Mapping[str, Any]], parents: Mapping[str, str]) -> list[str]:
+    """Foreign scopes can supply missing keys but cannot repair local duplicates or cycles."""
+    order = TopologicalSorter({key: [parents[key]] if key in parents else [] for key in sorted(nodes)})
+    try:
+        ordered = list(order.static_order())
+    except CycleError as error:
+        return [f"navigation: local cycle {' → '.join(error.args[1])}"]
+    scopes: dict[str, tuple[frozenset[str], bool]] = {}
+    for key in ordered:
+        node = nodes[key]
+        if key in parents:
+            keys, external = scopes[parents[key]]
+        else:
+            keys, external = frozenset(), node["attach"] != "root"
+        if "each" in node:
+            field = node["each"]["key"]
+            if field in keys:
+                return [f"navigation: {key!r} repeats local list key {field!r}"]
+            keys = keys | {field}
+        if not external:
+            for field in PLACEHOLDER.findall(node.get("page", "")):
+                if field not in keys:
+                    return [f"navigation: {key!r} uses undefined key {field!r}"]
+        scopes[key] = keys, external
+    return []
 
 
 def named_actions(navigation: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -400,8 +460,8 @@ def passport_problems(document: object) -> list[str]:
     if refusal:
         return [refusal]
     number = document.get("passport")
-    if isinstance(number, bool) or not isinstance(number, int) or number not in (3, 4, 5):
-        return [f"passport format {number} is not read, expected 3, 4 or 5"]
+    if isinstance(number, bool) or not isinstance(number, int) or number not in PASSPORT_FORMATS:
+        return [f"passport format {number} is not read, expected 3, 4, 5 or 6"]
     schema = json.loads((SCHEMAS / f"plugin-passport-{number}.schema.json").read_bytes())
     problems = []
     for error in Draft202012Validator(schema).iter_errors(document):
@@ -409,20 +469,7 @@ def passport_problems(document: object) -> list[str]:
         problems.append(f"{where}: {error.message}")
     if problems or number == 3:
         return problems
-    seen = set()
-    for edge in document.get("dependencies", []):
-        kind = "id" if "id" in edge else "extension"
-        key = kind, edge[kind]
-        if key in seen:
-            problems.append(f"dependencies: duplicate {kind} {edge[kind]}")
-        seen.add(key)
-        try:
-            interval = SpecifierSet(edge["version"])
-            if number == 5 and interval.is_unsatisfiable():
-                problems.append(f"dependencies: empty version range for {edge[kind]}")
-        except InvalidSpecifier:
-            problems.append(f"dependencies: invalid version range for {edge[kind]}")
-    return problems
+    return dependency_problems(document, number)
 
 
 def _passport_refusal(document: Mapping[str, Any]) -> str | None:
@@ -445,15 +492,6 @@ def _source_problems(root: Path) -> list[str]:
         for name in FRONTEND_FILES
         if not (web / name).is_file()
     ]
-
-
-def _check_version(root: Path, passport: Mapping[str, Any], problems: list[str]) -> None:
-    """The passport's version is the package's version."""
-    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    if project["version"] != passport["version"]:
-        problems.append(
-            f"{PASSPORT_FILE}: version {passport['version']} differs from pyproject.toml's {project['version']}"
-        )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -80,7 +80,7 @@ def host():
     tokens = PluginTokensController(Ed25519PrivateKey.generate())
     intake = EventIntakeController({"web": sha256(WEB.encode()).hexdigest()})
     app = create_app(CoreSettings(session_secret="test"), resources={
-        "core": core, "plugins": plugins, "plugin_tokens": tokens, "event_intake": intake,
+        "core": core, "plugins": plugins, "plugin_registry": plugins, "plugin_tokens": tokens, "event_intake": intake,
     })
     with TestClient(app) as client:
         yield client, plugins, intake

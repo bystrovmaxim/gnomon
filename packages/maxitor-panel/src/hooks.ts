@@ -97,3 +97,10 @@ export function useBackToNow(): () => void {
   const { send } = usePanel();
   return () => send({ type: "panel.now" });
 }
+
+
+/** Report only a definitive denial of the currently displayed item. The host checks it again. */
+export function usePageUnavailable() {
+  const {send, path} = usePanel();
+  return useCallback((scope: Query) => send({type: "panel.pageUnavailable", path, scope}), [path, send]);
+}

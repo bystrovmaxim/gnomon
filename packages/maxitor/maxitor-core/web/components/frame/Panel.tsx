@@ -12,6 +12,7 @@ import { ComparedFrames } from "@/components/frame/SidePanels";
 import { useScale } from "@/components/scale/bridge";
 import { windowAddress, type PanelAddress } from "@/lib/address";
 import { laterThan, MOMENT_TEXT } from "@/lib/moment";
+import type { PageAuthority } from "@/lib/optional-page";
 import type { TreeNode } from "@/lib/tree";
 
 /** "No such page": an address of a node that is not in the person's tree. */
@@ -51,6 +52,7 @@ export function Panel({
   code,
   address,
   opened,
+  authority,
   dependencies,
   histories,
   onTitle,
@@ -58,6 +60,7 @@ export function Panel({
 }: {
   code: string;
   address: PanelAddress | null;
+  authority: PageAuthority;
   opened: { node: TreeNode; scope: Record<string, string> } | null;
   /** Each enabled plugin's direct dependencies: the owners a page of it may open. */
   dependencies: Record<string, string[]>;
@@ -68,6 +71,18 @@ export function Panel({
 }) {
   const owner = address?.owner ?? null;
   const problem = momentProblem(address?.at ?? null, useScale().watermark);
+  if (owner && owner !== "core" && authority.state !== "open") {
+    return (
+      <main className="mx-panel">
+        {authority.state === "missing" ? <NoSuchPage code={code} /> : (
+          <div className="mx-panel-note" role="alert">
+            <b>Page temporarily unavailable</b>
+            <button type="button" onClick={authority.recheck}>Retry</button>
+          </div>
+        )}
+      </main>
+    );
+  }
   if (address && problem) {
     return (
       <main className="mx-panel">
@@ -90,12 +105,14 @@ export function Panel({
       </main>
     );
   }
-  const allowed = new Set(["core", ...(dependencies[owner] ?? [])]);
+  const allowed = new Set(["core", owner, ...(dependencies[owner] ?? [])]);
   return (
     <main className="mx-panel">
       {/* Another owner is another frame: the key gives it a new frame and a new address. */}
       <ComparedFrames
         key={owner}
+        authority={authority}
+        itemScope={opened.scope}
         code={code}
         address={address}
         owner={owner}

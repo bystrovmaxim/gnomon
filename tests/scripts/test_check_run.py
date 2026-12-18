@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import replace
+from itertools import permutations
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -178,6 +179,7 @@ def test_only_group_packaging_keeps_the_build_and_its_smoke() -> None:
         "Build wheel/sdist (packages/maxitor-plugin-sdk)",
         "Build wheel/sdist (packages/maxitor-plugin-template)",
         "Build wheel/sdist (packages/maxitor-plugin-event-log)",
+        "Build wheel/sdist (packages/maxitor-plugin-dashboard)",
         "Build wheel/sdist (packages/maxitor-plugin-diagram-a)",
         "Build wheel/sdist (packages/maxitor-plugin-diagram-b)",
         "Build wheel/sdist (packages/maxitor-extension-events)",
@@ -234,17 +236,29 @@ def test_the_graph_check_has_no_write_to_wait_for_in_ci() -> None:
 
 
 def test_plugin_frontend_builds_share_one_builder_directory() -> None:
-    """Either build can start first, but the other must wait until the directory is free."""
+    """The plugin builds share a directory and must be mutually exclusive in either order."""
     runner = _runner()
     for where in ("local", "ci"):
         steps = runner._select(runner.STEPS, where, False, None, "packaging")
         template = next(step for step in steps if "plugin build packages/maxitor-plugin-template" in step.command)
         event_log = next(step for step in steps if "plugin build packages/maxitor-plugin-event-log" in step.command)
-        for active, waiting in ((template, event_log), (event_log, template)):
+        dashboard = next(step for step in steps if "plugin build packages/maxitor-plugin-dashboard" in step.command)
+        for active, waiting in permutations((template, event_log, dashboard), 2):
             ended = {runner.AUTO_FIX}
             assert runner._ready(active, ended, [], steps)
             assert not runner._ready(waiting, ended, [SimpleNamespace(step=active)], steps)
             assert runner._ready(waiting, ended | {active.name}, [], steps)
+
+
+def test_dashboard_is_covered_once_by_the_standard_batches() -> None:
+    runner = _runner()
+    for where in ("local", "ci"):
+        steps = runner._select(runner.STEPS, where, False, None, None)
+        commands = [step.command for step in steps]
+        for package in ("maxitor-plugin-dashboard", "maxitor/maxitor-core"):
+            assert sum(f"pytest packages/{package}/tests/" in command for command in commands) == 1
+        assert sum("maxitor-plugin-dashboard/web" in c and "npm run typecheck" in c for c in commands) == 1
+        assert not any("check-optional-plugins.mjs" in c or "check-core.mjs" in c for c in commands)
 
 
 def test_maxitors_build_waits_out_the_client_build() -> None:
