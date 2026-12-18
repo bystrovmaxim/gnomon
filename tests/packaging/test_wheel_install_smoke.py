@@ -30,6 +30,7 @@ _DIST_TREE = {
     "maxitor-plugin-sdk": "maxitor_plugin_sdk/",
     "maxitor-plugin-template": "maxitor_notes/",
     "maxitor-plugin-event-log": "maxitor_event_log/",
+    "maxitor-plugin-dashboard": "maxitor_dashboard/",
     "maxitor-plugin-diagram-a": "maxitor_diagram_a/",
     "maxitor-plugin-diagram-b": "maxitor_diagram_b/",
     "maxitor-extension-events": "maxitor_events/",
@@ -82,7 +83,7 @@ def test_wheel_contains_only_its_own_tree(dist_key: str) -> None:
 
 @pytest.mark.parametrize(("package", "extra"), [
     ("maxitor", "core"), ("maxitor", "plugins"),
-    ("maxitor-plugin-template", ""), ("maxitor-plugin-event-log", ""),
+    ("maxitor-plugin-template", ""), ("maxitor-plugin-event-log", ""), ("maxitor-plugin-dashboard", ""),
     ("maxitor-plugin-diagram-a", ""), ("maxitor-plugin-diagram-b", ""),
 ])
 def test_event_sdk_boundary(package: str, extra: str) -> None:
@@ -97,9 +98,27 @@ def test_event_sdk_boundary(package: str, extra: str) -> None:
     sdk, = (dep for dep in deps if dep.name == "maxitor-plugin-sdk")
     current = parse_wheel_filename(_latest_wheel("maxitor-plugin-sdk").name)[1]
     assert current in sdk.specifier and "2.2.0" in sdk.specifier
-    assert ("2.1.0" in sdk.specifier) == (package != "maxitor")
+    assert ("2.1.0" in sdk.specifier) == (package not in {"maxitor", "maxitor-plugin-dashboard"})
     assert all(version not in sdk.specifier for version in ("1.11.0", "2.0.0", "3.0.0"))
     assert not {d.name for d in deps} & (set(_DIST_TREE) - {"maxitor", "maxitor-plugin-sdk"})
+
+
+def test_dashboard_installs_without_a_provider(tmp_path: Path) -> None:
+    wheel = _latest_wheel("maxitor-plugin-dashboard")
+    venv = tmp_path / "standalone"
+    subprocess.run([_which_uv(), "venv", str(venv)], check=True)
+    python = _venv_python(venv)
+    subprocess.run([_which_uv(), "pip", "install", f"--python={python}", "--no-index", "--no-deps", str(wheel)], check=True)
+    _run_in_venv(python, """
+from importlib.metadata import entry_points
+from importlib.resources import files
+from importlib.util import find_spec
+(point,) = entry_points(group="maxitor.plugins")
+assert point.name == "dashboard" and find_spec("maxitor_notes") is None
+plugin = files(point.load())
+for path in ("maxitor-plugin.yaml", "navigation.yaml", "web/package-lock.json", "web/app/[org]/overview/page.tsx"):
+    assert plugin.joinpath(path).is_file(), path
+""")
 
 
 def test_separate_events_wheel_matches_the_core_catalog() -> None:

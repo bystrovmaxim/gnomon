@@ -9,6 +9,8 @@ EnablePluginAction — an administrator enables a disabled plugin; its sections 
 
 from __future__ import annotations
 
+from typing import cast
+
 from maxitor.core.errors import ConflictError
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
@@ -20,6 +22,7 @@ from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, Plu
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
+from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 
 from aoa.action_machine.context.context_view import ContextView
@@ -47,6 +50,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
     description="Check the complete proposed selection before publishing it",
 )
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Verify the reviewed proposal")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Refresh optional connections in open tabs")
 @connection(PluginRegistryStorage, key=REGISTRY, description="The schema plugins")
 class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
     """
@@ -96,6 +100,8 @@ class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
             await move(
                 connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__, changed
             )
+        if review.effects:
+            cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
         await box.info(
             Channel.business,
             "{%var.passport_id} enabled in {%var.organization_id}",

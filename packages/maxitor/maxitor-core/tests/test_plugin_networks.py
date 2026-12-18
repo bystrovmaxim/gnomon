@@ -197,3 +197,134 @@ async def test_format_six_checks_the_installed_distributions_before_starting_the
                 await runner._verify_sdk(image, 2, 6)
         finally:
             await docker("image", "rm", image)
+
+
+def _provider_process(socket, version, gateway):
+    """Run only the fixture's own server in a child, with the same guard as a packaged provider."""
+    import uvicorn
+    from maxitor.core.plugins.delegation_guard import DelegationGuard
+    from starlette.responses import JSONResponse
+
+    async def provider(scope, receive, send):
+        body = {"entries": [{"key": "7"}], "next": None} if "/lists/" in scope["path"] else {"version": version}
+        await JSONResponse(body)(scope, receive, send)
+
+    guarded = DelegationGuard(provider, "catalog", version, gateway)
+    config = uvicorn.Config(guarded, lifespan="off", log_level="critical")
+    uvicorn.Server(config).run(sockets=[socket])
+
+
+@pytest.fixture
+def isolated_provider():
+    import multiprocessing
+    import socket
+    import time
+    from contextlib import contextmanager
+
+    import httpx
+
+    @contextmanager
+    def running(version, gateway):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            address = f"http://127.0.0.1:{listener.getsockname()[1]}"
+            child = multiprocessing.get_context("spawn").Process(
+                target=_provider_process, args=(listener, version, gateway)
+            )
+            child.start()
+        try:
+            with httpx.Client(trust_env=False, timeout=1) as probe:
+                deadline = time.monotonic() + 12
+                while True:
+                    assert child.is_alive() and time.monotonic() < deadline, "fixture failed to start"
+                    try:
+                        assert probe.get(address + "/health").json() == {"version": version}
+                        break
+                    except httpx.ConnectError:
+                        time.sleep(0.03)
+            yield address
+        finally:
+            child.terminate()
+            child.join(5)
+            if child.is_alive():
+                child.kill()
+                child.join()
+            child.close()
+
+    return running
+
+
+async def test_retry_rechecks_permission_after_provider_and_verifier_interruptions(isolated_provider):
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    import httpx
+    import uvicorn
+
+    from tests import optional_fixture as f
+    from tests.test_plugin_availability import ask
+
+    world = f.pair()
+    row = f.selected(world, "catalog")
+    version = row["plugin_version_id"]
+    processes = world.plugins.tables["plugin_process"]
+    backend = next(p for p in processes if p["version_id"] == version and p["kind"] == "backend")
+    token = f.issued(world)
+    target = "/p/catalog/api/atlas/items?id=7"
+    location = {"organization": "atlas", "destination": "/board/summary/7"}
+
+    @asynccontextmanager
+    async def verifier(port=0):
+        config = uvicorn.Config(world.client.app, host="127.0.0.1", port=port, lifespan="off", log_level="critical")
+        server = uvicorn.Server(config)
+        task = asyncio.create_task(server.serve())
+        try:
+            async with asyncio.timeout(5):
+                while not server.started:
+                    if task.done():
+                        await task
+                    await asyncio.sleep(0.01)
+            yield server.servers[0].sockets[0].getsockname()[1]
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(task, 5)
+
+    def connected():
+        assert row["plugin_version_id"] == version and row["state"] == "enabled"
+        assert ask(world, token).json()["available"]
+        assert world.client.post(f.BASE + "member-page", json=dict(location, destination="/board")).is_success
+
+    async with verifier() as port:
+        gateway = f"http://127.0.0.1:{port}"
+        with isolated_provider(version, gateway) as first:
+            backend["address"] = first
+            assert world.client.post(f.BASE + "member-page", json=location).is_success
+        # The port has stopped, then the runner notices and drops its address.
+        assert world.client.post(f.BASE + "member-page", json=location).status_code == 502
+        processes.remove(backend)
+        assert f.exchange(world, token).status_code == 502
+        connected()
+
+    with isolated_provider(version, gateway) as restored:
+        backend["address"] = restored
+        processes.append(backend)
+        connected()
+        assert world.client.post(f.BASE + "member-page", json=location).is_success
+        proof = f.exchange(world, token).json()
+        assert proof["address"] == restored
+        headers = {"Authorization": "Bearer " + proof["token"]}
+        async with httpx.AsyncClient(trust_env=False) as client:
+            async def read():
+                return await client.get(restored + target, headers=headers)
+
+            unavailable = await read()
+            assert unavailable.status_code == 502 and unavailable.content == b""
+            connected()
+            async with verifier(port):
+                assert (await read()).json() == {"version": version}
+            assert (await read()).status_code == 502
+            world.storage.tables['"user"'][0]["status"] = "blocked"
+            async with verifier(port):
+                denied = await read()
+                assert denied.status_code == 404 and denied.content == b""
+                assert f.exchange(world, token).status_code == 404

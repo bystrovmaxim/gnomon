@@ -32,6 +32,7 @@ import { checkScaleGestureSequence } from "./check-scale-gestures.mjs";
 import { checkScaleLivePublication } from "./check-scale-live.mjs";
 import { checkRootTreeAlignment, checkEnteredTreePosition } from "./check-root-tree.mjs";
 import { checkExtensionCards } from "./check-extension-cards.mjs";
+import { checkOptionalPlugins } from "./check-optional-plugins.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const BASE = process.env.MAXITOR_STAND_URL ?? "http://localhost:3000";
@@ -143,6 +144,15 @@ async function letterTo(email, after, word) {
 }
 
 const browser = await chromium.launch();
+const optionalJourney = () => checkOptionalPlugins(browser, BASE, codeFor);
+if (process.argv.includes("--optional-plugins")) {
+  try {
+    await optionalJourney();
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 const context = await browser.newContext({ viewport: { width: 1360, height: 840 } });
 await context.addInitScript(() => window.localStorage.setItem("maxitor_cookie_consent", "1"));
 const page = await context.newPage();
@@ -1428,6 +1438,8 @@ await scenario("on a phone the template's notes fill the screen, a note's action
   expect((await p.evaluate(() => document.documentElement.scrollWidth)) <= 375, "the page scrolls sideways on a phone");
   await phone.close();
 });
+
+await scenario("optional connections in two organizations and both revocation paths", optionalJourney);
 
 await browser.close();
 console.log(failures ? `${failures} failed` : "all passed");

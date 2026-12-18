@@ -348,6 +348,7 @@ async def test_storage_free_deployment_has_only_a_service_key(tmp_path: Path) ->
         ("wrong_owner", "failed"),
         ("missing_proof", "failed"),
         ("absent", "enabled"),
+        ("connected", "enabled"),
         ("restored", "failed"),
     ],
 )
@@ -422,6 +423,17 @@ async def test_activation_compares_the_pinned_attempt_in_both_directions(tmp_pat
 
     site.connection.answer = answer
     assert await site.run() == expected
+    if change == "connected":
+        # Connecting a compatible peer must leave the installer's permissions and references unchanged.
+        standalone = World(tmp_path / "standalone")
+        assert await standalone.run() == "enabled"
+
+        def grants_and_references(world):
+            return [q for q in world.queries() if q.startswith(("GRANT ", "ALTER ROLE ")) or "REFERENCES " in q]
+
+        actual = grants_and_references(site)
+        assert any(q.startswith("GRANT SELECT") for q in actual)
+        assert actual == grants_and_references(standalone)
     if expected == "failed":
         assert not site.env().exists()
         assert [

@@ -219,7 +219,16 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
                 for k, s in selected.items()
                 if s.state == "enabled" and s.approved and s.compatible
             ]
-            for row in dependency_order(enabled, graph):
+            # An optional API with no attached nodes must not reorder the organization's roots.
+            navigation = {}
+            for key, targets in graph.items():
+                consumer = selected[key]
+                parents = {node.parent.partition(":")[0] for node in consumer.nodes}
+                navigation[key] = {
+                    d.passport_id for d in consumer.needs
+                    if d.passport_id in targets and (not d.provider_name or d.provider_name in parents)
+                }
+            for row in dependency_order(enabled, navigation):
                 consumer = selected[row["passport_id"]]
                 direct = graph.get(consumer.passport_id, set())
                 providers = frozenset(selected[k].name for k in direct)

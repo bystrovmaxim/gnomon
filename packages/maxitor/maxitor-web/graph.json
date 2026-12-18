@@ -13809,6 +13809,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.enable_plugin_action.EnablePluginAction|@connection|maxitor.core.presence.registry.PresenceRegistryController",
+      "is_dag": true,
+      "properties": {
+        "description": "Refresh optional connections in open tabs",
+        "key": "presence"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.enable_plugin_action.EnablePluginAction",
+      "target_id": "maxitor.core.presence.registry.PresenceRegistryController",
+      "type": "@connection"
+    },
+    {
       "id": "maxitor.core.plugins.actions.enable_plugin_action.EnablePluginAction|@depends|maxitor.core.plugins.actions.inspect_plugin_change_action.InspectPluginChangeAction",
       "is_dag": true,
       "properties": {

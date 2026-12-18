@@ -248,3 +248,58 @@ The offline resolver test used two locally built Dashboard wheels with and witho
 ### Negative controls
 
 In disposable source copies, replaced the tab in the signed preview with a constant and omitted the final item attachment check. Running the affected suites against those copies via `PYTHONPATH` and `pytest --asyncio-mode=auto` produced exactly two failures and 58 passes. `test_optional_preview_rechecks_tab_operation_organization_and_period_before_any_write` saw 200 instead of 409. `test_history_follows_every_cursor_and_current_access_is_checked_again` saw 200 instead of 404. The originals passed. The pre-fix presence handling failed only the new frame invalidation check in its 16-test group. Removing individual profile fields from the prototype also failed its corresponding checks.
+
+## Phase 5 · Member and item access
+
+Checked on 2026-12-18 against the changes following `89043fe8`. The local events stand at [localhost:3142](http://localhost:3142) used its own PostgreSQL container, file outbox, Maxitor 4.25.0, Dashboard 1.0.0 and Notes 0.21.0. The runner used separate labelled bridge networks for these two releases because Docker had exhausted its automatic address pools. The process interruption tests used their own loopback servers.
+
+### Results by acceptance outcome
+
+| Outcome | Evidence | Observed result |
+| --- | --- | --- |
+| SC-001 · Either order | Chromium, two fresh organizations, one administrator and two independent members | Dashboard opened Overview alone. Notes alone offered Draft and Published. Cancelling the second install kept one selection. Confirming it added exactly one Dashboard after the original pages on each of two different items in both organizations. |
+| SC-002 · Effective connection | `test_optional_isolation.py`, `test_plugin_availability.py` and `test_optional_connections.py` | SDK, administrator details, preview, panel, tree and gateway agreed for two unrelated pairs of package identities. Disabled, incompatible version, missing approval and missing release yielded the same unavailable result for the caller. Losing a key hid the affected branch while the API remained usable. |
+| SC-003 · Changes and failures | Two competing previews, installer checks and the PostgreSQL handover harness | In both submission orders one confirmation succeeded and the stale one returned 409. Switching Catalog to 2, Board to 2, Catalog to 1 and Board to 1 produced the predicted edges, pages and versions each time. Changing a peer during preparation left the source release selected. Outstanding incompatible deliveries blocked the switch. |
+| SC-004 · Access and revocation | Signed requests, guarded provider, restricted lists and two Chromium tabs | The first stale read and write failed without reaching the provider handler. The list check reached item 201 and distinguished a complete refusal from an interrupted, malformed or cyclic result. A different organization, an unknown key and a forbidden key disclosed no title. The two tabs cleared the page, kept the URL and discarded an earlier successful read. |
+| SC-005 · Recovery | `test_retry_rechecks_permission_after_provider_and_verifier_interruptions` and the packaged retry exercise in phase 4 | A closed provider port, a missing process address or an unavailable verifier returned 502. The connection and independent page survived. The same version worked after restart. Revoking membership before retry returned 404 with an empty body at the guard. |
+| SC-006 · Compatibility and limits | Earlier passport and cycle checks, current resolver, approval, subscription and deployment tests | An API-only dependency preserved the complete ordered tree. Subscription and foreign key attempts failed. The installer emitted the same grants and references as a standalone installation. A separate journal approval did not authorize delegation. Removing the provider item left the connection intact and made its saved link unreadable. |
+| SC-007 · Reproducible example | Approved prototype from phase 4, wheel, graph, check registration and local marketplace | A fresh environment discovered Dashboard and its packaged frontend without Notes installed. The saved graph contained Dashboard's own nodes. The three plugin frontend builds cannot overlap. The author walkthrough remains in phase 6 and release verification in phase 7. |
+
+### What changed after observing failures
+
+- Ordering roots by the full dependency graph moved a provider ahead of its caller even for API-only access. Navigation now orders required dependencies and optional providers named by attached nodes. Authorization and cycle checks still use the complete graph.
+- After re-enabling Notes the administrator saw the new state while a member at the organization root could not find Notes. Both provider and consumer restoration tests saw no refresh. Enabling a plugin with optional effects now invalidates the affected organization's presence sessions after the successful transaction. A rejected confirmation from another tab leaves them alone. The regenerated Maxitor graph includes this connection.
+- Chromium held the real access-change notification in one tab until the outstanding data request received 404. The other tab processed the tree change before a previously successful response was released. Both showed **No such page** with no remaining panel frame. The saved link also failed in a new tab. The other organization's item remained readable. After re-enabling Notes, the member followed the tree to the same title with unchanged `performance.timeOrigin`. Disabling and restoring Dashboard preserved the original Notes pages and brought its attachment back once. The run included keyboard navigation, a panel open and Back, icon checks, desktop at 1366 × 925 and phone at 390 × 844.
+
+### Reproduction
+
+Run from the checkout with the workspace environment active. The first group passed 120 tests. The two PostgreSQL tests passed separately. The registration group passed four tests and the wheel and graph group passed four more. Ruff, mypy on the changed actions and check runner, and the two JavaScript syntax checks passed. All eleven graphs were generated. Only Maxitor changed.
+
+```bash
+core=packages/maxitor/maxitor-core
+(cd "$core" && python -m pytest -q \
+  tests/test_optional_access.py tests/test_optional_isolation.py \
+  tests/test_plugin_networks.py::test_retry_rechecks_permission_after_provider_and_verifier_interruptions \
+  tests/test_optional_connections.py tests/test_frame_tree.py tests/test_plugin_availability.py \
+  tests/test_plugins_marketplace.py tests/test_plugins_deploy.py)
+(cd "$core" && UV_OFFLINE=1 UV_INEXACT=1 python -m pytest -q tests/test_event_handover.py -k 'stateless or compatible_switch')
+python -m pytest -q tests/scripts/test_check_run.py -k 'only_group_packaging or plugin_frontend_builds or dashboard or speed_tests'
+uv build --offline --package maxitor-plugin-dashboard --out-dir packages/maxitor-plugin-dashboard/dist
+UV_OFFLINE=1 python -m pytest -q tests/packaging/test_wheel_install_smoke.py tests/scripts/test_graph_files.py -k dashboard
+UV_INEXACT=1 ./update-graphs.sh
+```
+
+On the [isolated events stand](quickstart.md#browser-and-release-checks) with the reviewed packages, this focused development run completed both journeys.
+
+```bash
+MAXITOR_STAND_URL=http://localhost:3142 MAXITOR_STAND_OUTBOX="$PWD/.core-stand/outbox" \
+  node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --optional-plugins
+```
+
+A call to `POST /api/v1/gateway/availability` under the fixture's Board identity with `{"organization":"atlas","provider_id":"org.catalog"}` returned 200 and `{"available":true,"attachments":{"summary":true,"other":false}}`. After disabling the provider, a fresh caller received 200 and `{"available":false,"attachments":{"summary":false,"other":false}}`. The item endpoint independently rejected the unavailable item.
+
+### Negative controls and remaining checks
+
+The registration tests initially failed on the missing package, frontend and batch. In a disposable Python copy, omitted the selection period, restored the old API-only ordering and let an unavailable verifier pass a request. Exactly six same-second return cases, the tree comparison and the interruption case failed, with 15 other tests passing. The copy was outside the checkout. Both new restoration cases also failed independently before the presence fix. All these cases passed on the working sources.
+
+The local scenario is part of `check-core.mjs`. The full browser run on a pushed commit, PR checks and release review are pending. No browser result here certifies a pushed revision.
