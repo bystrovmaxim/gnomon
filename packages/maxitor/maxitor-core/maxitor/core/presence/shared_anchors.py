@@ -5,7 +5,7 @@ from typing import Any, Literal, Self
 from urllib.parse import parse_qs
 
 import httpx
-from maxitor.core.plugins.actions.pass_request_action import roles_of
+from maxitor.core.plugins.organization_tree import roles_of
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from pydantic import BaseModel, ConfigDict, Field, model_validator

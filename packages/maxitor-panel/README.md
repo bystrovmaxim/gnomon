@@ -44,7 +44,8 @@ export function Notes() {
 | `usePanelQuery()` | the page's parameters, `at` among them when a moment is chosen |
 | `usePanelPath()` | the page's path inside its plugin, without the organization |
 | `useWatermark(listener)` | called when "now" moved: a page without `at` reads again |
-| `useOpenPanel()` | opens a page of the core or of a direct dependency |
+| `useOpenPanel()` | asks the host to check the current tab, source and destination before opening the page |
+| `usePageUnavailable()` | reports a confirmed loss of access to the current page and its exact item keys |
 | `momentFrom(query)` | the moment of a server component's `searchParams`, or `null` for now |
 | `MaxitorCanvas {bounds}`, `useCanvas()` | the canvas: moving and zooming, fit, the field of dots, the camera; its zoom stands first in the shell's bottom bar |
 | `Icon`, `hasIcon` | the shell's icon set, which every control draws with |
@@ -69,6 +70,12 @@ A page builds its view from its address only: on the server from `searchParams`,
 Use `StatusIcon` for a comparison status, `StatusDisk` for a custom palette colour and `changeFilterRows(compared.status.values())` for the Changes filter. They use the same SVG as the graph viewer. A sign in a CSS circle, a plain coloured status disk or a private SVG copy is not an alternative. The panel test run checks the repository for retired renderers and stale standalone mockups; the core browser walk checks actual Draft and Published filter rows.
 
 Standalone mockup tree icons also come from the core's `treeMarks.tsx`: run `node scripts/sync-mockup-icons.mjs --write` from the repository root after changing them. Without `--write`, the command and the panel tests reject older redraws. The core browser walk inspects visible SVG geometry, image loading and Changes signs after each scenario, including nested plugin frames. The complete named-screen audit and scale regressions are recorded in [the verification report](../../specs/079-time-scale/verification.md).
+
+### When a selected item disappears
+
+Call `const unavailable = usePageUnavailable()` once at the top of the page component. When your backend definitively denies the current `/summary/7` with template `/summary/{item_id}`, call `unavailable({item_id: "7"})`. Include all inherited keys. Use `unavailable({})` on a page with no keys. Ignore failures from other items, old requests, partial lists and timeouts.
+
+The hook sends `panel.pageUnavailable` with the owner-relative path. The host checks the sending window, origin and active selection, then asks the core about the current page. A confirmed refusal removes both sides of a comparison and provides a link back to the organization. A temporary outage offers Retry. Older panels continue to use gateway checks and refreshed tree data.
 
 ## The shell
 

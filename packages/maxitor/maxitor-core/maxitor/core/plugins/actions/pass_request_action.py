@@ -18,13 +18,18 @@ organization's administrator.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
-from maxitor.core.errors import NotAllowedError, PluginNotRunningError
+from maxitor.core.errors import OrganizationNotFoundError, PluginNotRunningError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
+from maxitor.core.plugins.actions.check_plugin_page_action import CheckPluginPageAction, PageCheckParams
+from maxitor.core.plugins.actions.read_plugin_access_action import (
+    AccessParams,
+    ReadPluginAccessAction,
+)
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
-from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
@@ -32,13 +37,12 @@ from pydantic import Field
 
 from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
-from aoa.action_machine.exceptions.access_denied import AccessDenied
-from aoa.action_machine.intents.access_control import FORBIDDEN_OBJECT, Allowed, Verdict
-from aoa.action_machine.intents.access_decide import access_decide
-from aoa.action_machine.intents.aspects import summary_aspect
+from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
+from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -55,6 +59,9 @@ class PassParams(BaseParams):
 
     plugin: str = Field(pattern=PLUGIN_NAME, description="The plugin's name, the segment after /p/")
     organization: str = Field(pattern=ORGANIZATION_CODE, description="The organization's address code from the path")
+    page: str | None = Field(default=None, max_length=2048)
+    asset: bool = False
+    method: str | None = Field(default=None, pattern="^[A-Z]{3,12}$")
     write: bool = False
     tab: str | None = Field(default=None, max_length=96, repr=False)
     tab_revision: int | None = Field(default=None, ge=0)
@@ -71,103 +78,116 @@ class PassResult(BaseResult):
     roles: list[str] = Field(description="The person's roles in the core there: member, and administrator")
 
 
-def roles_of(is_admin: bool) -> list[str]:
-    """The core's roles a user carries into a plugin."""
-    return ["member", "administrator"] if is_admin else ["member"]
-
-
-@meta(description="Decide whether a request may pass to a plugin and give its token and inner address", domain=PluginsDomain)
+@meta(description="Check an organization session and issue a plugin request credential", domain=PluginsDomain)
 @check_roles(AccountRole)
-@connection(EventIntakeController, key=INTAKE, description="The selected events deployment")
-@connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
-@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab write mode")
-@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="The core's signing key")
+@depends(ReadPluginAccessAction, mode=UseCase.include, description="Resolve live access")
+@depends(CheckPluginPageAction, mode=UseCase.extend, description="Check frontend routes and list ancestors")
+@connection(PluginRegistryStorage, key=REGISTRY, description="Guarded plugin selection")
+@connection(EventIntakeController, key=INTAKE, description="Journal service")
+@connection(PresenceRegistryController, key=PRESENCE_CONNECTION_KEY, description="Current tab")
+@connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Core signing key")
 class PassRequestAction(BaseAction[PassParams, PassResult]):
-    """
-    AI-CORE-BEGIN
-    ROLE: The gateway's decision for one request to a plugin.
-    CONTRACT: Only an active user of the organization, for a plugin enabled there; the same refusal for any other
-        case; the address only while the process accepts.
-    INVARIANTS: The roles are read from the core's tables; nothing of the request decides them.
-    AI-CORE-END
-    """
+    @result_instance("checked", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Require the page of the selected frontend before passing a protected route")
+    @context_requires(Ctx.User.user_id, Ctx.User.session_id)
+    async def page_aspect(
+        self, params: PassParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
+    ) -> dict[str, Any]:
+        _ = state
+        if params.kind != "frontend" or params.asset:
+            return {"checked": []}
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        account = str(ctx.get(Ctx.User.user_id))
+        async with store.read_period(params.organization) as oid:
+            access = await box.run(
+                ReadPluginAccessAction, AccessParams(organization=oid, account=account), {REGISTRY: store}
+            )
+            target = access.named(params.plugin)
+            if not params.page:
+                process = await store.running(target.version_id, params.kind)
+                if not process or not process.address:
+                    raise PluginNotRunningError("not_running")
+                raise OrganizationNotFoundError("not_found")
+            if params.page.split("/")[1:2] != [params.plugin]:
+                raise OrganizationNotFoundError("not_found")
+        await box.run(
+            CheckPluginPageAction,
+            PageCheckParams(
+                access=access,
+                account=account,
+                session=str(ctx.get(Ctx.User.session_id)),
+                code=params.organization,
+                page=params.page,
+            ),
+            {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+        )
+        return {"checked": [access]}
 
-    @access_decide("Let through only an active user of the organization, for a plugin enabled there")
-    @context_requires(Ctx.User.user_id)
-    async def member_access_decide(
-        self, params: PassParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
-        """The same refusal as for a made-up address."""
-        _ = box
-        store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
-        target = await store.pass_target(params.organization, str(ctx.get(Ctx.User.user_id)), params.plugin, params.kind)
-        return Allowed() if target is not None else FORBIDDEN_OBJECT
+    @result_instance("write", bool, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("checked", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Derive write intent from the request method")
+    async def method_aspect(
+        self, params: PassParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = box, connections
+        return {
+            "write": params.write or params.method not in (None, "GET", "HEAD", "OPTIONS"),
+            "checked": state["checked"],
+        }
 
-    @summary_aspect("Read the target again and answer the plugin token and the address")
+    @summary_aspect("Recheck the selected period, grant and tab before resolving the process and signing")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id)
     async def pass_summary(
         self, params: PassParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView
     ) -> PassResult:
-        """The membership or the plugin may end between the decision and here: read again."""
-        _ = (state, box)
-        store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
-        account_id = str(ctx.get(Ctx.User.user_id))
-        target = await store.pass_target(params.organization, account_id, params.plugin, params.kind)
-        if target is None:
-            raise AccessDenied(FORBIDDEN_OBJECT)
-        journal = None
-        if target["passport_id"] == JOURNAL_ID:
-            if not cast(EventIntakeController, connections[INTAKE]).delivery_active:
-                raise AccessDenied(FORBIDDEN_OBJECT)
-            org = target["organization_id"]
-            async with store.event_period(org):
-                member = await store.organization_for(params.organization, account_id)
-                grant = await store.journal_access(org)
-                if (
-                    not member
-                    or not member["is_admin"]
-                    or member["id"] != org
-                    or not grant
-                    or str(grant.plugin_version.id) != target["version_id"]
-                ):
-                    raise AccessDenied(FORBIDDEN_OBJECT)
-                journal = {
-                    "grant": str(grant.generation),
-                    "installation": str(grant.organization_plugin.id),
-                    "release": str(grant.plugin_version.id),
-                    "organization": org,
-                }
-        if not target["address"]:
-            raise PluginNotRunningError("not_running")
-        roles = roles_of(bool(target["is_admin"]))
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        account = str(ctx.get(Ctx.User.user_id))
+        session = str(ctx.get(Ctx.User.session_id))
+        registry = cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY])
         tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
-        session = ctx.get(Ctx.User.session_id)
-        if params.write or params.tab:
-            member = await store.organization_for(params.organization, account_id)
-            if not member:
-                raise AccessDenied(FORBIDDEN_OBJECT)
-            registry = cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY])
-            if params.tab_revision is None:
-                raise NotAllowedError("tab_binding_required")
-            if params.write:
-                registry.require_write(member["id"], account_id, str(session), params.tab or "", params.tab_revision)
-            elif not registry.matches(params.tab or "", member["id"], account_id, str(session)):
-                raise NotAllowedError("tab_binding_required")
-        token = tokens.issue(
-            str(target["passport_id"]),
-            account_id,
-            str(session) if session else None,
-            params.organization,
-            roles,
-            datetime.now(UTC),
-            tab=params.tab,
-            tab_revision=params.tab_revision or 0,
-            journal=journal,
-        )
-        return PassResult(
-            token=token,
-            address=str(target["address"]),
-            passport_id=str(target["passport_id"]),
-            organization=params.organization,
-            roles=roles,
-        )
+        async with store.read_period(params.organization) as oid:
+            access = await box.run(
+                ReadPluginAccessAction, AccessParams(organization=oid, account=account), {REGISTRY: store}
+            )
+            if state["checked"] and state["checked"] != [access]:
+                raise OrganizationNotFoundError("not_found")
+            target = access.named(params.plugin)
+            journal = None
+            if target.passport_id == JOURNAL_ID or target.generation:
+                if not (
+                    target.generation
+                    and "administrator" in access.roles
+                    and cast(EventIntakeController, connections[INTAKE]).delivery_active
+                ):
+                    raise OrganizationNotFoundError("not_found")
+                journal = {
+                    "grant": target.generation,
+                    "installation": target.installation,
+                    "release": target.version_id,
+                    "organization": oid,
+                }
+            registry.require_request(oid, account, session, params.tab, params.tab_revision, bool(state["write"]))
+            process = await store.running(target.version_id, params.kind)
+            if not process or not process.address:
+                raise PluginNotRunningError("not_running")
+            roles = list(access.roles)
+            token = tokens.issue(
+                target.passport_id,
+                account,
+                session,
+                params.organization,
+                roles,
+                datetime.now(UTC),
+                tab=params.tab,
+                tab_revision=params.tab_revision or 0,
+                journal=journal,
+                binding=tokens.review_proof(access.identity(target)),
+                edges=tokens.review_proof(access.direct_periods(target)),
+            )
+            return PassResult(
+                token=token,
+                address=process.address,
+                passport_id=target.passport_id,
+                organization=params.organization,
+                roles=roles,
+            )

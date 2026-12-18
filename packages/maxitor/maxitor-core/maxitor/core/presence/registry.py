@@ -8,9 +8,9 @@ import json
 import re
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
-from maxitor.core.errors import NotAllowedError
+from maxitor.core.errors import ConflictError, NotAllowedError, OrganizationNotFoundError
 from maxitor.core.presence import commands
 from maxitor.core.presence.index import PresenceIndex
 from maxitor.core.presence.live import Channel, Tab
@@ -39,6 +39,7 @@ class PresenceRegistryController(PresenceIndex, BaseController):
         self.limit = limit
         super().__init__(clock)
         self.revoked: set[str] = set()
+        self.page_access: Callable[[str, str, str, str], Awaitable[bool]] | None = None
         self._key = secrets.token_bytes(32)
 
     @classmethod
@@ -195,6 +196,32 @@ class PresenceRegistryController(PresenceIndex, BaseController):
             if tab.organization == organization and not tab.socket and (not person or tab.person == person):
                 tab.until = self.clock()
                 self.expire(binding, tab.until)
+
+    def panel_source(self, binding: str, org: str, account: str, session: str, view: int, revision: int) -> str:
+        """A binding alone never identifies a mounted, authorized source."""
+        if not self.matches(binding, org, account, session):
+            raise OrganizationNotFoundError("not_found")
+        tab = self.tabs.get(binding)
+        if not tab or not tab.socket or (tab.organization, tab.account, tab.session) != (org, account, session):
+            raise ConflictError("view_pending")
+        channel = self.channels.get(tab.socket)
+        if not channel or channel.binding != binding or channel.view != view or not tab.page:
+            raise ConflictError("view_pending")
+        self.require_write(org, account, session, binding, revision)
+        return tab.page
+
+    def require_request(
+        self, org: str, account: str, session: str, binding: str | None, revision: int | None, write: bool
+    ) -> None:
+        """Bound reads and all writes must describe the current tab revision."""
+        if session in self.revoked or ((write or binding) and revision is None):
+            raise NotAllowedError("tab_binding_required")
+        if write:
+            self.require_write(org, account, session, binding or "", revision if revision is not None else -1)
+        elif binding and (
+            not self.matches(binding, org, account, session) or self.write_versions.get(binding, 0) != revision
+        ):
+            raise NotAllowedError("stale_tab_revision")
 
     def require_write(self, org: str, account: str, session: str, binding: str, version: int) -> None:
         if not self.matches(binding, org, account, session):

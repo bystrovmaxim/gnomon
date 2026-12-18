@@ -6,6 +6,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, cast
 
+from maxitor.core.datamodel.plugins.plugin_version_core_entity import PluginVersionCoreEntity
+from maxitor.core.plugins.actions.administrator import fits_core
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.organization_tree import dependency_order
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -15,6 +17,7 @@ from maxitor_plugin_sdk.checks import PLACEHOLDER, find_cycle
 from maxitor_plugin_sdk.compat import within
 from pydantic import Field
 
+from aoa.action_machine.auth import GuestRole
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
@@ -50,6 +53,47 @@ class Selection:
     compatible: bool = True
     needs: tuple[Dependency, ...] = ()
     nodes: tuple[Node, ...] = ()
+    generation: str | None = None
+
+    @classmethod
+    def from_release(cls, release: PluginVersionCoreEntity, organization: str, protected: bool) -> Selection:
+        """Map the same declared relations for admission and live reads."""
+        plugin = release.plugin.entity
+        if not plugin:
+            raise ValueError("missing release owner")
+        required = tuple(Dependency(d.passport_id, d.version_range) for d in release.dependencies.entities)
+        optional = tuple(
+            Dependency(d.passport_id, d.version_range, d.provider_name) for d in release.optional_dependencies.entities
+        )
+        nodes = tuple(
+            Node(
+                n.full_name,
+                plugin.name,
+                n.parent,
+                n.position,
+                n.node_order,
+                n.title,
+                n.icon,
+                n.page,
+                n.each_source,
+                n.each_key,
+                ("administrator",) if protected else tuple(n.roles),
+                n.opens,
+            )
+            for n in release.nodes.entities
+        )
+        return cls(
+            organization=organization,
+            passport_id=plugin.passport_id,
+            name=plugin.name,
+            version_id=release.id,
+            version=release.version,
+            state="enabled",
+            digest=release.sha256,
+            needs=required + optional,
+            nodes=nodes,
+            compatible=release.state.current_state == "active" and fits_core(release.core_range),
+        )
 
 
 @dataclass(frozen=True)
@@ -74,11 +118,12 @@ class ConnectionDecisionResult(BaseResult):
     blocked: tuple[str, ...] = Field(description="Required prerequisites preventing the proposal")
     cycle: tuple[str, ...] = Field(description="Stable closed chain of activated edges")
     visible: tuple[Node, ...] = Field(description="Eligible nodes before role and object checks")
+    owners: tuple[str, ...] = Field(description="Eligible owners in assembly order")
     unavailable: dict[str, str] = Field(description="Hidden branches and their causes")
 
 
 @meta(description="Evaluate direct plugin connections and attachment scopes", domain=PluginsDomain)
-@check_roles(AccountRole, InstallerRole)
+@check_roles(AccountRole, InstallerRole, GuestRole)
 class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDecisionResult]):
     """Evaluate the proposed graph as a whole. A missing attachment cannot break a dependency cycle."""
 
@@ -176,7 +221,9 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
         ordered = []
         if not state["cycle"] and not state["blocked"]:
             enabled = [
-                {"passport_id": k, "name": s.name} for k, s in selected.items() if s.state == "enabled" and s.approved
+                {"passport_id": k, "name": s.name}
+                for k, s in selected.items()
+                if s.state == "enabled" and s.approved and s.compatible
             ]
             for row in dependency_order(enabled, graph):
                 consumer = selected[row["passport_id"]]
@@ -241,6 +288,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
             connections=tuple(cast(list[Connection], state["edges"])),
             blocked=cast(tuple[str, ...], state["blocked"]),
             cycle=cast(tuple[str, ...], state["cycle"]),
+            owners=tuple(file.owner for file in files),
             visible=tuple(build_tree(list(core_nodes()), files)),
             unavailable=cast(dict[str, str], state["unavailable"]),
         )

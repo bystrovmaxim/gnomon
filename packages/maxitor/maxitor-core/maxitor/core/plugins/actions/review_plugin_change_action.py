@@ -6,12 +6,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, cast
 
-from maxitor.core.plugins.actions.administrator import fits_core
 from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
     Connection,
     ConnectionDecisionResult,
     ConnectionParams,
-    Dependency,
     ResolvePluginConnectionsAction,
     Selection,
 )
@@ -20,7 +18,6 @@ from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
-from maxitor.core.plugins.tree_builder import Node
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from pydantic import Field
@@ -139,40 +136,7 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
                 raise ValueError("missing release owner")
             if release.event_journals.ids or plugin.passport_id == JOURNAL_ID:
                 protected.add(key)
-            required = tuple(Dependency(d.passport_id, d.version_range) for d in release.dependencies.entities)
-            optional = tuple(
-                Dependency(d.passport_id, d.version_range, d.provider_name)
-                for d in release.optional_dependencies.entities
-            )
-            nodes = tuple(
-                Node(
-                    n.full_name,
-                    plugin.name,
-                    n.parent,
-                    n.position,
-                    n.node_order,
-                    n.title,
-                    n.icon,
-                    n.page,
-                    n.each_source,
-                    n.each_key,
-                    ("administrator",) if key in protected else tuple(n.roles),
-                    n.opens,
-                )
-                for n in release.nodes.entities
-            )
-            templates[key] = Selection(
-                organization=params.organization,
-                passport_id=plugin.passport_id,
-                name=plugin.name,
-                version_id=key,
-                version=release.version,
-                state="enabled",
-                digest=release.sha256,
-                needs=required + optional,
-                nodes=nodes,
-                compatible=release.state.current_state == "active" and fits_core(release.core_range),
-            )
+            templates[key] = Selection.from_release(release, params.organization, key in protected)
         return {
             "snapshots": state["snapshots"],
             "templates": templates,

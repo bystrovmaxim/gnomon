@@ -36,7 +36,7 @@ export function nodeOf(nodes: TreeNode[], owner: string, path: string): { node: 
   for (const node of nodes) {
     if (node.owner !== owner || node.page === null) continue;
     const scope = matchPage(node.page, path);
-    if (scope) return { node, scope };
+    if (scope && node.scope.every(key => Object.hasOwn(scope, key) && scope[key])) return { node, scope };
   }
   return null;
 }

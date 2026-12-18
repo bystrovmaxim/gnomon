@@ -6376,6 +6376,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult|field|maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult:owners",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult:owners",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult|field|maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult:unavailable",
       "is_dag": false,
       "properties": {},
@@ -6581,6 +6590,15 @@
       "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:order_aspect",
       "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:order_aspect:ordered",
       "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction|@check_roles|aoa.action_machine.auth.guest_role.GuestRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction",
+      "target_id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "type": "@check_roles"
     },
     {
       "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
@@ -9818,6 +9836,15 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugin_registry_storage.PluginRegistryStorage|resource_entity|maxitor.core.entities.UserCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_registry_storage.PluginRegistryStorage",
+      "target_id": "maxitor.core.entities.UserCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugin_registry_storage.PluginRegistryStorage|resource_entity|maxitor.core.plugins.entities.FrontendGenerationCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -10022,6 +10049,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
       "target_id": "maxitor.core.entities.OrganizationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper|resource_entity|maxitor.core.entities.UserCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "target_id": "maxitor.core.entities.UserCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -16872,6 +16908,17 @@
       "label": "cycle",
       "properties": {
         "description": "Stable closed chain of activated edges",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult:owners",
+      "label": "owners",
+      "properties": {
+        "description": "Eligible owners in assembly order",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true

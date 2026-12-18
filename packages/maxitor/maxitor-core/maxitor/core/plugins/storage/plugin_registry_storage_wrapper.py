@@ -19,7 +19,7 @@ from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEvent
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
-from maxitor.core.entities import OrganizationCoreEntity
+from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.plugins.entities import (
     FrontendGenerationCoreEntity,
     OrganizationPluginCoreEntity,
@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 
 REGISTRY_ENTITIES = (
+    UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
     EventInstallationCoreEntity,
     EventServiceKeyCoreEntity,
@@ -95,3 +96,9 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
         subset: Literal["all", "approved_at_review", "approved_now", "same_generation"],
     ) -> list[OrganizationPluginCoreEntity]:
         return await self._reader.approval_facts(organization, attempt, started, subset)
+
+    async def active_member(self, organization: str, account: str) -> UserCoreEntity | None:
+        return await self._reader.active_member(organization, account)
+
+    async def running(self, version: str, kind: str) -> PluginProcessCoreEntity | None:
+        return await self._reader.running(version, kind)

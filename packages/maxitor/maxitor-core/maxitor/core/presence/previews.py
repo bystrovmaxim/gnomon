@@ -7,7 +7,7 @@ from urllib.parse import parse_qs
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor.core.presence.live import Tab
-from maxitor.core.presence.page_access import readable_page
+from maxitor.core.presence.page_access import PageAccess, readable_page
 from maxitor.core.presence.shared_anchors import readable_cards
 from maxitor.core.presence.window_layout import Coordinate, WindowLayout
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -87,6 +87,7 @@ async def readable_previews(
     previews: dict[str, Preview],
     account: str,
     session: str,
+    check: PageAccess | None,
 ) -> dict[str, dict[str, Any]]:
     """Page controls use the page grant. Record editors additionally require both record grants."""
     result: dict[str, Preview] = {}
@@ -95,7 +96,7 @@ async def readable_previews(
     origin = await store.organization_for(member["code"], source.account)
     if not origin or origin["id"] != member["id"]:
         return {}
-    if await readable_page(store, tokens, origin, source.account, source.session, page) != page:
+    if await readable_page(check, origin, source.account, source.session, page) != page:
         return {}
     for pane, preview in previews.items():
         if pane == "header":

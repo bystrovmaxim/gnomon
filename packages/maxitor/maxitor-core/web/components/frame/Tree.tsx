@@ -9,7 +9,7 @@
 import { TreeMark } from "@/components/frame/treeMarks";
 import Link from "next/link";
 import { useExpandedBranches, type BranchView } from "./useBranchView";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { windowAddress } from "@/lib/address";
 import { childrenOf, lineOf, pathOf, type Instance, type TreeNode } from "@/lib/tree";
@@ -50,6 +50,7 @@ export function Tree({
   carry,
   level,
   selected,
+  onRecheck,
   onEnter,
   branches,
   blockNavigation,
@@ -69,6 +70,7 @@ export function Tree({
   /** The level at the head of the panel; null shows the root of the tree. */
   level: Level | null;
   /** The open node and the scope its address fills. */
+  onRecheck: () => void;
   selected: { node: TreeNode; scope: Scope } | null;
   /** A node that is entered was clicked: the panel comes to hold its children only. */
   onEnter: (node: TreeNode, scope: Scope, title: string) => void;
@@ -102,11 +104,31 @@ export function Tree({
   // A moment changed, or the panel entered or left a section — Back included —: every list is read again, so what
   // changed meanwhile, or failed to be read before, shows without reloading the page.
   const levelKey = level === null ? "" : `${level.node.name}|${JSON.stringify(level.scope)}`;
-  useEffect(() => setParts({}), [at, levelKey]);
+  const generation = useRef(0);
+  useLayoutEffect(() => {
+    setParts({});
+    return () => { generation.current++; };
+  }, [at, levelKey, nodes]);
+
+  // A complete present-day list can trigger a recheck. The server decides access.
+  useEffect(() => {
+    if (!selected || at) return;
+    for (const ancestor of lineOf(nodes, selected.node)) {
+      if (!ancestor.each) continue;
+      const part = parts[placeOf(ancestor, selected.scope)];
+      if (part?.state !== "ready" || part.next !== null) continue;
+      const key = selected.scope[ancestor.each.key];
+      if (key && !part.entries.some(entry => entry.key === key)) {
+        onRecheck();
+        break;
+      }
+    }
+  }, [nodes, at, parts, selected, onRecheck]);
 
   const load = useCallback(
     async (node: TreeNode, scope: Scope, after: string | null) => {
       if (!node.each) return;
+      const epoch = generation.current;
       const place = placeOf(node, scope);
       setParts((was) => (after ? was : { ...was, [place]: { state: "loading" } }));
       const query = new URLSearchParams();
@@ -121,12 +143,14 @@ export function Tree({
         });
         if (!answer.ok) throw new Error(String(answer.status));
         const data = (await answer.json()) as { entries: Instance[]; next: string | null };
+        if (epoch !== generation.current) return;
         onTitles(Object.fromEntries(data.entries.map((entry) => [`${node.name}=${entry.key}`, entry.title || entry.key])));
         setParts((was) => {
           const before = after && was[place]?.state === "ready" ? (was[place] as { entries: Instance[] }).entries : [];
           return { ...was, [place]: { state: "ready", entries: [...before, ...data.entries], next: data.next, more: data.next !== null } };
         });
       } catch {
+        if (epoch !== generation.current) return;
         setParts((was) => ({ ...was, [place]: { state: "failed" } }));
       }
     },

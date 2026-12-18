@@ -32,29 +32,24 @@ events:
 
 ## Read as the current member
 
-Inside a backend resource, use `POST /api/v1/gateway/exchange` to exchange the current user's gateway token for a token addressed to Notes. This example assumes an authenticated Atlas request, a verified organization code and an HTTP client with a timeout. It calls `GET /p/notes/api/atlas/lists/list_items` for the first page.
+Send the original member bearer to the gateway from a backend resource. The example assumes a verified organization code and an HTTP client with a timeout, redirects disabled and no browser cookies. It calls `GET /p/notes/api/atlas/lists/list_items` for the first page. Only the proxy calls `POST /api/v1/gateway/exchange`.
 
 ```python
 import os
 
+
 async def first_page(client, member_token, organization):
     gateway = os.environ["MAXITOR_GATEWAY_URL"].rstrip("/")
-    exchange = await client.post(
-        gateway + "/api/v1/gateway/exchange",
-        json=dict(token=member_token, plugin="notes", organization=organization, kind="backend", write=False),
-    )
-    exchange.raise_for_status()
-    target = exchange.json()
     page = await client.get(
-        target["address"].rstrip("/") + f"/p/notes/api/{organization}/lists/list_items",
-        headers={"Authorization": "Bearer " + target["token"]},
+        gateway + f"/p/notes/api/{organization}/lists/list_items",
+        headers={"Authorization": "Bearer " + member_token},
         params={"limit": 50},
     )
     page.raise_for_status()
     return page.json()
 ```
 
-[ExchangeTokenAction](../../../packages/maxitor/maxitor-core/maxitor/core/plugins/actions/exchange_token_action.py) preserves the subject, organization and roles. [ListItemsAction](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/list_items_action.py) checks the member and returns `entries` and `next`. Pass a returned cursor as `after` for another page. Handle an unavailable dependency and never fall back to reading its tables. An undeclared or disabled dependency returns 404. A foreign organization returns 401. A write requires `write: true` and the current tab's permission.
+[ExchangeTokenAction](../../../packages/maxitor/maxitor-core/maxitor/core/plugins/actions/exchange_token_action.py) preserves the subject, organization and roles. [ListItemsAction](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/list_items_action.py) checks the member and returns `entries` and `next`. Pass a returned cursor as `after` for another page. Handle an unavailable dependency and never fall back to reading its tables. An undeclared or disabled dependency returns 404. A foreign organization returns 401. The gateway derives write intent from the HTTP method and checks the current tab's permission.
 
 ## Receive a change
 

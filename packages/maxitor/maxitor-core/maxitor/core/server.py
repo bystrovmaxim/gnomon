@@ -72,6 +72,7 @@ from maxitor.core.gateways.geoip import GEOIP_CONNECTION_KEY, GeoIpGateway
 from maxitor.core.gateways.mail import MAIL_CONNECTION_KEY, MailGateway, OutboxMailGateway, YandexCloudPostboxGateway
 from maxitor.core.gateways.providers import GATEWAYS
 from maxitor.core.plugins.actions.add_private_plugin_action import AddPrivatePluginAction
+from maxitor.core.plugins.actions.check_delegation_action import CheckDelegationAction
 from maxitor.core.plugins.actions.check_journal_action import CheckJournalAction
 from maxitor.core.plugins.actions.core_jwks_action import CoreJwksAction
 from maxitor.core.plugins.actions.disable_plugin_action import DisablePluginAction
@@ -80,7 +81,13 @@ from maxitor.core.plugins.actions.enable_plugin_action import EnablePluginAction
 from maxitor.core.plugins.actions.exchange_token_action import ExchangeTokenAction
 from maxitor.core.plugins.actions.grant_journal_action import GrantJournalAction
 from maxitor.core.plugins.actions.list_plugins_action import ListPluginsAction
+from maxitor.core.plugins.actions.open_plugin_page_action import (
+    MemberPageParams,
+    OpenPluginPageAction,
+    ReadMemberPageAction,
+)
 from maxitor.core.plugins.actions.pass_request_action import PassRequestAction
+from maxitor.core.plugins.actions.plugin_availability_action import PluginAvailabilityAction
 from maxitor.core.plugins.actions.plugin_details_action import PluginDetailsAction
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
@@ -89,6 +96,7 @@ from maxitor.core.plugins.actions.service_token_action import ServiceTokenAction
 from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryAction
 from maxitor.core.plugins.actions.upload_private_plugin_action import UploadPrivatePluginAction
 from maxitor.core.plugins.event_process import core_machine
+from maxitor.core.plugins.gateway_auth import GatewayAuthCoordinator, PrivateGatewayResponses
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
@@ -109,7 +117,7 @@ from maxitor.core.presence.pointer_access import pointer_readers
 from maxitor.core.presence.pointers import Sample, Subscription
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.presence.write_auth import WriteAuthCoordinator
-from maxitor.core.roles import EventWriterRole
+from maxitor.core.roles import AccountRole, EventWriterRole
 from maxitor.core.schemas import CoreSchemas
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
@@ -184,7 +192,11 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/plugins/private", AddPrivatePluginAction),
     ("post", "/api/v1/plugins/private/upload", UploadPrivatePluginAction),
     ("post", "/api/v1/gateway/pass", PassRequestAction),
+    ("post", "/api/v1/gateway/panel-open", OpenPluginPageAction),
+    ("post", "/api/v1/gateway/member-page", ReadMemberPageAction),
     ("post", "/api/v1/gateway/exchange", ExchangeTokenAction),
+    ("post", "/api/v1/gateway/availability", PluginAvailabilityAction),
+    ("post", "/api/v1/gateway/delegation/check", CheckDelegationAction),
     ("post", "/api/v1/gateway/service-token", ServiceTokenAction),
     ("post", "/api/v1/presence/plugin-write", PluginWriteAction),
     ("get", "/api/v1/jwks", CoreJwksAction),
@@ -203,6 +215,90 @@ def declared_keys(action: type[BaseAction[Any, Any]]) -> list[str]:
     return [info.key for info in getattr(action, "_connection_info", [])]
 
 
+def register_http(adapter: FastApiAdapter, settings: CoreSettings, shared: Mapping[str, Any]) -> None:
+    """Bind browser, plugin and write routes to their own existing authentication paths."""
+    write_auth = WriteAuthCoordinator(
+        settings.session_secret, shared[PRESENCE_CONNECTION_KEY], shared[CORE_CONNECTION_KEY]
+    )
+    organization_writes = {
+        BlockUserAction,
+        UnblockUserAction,
+        SetAdministratorAction,
+        SetJobTitleAction,
+        SetWhoMayInviteAction,
+        SendInvitationAction,
+        ResendInvitationAction,
+        WithdrawInvitationAction,
+        RequestInstallAction,
+        RetryInstallAction,
+        DropFailedInstallAction,
+        DisablePluginAction,
+        EnablePluginAction,
+        AddPrivatePluginAction,
+        UploadPrivatePluginAction,
+        GrantJournalAction,
+        RevokeJournalAction,
+        SkipDeliveryAction,
+    }
+    for method, path, action in ROUTES:
+        connections = {key: shared[key] for key in declared_keys(action)}
+        register: Callable[..., Any] = getattr(adapter, method)
+        auth = write_auth if action in organization_writes else None
+        if action in (PluginAvailabilityAction, CheckDelegationAction, ExchangeTokenAction):
+            register(path, action, connections=connections, auth_coordinator=GatewayAuthCoordinator())
+            continue
+        register(path, action, connections=connections or None, auth_coordinator=auth)
+    adapter.post(
+        "/api/v1/events/health",
+        ReportEventHealthAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(ReportEventHealthAction)},
+    )
+    adapter.post(
+        "/api/v1/events/delivery-token",
+        DeliveryTokenAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(DeliveryTokenAction)},
+    )
+    adapter.post(
+        "/api/v1/events/accept",
+        SubmitEventsAction,
+        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
+        connections={key: shared[key] for key in declared_keys(SubmitEventsAction)},
+    )
+    adapter.post(
+        "/api/v1/presence/bind",
+        IssueTabBindingAction,
+        auth_coordinator=PresenceAuthCoordinator(settings.session_secret, settings.public_url),
+        connections={
+            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
+            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
+        },
+    )
+    adapter.websocket(
+        "/api/v1/organizations/{code}/presence",
+        on_open=OpenPresenceAction,
+        on_close=ClosePresenceAction,
+        messages={
+            "attach": AttachPresenceAction,
+            "view": ReadPresenceAction,
+            "follow": FollowAction,
+            "take_lead": TakeLeadAction,
+            "pointer": MovePointerAction,
+            "preview": PreviewAction,
+        },
+        auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
+        max_messages_per_second=80,
+        max_message_bytes=4096,
+        connections={
+            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
+            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
+            PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY],
+            PLUGIN_TOKENS_CONNECTION_KEY: shared[PLUGIN_TOKENS_CONNECTION_KEY],
+        },
+    )
+
+
 def create_app(
     settings: CoreSettings | None = None,
     resources: Mapping[str, Any] | None = None,
@@ -216,7 +312,7 @@ def create_app(
     CONTRACT: ``settings`` default to the environment; ``resources`` replace any connection by its key and ``machine``
         the action machine (tests);
         without ``core`` in them the storage comes from a pool over ``settings.dsn``.
-    INVARIANTS: Every route is an action of the chain; no hand-written route or middleware.
+    INVARIANTS: Every route is an action of the chain. The gateway response policy sets cache headers only.
     AI-CORE-END
     """
     settings = settings or CoreSettings.from_environment()
@@ -291,6 +387,23 @@ def create_app(
             store = cast(PluginsStorage, opened[PLUGINS_CONNECTION_KEY])
             return await pointer_readers(presence, store, shared[PLUGIN_TOKENS_CONNECTION_KEY], sample, members)
 
+    async def page_access(code: str, account: str, session: str, page: str) -> bool:
+        """Reuse the member link decision for socket views and delayed pointer deliveries."""
+        caller = Context(user=UserInfo(user_id=account, session_id=session, roles=(AccountRole,)))
+        async with connection_scope({REGISTRY: shared[REGISTRY]}) as opened:
+            assert opened is not None
+            try:
+                await writer.machine.run(
+                    caller,
+                    ReadMemberPageAction(),
+                    MemberPageParams(organization=code, destination=page),
+                    {**opened, PLUGIN_TOKENS_CONNECTION_KEY: shared[PLUGIN_TOKENS_CONNECTION_KEY]},
+                )
+            except (CoreRefusalError, AccessDenied, ValueError):
+                return False
+        return True
+
+    presence.page_access = page_access
     presence.pointers.authorize = authorize_pointer
 
     adapter = FastApiAdapter(
@@ -299,72 +412,9 @@ def create_app(
         title="Maxitor core",
         version=version("maxitor"),
     )
-    write_auth = WriteAuthCoordinator(settings.session_secret, shared[PRESENCE_CONNECTION_KEY], shared[CORE_CONNECTION_KEY])
-    organization_writes = {
-        BlockUserAction,
-        UnblockUserAction,
-        SetAdministratorAction,
-        SetJobTitleAction,
-        SetWhoMayInviteAction,
-        SendInvitationAction,
-        ResendInvitationAction,
-        WithdrawInvitationAction,
-        RequestInstallAction,
-        RetryInstallAction,
-        DropFailedInstallAction,
-        DisablePluginAction,
-        EnablePluginAction,
-        AddPrivatePluginAction,
-        UploadPrivatePluginAction,
-        GrantJournalAction,
-        RevokeJournalAction,
-        SkipDeliveryAction,
-    }
-    for method, path, action in ROUTES:
-        connections = {key: shared[key] for key in declared_keys(action)}
-        register: Callable[..., Any] = getattr(adapter, method)
-        register(path, action, connections=connections or None, auth_coordinator=write_auth if action in organization_writes else None)
-    adapter.post(
-        "/api/v1/events/health",
-        ReportEventHealthAction,
-        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
-        connections={key: shared[key] for key in declared_keys(ReportEventHealthAction)},
-    )
-    adapter.post(
-        "/api/v1/events/delivery-token",
-        DeliveryTokenAction,
-        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
-        connections={key: shared[key] for key in declared_keys(DeliveryTokenAction)},
-    )
-    adapter.post(
-        "/api/v1/events/accept",
-        SubmitEventsAction,
-        auth_coordinator=EventWriterAuthCoordinator(shared[PLUGIN_TOKENS_CONNECTION_KEY]),
-        connections={key: shared[key] for key in declared_keys(SubmitEventsAction)},
-    )
-    adapter.post(
-        "/api/v1/presence/bind",
-        IssueTabBindingAction,
-        auth_coordinator=PresenceAuthCoordinator(settings.session_secret, settings.public_url),
-        connections={
-            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
-            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
-        },
-    )
-    adapter.websocket(
-        "/api/v1/organizations/{code}/presence",
-        on_open=OpenPresenceAction, on_close=ClosePresenceAction,
-        messages={"attach": AttachPresenceAction, "view": ReadPresenceAction, "follow": FollowAction, "take_lead": TakeLeadAction, "pointer": MovePointerAction, "preview": PreviewAction},
-        auth_coordinator=PresenceSocketAuthCoordinator(settings.session_secret, settings.public_url),
-        max_messages_per_second=80, max_message_bytes=4096,
-        connections={
-            PRESENCE_CONNECTION_KEY: shared[PRESENCE_CONNECTION_KEY],
-            CORE_CONNECTION_KEY: shared[CORE_CONNECTION_KEY],
-            PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY],
-            PLUGIN_TOKENS_CONNECTION_KEY: shared[PLUGIN_TOKENS_CONNECTION_KEY],
-        },
-    )
+    register_http(adapter, settings, shared)
     app = adapter.build(lifespan=lifespan)
+    app.add_middleware(PrivateGatewayResponses)
 
     @app.exception_handler(CoreRefusalError)
     async def refused(_request: Request, error: CoreRefusalError) -> JSONResponse:

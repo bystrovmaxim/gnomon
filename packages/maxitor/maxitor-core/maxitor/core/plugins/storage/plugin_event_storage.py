@@ -189,7 +189,7 @@ class PluginEventStorage(CoreStorage):
         return PluginProcessCoreEntity.partial(id=row["id"],address=row["address"],
                                                  plugin_version=AssociationOne(id=release,entity=active))
 
-    async def event_process_key(self, process: str) -> EventServiceKeyCoreEntity | None:
+    async def event_process_key(self: PluginEventStorage | PluginRegistryStorage, process: str) -> EventServiceKeyCoreEntity | None:
         row = await self._fetchrow("SELECT id, process_name, key_hash, revoked_at FROM event_service_keys WHERE process_name=$1", (process,))
         return EventServiceKeyCoreEntity.partial(**row) if row else None
 
@@ -208,7 +208,7 @@ class PluginEventStorage(CoreStorage):
             (item.id, item.process_name, item.key_hash, item.revoked_at, item.created_at, item.updated_at),
         )
 
-    async def event_writer(self, key_hash: str | None, release_id: str | None = None) -> PluginVersionCoreEntity | None:
+    async def event_writer(self: PluginEventStorage | PluginRegistryStorage, key_hash: str | None, release_id: str | None = None) -> PluginVersionCoreEntity | None:
         """Load one exact release and its plugin from the reviewed capture registry."""
         rows = await self._fetch(
             "SELECT p.id::text AS plugin_id, p.passport_id, v.id::text AS id, v.service_key_hash"

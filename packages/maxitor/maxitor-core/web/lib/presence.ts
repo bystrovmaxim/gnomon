@@ -77,6 +77,7 @@ type Callbacks = {
   preserveDrafts?: (binding: string) => void;
   go: (page: string, query: string) => void;
   lost: () => void;
+  recheck?: (page: string) => void;
 };
 type Chunk = {
   type: "snapshot" | "delta"; version: number; view: number; revision: number; chunk: number;
@@ -230,6 +231,12 @@ export class TabPresence {
     const delay = this.lastMotion + 50 - performance.now();
     if (delay <= 0) flush();
     else this.motionTimer = setTimeout(flush, Math.ceil(delay));
+  }
+
+  panelSource() {
+    return this.binding && this.socket?.readyState === WebSocket.OPEN
+      ? {tab: this.binding, tab_revision: this.modeRevision, view: this.view, source: this.page}
+      : null;
   }
 
   navigate(page: string, query = "") {
@@ -558,6 +565,8 @@ export class TabPresence {
             this.blocked = message.blocked;
             this.modeRevision = message.mode_revision;
             if (this.binding) this.callbacks?.context(this.binding, this.modeRevision, !!this.leader || !!this.pendingFollow);
+            if (message.readable === false && !this.journalPage() && !this.checkingAccess && !this.leader)
+              this.callbacks?.recheck?.(this.page);
             if (this.journalPage() && message.readable === false && !this.checkingAccess) this.checkAgain();
             const dst = message.destination ?? (this.checkingAccess && message.readable === false ? ["/", ""] : null);
             if (this.checkingAccess && message.readable && (!dst || (dst[0] === this.page && dst[1] === this.query))) {

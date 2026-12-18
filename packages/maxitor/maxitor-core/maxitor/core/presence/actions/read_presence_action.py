@@ -186,7 +186,14 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
         if member is None or member["id"] != channel.organization or await store.account(account) is None:
             registry.close(socket, 4403, "membership ended")
             return EmptyResult()
-        viewer = Viewer(store, cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY]), member, account, session)
+        viewer = Viewer(
+            store,
+            cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY]),
+            member,
+            account,
+            session,
+            registry.page_access,
+        )
         page = await viewer.readable(params.page)
         if registry.channels.get(socket) is not channel or params.view < channel.view:
             return EmptyResult()

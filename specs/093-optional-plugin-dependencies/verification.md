@@ -127,3 +127,47 @@ For an optional provider in another organization, the [resolver](../../packages/
 The [stateless handover exercise](../../packages/maxitor/maxitor-core/tests/events_host/handover.py) started with Board 1 and Catalog 1. Switching Catalog to 2 disconnected the optional link. Switching Board to 2 restored it. Returning Catalog and then Board to 1 produced the same sequence. The selected versions, pages and connections matched the proposal after each switch. Removing a peer between review and confirmation prevented the switch.
 
 Ruff, mypy, Pylint and Radon passed on the affected scope. Graph generation updated Maxitor, the installer and the runner. The runner version change covers its generated model. The other seven graphs stayed unchanged. Live SDK, gateway, panel and tree checks belong to phase 3. Attempts to use another organization's data must be denied.
+
+## Phase 3 · Discovery, delegation and attached pages
+
+Base commit `0661c71c`. Checked locally on 2026-12-18. All organizations, credentials and lists were disposable fixtures. The phase uses the independent `org.board` and `org.catalog` test releases. Marketplace installation and browser walkthroughs remain separate checks.
+
+### Reproduction
+
+```bash
+core=packages/maxitor/maxitor-core
+tests="$core/tests"
+panel=packages/maxitor-panel
+sdk=packages/maxitor-plugin-sdk
+.venv/bin/python -m pytest -q "$tests"/test_{optional_connections,tree_builder,frame_tree,plugins_tokens,plugin_availability,plugin_networks,plugins_running,frame_tokens,plugins_storage,plugins_page,plugins_deploy,event_handover,event_processes,journal_grants,presence,presence_registry,presence_relay,presence_wire,follow,follow_walkthrough,shared_anchors}.py
+.venv/bin/python -m pytest -q "$sdk/tests/test_optional_availability.py"
+(cd "$core/web" && npm ci --prefer-offline --no-fund --no-audit && npm run typecheck)
+node --experimental-strip-types --test "$panel"/tests/{protocol,version,router}.test.ts "$core"/web/tests/{optional-page,panel-history,presence-tabs,levels,address,event-access}.test.ts
+.venv/bin/python -m pytest -q tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py
+```
+
+The core group covered 272 cases. The first integrated run passed 270. Two handover cases exposed a missing registry connection in the isolated event fixture. After registering that connection and sharing the registry's existing transaction for service and organization reads, the 36 affected cases passed. Additional checks on plugin access, active tabs and service identities passed in groups of 58 and 41. These counts overlap. SDK discovery passed one test, the web and panel group passed 50, and the reference and tutorial group passed 51 after adding the missing SDK module entries. Python emitted pytest-asyncio and Starlette deprecation warnings.
+
+TypeScript, Ruff, mypy, Pylint and Radon passed for the affected code. `./update-graphs.sh` regenerated Maxitor and the installer. A subsequent generation reported every graph unchanged.
+
+### Observed behavior
+
+Before this change the proxy retried some 422 responses with fewer fields. It now submits the method, page or exact scope and tab context once. The proxy test observed one decision per refused request. Worker redirects kept the organization. No external request reached a private decision route.
+
+Using `GatewayClient("atlas", bearer).availability("org.catalog")` against the core ASGI application gave the following results. The bearer came from the test organization's signed member request.
+
+| State in Atlas | SDK result | Board tree |
+|---|---|---|
+| Catalog enabled | `{"available":true,"attachments":{"summary":true,"other":false}}` | Home, summary and detail |
+| Catalog disabled | `{"available":false,"attachments":{"summary":false,"other":false}}` | Home |
+| Only the item key lost | `{"available":true,"attachments":{"summary":false,"other":false}}` | Home, with authorized API access |
+
+Disabling Catalog left the second organization's connection intact. A request during disable received 404. After restoring Catalog the branch returned once. Exchanging the earlier bearer returned 401 and a new original bearer returned 200. A foreign organization and a nonexistent organization both returned 401. An independently authorized member could follow a direct link that an unrelated source panel could not open.
+
+The live tab test used the existing presence socket. It changed the view during the second page of an authorized item lookup. The host refused navigation. Items on the first and second pages caused the same count of dependency queries. The comparison fixture rendered both sides and checked removal of both frames and their titles on denial. A temporary failure offered Retry.
+
+The image test installed synthetic wheels in two disposable Python images. The runner accepted an ordinary support library and rejected a second plugin under an unrelated distribution name. The ASGI test recorded zero verification calls on an ordinary bearer and stopped delegated dispatch on verifier failure. The PostgreSQL 16 exercise used the [isolated registry setup](../../packages/maxitor/maxitor-core/tests/optional_dependencies_postgres.py) with schema `catalog_142`. Through the core role it read two selections, two releases, the member's one-microsecond timestamp, a missing member, the service-key match and the running backend.
+
+### Negative controls
+
+The new tests initially failed on missing SDK discovery, page checks, delegated admission and panel behavior. In temporary copies only, removed the final view check, ignored recipient release identity, reported every attachment as present on an available connection and allowed a verifier outage through. All 11 expected assertions failed across 65 cases. In the web copy, dropping the signed query, ignoring the active view and retaining comparison frames produced four expected failures across 18 tests. Disabling the SDK retry flag failed its test. The checkout remained intact. The clean checks above passed after the fixes.

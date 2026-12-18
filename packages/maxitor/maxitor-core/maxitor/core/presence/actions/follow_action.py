@@ -61,8 +61,7 @@ class FollowAction(BaseAction[FollowParams, EmptyResult]):
         if params.target is not None and (
             not page
             or not await readable_page(
-                store,
-                cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY]),
+                registry.page_access,
                 member,
                 tab.account,
                 tab.session,

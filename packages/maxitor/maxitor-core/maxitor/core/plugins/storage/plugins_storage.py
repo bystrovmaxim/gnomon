@@ -527,7 +527,7 @@ class PluginsStorage(PluginEventStorage):
         )
         return [dict(row) for row in rows]
 
-    async def plugin_histories(self, organization_id: str) -> dict[str, dict[str, list[str]]]:
+    async def plugin_histories(self: PluginsStorage | PluginRegistryStorage, organization_id: str) -> dict[str, dict[str, list[str]]]:
         """Each enabled plugin's history actions and comparisons, by its name: what its pages' histories are checked against."""
         rows = await self._fetch(
             "SELECT p.name, v.history_actions, v.history_compare"
@@ -766,7 +766,7 @@ class PluginsStorage(PluginEventStorage):
             await self.rollback()
             raise
 
-    async def service_target(self, key_hash: str, code: str) -> PluginCoreEntity | None:
+    async def service_target(self: PluginsStorage | PluginRegistryStorage, key_hash: str, code: str) -> PluginCoreEntity | None:
         """The plugin whose version has the service key ``key_hash`` when that version is the one enabled in ``code``."""
         row = await self._fetchrow(
             "SELECT p.passport_id FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id"

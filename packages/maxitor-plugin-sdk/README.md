@@ -204,6 +204,31 @@ An API-only dependency needs no navigation entry. A page under `catalog:item` us
 
 For offline simulation, pass the proposed set to `decide`. Only an exact ID, name and matching version complete an optional edge. A cycle refusal includes the closed path. A local check gives no runtime permissions.
 
+### Checking a live connection
+
+A backend can ask whether its own declaration is active in the current organization. Pass the verified organization code and the original bearer received by this backend, without the `Bearer ` prefix. Create one `GatewayClient` per request. The runner sets `MAXITOR_GATEWAY_URL`. The client sends no browser cookie and follows no redirects.
+
+```python
+from maxitor_plugin_sdk.availability import AvailabilityError, GatewayClient
+
+
+async def inventory_state(organization: str, bearer: str) -> str:
+    gateway = GatewayClient(organization, bearer)
+    try:
+        status = await gateway.availability("org.example.inventory")
+    except AvailabilityError as error:
+        if error.retryable:
+            return "retry"
+        raise
+    if not status.available:
+        return "standalone"
+    return "item-page" if status.attachments.get("summary") else "api-only"
+```
+
+`Availability.available` describes the direct connection. `attachments` maps the consumer's local attachment IDs to booleans. For example, `{"available":true,"attachments":{"summary":false}}` means you can try the provider's API while its item page is absent. An API-only declaration has an empty map. The four cases of an absent, disabled, incompatible or unapproved provider all yield `false` with every declared attachment set to `false`.
+
+A 401 requires a fresh original bearer. A 404 can mean the caller never declared this ID. Keep a temporary failure separate from a disabled feature. The provider still checks the requested operation and item. Send the original bearer through the runner's gateway for each call, as in [the backend example](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#read-as-the-current-member). An exchanged credential cannot start another exchange.
+
 ## Declaring extension requirements
 
 Passport format 4 adds an entry with exactly `extension` and `version` under

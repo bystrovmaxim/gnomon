@@ -258,3 +258,10 @@ def visible(nodes: Sequence[Node], roles: frozenset[str]) -> list[Node]:
         return any(keeps(child) for child in shown if child.parent == node.full_name)
 
     return [node for node in shown if keeps(node) and (node.parent == ROOT or node.parent in names)]
+
+
+def attachment_ids(nodes: Sequence[Node], provider: str) -> dict[str, str]:
+    """Direct attachment declarations only. Descendants inherit the fate of their root."""
+    return {
+        node.full_name.partition(":")[2]: node.full_name for node in nodes if node.parent.partition(":")[0] == provider
+    }

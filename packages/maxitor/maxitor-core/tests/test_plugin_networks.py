@@ -6,6 +6,7 @@ behind by every version stopped once used them up so that no plugin could start.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -77,3 +78,122 @@ async def test_a_network_docker_cannot_make_stops_the_start_in_dockers_own_words
     with pytest.raises(RuntimeError, match=r"the network maxitor-second-notes_0_15_7 could not be made: .*address pools have been fully subnetted"):
         await _runner_with_database().start("v7", "backend", "notes_0_15_7", "image")
     assert not any(call[0] == "run" for call in calls)
+
+
+async def test_backend_only_rechecks_delegations_before_dispatch(monkeypatch):
+    import httpx
+    from maxitor.core.plugins.delegation_guard import DelegationGuard
+
+    from tests import optional_fixture as f
+
+    w = f.pair()
+    original = f.issued(w, "catalog")
+    delegated = f.exchange(w, f.issued(w)).json()["token"]
+    calls = []
+
+    async def app(scope, receive, send):
+        calls.append("app")
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    def verify(self, credential, data):
+        calls.append("verify")
+        if unavailable:
+            raise OSError("unreachable")
+        return w.client.post(f.BASE + "delegation/check", json=data, headers={"authorization": credential}).status_code
+
+    unavailable = False
+    monkeypatch.setattr(DelegationGuard, "verify", verify)
+    guard = DelegationGuard(app, "catalog", f.selected(w, "catalog")["plugin_version_id"], "http://core")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=guard), base_url="http://backend") as client:
+        for bearer in (original, delegated):
+            response = await client.get(
+                "/p/catalog/api/atlas/items?id=7", headers={"Authorization": "Bearer " + bearer}
+            )
+            assert response.is_success
+        assert calls == ["app", "verify", "app"]
+        headers = {"Authorization": "Bearer " + delegated}
+        assert (await client.get("/p/catalog/api/atlas/items?id=8", headers=headers)).status_code in (401, 404)
+        import base64
+        import json
+
+        legacy = base64.urlsafe_b64encode(
+            json.dumps({"iss": "maxitor", "org": "atlas", "sub": "account"}).encode()
+        ).decode()
+        assert (
+            await client.get("/p/catalog/api/atlas/items", headers={"Authorization": "Bearer e30." + legacy + ".old"})
+        ).status_code == 401
+        assert (
+            await client.get(
+                "/p/catalog/api/atlas/items",
+                headers=[("authorization", "Bearer " + original), ("authorization", "Bearer " + delegated)],
+            )
+        ).status_code == 401
+        unavailable = True
+        assert (await client.get("/p/catalog/api/atlas/items?id=7", headers=headers)).status_code == 502
+        assert calls.count("app") == 2
+
+
+def test_format_six_image_checks_distribution_contents_even_for_an_unrelated_name(tmp_path):
+    from importlib.metadata import distributions
+
+    from maxitor.core.plugins.delegation_guard import check_image
+
+    for name, filename in (("main", "board/maxitor-plugin.yaml"), ("ordinary", "lib/runtime.py")):
+        target = tmp_path / filename
+        target.parent.mkdir()
+        target.touch()
+        info = tmp_path / (name + "-1.dist-info")
+        info.mkdir()
+        (info / "METADATA").write_text("Name: " + name + "\nVersion: 1\n")
+        (info / "RECORD").write_text(filename + ",,\n")
+    check_image(distributions(path=[str(tmp_path)]))
+    (tmp_path / "innocent").mkdir()
+    (tmp_path / "innocent/maxitor-plugin.yaml").touch()
+    (info / "RECORD").write_text("innocent/maxitor-plugin.yaml,,\n")
+    with pytest.raises(ValueError):
+        check_image(distributions(path=[str(tmp_path)]))
+
+
+@pytest.mark.skipif(shutil.which("docker") is None, reason="needs Docker on the host")
+async def test_format_six_checks_the_installed_distributions_before_starting_the_image(tmp_path):
+    import sys
+    import zipfile
+    from uuid import uuid4
+
+    from maxitor.core.plugins import delegation_guard
+    from maxitor.core.plugins.plugin_processes import EnvironmentInstallError, docker
+
+    def wheel(name, entry):
+        folder = name + "-2.0.0.dist-info/"
+        with zipfile.ZipFile(tmp_path / (name + "-2.0.0-py3-none-any.whl"), "w") as archive:
+            archive.writestr(
+                folder + "METADATA", f"Metadata-Version: 2.1\nName: {name.replace('_', '-')}\nVersion: 2.0.0\n"
+            )
+            archive.writestr(folder + "WHEEL", "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+            archive.writestr(entry, "passport: 6\n" if entry.endswith(".yaml") else "")
+            archive.writestr(folder + "RECORD", entry + ",,\n")
+
+    wheel("maxitor_plugin_sdk", "maxitor_plugin_sdk/__init__.py")
+    wheel("board", "board/maxitor-plugin.yaml")
+    wheel("ordinary", "support/base.py")
+    shutil.copyfile(delegation_guard.__file__, tmp_path / "maxitor_guard.py")
+    (tmp_path / "Dockerfile").write_text(
+        f"FROM python:{sys.version_info.major}.{sys.version_info.minor}-slim\n"
+        "COPY maxitor_guard.py /maxitor_guard.py\nCOPY *.whl /wheels/\n"
+        "RUN python -m pip install --no-index --no-deps /wheels/*.whl\n"
+    )
+    runner = _runner_with_database()
+    for hidden in (False, True):
+        if hidden:
+            wheel("innocent", "unrelated/maxitor-plugin.yaml")
+        image = "maxitor-plugin/review-test:" + uuid4().hex
+        await runner._build(image, tmp_path)
+        try:
+            if hidden:
+                with pytest.raises(EnvironmentInstallError, match="plugin distribution"):
+                    await runner._verify_sdk(image, 2, 6)
+            else:
+                await runner._verify_sdk(image, 2, 6)
+        finally:
+            await docker("image", "rm", image)

@@ -24,7 +24,8 @@ import { ScaleContext, useWatermark, type Mode, type ScaleBridge } from "@/compo
 import { fixtureSource } from "@/components/scale/fixtures";
 import { Scale } from "@/components/scale/Scale";
 import { administrationSource, gatewaySource } from "@/components/scale/source";
-import { keepPlace } from "@/app/actions";
+import { transition, type PageAuthority, type PageState } from "@/lib/optional-page";
+import { checkMemberPage, keepPlace } from "@/app/actions";
 import { carried, queryString, readAddress, windowAddress } from "@/lib/address";
 import { placeOf } from "@/lib/place";
 import { canStep, momentOf, MOMENT_TEXT, msOf, stepMoment } from "@/lib/moment";
@@ -62,14 +63,41 @@ function FrameSession(props: FrameProps) {
   const address = useMemo(() => readAddress(pathname, search), [pathname, search]);
   const notices = useMemo(() => new Notifications(current.code, account.account_id), [current.code, account.account_id]);
   useLayoutEffect(() => notices.restore(), [notices]);
-  const presence = usePresence(current.code, account.account_id,
-    address?.owner ? `/${address.owner}${address.path === "/" ? "" : address.path}` : "/", search.toString(), notices.follow);
+  const page = address?.owner ? "/" + address.owner + (address.path === "/" ? "" : address.path) : "/";
+  const plugin = !!address?.owner && address.owner !== "core";
+  const node = plugin && address?.owner ? nodeOf(props.nodes, address.owner, address.path) : null;
+  const removed = plugin && !node;
+  const selection = useRef({page, request: 0});
+  const [gate, setGate] = useState<{page: string; state: PageState}>({page, state: "open"});
+  const state = removed ? "missing" : gate.page === page ? gate.state : "open";
+  const recheck = useCallback((requested: string) => {
+    const source = selection.current;
+    if (source.page !== requested || requested === "/" || requested.split("/")[1] === "core") return;
+    const request = ++source.request;
+    void checkMemberPage(current.code, requested).catch(() => "retry" as const).then(result => {
+      if (selection.current !== source || source.request !== request) return;
+      setGate(previous => ({page: requested, state: transition(previous.page === requested ? previous.state : "open", result)}));
+    });
+  }, [current.code]);
+  const scoped = !!node && Object.keys(node.scope).length > 0;
+  useLayoutEffect(() => {
+    const source = {page, request: 0};
+    selection.current = source;
+    setGate({page, state: removed ? "missing" : "open"});
+    // A cached route can still name an item no longer present in its owner's list.
+    if (scoped && !removed) recheck(page);
+    return () => { source.request++; };
+  }, [page, removed, scoped, recheck]);
+  const presence = usePresence(current.code, account.account_id, page, search.toString(), notices.follow, recheck);
+  const authority = useMemo<PageAuthority>(() => ({
+    state, source: presence.panelSource, recheck: () => recheck(page),
+  }), [page, state, presence.panelSource, recheck]);
   // Keep presence connected. Replacing this subtree discards the panel, history,
   // counts, cards and their setters together, even if React batches a reconnect.
   if (presence.checkingAccess || (address?.owner === "event_log" && !presence.journalReadable)) {
     return <div role="status">Checking access…</div>;
   }
-  return <FrameView key={presence.accessRevision ?? 0} {...props} presence={presence} notices={notices} />;
+  return <FrameView key={presence.accessRevision + ":" + state} {...props} authority={authority} presence={presence} notices={notices} />;
 }
 
 function FrameView({
@@ -82,7 +110,8 @@ function FrameView({
   children,
   presence,
   notices,
-}: FrameProps & { presence: ReturnType<typeof usePresence>; notices: Notifications }) {
+  authority,
+}: FrameProps & { authority: PageAuthority; presence: ReturnType<typeof usePresence>; notices: Notifications }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
@@ -150,7 +179,7 @@ function FrameView({
   // The moment and the comparison stay with the screen from page to page and from one owner's page to another's.
   const carryKey = JSON.stringify(carried(address?.query ?? {}));
   const carry = useMemo(() => JSON.parse(carryKey) as Record<string, string>, [carryKey]);
-  const opened = useMemo(() => (address?.owner ? nodeOf(nodes, address.owner, address.path) : null), [address, nodes]);
+  const opened = useMemo(() => (authority.state === "open" && address?.owner ? nodeOf(nodes, address.owner, address.path) : null), [authority.state, address, nodes]);
   // A page's title belongs to the page it came from.
   useEffect(() => setTitle(null), [opened?.node.name]);
 
@@ -299,6 +328,7 @@ function FrameView({
   }, []);
   // Shift + arrows with the focus in the frame; pressed in the page, they come by panel.keys.
   useEffect(() => {
+    if (authority.state !== "open") return;
     const press = (event: KeyboardEvent) => {
       const delta = stepOfKey(event);
       const change = changeStepOfKey(event);
@@ -309,7 +339,7 @@ function FrameView({
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [mode, step]);
+  }, [authority.state, mode, step]);
   const [counts, setCounts] = useState<{ added: number; removed: number; changed: number } | null>(null);
   const milestoneOn = useCallback((moment: string | null) => (moment ? milestones.find((each) => each.at === moment)?.id ?? null : null), [milestones]);
   const bridge = useMemo<ScaleBridge>(
@@ -383,6 +413,7 @@ function FrameView({
       carry={carry}
       level={level}
       selected={opened}
+      onRecheck={authority.recheck}
       onEnter={enter}
       branches={branches}
       blockNavigation={guard}
@@ -407,14 +438,14 @@ function FrameView({
           <Button onClick={() => { setNavigationNotice(false); presence.command(null); }}>Stop following</Button>
         </Dialog>
       ) : null}
-      <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={moment} />
+      <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={authority.state === "open" ? moment : null} />
       <div className="mx-body">
         <aside className={`mx-tree${collapsed ? " collapsed" : ""}`}>
           <TreeHead collapsed={collapsed} onCollapse={() => guard ? guard() : setCollapsed(!collapsed)} onBack={back} />
           {collapsed ? null : tree}
         </aside>
         <PanelNotifications.Provider value={notices.panel}>
-          <Panel code={current.code} address={address} opened={opened} dependencies={dependencies} histories={histories} onTitle={setTitle}>
+          <Panel authority={authority} code={current.code} address={address} opened={opened} dependencies={dependencies} histories={histories} onTitle={setTitle}>
             {children}
           </Panel>
         </PanelNotifications.Provider>

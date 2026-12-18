@@ -190,3 +190,20 @@ def test_a_plugin_attached_to_a_node_its_dependency_does_not_have_is_refused() -
 def test_a_parameter_the_attachment_does_not_give_is_refused() -> None:
     reviews = PluginFile("reviews", frozenset({"notes"}), check_version("reviews", _reviews("notes:notes"), set()))
     assert "which nothing above it defines" in _refused(lambda: _tree(_notes(), reviews))
+
+
+def test_multiple_optional_attachments_keep_their_own_roots_and_descendants_separate():
+    from maxitor.core.plugins.tree_builder import attachment_ids, nodes_of
+
+    nodes = nodes_of(
+        "board",
+        {
+            "nodes": [
+                {"id": "summary", "attach": "catalog:items", "page": "/a"},
+                {"id": "detail", "attach": "board:summary", "page": "/b"},
+                {"id": "other", "attach": "second:list", "page": "/c"},
+            ]
+        },
+    )
+    assert attachment_ids(nodes, "catalog") == {"summary": "board:summary"}
+    assert attachment_ids(nodes, "second") == {"other": "board:other"}

@@ -121,26 +121,46 @@ def signer_of(world: World) -> PluginTokensController:
 
 
 def exchange(world: World, token: str, plugin: str, organization: str = CODE) -> Any:
-    world.client.cookies.clear()
     return world.client.post(
-        "/api/v1/gateway/exchange", json={"token": token, "plugin": plugin, "organization": organization, "kind": "backend"}
+        "/api/v1/gateway/exchange",
+        json={
+            "token": token,
+            "plugin": plugin,
+            "organization": organization,
+            "kind": "backend",
+            "method": "GET",
+            "scope": f"/p/{plugin}/api/{organization}/items",
+        },
     )
 
 
+def original_for(world: World, name: str = "tasks") -> str:
+    world.storage.tables['"user"'][0]["is_admin"] = False
+    reply = world.client.post("/api/v1/gateway/pass", json={"plugin": name, "organization": CODE, "kind": "backend"})
+    assert reply.is_success, reply.text
+    return reply.json()["token"]
+
+
 def test_a_plugin_calls_its_dependency_as_the_same_person(world: World) -> None:
-    caller = signer_of(world).issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC))
+    caller = original_for(world)
     answer = exchange(world, caller, "notes")
     assert answer.status_code == 200, answer.text
     claims = signer_of(world).read(answer.json()["token"])
     assert claims is not None and claims["aud"] == "io.x.notes"
-    assert (claims["sub"], claims["sid"], claims["org"], claims["roles"]) == ("a1", "s1", CODE, ["member"])
+    source = signer_of(world).read(caller)
+    assert source and (claims["sub"], claims["sid"], claims["org"], claims["roles"]) == (
+        source["sub"],
+        source["sid"],
+        CODE,
+        ["member"],
+    )
     assert answer.json()["address"] == "http://127.0.0.1:4100"
 
 
 def test_a_plugin_that_is_not_a_dependency_is_out_of_reach(world: World) -> None:
-    caller = signer_of(world).issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC))
+    caller = original_for(world)
     assert exchange(world, caller, "calendar").status_code == 404
-    notes = signer_of(world).issue("io.x.notes", "a1", "s1", CODE, ["member"], datetime.now(UTC))
+    notes = original_for(world, "notes")
     assert exchange(world, notes, "tasks").status_code == 404
 
 
@@ -157,6 +177,9 @@ def service(world: World, key: str, organization: str = CODE) -> Any:
 def test_a_service_key_gives_the_plugin_a_token_for_itself(world: World) -> None:
     answer = service(world, "the tasks key")
     assert answer.status_code == 200, answer.text
+    delegated = exchange(world, answer.json()["token"], "notes")
+    assert delegated.is_success
+    assert signer_of(world).read(delegated.json()["token"])["sub"] == "plugin:io.x.tasks"
     claims = signer_of(world).read(answer.json()["token"])
     assert claims is not None
     assert (claims["aud"], claims["sub"], claims["roles"], claims["org"]) == ("io.x.tasks", "plugin:io.x.tasks", ["service"], CODE)
@@ -214,7 +237,7 @@ def test_extension_name_grants_no_plugin_token_or_route(world: World) -> None:
     world.plugins.requirements[version] = [("calendar", ">=1,<2")]
     world.plugins.active = {"calendar": "1.1.0"}
     assert service(world, "calendar").status_code == 401
-    caller = signer_of(world).issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC))
+    caller = original_for(world)
     assert exchange(world, caller, "calendar").status_code == 404
 
 
@@ -223,7 +246,7 @@ def test_exchange_cannot_forward_a_delivery_identity_or_internal_roles(world: Wo
     delivery = signer.issue_delivery(recipient="io.x.tasks", release="v1", organization=uuid4(),
                                      code=CODE, generation="g", receiver="/receive")
     assert exchange(world, delivery, "notes").status_code == 401
-    claims = signer.read(signer.issue("io.x.tasks", "a1", "s1", CODE, ["member"], datetime.now(UTC)))
+    claims = signer.read(original_for(world))
     assert claims is not None
     import jwt
     for supplied in (["events"], ["core-extension"], []):
@@ -231,3 +254,76 @@ def test_exchange_cannot_forward_a_delivery_identity_or_internal_roles(world: Wo
         assert exchange(world, token, "notes").status_code == 401
     token = jwt.encode({**claims,"roles":["events","member","core-extension"]},world.gateway_key,algorithm="EdDSA")
     assert signer.read(exchange(world,token,"notes").json()["token"])["roles"] == ["member"]
+
+
+@pytest.mark.parametrize("change", ["consumer", "provider", "membership", "role", "disable", "version", "edge"])
+def test_delegation_requires_both_current_periods_and_the_current_actor(change):
+    from tests import optional_fixture as f
+
+    w = f.pair()
+    original = f.issued(w)
+    response = f.exchange(w, original)
+    assert response.is_success, response.text
+    delegated = response.json()["token"]
+    assert f.replay(w, delegated).is_success
+    assert f.exchange(w, delegated, plugin="board", scope="/p/board/api/atlas/items").status_code == 401
+    first, second = signer_of(w).read(original), signer_of(w).read(delegated)
+    assert first and second and second["exp"] <= first["exp"] and second["sub"] == first["sub"]
+    for params in (
+        dict(method="POST"),
+        dict(scope="/p/catalog/api/atlas/items?id=8"),
+        dict(plugin="board"),
+        dict(organization="other"),
+        dict(release=str(uuid4())),
+    ):
+        assert f.replay(w, delegated, **params).status_code in (401, 403, 404)
+    peer = f.selected(w, "catalog")
+    user = w.storage.tables['"user"'][0]
+    if change in ("consumer", "provider", "membership"):
+        f.advance({"consumer": f.selected(w, "board"), "provider": peer, "membership": user}[change])
+    elif change == "role":
+        user["is_admin"] = False
+    elif change == "disable":
+        peer["state"] = "disabled"
+    elif change == "version":
+        w.plugins._version_of(peer["plugin_version_id"])["version"] = "2.0"
+    else:
+        w.plugins.tables["plugin_optional_dependencies"].clear()
+    assert f.exchange(w, original).status_code in (401, 404)
+    assert f.replay(w, delegated).status_code in (401, 404)
+
+
+def test_no_direct_edge_or_stopped_provider_and_no_scope_downgrade():
+    from tests import optional_fixture as f
+
+    w = f.pair()
+    original = f.issued(w)
+    assert f.exchange(w, original, scope="/p/catalog/api/other/items").status_code in (401, 404)
+    assert f.exchange(w, original, method="POST", write=True).status_code == 403
+    assert f.exchange(w, original, method="POST", write=False).status_code in (403, 422)
+    assert f.exchange(w, original, scope="").status_code in (401, 404, 422)
+    w.plugins.tables["plugin_process"].clear()
+    r = f.exchange(w, original)
+    assert r.status_code == 502 and r.json() == {"error": "not_running"}
+
+
+def test_a_live_write_is_rechecked_at_the_backend_after_follow_begins():
+    from maxitor.core.presence.following import Following
+
+    from tests import optional_fixture as f
+    from tests.test_presence import join
+
+    w = f.pair()
+    tab = join(w, "atlas")
+    source = f.issued(w, tab=tab, tab_revision=0)
+    token = f.exchange(w, source, method="POST", write=True).json()["token"]
+    assert f.replay(w, token, method="POST").is_success
+    org = f.selected(w, "catalog")["organization_id"]
+    forest = w.presence.forests.setdefault(org, Following())
+    forest.follow(signer_of(w).read(source)["sub"], "leader", tab)
+    w.presence.write_versions[tab] = 1
+    assert f.replay(w, token, method="POST").status_code == 403
+    assert f.exchange(w, source, method="POST", write=True).status_code == 403
+    forest.unlink(signer_of(w).read(source)["sub"])
+    assert f.replay(w, token, method="POST").status_code == 403
+    assert f.exchange(w, f.issued(w, tab=tab, tab_revision=1), method="POST", write=True).is_success

@@ -11,6 +11,8 @@ from uuid import UUID
 
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
+from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
+from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
 from maxitor.core.plugins.ddl import build_statements, literal
 from maxitor.core.plugins.entities import (
     OrganizationPluginCoreEntity,
@@ -18,6 +20,7 @@ from maxitor.core.plugins.entities import (
     PluginCoreEntity,
     PluginDependencyCoreEntity,
     PluginNodeCoreEntity,
+    PluginProcessCoreEntity,
     PluginVersionCoreEntity,
     PluginVersionLifecycle,
 )
@@ -77,6 +80,10 @@ class PluginRegistryStorage(PostgresStorage):
     try_hold = PluginsStorage.try_hold
     release = PluginsStorage.release
     try_claim = PluginsStorage.try_claim
+    service_target = PluginsStorage.service_target
+    event_writer = PluginEventStorage.event_writer
+    event_process_key = PluginEventStorage.event_process_key
+    plugin_histories = PluginsStorage.plugin_histories
     plugin_for = PluginsStorage.plugin_for
     deployment_guard = PluginsStorage.deployment_guard
     event_inventory = PluginsStorage.event_inventory
@@ -281,6 +288,45 @@ class PluginRegistryStorage(PostgresStorage):
         if row is None:
             raise ValueError("registry row disappeared")
         await self._open_version(table, dict(row), changed_at, author, operation)
+
+    @asynccontextmanager
+    async def read_period(self, code: str, *, if_missing: CoreRefusalError | None = None) -> AsyncIterator[str]:
+        """Hold one shared lifecycle guard only for the local snapshot."""
+        async with self.transaction():
+            await self.deployment_guard()
+            owner = await self.gateway_organization(code)
+            if not owner:
+                # A plugin bearer must give the same refusal for unknown and foreign organizations.
+                raise if_missing or OrganizationNotFoundError("not_found")
+            await self.lifecycle_guard(owner.id, exclusive=False)
+            yield owner.id
+
+    async def gateway_organization(self, code: str) -> OrganizationCoreEntity | None:
+        row = await self._fetchrow("SELECT id::text,code FROM organization WHERE code=$1", (code,))
+        return OrganizationCoreEntity.partial(**row) if row else None
+
+    async def active_member(self, organization: str, account: str) -> UserCoreEntity | None:
+        """Read the open membership period, including its exact opening time."""
+        row = await self._fetchrow(
+            """SELECT u.id::text,u.is_admin,h.created_at,h.updated_at
+               FROM "user" u JOIN user_versions h ON u.organization_id=h.organization_id AND u.id=h.id
+                 AND h.valid_to_at IS NULL AND h.status=u.status AND h.is_admin=u.is_admin
+                 AND h.valid_from_at=coalesce(u.updated_at,u.created_at)
+               WHERE u.organization_id=$1::text::uuid AND u.account_id=$2::text::uuid AND u.status='active'""",
+            (organization, account),
+        )
+        return UserCoreEntity.partial(**row) if row else None
+
+    async def running(self, version: str, kind: str) -> PluginProcessCoreEntity | None:
+        row = await self._fetchrow(
+            "SELECT kind,address FROM plugin_process WHERE plugin_version_id=$1::text::uuid AND kind=$2",
+            (version, kind),
+        )
+        return PluginProcessCoreEntity.partial(**row) if row else None
+
+    async def keyed_release(self, digest: str) -> PluginVersionCoreEntity | None:
+        row = await self._fetchrow("SELECT id::text FROM plugin_version WHERE service_key_hash=$1", (digest,))
+        return PluginVersionCoreEntity.partial(**row) if row else None
 
     async def selections(self, organization: str, at: datetime | None = None) -> list[OrganizationPluginCoreEntity]:
         """Read one organization at a precise instant or match each current selection to its open period."""
