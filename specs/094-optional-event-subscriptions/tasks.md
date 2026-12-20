@@ -187,6 +187,10 @@ description: "Deliver optional event subscriptions and preserve pending work in 
 
 **Checkpoint** Show the complete diff and release evidence. Stop before any unauthorized commit, push, PR, deployment or merge.
 
+## Phase 8 · Release verification on PR #151
+
+- [X] T077 Reproduce the missing manifest failure with version-gate v0.1.1. Register both private projects under `packages/maxitor/maxitor-core/tests/events_host/fixtures/` with their existing Python versions and change accounts. Keep the repository policy intact and compare all twelve assembled archives with the packaged stand.
+
 ## Dependencies and execution order
 
 The issue phase is the commit boundary. A story label identifies who needs a task. The first safe activation needs some later stories' safeguards, so their implementation precedes their acceptance journeys.
@@ -199,6 +203,7 @@ The issue phase is the commit boundary. A story label identifies who needs a tas
             └─ 5  US3 recovery through the marketplace
                └─ 6  US4 author and operator walkthrough
                   └─ 7  Release review
+                     └─ 8  PR verification
 ```
 
 | Increment | Prerequisites | Independently observable result |

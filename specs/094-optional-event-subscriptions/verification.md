@@ -312,3 +312,18 @@ The deployment, registry, server and authorization modules passed the targeted P
 While tidying the release examples, moving the imports out of a quoted self-contained test broke
 only the chapter 17 quotation (71 other checks passed). Restoring the inline example fixed all
 11 affected checks. The release notes preserve the dates of the first entries for these versions.
+
+
+## Phase 8 · Review on PR #151
+
+On `7b1b4229`, the local browser run passed all three steps. Chromium, Firefox and WebKit passed layout,
+room pointers and Follow, with worst pointer offsets of 0.012, 1.784 and 1.824 px. Event Log passed both
+live and cold reads at 1,000, 10,000 and 100,000 entries. The largest live update took 1,554 ms.
+This browser status belongs to that commit only.
+
+The Versions job reported a missing version source for the observer. Running
+`version-gate check --base origin/main` from the CI revision `e0052e7d` reproduced it.
+Both private projects have their own Python metadata. Adding a Python version manifest beside each
+`pyproject.toml` passed the same check in an isolated copy, without changing the repository rules.
+Each test project starts at 1.0.0. Calling `build` from `events_host/optional_build.py` in a fresh
+directory and comparing the wheel bytes with the phase 4 stand found twelve identical archives.
