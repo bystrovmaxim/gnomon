@@ -32,6 +32,7 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
+from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
 from aoa.action_machine.intents.entities import entities
@@ -87,11 +88,9 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
 
     async def event_inventory(self, *, writing: bool = False) -> list[PluginVersionCoreEntity]:
         if self._setup is not None:
-            from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
-
             if writing:
                 raise ValueError("setup cannot publish a release")
-            return await PluginRegistryStorage.setup_inventory(self._connection_manager, self._setup)
+            return await PluginEventStorage.setup_inventory(self._connection_manager, self._setup)
         if writing:
             return await self._reader.event_inventory(writing=True)
         return await self._reader.event_inventory()

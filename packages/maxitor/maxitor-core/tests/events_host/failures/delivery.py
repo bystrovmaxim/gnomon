@@ -56,6 +56,15 @@ async def completed(root, dsn, body):
     return await asyncio.to_thread(Actor(root, "plugin.py", plugin="notes", dsn=dsn, row=body).wait)
 
 
+async def _skip_timed_out(worker, conn, event_id):
+    from maxitor_events.actions.skip_event_action import SkipEventAction
+
+    params = SkipParams(organization=host.ORG, subscriber=NOTES, position=1, event_id=event_id, actor=uuid4())
+    assert (await worker.run(SkipEventAction, params)).skipped
+    assert await conn.fetchval("SELECT count(*) FROM event_skips") == 1
+    assert await conn.fetchval("SELECT acknowledged_mark FROM event_queue_heads") == 2
+
+
 async def late(root, state, mode):
     async with fresh(root, state, mode) as (db, conn, _):
         dsn, ids = await invitations(root, db, conn, 2)
@@ -79,6 +88,7 @@ async def late(root, state, mode):
                 return await conn.fetchval("SELECT acknowledged_mark FROM event_queue_heads")
 
             async def resume():
+                # The receiver may finish after the worker has given up. Its late receipt cannot advance this queue.
                 before = await mark()
                 gate.release()
                 late_result = await asyncio.to_thread(process[0].wait)
@@ -95,13 +105,7 @@ async def late(root, state, mode):
                 assert outcome.status == "retry" and 29.9 <= elapsed < 36 and await mark() == 1
                 assert process and (gate.directory / "entered").exists()
                 if mode != "retry":
-                    from maxitor_events.actions.skip_event_action import SkipEventAction
-
-                    params = SkipParams(
-                        organization=host.ORG, subscriber=NOTES, position=1, event_id=ids[0], actor=uuid4()
-                    )
-                    assert (await worker.run(SkipEventAction, params)).skipped
-                    assert await conn.fetchval("SELECT count(*) FROM event_skips") == 1 and await mark() == 2
+                    await _skip_timed_out(worker, conn, ids[0])
                 if mode == "before":
                     assert (await resume())["count"] == 1
 
@@ -202,6 +206,7 @@ async def backoff(root, state):
 
 async def _keep_running(case):
     """One observer is waiting while a separate subscriber and a separate organization advance."""
+    # Granting the journal here excludes the first, already accepted event from its own queue.
     await case.journal(True)
     more = await case.submit("notes", count=2)
     (birch,) = await case.submit("notes", org=BIRCH)
@@ -228,6 +233,7 @@ async def _lost_ack(case):
     assert head["last_failed_delivery_at"] and head["attempt_id"] is None
     await case.restart()
     await pending(case, 3)
+    # Position one committed before the lost reply. Retrying it must leave the counter at three after the drain.
     expected = [row["id"] for row in [first, *more]]
     assert await drain(case, at=head["next_attempt_at"]) == expected
     assert await case.count() == await case.mark() == 3
@@ -237,12 +243,7 @@ async def _lost_ack(case):
     return await pending(case, 0)
 
 
-async def _intervening_arrival(case, review):
-    (later,) = await case.submit("notes")
-    await pending(case, 1)
-    with pytest.raises(ConflictError) as conflict:
-        await case.disable(NOTES, review)
-    assert conflict.value.reason == "pending_events"
+async def _skip_intervening_event(case, later):
     assert await case.skip(4, later["id"]) is None
 
     async def failure(request):
@@ -261,7 +262,16 @@ async def _intervening_arrival(case, review):
     decision = await case.skip(4, later["id"])
     assert decision.stopped and await case.skip(4, later["id"]) == decision
     assert await case.conn.fetchval("SELECT count(*) FROM event_skips") == 1
-    await outcomes(case, [*["delivered"] * 3, "skipped"])
+    await outcomes(case, ["delivered"] * 3 + ["skipped"])
+
+
+async def _intervening_arrival(case, review):
+    (later,) = await case.submit("notes")
+    await pending(case, 1)
+    with pytest.raises(ConflictError) as conflict:
+        await case.disable(NOTES, review)
+    assert conflict.value.reason == "pending_events"
+    await _skip_intervening_event(case, later)
     # A cleared queue does not make the original review valid again.
     with pytest.raises(ConflictError) as stale:
         await case.disable(NOTES, review)
@@ -292,6 +302,7 @@ async def _worker_exit(root, case):
             await pending(case, 1, in_flight=1)
         finally:
             child.kill()
+    # Death releases the PostgreSQL session claim. An uncertain attempt alone cannot authorize a skip.
     assert await case.skip(1, event["id"]) is None
     async with held(case, event, previous=original) as replacement:
         second = await attempt(case, event)

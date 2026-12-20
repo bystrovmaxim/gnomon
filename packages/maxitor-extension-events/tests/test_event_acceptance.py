@@ -12,6 +12,29 @@ from aoa.action_machine.exceptions.transaction_prohibited_error import Transacti
 from aoa.action_machine.intents.entities import EntitiesIntentResolver
 
 
+async def _assert_borrowed_connection(nested):
+    for control in (nested.open, nested.begin, nested.commit, nested.rollback, nested.close):
+        with pytest.raises(TransactionProhibitedError):
+            await control()
+    with pytest.raises(TransactionProhibitedError):
+        async with nested:
+            pytest.fail("borrowed connection became a transaction owner")
+    for operation in ("durable", "acquire", "_fetch", "_execute", "_connection", "_pool"):
+        assert not hasattr(nested, operation)
+
+
+async def _append_uncommitted(owner, nested, queue, next_position):
+    from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
+    from maxitor_events.datamodel.events.event_queue_head import EventQueueHeadCoreEntity
+
+    (head,) = await nested.append_positions([queue])
+    assert isinstance(head, EventQueueHeadCoreEntity) and head.acknowledged_mark == 1
+    assert isinstance(head.event_queue.entity, EventQueueCoreEntity)
+    assert head.event_queue.entity.next_position == next_position
+    assert head.event_queue.id == queue.id
+    assert (await owner.find_queue(queue.organization_id, queue.subscriber_key)).next_position == next_position
+
+
 async def test_only_the_owner_controls_the_nested_queue_allocation(database):
     from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
     from maxitor_events.datamodel.events.event_queue_head import EventQueueHeadCoreEntity
@@ -30,14 +53,7 @@ async def test_only_the_owner_controls_the_nested_queue_allocation(database):
         first = owner.get_wrapper_class()(owner)
         second = first.get_wrapper_class()(first)
         for nested in (first, second):
-            for control in (nested.open, nested.begin, nested.commit, nested.rollback, nested.close):
-                with pytest.raises(TransactionProhibitedError):
-                    await control()
-            with pytest.raises(TransactionProhibitedError):
-                async with nested:
-                    pytest.fail("borrowed connection became a transaction owner")
-            for operation in ("durable", "acquire", "_fetch", "_execute", "_connection", "_pool"):
-                assert not hasattr(nested, operation)
+            await _assert_borrowed_connection(nested)
 
         queue = EventQueueCoreEntity.partial(
             id=uuid4(), subscriber_key="io.test.nested", organization_id=uuid4(), created_at=datetime.now(UTC)
@@ -47,14 +63,7 @@ async def test_only_the_owner_controls_the_nested_queue_allocation(database):
             try:
                 async with owner.durable():
                     for next_position, nested in enumerate((first, second), start=2):
-                        (head,) = await nested.append_positions([queue])
-                        assert isinstance(head, EventQueueHeadCoreEntity) and head.acknowledged_mark == 1
-                        assert isinstance(head.event_queue.entity, EventQueueCoreEntity)
-                        assert head.event_queue.entity.next_position == next_position
-                        assert head.event_queue.id == queue.id
-                        assert (
-                            await owner.find_queue(queue.organization_id, queue.subscriber_key)
-                        ).next_position == next_position
+                        await _append_uncommitted(owner, nested, queue, next_position)
                         assert await db.fetchval(check, queue.id) is None
                     if not commit:
                         raise RuntimeError("owner rollback")

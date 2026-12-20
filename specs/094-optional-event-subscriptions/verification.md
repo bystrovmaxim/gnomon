@@ -31,9 +31,9 @@ Follow the [focused commands](quickstart.md#focused-checks) with one owner per t
 
 | Phase | Checks and evidence |
 | --- | --- |
-| 1 | T002–T005. Three SDK files, three core files, CLI and packaging. Compare equivalent author and registry inputs. |
-| 2 | T011–T015. Registry, migrations, permissions, routing, replay and costs in 15 files. |
-| 3 | T029–T034. Changes, delivery, recovery and diagnostics in 16 files. |
+| 1 | T002–T005. Four SDK files, four core files, CLI and packaging. Compare equivalent author and registry inputs. |
+| 2 | T011–T015. Registry, migrations, permissions, routing, replay and costs in 16 files. |
+| 3 | T029–T034. Changes, delivery, recovery and diagnostics in 19 files. |
 | 4 | T051–T060. Packaged PostgreSQL matrix, clean install and populated upgrade. |
 | 5 | T061–T065. Isolated marketplace browser journey and defect review. Keep its evidence separate from the pushed-commit browser status. |
 | 6 | T066–T072. Guide checks and reproducible author and operator examples. |
@@ -204,3 +204,52 @@ with the first three 1.4.0 migrations and seeded historical positions, without l
 
 The four writing-time IDs in order were `0194214e-ccff-7dac-b2c8-048e24330c47`, `0194214e-cd00-713f-b93c-6340acd02be8`, `0194215c-88a0-7414-b770-465165c3aa78`, `01942161-1c80-787d-b7c5-4600575a4821`.
 Only this run's disposable containers were stopped. No credentials or event bodies are retained here.
+
+
+## Phase 5 · Installation and recovery in Settings
+
+### Ownership of checks
+
+The focused commands cover every file named in T002–T005, T011–T015 and T029–T034 once. After splitting
+out the optional cases there are 10, 16 and 19 files respectively. The split keeps the original required
+delivery coverage and the focused skip and permission checks. The regular
+[check run](../../scripts/check_run.py) discovers Python tests under their owning package and covers the
+core client unit tests. The two standalone registry migration commands and the private marketplace journey
+have their own evidence here. They do not substitute for the separate pushed-commit
+[browser check](../../scripts/check_before_pr.sh) or CI.
+
+The deployment worker now rechecks the original attempt timestamp under lock. Without this comparison an
+old worker enabled a requeued attempt with the same version. The mutation failed only
+`test_requeued_same_version_does_not_inherit_a_worker_from_an_earlier_attempt` (49 cases passed). The restored
+deployment, inventory and marketplace selection passed 218 focused cases. After the test split 23 SDK,
+74 core, 22 extension and 19 host cases passed in their respective selections. These groups overlap, so
+they are not added together. The fresh and upgraded registry migration check passed on PostgreSQL 16.
+Radon found no new exceptions or over-limit methods or modules. Changed Python files passed Ruff.
+
+
+### Live marketplace on the isolated local stand
+
+Ran the [browser procedure](quickstart.md) on the phase 5 tree over `27e4a200`, with Maxitor 4.26.0,
+SDK 2.3.0, events 1.5.0, Notes 0.21.0, standalone 1.0.0, mixed 2.0.0 and writer 1.0.0.
+The file outbox and private upload flow used unique throwaway organizations, with no public fixture offers.
+The Docker engine had exhausted its automatic address pools. Dedicated bridge subnets were provided only
+for this stand and an interrupted Docker Desktop run was repeated on a new database. The final
+`node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --optional-events` exited zero.
+No SQL edits or mocked responses advanced a delivery.
+
+The cold installation exposed a race between the backend and the first frontend request. The check now
+waits for both gateway addresses. Follow's persistent notification can cover the footer. The journey dismisses
+it through the normal button, uses the Stop confirmation and checks keyboard activation and focus on Cancel.
+Both the active and inactive rules, the long digest, the recovery details at 375 px and production icons passed.
+
+| Check | Actual result |
+| --- | --- |
+| Standalone | The plugin worked at zero with two inactive rules. Cancelling the Notes install kept one installation. Confirmation activated two rules. The real item and rename raised the page and API counts to 1 and 2. |
+| Mixed | Four pending including the required writer at the head. Three were affected by disabling Notes. No confirmation was issued. Both detail views showed the same queue. |
+| Authority | A member received 404, an unrelated organization or wrong head 409, and the administrator following in a read-only tab 403. No protected fields appeared. |
+| Recovery | Cancel retained the head. One accepted skip and two repetitions returned the same fact. After replacement of the private receiver backend, all three Notes positions drained. The source remained enabled and the counts showed four effects and one skip. |
+| Stale decision | A second administrator added one item while the first review was open. An in-flight skip failed. Disable returned 409 before and after drain. Only fresh confirmation returned 200. Enabling started a new period and the next item raised the count to six. |
+
+Rebuilding the 12 non-browser stand releases after adding browser-only identities left all 12 digests
+unchanged. The test application's control module is inserted only into private mixed and writer builds.
+The verification driver stopped its own stand after recording these outcomes.

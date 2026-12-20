@@ -131,6 +131,34 @@ async def test_real_queue_alarms_at_equality_and_recovery_are_organization_scope
         await db.close()
 
 
+def _inspect_scopes(world, calls, counts, org, account, monkeypatch):
+    from uuid import UUID
+
+    local = world.client.get(STATUS)
+    assert local.status_code == 200, local.text
+    summary = local.json()
+    assert (
+        len(summary["queues"]) == 1
+        and "refusals" not in summary
+        and "writers" not in summary
+        and "pending_bytes" not in summary["thresholds"]
+    )
+    assert calls == [UUID(org)] and not summary["journal"]
+    assert summary["resolutions"] == [counts.model_dump(mode="json")]
+    assert summary["queues"][0]["can_skip"] is False  # No private authority evidence.
+    assert summary["queues"][0]["error"] is None and "password" not in local.text
+    operator = "/api/v1/events/status"
+    assert world.client.get(operator).status_code in (403, 404)
+    monkeypatch.setattr(world.intake, "operators", frozenset({account}))
+    assert world.client.get("/api/v1/me").json()["event_operator"] is True
+    all_queues = world.client.get(operator)
+    assert all_queues.status_code == 200, all_queues.text
+    assert calls[-1] is None and len(all_queues.json()["queues"]) == 2
+    assert all(not item["can_skip"] and "head" not in item for item in all_queues.json()["queues"])
+    assert "resolutions" not in all_queues.json() and "password" not in all_queues.text
+    assert "journal" not in all_queues.json() and "sources" not in all_queues.json()
+
+
 def test_live_scopes_follow_and_stale_administrator_confirmation(world, monkeypatch):
     from datetime import UTC, datetime
     from types import SimpleNamespace
@@ -172,8 +200,13 @@ def test_live_scopes_follow_and_stale_administrator_confirmation(world, monkeypa
         can_skip=True,
     )
     counts = ResolutionStatusSchema(
-        organization=head.organization, subscriber=head.subscriber, writer=head.writer,
-        delivered=2, skipped=1, revoked=4, ineligible=3,
+        organization=head.organization,
+        subscriber=head.subscriber,
+        writer=head.writer,
+        delivered=2,
+        skipped=1,
+        revoked=4,
+        ineligible=3,
     )
     calls = []
 
@@ -195,9 +228,18 @@ def test_live_scopes_follow_and_stale_administrator_confirmation(world, monkeypa
     decisions = []
     fact = uuid4()
     evidence = TargetParams(
-        organization=head.organization, subscriber=head.subscriber, writer=head.writer, event=head.event,
-        kind="named", channel="business", level="info", since=head.next_retry, written_at=head.next_retry,
-        grant=None, optional_period_id=uuid4(), receiver="/private",
+        organization=head.organization,
+        subscriber=head.subscriber,
+        writer=head.writer,
+        event=head.event,
+        kind="named",
+        channel="business",
+        level="info",
+        since=head.next_retry,
+        written_at=head.next_retry,
+        grant=None,
+        optional_period_id=uuid4(),
+        receiver="/private",
     )
     original = ToolsBox.run
 
@@ -220,29 +262,7 @@ def test_live_scopes_follow_and_stale_administrator_confirmation(world, monkeypa
     with world.intake.connected(
         status, reads=SimpleNamespace(enabled_plugins=enabled), operations={"status": status, "skip": skip}
     ):
-        local = world.client.get(STATUS)
-        assert local.status_code == 200, local.text
-        summary = local.json()
-        assert (
-            len(summary["queues"]) == 1
-            and "refusals" not in summary
-            and "writers" not in summary
-            and "pending_bytes" not in summary["thresholds"]
-        )
-        assert calls == [UUID(org)] and not summary["journal"]
-        assert summary["resolutions"] == [counts.model_dump(mode="json")]
-        assert summary["queues"][0]["can_skip"] is False  # No private authority evidence.
-        assert summary["queues"][0]["error"] is None and "password" not in local.text
-        operator = "/api/v1/events/status"
-        assert world.client.get(operator).status_code in (403, 404)
-        monkeypatch.setattr(world.intake, "operators", frozenset({account}))
-        assert world.client.get("/api/v1/me").json()["event_operator"] is True
-        all_queues = world.client.get(operator)
-        assert all_queues.status_code == 200, all_queues.text
-        assert calls[-1] is None and len(all_queues.json()["queues"]) == 2
-        assert all(not item["can_skip"] and "head" not in item for item in all_queues.json()["queues"])
-        assert "resolutions" not in all_queues.json() and "password" not in all_queues.text
-        assert "journal" not in all_queues.json() and "sources" not in all_queues.json()
+        _inspect_scopes(world, calls, counts, org, account, monkeypatch)
         path = "/api/v1/plugins/events/skip"
         assert world.client.post(path, headers=tab, json=skip_body()).status_code == 409
         assert not decisions
@@ -259,94 +279,3 @@ def test_live_scopes_follow_and_stale_administrator_confirmation(world, monkeypa
         result = world.client.post(path, headers=tab, json=skip_body())
         assert result.status_code == 200 and result.json() == {"stopped": True, "fact_id": str(fact)}
         assert len(decisions) == 1 and decisions[0].expected_period == evidence.optional_period_id
-
-
-@pytest.mark.parametrize("database", ["optional-skip"], indirect=True)
-async def test_skip_rechecks_the_original_optional_period_and_recovers_only_the_same_decision(database, monkeypatch):
-    from datetime import UTC, datetime
-
-    from maxitor.core.actions.event_status_action import EventStatusAction, StatusParams
-    from maxitor.core.errors import ConflictError
-    from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryAction, SkipDeliveryParams
-    from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
-    from maxitor.core.roles import AccountRole
-    from maxitor.core.tab_account import TabAccount
-    from maxitor_plugin_sdk.events.machine import EventMachine
-
-    from aoa.action_machine.context.context import Context
-    from tests.events_host.fixtures import ORG, WRITER, install, offered, period, publish, subscribe
-
-    actor, session = str(uuid4()), str(uuid4())
-    member = {"id": ORG, "user_id": str(uuid4()), "is_admin": True}
-
-    async def organization_for(self, code, account):
-        assert account == actor and code == "atlas"
-        return member
-
-    async def organization_lock(self, organization):
-        assert organization == ORG
-        return datetime.now(UTC)
-
-    monkeypatch.setattr(PluginsStorage, "organization_for", organization_for)
-    monkeypatch.setattr(PluginsStorage, "organization_lock", organization_lock)
-    machine = EventMachine().machine
-    context = Context(user=TabAccount(user_id=actor, session_id=session, roles=(AccountRole,), review_tab="current"))
-    db = await observer(database)
-    store = PluginsStorage(connection_params=database["app"])
-    await store.open()
-    resources = {}
-    subscriber = "io.test.reader"
-    try:
-        await publish(db, "Added")
-        installation, version = await install(db, subscriber, optional=True)
-        await subscribe(db, version, "Added")
-        original = await period(db, installation, "Added")
-        async with service(database, resources=resources) as client:
-            connections = {"plugins": store, "event_intake": resources["intake"]}
-
-            async def status():
-                return await machine.run(context, EventStatusAction(), StatusParams(code="atlas"), connections)
-
-            async def skip(head):
-                request = SkipDeliveryParams(
-                    code="atlas", subscriber=head.subscriber, event_id=head.event_id, position=head.position
-                )
-                return await machine.run(context, SkipDeliveryAction(), request, connections)
-
-            assert (await client.submit([offered("Added"), offered("Added")])).is_success
-            await db.execute("UPDATE event_deliveries SET attempts=1,last_error_code='offline'")
-            head = (await status()).queues[0]
-            assert head.depth == 2 and head.writer == WRITER and not head.can_skip
-            with pytest.raises(ConflictError):
-                await skip(head)
-            await db.execute("UPDATE event_deliveries SET last_failed_delivery_at=now(),last_error_code='timeout' WHERE position=1")
-            current = await status()
-            assert current.queues[0].can_skip and current.queues[0].head is None
-            assert str(original) not in current.model_dump_json() and "Coffee" not in current.model_dump_json()
-            earlier = await period(db, installation, "Renamed", end=datetime.now(UTC))
-            await db.execute("UPDATE plugin_event_periods SET revoked_at=ended_at WHERE id=$1", earlier)
-            paused = (await status()).queues[0]
-            assert not paused.can_skip and paused.error == "unavailable"
-            with pytest.raises(ConflictError):
-                await skip(head)
-            await db.execute("UPDATE plugin_event_periods SET reconciled_at=now() WHERE id=$1", earlier)
-            first = await skip(head)
-            assert first.stopped and await skip(head) == first
-            member["user_id"] = str(uuid4())
-            with pytest.raises(ConflictError):
-                await skip(head)
-            await db.execute("UPDATE event_deliveries SET last_failed_delivery_at=now(),last_error_code='timeout' WHERE position=2")
-            second = (await status()).queues[0]
-            assert second.position == 2 and second.can_skip
-            end = datetime.now(UTC)
-            await db.execute("UPDATE plugin_event_periods SET ended_at=$2,revoked_at=$2,updated_at=$2 WHERE id=$1", original, end)
-            await period(db, installation, "Added", end)
-            fresh = await status()
-            assert not fresh.queues[0].can_skip and fresh.queues[0].error == "revoked"
-            assert fresh.resolutions[0].skipped == 1
-            with pytest.raises(ConflictError):
-                await skip(second)
-            assert await db.fetchval("SELECT count(*) FROM event_skips") == 1
-    finally:
-        await store.close()
-        await db.close()

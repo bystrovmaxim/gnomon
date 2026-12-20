@@ -5,7 +5,10 @@ import sys
 import tomllib
 from copy import deepcopy
 from pathlib import Path
+from uuid import UUID, uuid4
 
+import pytest
+from fastapi.testclient import TestClient
 from maxitor_plugin_sdk.events.contract_changes import project_payload
 from maxitor_plugin_sdk.events.projection import project
 from maxitor_plugin_sdk.events.release import Release
@@ -47,14 +50,43 @@ def required():
     print(json.dumps(sorted(VERSIONS)))
 
 
+def _delivery(rule, position, payloads):
+    wildcard = rule["events"] == "any"
+    name = "ItemAddedEvent" if wildcard else rule["events"][0]
+    return dict(
+        id=f"01938901-6f00-7aaa-ba00-{position:012d}",
+        writer=rule["from"],
+        event=name,
+        channel="business",
+        level="info",
+        position=position,
+        acknowledged_mark=position,
+        written_at="2026-01-03T12:00:00Z",
+        envelope_kind="any" if wildcard else "named",
+        fields=payloads[name],
+    )
+
+
+def _rollback(client, path, headers, row, dsn):
+    from optional_observer.storage import ObservationStorage
+    from plugin_database import sql
+
+    original = ObservationStorage.increment
+
+    async def fail_after_increment(store, organization):
+        await original(store, organization)
+        raise RuntimeError("simulated rollback")
+
+    with pytest.MonkeyPatch.context() as failure:
+        failure.setattr(ObservationStorage, "increment", fail_after_increment)
+        assert not client.post(path, headers=headers, json=row).is_success
+    for table in ("observation_counts", "observation_counts_versions", "handled_events", "event_receipt_marks"):
+        assert sql(dsn, "SELECT count(*) FROM " + table) == 0
+
+
 def optional(variant):
     """Run the unpacked release with genuine signed reader and worker credentials."""
-    from uuid import UUID, uuid4
-
-    import pytest
-    from fastapi.testclient import TestClient
     from optional_observer.app import PASSPORT, create_app
-    from optional_observer.storage import ObservationStorage
     from plugin_database import ATLAS, BIRCH, sql
     from plugin_issuer import KEYS, private_issuer
 
@@ -72,11 +104,6 @@ def optional(variant):
         },
     }
     link = "/p/optional_observer/api/atlas"
-    original = ObservationStorage.increment
-
-    async def fail_after_increment(store, organization):
-        await original(store, organization)
-        raise RuntimeError("simulated rollback")
 
     with pytest.MonkeyPatch.context() as patch:
         issuer = private_issuer(patch)
@@ -100,31 +127,9 @@ def optional(variant):
             assert client.get(link + "/result", headers=reader).json() == {"count": 0}
             for position, rule in enumerate(rules, start=1):
                 path = rule["receiver"]
-                wildcard = rule["events"] == "any"
-                name = "ItemAddedEvent" if wildcard else rule["events"][0]
-                row = dict(
-                    id=f"01938901-6f00-7aaa-ba00-{position:012d}",
-                    writer=rule["from"],
-                    event=name,
-                    channel="business",
-                    level="info",
-                    position=position,
-                    acknowledged_mark=position,
-                    written_at="2026-01-03T12:00:00Z",
-                    envelope_kind="any" if wildcard else "named",
-                    fields=payloads[name],
-                )
+                row = _delivery(rule, position, payloads)
                 if position == 1:
-                    with pytest.MonkeyPatch.context() as failure:
-                        failure.setattr(ObservationStorage, "increment", fail_after_increment)
-                        assert not client.post(link + path, headers=worker(path), json=row).is_success
-                    for table in (
-                        "observation_counts",
-                        "observation_counts_versions",
-                        "handled_events",
-                        "event_receipt_marks",
-                    ):
-                        assert sql(dsn, "SELECT count(*) FROM " + table) == 0
+                    _rollback(client, link + path, worker(path), row, dsn)
                 for wrong in (reader, worker("/events/unrelated"), worker(path, code="birch", organization=BIRCH)):
                     refused = client.post(link + path, headers=wrong, json=row)
                     assert refused.status_code in (401, 403, 404), refused.text

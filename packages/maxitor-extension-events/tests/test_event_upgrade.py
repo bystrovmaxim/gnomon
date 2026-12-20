@@ -14,6 +14,85 @@ from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from aoa.action_machine.resources.postgres import PostgresPool
 
 
+async def _populate_previous_queues(db, day, failed, errors):
+    end = day + timedelta(days=1)
+    await db.execute(
+        f"CREATE TABLE event_deliveries_{day:%Y%m%d} PARTITION OF event_deliveries "
+        f"FOR VALUES FROM ('{day}') TO ('{end}')"
+    )
+    for index, error in enumerate(errors):
+        event, queue = uuid4(), uuid4()
+        journal = index == 1
+        await db.execute(
+            "INSERT INTO event_submissions (id,writer_key,writer_release,created_at) VALUES ($1,$2,$3,$4)",
+            event,
+            WRITER,
+            VERSION,
+            failed,
+        )
+        await db.execute("INSERT INTO event_acceptances VALUES ($1,$2,$3,NULL)", event, WRITER, failed)
+        await db.execute(
+            "INSERT INTO event_queues VALUES ($1,$2,$3,42,$4,NULL)",
+            queue,
+            JOURNAL_ID if journal else f"io.test.observer{index}",
+            ORG,
+            failed,
+        )
+        await db.execute("INSERT INTO event_queue_heads VALUES ($1,$2,41,$3,NULL)", uuid4(), queue, failed)
+        await db.execute(
+            """INSERT INTO event_deliveries (
+                   id,accepted_day,event_acceptance_id,event_queue_id,position,enabled_since,writer_release,
+                   event_name,channel_code,level_code,written_at,receiver,envelope_kind,body,grant_generation,
+                   attempts,next_attempt_at,last_error_code,created_at,updated_at
+               ) VALUES ($1,$2,$3,$4,41,$5,$6,'InvoiceCreated','business','info',$5,'/events/input',
+                         $7,$8,$9,$10,$5,$11,$5,$12)""",
+            uuid4(),
+            day,
+            event,
+            queue,
+            failed,
+            VERSION,
+            "journal" if journal else "named",
+            '{"position":41,"acknowledged_mark":41}',
+            uuid4() if journal else None,
+            int(error is not None),
+            error,
+            failed if error else None,
+        )
+
+
+async def _assert_partition_guards(db, day, today):
+    tables = [
+        "event_deliveries",
+        *(f"event_deliveries_{date:%Y%m%d}" for date in (day, today, today + timedelta(days=1))),
+    ]
+    for table in tables:
+        checks = await db.fetch(
+            "SELECT conname FROM pg_constraint WHERE conrelid=$1::text::regclass AND contype='c'", table
+        )
+        assert {"delivery_scope", "delivery_revocation", "delivery_attempt", "delivery_resolution"} <= {
+            row["conname"] for row in checks
+        }
+        assert await db.fetchval(
+            """SELECT 1 FROM pg_index WHERE indrelid=$1::text::regclass AND indisvalid
+               AND replace(pg_get_indexdef(indexrelid), '"', '') LIKE '%(event_queue_id, optional_period_id, position) WHERE %'""",
+            table,
+        )
+    for change, constraint in (
+        ("optional_period_id=gen_random_uuid() WHERE grant_generation IS NOT NULL", "delivery_scope"),
+        ("resolution_code='revoked',resolved_at=now()", "delivery_revocation"),
+        ("resolution_code='delivered',resolved_at=now(),attempt_id=gen_random_uuid()", "delivery_attempt"),
+    ):
+        with pytest.raises(asyncpg.CheckViolationError, match=constraint):
+            await db.execute(f"UPDATE event_deliveries SET {change}")
+    await db.execute(
+        """UPDATE event_deliveries SET optional_period_id=$1,resolution_code='revoked',resolved_at=now()
+           WHERE last_error_code='timeout'""",
+        uuid4(),
+    )
+    assert await db.fetchval("SELECT count(*) FROM event_deliveries WHERE resolution_code='revoked'") == 1
+
+
 @pytest.mark.parametrize("database", ["existing_queues"], indirect=True)
 async def test_populated_queues_survive_a_failed_upgrade_and_restart(database):
     files = sorted((database["package"] / "migrations").glob("*.sql"))
@@ -30,52 +109,9 @@ async def test_populated_queues_survive_a_failed_upgrade_and_restart(database):
     try:
         today = datetime.now(UTC).date()
         day = today - timedelta(days=7)
-        end = day + timedelta(days=1)
         failed = datetime.combine(day, datetime.min.time(), UTC) + timedelta(hours=2)
-        await db.execute(
-            f"CREATE TABLE event_deliveries_{day:%Y%m%d} PARTITION OF event_deliveries "
-            f"FOR VALUES FROM ('{day}') TO ('{end}')"
-        )
         errors = ["timeout", "invalid_receipt", "receiver_unavailable", "offline", "incompatible", "unavailable", None]
-        for index, error in enumerate(errors):
-            event, queue = uuid4(), uuid4()
-            journal = index == 1
-            await db.execute(
-                "INSERT INTO event_submissions (id,writer_key,writer_release,created_at) VALUES ($1,$2,$3,$4)",
-                event,
-                WRITER,
-                VERSION,
-                failed,
-            )
-            await db.execute("INSERT INTO event_acceptances VALUES ($1,$2,$3,NULL)", event, WRITER, failed)
-            await db.execute(
-                "INSERT INTO event_queues VALUES ($1,$2,$3,42,$4,NULL)",
-                queue,
-                JOURNAL_ID if journal else f"io.test.observer{index}",
-                ORG,
-                failed,
-            )
-            await db.execute("INSERT INTO event_queue_heads VALUES ($1,$2,41,$3,NULL)", uuid4(), queue, failed)
-            await db.execute(
-                """INSERT INTO event_deliveries (
-                       id,accepted_day,event_acceptance_id,event_queue_id,position,enabled_since,writer_release,
-                       event_name,channel_code,level_code,written_at,receiver,envelope_kind,body,grant_generation,
-                       attempts,next_attempt_at,last_error_code,created_at,updated_at
-                   ) VALUES ($1,$2,$3,$4,41,$5,$6,'InvoiceCreated','business','info',$5,'/events/input',
-                             $7,$8,$9,$10,$5,$11,$5,$12)""",
-                uuid4(),
-                day,
-                event,
-                queue,
-                failed,
-                VERSION,
-                "journal" if journal else "named",
-                '{"position":41,"acknowledged_mark":41}',
-                uuid4() if journal else None,
-                int(error is not None),
-                error,
-                failed if error else None,
-            )
+        await _populate_previous_queues(db, day, failed, errors)
         history = "SELECT id,ordinal,name,sha256,release_version,created_at FROM extension_migrations ORDER BY ordinal"
         rows = """SELECT d.id,d.accepted_day,d.event_acceptance_id,d.event_queue_id,d.position,d.enabled_since,
                          d.writer_release,d.envelope_kind,d.body,d.grant_generation,d.attempts,d.last_error_code,
@@ -115,35 +151,7 @@ async def test_populated_queues_survive_a_failed_upgrade_and_restart(database):
                 )
                 assert dict(evidence) == {error: failed if error in errors[:3] else None for error in errors}
 
-        tables = [
-            "event_deliveries",
-            *(f"event_deliveries_{date:%Y%m%d}" for date in (day, today, today + timedelta(days=1))),
-        ]
-        for table in tables:
-            checks = await db.fetch(
-                "SELECT conname FROM pg_constraint WHERE conrelid=$1::text::regclass AND contype='c'", table
-            )
-            assert {"delivery_scope", "delivery_revocation", "delivery_attempt", "delivery_resolution"} <= {
-                row["conname"] for row in checks
-            }
-            assert await db.fetchval(
-                """SELECT 1 FROM pg_index WHERE indrelid=$1::text::regclass AND indisvalid
-                   AND replace(pg_get_indexdef(indexrelid), '"', '') LIKE '%(event_queue_id, optional_period_id, position) WHERE %'""",
-                table,
-            )
-        for change, constraint in (
-            ("optional_period_id=gen_random_uuid() WHERE grant_generation IS NOT NULL", "delivery_scope"),
-            ("resolution_code='revoked',resolved_at=now()", "delivery_revocation"),
-            ("resolution_code='delivered',resolved_at=now(),attempt_id=gen_random_uuid()", "delivery_attempt"),
-        ):
-            with pytest.raises(asyncpg.CheckViolationError, match=constraint):
-                await db.execute(f"UPDATE event_deliveries SET {change}")
-        await db.execute(
-            """UPDATE event_deliveries SET optional_period_id=$1,resolution_code='revoked',resolved_at=now()
-               WHERE last_error_code='timeout'""",
-            uuid4(),
-        )
-        assert await db.fetchval("SELECT count(*) FROM event_deliveries WHERE resolution_code='revoked'") == 1
+        await _assert_partition_guards(db, day, today)
     finally:
         await db.close()
 

@@ -23,6 +23,38 @@ def receipt(body):
     return httpx.Response(200, json={"id": body["id"], "received": True})
 
 
+async def _inspect_outstanding_attempt(db, intake, period):
+    # A lifecycle change and an administrator inspection must both proceed while the receiver holds its reply.
+    async with db.transaction():
+        await db.execute("SET LOCAL lock_timeout='2s'")
+        await db.execute("SELECT pg_advisory_xact_lock($1,hashtext($2))", LIFECYCLE_LOCK, ORG)
+        await db.execute("SELECT id FROM event_queue_heads FOR UPDATE NOWAIT")
+        attempt = await db.fetchval("SELECT attempt_id FROM event_deliveries WHERE position=1")
+        assert attempt
+        status = await intake.status(UUID(ORG))
+        (head,) = status.queues
+        assert head.in_flight and not head.can_skip and head.writer == WRITER
+        # Core needs private evidence for authorization. It must disappear when diagnostics are serialized.
+        assert head.head.optional_period_id == period
+        assert all(text not in status.model_dump_json() for text in (str(period), str(attempt), "Coffee"))
+        assert type(head).model_validate({**head.model_dump(), "error": "raw diagnostic"}).error is None
+        check = PendingParams(organization=ORG, subscriber="io.test.reader", since=BEGIN, rules=(), writers=(WRITER,))
+        pending = await asyncio.wait_for(intake.pending(check), 2)
+        assert pending.blocked == {"ProtectedEvent": 3}
+        assert pending.by_writer == {WRITER: 3} and pending.in_flight == {WRITER: 1}
+        assert pending.boundary == 6 and pending.digest
+        assert "Coffee" not in pending.model_dump_json()
+
+
+async def _assert_session_released(pool):
+    # The pool has one connection, so the borrower sees exactly the session the worker returned.
+    conn = await pool.acquire()
+    try:
+        assert not await conn.fetchval("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid()")
+    finally:
+        await pool.release(conn)
+
+
 @pytest.mark.parametrize("database", ["guarded"], indirect=True)
 async def test_live_attempt_is_visible_without_holding_the_lifecycle_or_head_lock(database):
     db = await observer(database)
@@ -40,6 +72,7 @@ async def test_live_attempt_is_visible_without_holding_the_lifecycle_or_head_loc
 
     try:
         rows = await queued(database, db, "ProtectedEvent", count=5)
+        # The first three positions share one grant. The final two must stay deliverable when that grant ends.
         await db.execute("UPDATE event_deliveries SET optional_period_id=$1 WHERE position<=3", period)
         await db.execute("""UPDATE event_acceptances a SET writer_key='core'
                           FROM event_deliveries d WHERE a.id=d.event_acceptance_id AND d.position>3""")
@@ -54,26 +87,8 @@ async def test_live_attempt_is_visible_without_holding_the_lifecycle_or_head_loc
             owner = asyncio.create_task(worker.step())
             try:
                 await asyncio.wait_for(sent.wait(), 3)
-                async with db.transaction():
-                    await db.execute("SET LOCAL lock_timeout='2s'")
-                    await db.execute("SELECT pg_advisory_xact_lock($1,hashtext($2))", LIFECYCLE_LOCK, ORG)
-                    await db.execute("SELECT id FROM event_queue_heads FOR UPDATE NOWAIT")
-                    attempt = await db.fetchval("SELECT attempt_id FROM event_deliveries WHERE position=1")
-                    assert attempt
-                    status = await intake.status(UUID(ORG))
-                    (head,) = status.queues
-                    assert head.in_flight and not head.can_skip and head.writer == WRITER
-                    assert head.head.optional_period_id == period
-                    assert all(text not in status.model_dump_json() for text in (str(period), str(attempt), "Coffee"))
-                    assert type(head).model_validate({**head.model_dump(), "error": "raw diagnostic"}).error is None
-                    check = PendingParams(
-                        organization=ORG, subscriber="io.test.reader", since=BEGIN, rules=(), writers=(WRITER,)
-                    )
-                    pending = await asyncio.wait_for(intake.pending(check), 2)
-                    assert pending.blocked == {"ProtectedEvent": 3}
-                    assert pending.by_writer == {WRITER: 3} and pending.in_flight == {WRITER: 1}
-                    assert pending.boundary == 6 and pending.digest
-                    assert "Coffee" not in pending.model_dump_json()
+                await _inspect_outstanding_attempt(db, intake, period)
+                # The session claim still keeps a second worker off this head despite both guards being free.
                 assert (await Worker(database, stalled).step()).status == "idle"
                 end = EndPeriodParams(organization=ORG, subscriber="io.test.reader", periods=(period,))
                 assert (await intake.reconcile(end)).resolved == 3
@@ -98,13 +113,7 @@ async def test_live_attempt_is_visible_without_holding_the_lifecycle_or_head_loc
                 "core": (2, 0),
                 WRITER: (0, 3),
             }
-            conn = await pool.acquire()
-            try:
-                assert not await conn.fetchval(
-                    "SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid()"
-                )
-            finally:
-                await pool.release(conn)
+            await _assert_session_released(pool)
     finally:
         release.set()
         await db.close()
@@ -120,6 +129,7 @@ async def test_transport_handoff_is_guarded_and_a_rolled_back_dispatch_releases_
 
     class DelayedBody(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request):
+            # Entering the transport precedes the handoff. The worker must guard the entire upload.
             entered.set()
             await transmit.wait()
             body = json.loads(await request.aread())
@@ -133,6 +143,7 @@ async def test_transport_handoff_is_guarded_and_a_rolled_back_dispatch_releases_
         raise RuntimeError("failed to commit handoff")
 
     async def check_release(self):
+        # A pool reset would release leaked advisory locks and hide the rollback defect.
         retained.append(
             await self._fetchval("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid()")
         )
@@ -173,6 +184,7 @@ async def test_connection_error_before_the_body_is_requested_is_not_a_failed_sen
 
     class Refused(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request):
+            # The receiver never saw a body. This failure must not authorize an administrator skip.
             raise httpx.ConnectError("connection refused")
 
     try:
@@ -212,6 +224,7 @@ async def test_lost_session_releases_the_uncertain_position_for_an_immediate_rep
         first = asyncio.create_task(Worker(database, receive).step())
         try:
             await asyncio.wait_for(held.wait(), 3)
+            # An HTTP call can arrive before its attempt is durable. Kill the sender only after the commit.
             async with asyncio.timeout(3):
                 while not await db.fetchval("SELECT attempt_id FROM event_deliveries"):
                     await asyncio.sleep(0.01)
@@ -249,6 +262,7 @@ async def test_review_retains_the_original_branch_kind_and_never_closes_old_life
             "schema": schema,
         }
         named, wide = json.dumps(rule), json.dumps({**rule, "events": "any"})
+        # Both receivers accept the current fields. Changing the branch still changes the reviewed permission.
         check = PendingParams(organization=ORG, subscriber="io.test.reader", since=BEGIN, rules=(wide, named))
         async with service(database, resources=resources):
             pending = resources["intake"].pending
@@ -290,6 +304,7 @@ async def test_reply_requires_a_fresh_target_and_the_exact_attempt(database):
         payload = json.loads(request.content)
         sent.append(payload["id"])
         if len(sent) == 1:
+            # Simulate a replacement owner before the original response reaches settlement.
             async with asyncio.timeout(2):
                 while not await db.fetchval("SELECT attempt_id FROM event_deliveries WHERE position=1"):
                     await asyncio.sleep(0.01)
@@ -334,6 +349,7 @@ async def test_dead_owner_does_not_advance_another_queue(database):
         owner.cancel()
         with pytest.raises(asyncio.CancelledError):
             await owner
+        # Six accepted copies produce seven calls because the cancelled position is retried once.
         for _ in range(5):
             assert (await b.step()).status == "delivered"
         assert (await b.step()).status == "idle"
@@ -357,6 +373,7 @@ async def test_backoff_preserves_original_envelope_and_never_skips(database):
         if len(seen) == 2:
             return httpx.Response(200, json={"received": True, "id": "wrong"})
         if len(seen) == 3:
+            # Require a JSON boolean even though Python equates 1 and True.
             return httpx.Response(200, json={"received": 1, "id": row["id"]})
         return httpx.Response(500)
 
@@ -396,6 +413,7 @@ async def test_timeout_and_detached_late_response(database, monkeypatch):
         try:
             await asyncio.sleep(3)
         except asyncio.CancelledError:
+            # Force the old response to arrive after another worker has advanced the queue.
             await release.wait()
         return receipt(json.loads(request.content))
 

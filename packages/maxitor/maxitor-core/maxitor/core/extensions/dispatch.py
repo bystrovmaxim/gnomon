@@ -115,12 +115,13 @@ class Dispatch:
             await self._deny(identity, name, "invalid_result")
         return vars(result)[right]
 
-    async def _event_read(
+    async def _checked_event_scope(
         self,
         identity: str,
         handle: object,
         params: EnabledParams | VersionParams,
-    ) -> EnabledResult | VersionResult:
+    ) -> tuple[ReadScope, str]:
+        """Bind a live handle to one writer and the offer already approved in this scope."""
         name = "core-reads"
         await self._check_live(identity, handle, name)
         scope = current.get()
@@ -141,6 +142,13 @@ class Dispatch:
             or (params.event, params.channel, params.level) != scope.offer
         ):
             await self._deny(identity, name, "permission_denied")
+        return scope, right
+
+    async def _event_read(
+        self, identity: str, handle: object, params: EnabledParams | VersionParams
+    ) -> EnabledResult | VersionResult:
+        name = "core-reads"
+        scope, right = await self._checked_event_scope(identity, handle, params)
         action = self._registry[name].operations[right]
         if isinstance(action, ServiceRight):
             await self._deny(identity, name, "permission_denied")

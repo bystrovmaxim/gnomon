@@ -26,7 +26,6 @@ from maxitor.core.plugins.entities import (
     PluginVersionCoreEntity,
     PluginVersionLifecycle,
 )
-from maxitor.core.plugins.event_inventory import inventory_sql
 from maxitor.core.plugins.event_registry import declaration_rows
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
@@ -92,6 +91,7 @@ class PluginRegistryStorage(PostgresStorage):
     plugin_lock = PluginsStorage.plugin_lock
     organization_lock = PluginsStorage.organization_lock
     version_lock = PluginsStorage.version_lock
+    locked_installation_version = PluginsStorage.locked_installation_version
     try_hold = PluginsStorage.try_hold
     release = PluginsStorage.release
     try_claim = PluginsStorage.try_claim
@@ -107,8 +107,10 @@ class PluginRegistryStorage(PostgresStorage):
     dependencies = PluginsStorage.dependencies
     sections = PluginsStorage.sections
     deployment_guard = PluginsStorage.deployment_guard
-    event_inventory = PluginsStorage.event_inventory
-    event_links = PluginsStorage.event_links
+    event_inventory = PluginEventStorage.event_inventory
+    event_versions = PluginEventStorage.event_versions
+    visible_event_writers = PluginEventStorage.visible_event_writers
+    event_links = PluginEventStorage.event_links
     event_periods = PluginsStorage.event_periods
 
     event_sources = PluginsStorage.event_sources
@@ -129,12 +131,6 @@ class PluginRegistryStorage(PostgresStorage):
     build = PluginsStorage.build
     lifecycle_guard = PluginsStorage.lifecycle_guard
 
-    @staticmethod
-    async def setup_inventory(session: Any, schemas: CoreSchemas) -> list[PluginVersionCoreEntity]:
-        """The caller already holds the exclusive deployment guard on this setup session."""
-        rows = await session.fetch(inventory_sql(identifier(schemas.plugins)))
-        return [PluginsStorage._inventory_release(row) for row in rows]
-
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[None]:
         """Release transaction locks before a sender pause or after the guarded switch."""
@@ -146,24 +142,8 @@ class PluginRegistryStorage(PostgresStorage):
             await self.rollback()
             raise
 
-    async def event_versions(self, versions: list[str]) -> list[PluginVersionCoreEntity]:
-        """Bind the exact contract of each affected installed or explicitly reviewed release."""
-        if not versions:
-            return []
-        rows = await self._fetch(inventory_sql(selected=True), (versions,))
-        return [PluginsStorage._inventory_release(row) for row in rows]
-
-    async def visible_event_writers(self, organization: UUID, writers: list[str]) -> list[PluginCoreEntity]:
-        """Separate an uninstalled public offer from pending verification without revealing a private catalog."""
-        rows = await self._fetch(
-            """SELECT p.id::text, p.passport_id FROM plugin p
-               WHERE p.passport_id=ANY($2::text[]) AND p.state='listed'
-               AND (p.owner_organization_id IS NULL OR p.owner_organization_id=$1)
-               AND EXISTS (SELECT 1 FROM plugin_version v WHERE v.plugin_id=p.id AND v.state='active')""",
-            (organization, writers),
-        )
-        return [PluginCoreEntity.partial(**row) for row in rows]
-
+    # A normal loss and a revocation both close coverage at the organization change time.
+    # Only revocation leaves work for the reconciler, even if the same scope reopens first.
     async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
         """Insert only the columns available to both lifecycle owners."""
         await self._execute(
@@ -584,6 +564,8 @@ class PluginRegistryStorage(PostgresStorage):
                 id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"], title=row["title"]
             )
             key = row["id"]
+            # Selection planning needs only the direct writers. The full receiver contracts stay
+            # in event_versions, where the caller has scoped the read to the affected releases.
             subscriptions = tuple(
                 PluginEventSubscriptionCoreEntity.partial(id=identity, writer_key=writer)
                 for identity, writer in zip(row.get("subscription_ids", ()), row.get("subscription_writers", ()), strict=True)

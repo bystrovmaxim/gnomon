@@ -115,7 +115,7 @@ def _web(project, name, version):
         )
 
 
-def _build(destination, variant):
+def _build(destination, variant, customize):
     from maxitor_plugin_sdk.events.catalog import review_wheel
 
     name = "optional_writer" if variant in ("writer", "writer_additive") else "optional_observer"
@@ -134,6 +134,9 @@ def _build(destination, variant):
     doc = yaml.safe_load(passport.read_bytes())
     _declare(doc, variant)
     passport.write_text(yaml.safe_dump(doc, sort_keys=False))
+    if customize is not None:
+        name = customize(project, variant, name)
+        source = project / "src" / name
     env = {**os.environ, "PYTHONPATH": str(project / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
     env.pop("MAXITOR_EVENTS_DEPLOYMENT", None)
     contract = subprocess.check_output(
@@ -148,13 +151,13 @@ def _build(destination, variant):
     return path
 
 
-def build(root, variants=None):
+def build(root, variants=None, *, customize=None):
     """Return the reviewed wheels. Each has separate project and unpacked directories beside it."""
     result = {}
     for variant in VERSIONS if variants is None else variants:
         if variant not in VERSIONS:
             raise ValueError(f"unknown optional release {variant}")
-        result[variant] = _build(Path(root).resolve() / "optional" / variant, variant)
+        result[variant] = _build(Path(root).resolve() / "optional" / variant, variant, customize)
     return result
 
 

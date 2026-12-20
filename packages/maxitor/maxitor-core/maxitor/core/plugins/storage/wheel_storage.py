@@ -14,6 +14,8 @@ import re
 import tempfile
 from pathlib import Path
 
+from maxitor.core.plugins.wheel import WheelContents, read_wheel
+
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseResource
 from aoa.action_machine.resources.base_storage import BaseStorage
@@ -82,6 +84,13 @@ class WheelStorage(BaseStorage):
             if os.path.exists(temporary):
                 os.unlink(temporary)
         return digest
+
+    def contents(self, sha256: str) -> WheelContents:
+        """Read a stored wheel and verify its bytes against the requested digest before parsing."""
+        data = self.read(sha256)
+        if data is None:
+            raise ValueError(f"the wheel {sha256} is not in the store")
+        return read_wheel(data, expected_sha256=sha256)
 
     def read(self, sha256: str) -> bytes | None:
         """The wheel stored under ``sha256``, or ``None``."""

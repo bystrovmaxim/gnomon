@@ -326,3 +326,6 @@ export async function checkOptionalPlugins(browser, base, codeFor) {
     await Promise.all([other.close(), member.close(), owner.close()]);
   }
 }
+
+
+export { account, workspace, post, installed, button, frame, waitForRunner };

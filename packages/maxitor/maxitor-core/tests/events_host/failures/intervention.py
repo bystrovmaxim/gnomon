@@ -44,6 +44,7 @@ async def _interrupt_loss(case, identity):
     assert loss.changed and loss.period_id == identity
     ended = await _period(case, identity)
     assert ended["revoked_at"] and ended["revoked_at"] == ended["ended_at"]
+    # Both failures leave the registry unacknowledged. Only the second reaches the queue commit.
     for point, expected in (("before", [None] * 5), ("after", ["revoked"] * 3 + [None] * 2)):
         result = await case.reconcile(interrupt=point)
         assert result.retry and not result.acknowledged
@@ -105,6 +106,7 @@ async def _selective(case):
     (fresh,) = await case.submit("notes", written_at=start)
     (new,) = await outcomes(case, [None], after=5)
     assert new["optional_period_id"] == successor and new["event_id"] == fresh["id"]
+    # Deliver the old notice after the successor has unsettled work for the same source.
     await case.restart()
     await case.repeat_closure(periods=(identity,))
     assert await positions(case, after=5) == [new]
@@ -171,6 +173,16 @@ async def _disable(case, *, interrupt=False):
     assert disabled.state == "disabled"
 
 
+async def _restore(case, expected):
+    assert (await case.enable(case.subscriber)).state == "enabled"
+    assert await drain(case) == []
+    await outcomes(case, expected, after=40)
+    (next_event,) = await case.submit("notes")
+    assert await drain(case) == [next_event["id"]]
+    # The observer committed 41 before disablement. Its first new position is 44 and its effect count is 42.
+    assert await case.count() == 42 and await case.mark() == 44
+
+
 async def _ordered(case, *, whole):
     core, identity, required = await _mixed(case)
     async with held(case, core) as task:
@@ -195,12 +207,7 @@ async def _ordered(case, *, whole):
         assert await case.count() == 42 and await case.mark() == 43
     await _stable(case, expected, after=40)
     if whole:
-        assert (await case.enable(case.subscriber)).state == "enabled"
-        assert await drain(case) == []
-        await outcomes(case, expected, after=40)
-        (next_event,) = await case.submit("notes")
-        assert await drain(case) == [next_event["id"]]
-        assert await case.count() == 42 and await case.mark() == 44
+        await _restore(case, expected)
     return dict(positions=[41, 42, 43], outcomes=expected, skips=0)
 
 
@@ -214,6 +221,7 @@ async def _competing(case, *, loss_first):
         await _disable(case, interrupt=True)
         if not loss_first:
             assert not (await case.access(identity)).changed
+        # Discard the old reply so the first post-restart worker must establish the closure order.
         task.cancel()
     assert task.cancelled()
     await outcomes(case, [None] * 3, after=40)

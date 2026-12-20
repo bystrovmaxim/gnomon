@@ -41,8 +41,8 @@ from maxitor.core.plugins.scram import scram_verifier
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
-from maxitor.core.plugins.wheel import WheelRefusedError, read_wheel
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, with_receipts
+from maxitor.core.plugins.wheel import WheelRefusedError
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
 from pydantic import Field
 
 from aoa.action_machine.exceptions.handle_error import HandleError
@@ -114,22 +114,32 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
     AI-CORE-END
     """
 
-    @result_instance("attempt", dict, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Admit the exact pending request under the claim before deploying and enabling it")
-    async def installation_aspect(
+    @result_instance("pending", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Pin the request still waiting for this worker's version")
+    async def pending_aspect(
         self, params: DeployParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> dict[str, Any]:
-        _ = state
+        _ = state, box
         store = cast(PluginRegistryStorage, connections[REGISTRY])
-        runtime = cast(PluginRuntimeStorage, connections[RUNTIME_CONNECTION_KEY])
         row = await store.row(params.organization_id, params.row_id)
         if (
             row is None
             or row["state"] != "installing"
             or (params.version_id is not None and row["version_id"] != params.version_id)
         ):
+            return {"pending": {}}
+        return {"pending": row}
+
+    @result_instance("attempt", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Admit the exact pending request under the claim before deploying and enabling it")
+    async def installation_aspect(
+        self, params: DeployParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        row = cast(dict[str, Any], state["pending"])
+        if not row:
             return {"attempt": {"outcome": "gone"}}
-        attempt = row["state"], row["version_id"], row.get("updated_at")
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        runtime = cast(PluginRuntimeStorage, connections[RUNTIME_CONNECTION_KEY])
         schema_name = ""
         operation = type(self).__name__
         wrote_env = False
@@ -138,18 +148,20 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                 await store.deployment_guard(organization=params.organization_id)
                 if not await store.try_claim(f"install:{params.row_id}"):
                     return {"attempt": {"outcome": "busy"}}
-                pending = await store.row(params.organization_id, params.row_id)
-                if pending is None or (pending["state"], pending["version_id"], pending.get("updated_at")) != attempt:
-                    return {"attempt": {"outcome": "gone"}}
-                await store.version_lock(row["version_id"])
-                version = await store.version(row["version_id"])
-                if version is None:
+                version = await store.locked_installation_version(
+                    params.organization_id, params.row_id, (row["state"], row["version_id"], row.get("updated_at"))
+                )
+                if version is None or version.plugin.entity is None:
                     return {"attempt": {"outcome": "gone"}}
                 try:
-                    if await admit(store, {**version, "version_id": version["id"]}, journal_transition=True):
+                    if await admit(
+                        store,
+                        {"version_id": version.id, "passport_id": version.plugin.entity.passport_id, "version": version.version},
+                        journal_transition=True,
+                    ):
                         await box.run(
                             CheckEventInventoryAction,
-                            EventInventoryParams(activation=True, version_id=version["id"], digest=version.get("sha256", "")),
+                            EventInventoryParams(activation=True, version_id=version.id, digest=version.sha256),
                             {REGISTRY: store},
                         )
                 except ConflictError as conflict:
@@ -157,33 +169,25 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     await store.fail_installation(params.organization_id, params.row_id, reason, operation)
                     return {"attempt": {"outcome": "failed", "row": row, "reason": reason}}
                 core = core_version()
-                problem = frontend_problem(await store.build(version["id"], core), core)
-                if problem:
+                if problem := frontend_problem(await store.build(version.id, core), core):
                     raise FrontendNotBuiltError(problem)
-                schema_name = schema_name_of(version["name"], version["version"])
-                built = version.get("deployed_at") is None and version["schema_name"] is None
+                schema_name = schema_name_of(version.plugin.entity.name, version.version)
+                built = version.deployed_at is None and version.schema_name is None
                 if built:
                     service_key = secrets.token_urlsafe(32)
-                    wheel = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).read(version["sha256"])
-                    if wheel is None:
-                        raise ValueError(f"the wheel {version['sha256']} is not in the store")
-                    contents = read_wheel(wheel, expected_sha256=version["sha256"])
+                    contents = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).contents(version.sha256)
                     user, password = "", ""
-                    database = contents.passport.get("database") or {}
-                    if database:
+                    if database := contents.passport.get("database"):
                         user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
-                        plugin_schema = contents.plugin_schema()
-                        events = contents.passport.get("events", {})
-                        if events.get("receives") or events.get("journal"):
-                            plugin_schema = with_receipts(plugin_schema)
+                        plugin_schema = contents.plugin_schema(include_receipts=True)
                         keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
                         await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
                     wrote_env = True
                     runtime.write_env(schema_name, user, password, service_key)
-                    changed = await store.plugin_lock(version["plugin_id"])
+                    changed = await store.plugin_lock(version.plugin.id)
                     await store.update(
                         "plugin_version",
-                        {"id": version["id"]},
+                        {"id": version.id},
                         {
                             "schema_name": schema_name if user else None,
                             "database_user": user or None,
@@ -201,7 +205,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     ReviewChangeParams(
                         organization=params.organization_id,
                         installation=params.row_id,
-                        version=version["id"],
+                        version=version.id,
                         mode="install",
                     ),
                     {REGISTRY: store},

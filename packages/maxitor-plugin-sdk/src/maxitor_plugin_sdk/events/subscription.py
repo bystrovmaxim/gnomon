@@ -130,9 +130,8 @@ def review_optional_rule(
     return _optional(ordinal, rule, edge, [source], branches)[0]
 
 
-def _ordinary(
-    passport: Mapping[str, Any], rules: list[Document], bindings: Mapping[str, Document], writers: Sequence[Release]
-) -> tuple[SubscriptionReview, ...]:
+def _declared_edges(passport: Mapping[str, Any], rules: list[Document]) -> dict[str, Document]:
+    """Validate every declaration before consulting the provider inventory."""
     edges = {edge["id"]: edge for edge in passport.get("dependencies", ()) if "id" in edge}
     edges["core"] = {"version": passport["requires"]["maxitor"]}
     for ordinal, rule in enumerate(rules):
@@ -146,7 +145,31 @@ def _ordinary(
     for first, second in combinations(rules, 2):
         if first["receiver"] != second["receiver"] and _overlap(first, second):
             raise ValueError(f"{first['from']}: overlapping subscriptions use different receivers")
+    return edges
 
+
+def _required_inputs(
+    rule: Document, edge: Document, sources: list[Release], branches: tuple[Document | None, ...]
+) -> set[int]:
+    """Require every in-range release to fit and account for each accepted envelope alternative."""
+    versions = SpecifierSet(edge["version"])
+    known = [w for w in sources if versions.contains(w.version, prereleases=True)]
+    if not known:
+        raise ValueError(f"from: missing {rule['from']} in range {versions}")
+    used: set[int] = set()
+    for source in known:
+        try:
+            _, accepted = _compare(rule, source, branches)
+        except ValueError as error:
+            raise ValueError(f"{source.producer} {source.version}: {error}") from None
+        used.update(accepted)
+    return used
+
+
+def _ordinary(
+    passport: Mapping[str, Any], rules: list[Document], bindings: Mapping[str, Document], writers: Sequence[Release]
+) -> tuple[SubscriptionReview, ...]:
+    edges = _declared_edges(passport, rules)
     prepared = []
     for path, receiver in bindings.items():
         branches = local_inputs(inputs(receiver, passport["name"], path), path)
@@ -175,16 +198,7 @@ def _ordinary(
                     deferred.update((writer, name) for name in rule["events"])
                 results.extend(_optional(ordinal, rule, edge, sources, branches))
                 continue
-            versions = SpecifierSet(edge["version"])
-            known = [w for w in sources if versions.contains(w.version, prereleases=True)]
-            if not known:
-                raise ValueError(f"from: missing {writer} in range {versions}")
-            for source in known:
-                try:
-                    _, accepted = _compare(rule, source, branches)
-                except ValueError as error:
-                    raise ValueError(f"{source.producer} {source.version}: {error}") from None
-                used.update(accepted)
+            used.update(_required_inputs(rule, edge, sources, branches))
         if len(branches) - len(used) > len(deferred):
             raise ValueError(f"{path}: undeclared envelope alternative")
     return tuple(sorted(results, key=lambda result: result.ordinal))

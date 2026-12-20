@@ -200,6 +200,87 @@ async def _positions(conn):
     )
 
 
+async def _activate(case, stack, plugins, ids):
+    # Compare the database, queue and plugin snapshots before any upgraded worker can settle a head.
+    conn = case.conn
+    prefix = await conn.fetch(HISTORY)
+    assert len(prefix) == 3 and all(row["release_version"] == "1.4.0" for row in prefix)
+    positions = await _positions(conn)
+    assert len(positions) == 4
+    receipts = await _receipts(plugins, ids)
+    grant = await conn.fetchrow("SELECT * FROM organization_journal_grants")
+    assert str(grant["generation"]) == plugins.grant and grant["ended_at"] is None
+    await upgrade_registry(case.root, case.db, conn)
+    if case.variant == "mixed":
+        await case.install("writer")
+    case.installation = await case.install(case.variant)
+    case.release = case.releases[case.variant]
+    case.service = await stack.enter_async_context(AsyncExitStack())
+    await case.restart()
+    upgraded = await conn.fetch(HISTORY)
+    assert upgraded[:-1] == prefix and upgraded[-1]["release_version"] == "1.5.0"
+    assert await _positions(conn) == positions
+    assert await _receipts(plugins, ids) == receipts
+    assert await conn.fetchrow("SELECT * FROM organization_journal_grants") == grant
+    for subscriber in (NOTES, JOURNAL_ID):
+        first, pending = await outcomes(case, ["delivered", None], subscriber=subscriber)
+        assert [first["event_id"], pending["event_id"]] == ids
+        assert not first["optional_period_id"] and not pending["optional_period_id"]
+        assert pending["last_failed_delivery_at"] and not pending["attempt_id"]
+    return receipts, upgraded, grant
+
+
+async def _retry_and_replay(case, plugins, original, ids, receipts):
+    async def receive(request):
+        if request.url.path.startswith("/p/optional_observer/api/"):
+            return await case.receive(request)
+        body = json.loads(request.content)
+        if request.url.path.endswith(INVITE):
+            result = await plugins.request("notes", row=body)
+            assert result["count"] == 2 and result["receipts"] == ids[1:]
+        else:
+            assert request.url.path.endswith(PATH)
+            result = await plugins.request("journal", row=body)
+            assert result["entries"] == (ids if body["position"] == 2 else [*ids, body["id"]])
+        return ack(body)
+
+    # Both old queues need their second acknowledgement. Both receivers already committed that effect.
+    worker = case.worker(receive)
+    for _ in range(2):
+        assert (await worker.step()).status == "delivered"
+    assert await _receipts(plugins, ids) == receipts
+    # The new Notes event reaches the independent journal and the newly installed observer.
+    optional = await case.submit("notes")
+    for _ in range(2):
+        assert (await worker.step()).status == "delivered"
+    assert await case.mark() == await case.count() == 1
+    all_ids = [*ids, optional[0]["id"]]
+    committed = await _receipts(plugins, all_ids)
+    assert committed["notes"] == receipts["notes"]
+    assert committed["journal"]["effects"][:2] == receipts["journal"]["effects"]
+    await case.restart()
+    await case.send(original, "core")
+    await case.send(optional)
+    assert (await case.worker(receive).step()).status == "idle"
+    assert await _receipts(plugins, all_ids) == committed
+    return all_ids
+
+
+async def _verify_replay(case, plugins, ids, all_ids, upgraded, grant):
+    conn = case.conn
+    assert await conn.fetch(HISTORY) == upgraded
+    assert await conn.fetchrow("SELECT * FROM organization_journal_grants") == grant
+    notes = await outcomes(case, ["delivered"] * 2, subscriber=NOTES)
+    journal = await outcomes(case, ["delivered"] * 3, subscriber=JOURNAL_ID)
+    (observation,) = await outcomes(case, ["delivered"])
+    assert [r["event_id"] for r in notes] == ids
+    assert [r["event_id"] for r in journal] == all_ids
+    assert all(r["grant_generation"] == grant["generation"] for r in journal)
+    assert observation["event_id"] == all_ids[-1] and observation["optional_period_id"]
+    assert await case.mark() == await case.count() == 1
+    assert (await plugins.request("journal"))["entries"] == all_ids
+
+
 async def _upgrade(root, state, variant):
     async with (
         fresh_registry(root, state, "upgrade-" + variant, previous=True) as (db, conn, child),
@@ -211,72 +292,9 @@ async def _upgrade(root, state, variant):
         plugins = await asyncio.to_thread(Plugins, root, db)
         original = await _previous(case, plugins)
         ids = [item["id"] for item in original]
-        prefix = await conn.fetch(HISTORY)
-        assert len(prefix) == 3 and all(row["release_version"] == "1.4.0" for row in prefix)
-        positions = await _positions(conn)
-        assert len(positions) == 4
-        receipts = await _receipts(plugins, ids)
-        grant = await conn.fetchrow("SELECT * FROM organization_journal_grants")
-        assert str(grant["generation"]) == plugins.grant and grant["ended_at"] is None
-        await upgrade_registry(root, db, conn)
-        if variant == "mixed":
-            await case.install("writer")
-        case.installation = await case.install(variant)
-        case.release = case.releases[variant]
-        case.service = await stack.enter_async_context(AsyncExitStack())
-        await case.restart()
-        upgraded = await conn.fetch(HISTORY)
-        assert upgraded[:-1] == prefix and upgraded[-1]["release_version"] == "1.5.0"
-        assert await _positions(conn) == positions
-        assert await _receipts(plugins, ids) == receipts
-        assert await conn.fetchrow("SELECT * FROM organization_journal_grants") == grant
-        for subscriber in (NOTES, JOURNAL_ID):
-            first, pending = await outcomes(case, ["delivered", None], subscriber=subscriber)
-            assert [first["event_id"], pending["event_id"]] == ids
-            assert not first["optional_period_id"] and not pending["optional_period_id"]
-            assert pending["last_failed_delivery_at"] and not pending["attempt_id"]
-
-        async def receive(request):
-            if request.url.path.startswith("/p/optional_observer/api/"):
-                return await case.receive(request)
-            body = json.loads(request.content)
-            if request.url.path.endswith(INVITE):
-                result = await plugins.request("notes", row=body)
-                assert result["count"] == 2 and result["receipts"] == ids[1:]
-            else:
-                assert request.url.path.endswith(PATH)
-                result = await plugins.request("journal", row=body)
-                assert result["entries"] == (ids if body["position"] == 2 else [*ids, body["id"]])
-            return ack(body)
-
-        worker = case.worker(receive)
-        for _ in range(2):
-            assert (await worker.step()).status == "delivered"
-        assert await _receipts(plugins, ids) == receipts
-        optional = await case.submit("notes")
-        for _ in range(2):
-            assert (await worker.step()).status == "delivered"
-        assert await case.mark() == await case.count() == 1
-        all_ids = [*ids, optional[0]["id"]]
-        committed = await _receipts(plugins, all_ids)
-        assert committed["notes"] == receipts["notes"]
-        assert committed["journal"]["effects"][:2] == receipts["journal"]["effects"]
-        await case.restart()
-        await case.send(original, "core")
-        await case.send(optional)
-        assert (await case.worker(receive).step()).status == "idle"
-        assert await _receipts(plugins, all_ids) == committed
-        assert await conn.fetch(HISTORY) == upgraded
-        assert await conn.fetchrow("SELECT * FROM organization_journal_grants") == grant
-        notes = await outcomes(case, ["delivered"] * 2, subscriber=NOTES)
-        journal = await outcomes(case, ["delivered"] * 3, subscriber=JOURNAL_ID)
-        (observation,) = await outcomes(case, ["delivered"])
-        assert [r["event_id"] for r in notes] == ids
-        assert [r["event_id"] for r in journal] == all_ids
-        assert all(r["grant_generation"] == grant["generation"] for r in journal)
-        assert observation["event_id"] == optional[0]["id"] and observation["optional_period_id"]
-        assert await case.mark() == await case.count() == 1
-        assert (await plugins.request("journal"))["entries"] == all_ids
+        receipts, upgraded, grant = await _activate(case, stack, plugins, ids)
+        all_ids = await _retry_and_replay(case, plugins, original, ids, receipts)
+        await _verify_replay(case, plugins, ids, all_ids, upgraded, grant)
         return dict(
             migrations=[row["release_version"] for row in upgraded],
             pending_retries=2,

@@ -42,12 +42,16 @@ def writer(*, wire="string", release="0.4.0", **changes):
     evidence = {**RELEASE, "catalog": {KEY: item}, "events": {KEY: item}, "capture": True}
     from tests.test_event_wheels import META
 
-    return artifact(**{
-        FILE: yaml.safe_dump({**passport, "version": release}),
-        PATH: json.dumps({**evidence, "version": release}),
-        META: None,
-        META.replace("0.4.0", release): f"Name: maxitor-notes\nVersion: {release}\nRequires-Dist: maxitor-plugin-sdk>=2,<3\n",
-    })
+    return artifact(
+        **{
+            FILE: yaml.safe_dump({**passport, "version": release}),
+            PATH: json.dumps({**evidence, "version": release}),
+            META: None,
+            META.replace(
+                "0.4.0", release
+            ): f"Name: maxitor-notes\nVersion: {release}\nRequires-Dist: maxitor-plugin-sdk>=2,<3\n",
+        }
+    )
 
 
 async def test_review_registers_history_and_version_in_one_transaction(tmp_path):
@@ -142,26 +146,44 @@ def _registry(data, key="version"):
     catalog = []
     for item in evidence["catalog"].values():
         raw = json.dumps(item["payload"])
-        catalog.append(dict(
-            id=str(uuid4()), name=item["qualified_name"].split(":")[1], payload=raw,
-            digest=sha256(raw.encode()).hexdigest(), pairs=[dict(p, id=str(uuid4())) for p in item["pairs"]],
-        ))
+        catalog.append(
+            dict(
+                id=str(uuid4()),
+                name=item["qualified_name"].split(":")[1],
+                payload=raw,
+                digest=sha256(raw.encode()).hexdigest(),
+                pairs=[dict(p, id=str(uuid4())) for p in item["pairs"]],
+            )
+        )
     rules = [
-        {**rule, "id": str(uuid4()), "ordinal": ordinal, "schema": json.dumps(evidence["receivers"][rule["receiver"]]),
-         "name_ids": [str(uuid4()) for _ in rule["events"]]}
+        {
+            **rule,
+            "id": str(uuid4()),
+            "ordinal": ordinal,
+            "schema": json.dumps(evidence["receivers"][rule["receiver"]]),
+            "name_ids": [str(uuid4()) for _ in rule["events"]],
+        }
         for ordinal, rule in enumerate(doc["events"].get("receives", []))
     ]
-    dependencies = [
-        dict(key=str(uuid4()), **edge) for edge in doc["dependencies"] if "id" in edge
-    ]
+    dependencies = [dict(key=str(uuid4()), **edge) for edge in doc["dependencies"] if "id" in edge]
     return dict(
-        version_id=key, plugin_id=str(uuid4()), passport_id=doc["id"], name=doc["name"], version=doc["version"],
-        sha256=sha256(data).hexdigest(), core_range=doc["requires"]["maxitor"],
-        declarations=json.dumps(dict(
-            catalog=catalog, capture=str(uuid4()) if evidence["capture"] else None, rules=rules,
-            dependencies=[d for d in dependencies if not d.get("optional")],
-            optional=[d for d in dependencies if d.get("optional")], journal=None,
-        )),
+        version_id=key,
+        plugin_id=str(uuid4()),
+        passport_id=doc["id"],
+        name=doc["name"],
+        version=doc["version"],
+        sha256=sha256(data).hexdigest(),
+        core_range=doc["requires"]["maxitor"],
+        declarations=json.dumps(
+            dict(
+                catalog=catalog,
+                capture=str(uuid4()) if evidence["capture"] else None,
+                rules=rules,
+                dependencies=[d for d in dependencies if not d.get("optional")],
+                optional=[d for d in dependencies if d.get("optional")],
+                journal=None,
+            )
+        ),
     )
 
 
@@ -288,7 +310,9 @@ async def _review(rows, **changes):
     try:
         machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
         return await machine.run(
-            INSTALLER, CheckEventInventoryAction(), EventInventoryParams(**changes),
+            INSTALLER,
+            CheckEventInventoryAction(),
+            EventInventoryParams(**changes),
             {REGISTRY: PluginRegistryStorageWrapper(store)},
         )
     finally:
@@ -362,7 +386,8 @@ async def test_upgrade_and_startup_recheck_installed_subscribers():
                 return [_registry(_observer("core", "InvitationAcceptedEvent"))]
             return [
                 dict(
-                    organization_id="org", version_id="version",
+                    organization_id="org",
+                    version_id="version",
                     passport_id="org.test.observer",
                     version="0.4.0",
                     extension_key="events",
@@ -392,81 +417,3 @@ def test_journal_authority_is_separate_and_bound_to_the_exact_installation():
     for field in request:
         assert not approved(grant, **{**request, field: "other"})
     assert not approved({**grant, "ended_at": "closed"}, **request)
-
-
-@pytest.mark.parametrize(("case", "expected"), [
-    ("empty", ["pending"]),
-    ("single", ["compatible"]),
-    ("two", ["compatible", "compatible"]),
-    ("identity", ["incompatible"]),
-    ("field", ["incompatible"]),
-    ("local", []),
-])
-async def test_optional_inventory_matches_author_and_nested_marketplace(tmp_path, capsys, case, expected):
-    import io
-    from zipfile import ZipFile
-
-    from maxitor.web.plugin_check import main
-
-    releases = []
-    rows = []
-    for number in {"empty": (), "local": (), "two": ("0.4.0", "0.5.0")}.get(case, ("0.4.0",)):
-        raw = writer(wire="integer" if case == "field" else "string", release=number)
-        wheel = tmp_path / f"catalog-{number}.whl"
-        wheel.write_bytes(raw)
-        rows.append(_registry(raw, number))
-        releases.append(dict(id=WRITER, version=number, wheel=wheel.name, sha256=rows[-1]["sha256"]))
-    catalog = tmp_path / "catalog.json"
-    catalog.write_text(json.dumps({"active": {"events": "1.4.0"}, "releases": releases}))
-    data = _observer(optional=True, provider="other" if case == "identity" else "notes", invalid=case == "local")
-    (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname="observer"\nversion="0.4.0"\ndependencies=["maxitor-plugin-sdk>=2,<3"]\n'
-    )
-    with ZipFile(io.BytesIO(data)) as archive:
-        for name in (FILE, PATH, "maxitor_notes/navigation.yaml"):
-            file = tmp_path / "src" / name
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(archive.read(name))
-    code = main([str(tmp_path), "--core", version("maxitor"), "--event-catalog", str(catalog)])
-    output = capsys.readouterr().out
-    world = World(tmp_path, data=data)
-    world.connection.answer = lambda sql, args: rows if "AS declarations" in sql else world.answer(sql, args)
-    decision = await world.run()
-    if case == "local":
-        assert code == 1 and decision == "rejected"
-        assert "wrong receiver route" in output and "wrong receiver route" in str(world.updates("plugin_version"))
-        return
-    assert code == 0 and decision == "active", (output, world.updates("plugin_version"))
-    assert any(q.startswith("INSERT INTO plugin_event_subscriptions ") for q in world.connection.queries())
-    assert not any(q.startswith("INSERT INTO organization_plugin ") for q in world.connection.queries())
-    result = await _review([*rows, _registry(data, "observer")], version_id="observer")
-    assert [item.status for item in result.diagnostics] == expected
-    for item in result.diagnostics:
-        assert item.writer == WRITER and item.ordinal == 0 and item.receiver == "/events/created"
-        assert item.message in output
-    if case == "field":
-        assert "fields.title" in output
-    if case == "identity":
-        assert "other" in output and "notes" in output
-
-
-async def test_late_provider_can_be_listed_without_enabling_an_incompatible_optional_rule():
-    from maxitor.core.errors import ConflictError
-
-    observer = _registry(_observer(optional=True), "observer")
-    data = writer(wire="integer")
-    contents = read_wheel(data)
-    result = await _review(
-        [observer], candidate=json.dumps(contents.passport), contract=json.dumps(contents.contract),
-        digest=sha256(data).hexdigest(), distribution=contents.dist_name,
-    )
-    mismatch, = result.diagnostics
-    assert mismatch.status == "incompatible" and "fields.title" in mismatch.reason
-    assert mismatch.digest == sha256(data).hexdigest() and not mismatch.matches
-    source = _registry(data, "source")
-    saved = json.loads(source["declarations"])
-    saved["catalog"][0]["digest"] = "0" * 64
-    source["declarations"] = json.dumps(saved)
-    with pytest.raises(ConflictError) as failed:
-        await _review([observer, source], version_id="observer")
-    assert "payload schema digest mismatch" in failed.value.details["detail"]

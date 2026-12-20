@@ -25,13 +25,13 @@ export RUN_DIR="$(mktemp -d)"
 
 ```bash
 # 1. Passport, local errors, catalog absence and CLI/installer parity
-uv run --frozen --extra dev pytest "$SDK/tests/test_passport_6.py" "$SDK/tests/test_event_subscriptions.py" "$SDK/tests/test_event_compatibility.py"
-uv run --frozen --extra dev pytest "$CORE/tests/test_event_admission.py" "$CORE/tests/test_optional_isolation.py" "$CORE/tests/test_event_registry.py"
+uv run --frozen --extra dev pytest "$SDK/tests/test_passport_6.py" "$SDK/tests/test_event_subscriptions.py" "$SDK/tests/test_optional_event_rules.py" "$SDK/tests/test_event_compatibility.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_event_admission.py" "$CORE/tests/test_optional_event_admission.py" "$CORE/tests/test_optional_isolation.py" "$CORE/tests/test_event_registry.py"
 uv run --frozen --extra dev pytest "$WEB/tests/test_plugin_check.py"
 uv run --frozen --extra dev pytest tests/packaging/test_event_contracts.py
 
 # 2. Periods, persistence, public projections, deduplication and cost
-uv run --frozen --extra dev pytest "$CORE/tests/test_events_schema.py" "$CORE/tests/test_optional_connections.py" "$CORE/tests/test_event_intake.py" "$CORE/tests/test_extension_dispatch.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_events_schema.py" "$CORE/tests/test_optional_connections.py" "$CORE/tests/test_optional_event_periods.py" "$CORE/tests/test_event_intake.py" "$CORE/tests/test_extension_dispatch.py"
 uv run --frozen --extra dev python "$CORE/tests/event_registry_postgres.py"
 uv run --frozen --extra dev python "$CORE/tests/optional_dependencies_postgres.py"
 uv run --frozen --extra dev pytest "$EVENTS/tests/test_schema.py" "$EVENTS/tests/test_event_upgrade.py" "$EVENTS/tests/test_event_periods.py" "$EVENTS/tests/test_event_routing.py"
@@ -39,8 +39,8 @@ uv run --frozen --extra dev pytest "$EVENTS/tests/test_event_acceptance.py" "$EV
 uv run --frozen --extra dev pytest "$EVENTS/tests/test_postgres_intake.py" "$EVENTS/tests/test_event_intake_cost.py" "$EVENTS/tests/test_intake_round_trips.py"
 
 # 3. Pending work, dispatch, selective closure and administrator commands
-uv run --frozen --extra dev pytest "$CORE/tests/test_event_handover.py" "$CORE/tests/test_event_operations.py" "$CORE/tests/test_event_preview.py" "$CORE/tests/test_plugins_marketplace.py"
-uv run --frozen --extra dev pytest "$CORE/tests/test_events_binding.py" "$CORE/tests/test_plugins_deploy.py" "$CORE/tests/test_event_delivery.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_event_handover.py" "$CORE/tests/test_event_operations.py" "$CORE/tests/test_optional_event_skip.py" "$CORE/tests/test_event_preview.py" "$CORE/tests/test_plugins_marketplace.py" "$CORE/tests/test_optional_marketplace.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_events_binding.py" "$CORE/tests/test_plugins_deploy.py" "$CORE/tests/test_optional_deploy.py" "$CORE/tests/test_event_delivery.py"
 uv run --frozen --extra dev pytest "$CORE/tests/test_event_delivery_access.py" "$CORE/tests/test_extension_lifespan.py"
 uv run --frozen --extra dev pytest "$EVENTS/tests/test_delivery_token.py" "$EVENTS/tests/test_delivery_worker.py" "$EVENTS/tests/test_skip_event.py"
 uv run --frozen --extra dev pytest "$SDK/tests/test_handled_events.py"
@@ -112,11 +112,17 @@ export MAXITOR_STAND_DB_PORT=55543 MAXITOR_STAND_API_PORT=8143 MAXITOR_STAND_WEB
 bash scripts/core-stand.sh events
 ```
 
-In a second terminal in that checkout, run the planned focused journey against the live API and file outbox.
+In a second terminal in that checkout, run the focused journey against the live API and file outbox.
+Allow four private Docker networks on a fresh stand. Each repeat needs room for three more test versions.
+The driver builds unique private identities because an uploaded ID and its short name belong to just one
+organization. It supplies the writer first in the mixed organization. Its controls require the local Docker
+socket and check the runner, version, image and wheel digest before operating a fixture backend. The application
+has no control endpoint. A restart exercises the runner's replacement of that exact observer.
 
 ```bash
 export MAXITOR_STAND_URL=http://localhost:3143
 export MAXITOR_STAND_OUTBOX="$PWD/.core-stand/outbox"
+export MAXITOR_STAND_CONTAINER=maxitor-optional-143
 (cd packages/maxitor/maxitor-core/web && npx playwright install chromium)
 node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --optional-events
 ```
