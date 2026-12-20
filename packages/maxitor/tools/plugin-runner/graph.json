@@ -6793,6 +6793,15 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction|@regular_aspect|maxitor.core.plugins.actions.stop_version_action.StopVersionAction:withdraw_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction",
+      "target_id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction:withdraw_aspect",
+      "type": "@regular_aspect"
+    },
+    {
       "id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction|@summary_aspect|maxitor.core.plugins.actions.stop_version_action.StopVersionAction:stop_summary",
       "is_dag": false,
       "properties": {},
@@ -24626,7 +24635,7 @@
       "id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction",
       "label": "StopVersionAction",
       "properties": {
-        "description": "Stop the processes of a version no organization runs and forget their rows"
+        "description": "Withdraw the addresses of an unused version and stop its processes"
       },
       "type": "Action"
     },
@@ -24634,9 +24643,17 @@
       "id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction:stop_summary",
       "label": "stop_summary",
       "properties": {
-        "description": "End the processes and forget their rows"
+        "description": "Stop the processes and record the completed shutdown"
       },
       "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.stop_version_action.StopVersionAction:withdraw_aspect",
+      "label": "withdraw_aspect",
+      "properties": {
+        "description": "Withdraw this version from the gateway before removing either container"
+      },
+      "type": "RegularAspect"
     },
     {
       "id": "maxitor.core.plugins.actions.stop_version_action.StopVersionParams",

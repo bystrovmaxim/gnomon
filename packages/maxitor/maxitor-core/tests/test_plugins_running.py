@@ -270,6 +270,28 @@ async def test_the_round_lists_the_enabled_deployed_versions_and_forgets_old_row
     assert [v.passport_id for v in queue.versions] == ["io.x.notes"] and queue.recorded == []
 
 
+async def test_a_quick_reenable_cannot_route_to_a_container_during_its_removal(monkeypatch) -> None:
+    storage, processes = store(), PretendController()
+    await storage.put_build(built(core_version()))
+    await run(storage, processes, RunVersionAction(), VERSION)
+    initial = {row["address"] for row in await storage.processes()}
+    assert len(initial) == 2
+    await storage.put_process({"kind": "backend", "version_id": "other", "address": "http://127.0.0.1:49000"})
+    stop = processes.stop
+    during = []
+
+    async def removing(version_id: str) -> None:
+        during.extend(row["version_id"] for row in await storage.processes())
+        await stop(version_id)
+
+    monkeypatch.setattr(processes, "stop", removing)
+    await run(storage, processes, StopVersionAction(), StopVersionParams(version_id=VERSION.version_id))
+    assert during == ["other"]
+    await run(storage, processes, RunVersionAction(), VERSION)
+    current = {row["address"] for row in await storage.processes() if row["version_id"] == VERSION.version_id}
+    assert len(current) == 2 and initial.isdisjoint(current)
+
+
 async def test_a_stopped_version_loses_its_processes_and_rows() -> None:
     storage, processes = store(), PretendController()
     await run(storage, processes, RunVersionAction(), VERSION)

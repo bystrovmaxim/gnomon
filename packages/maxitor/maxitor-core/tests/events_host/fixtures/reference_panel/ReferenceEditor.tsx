@@ -83,12 +83,17 @@ function Editor({ api, label, objectKey, initial, direct, historical }: Props & 
   }, [api, direct, initial, label, objectKey]);
 
   useEffect(() => {
+    if (locked) select(undefined);
+  }, [locked]);
+
+  useEffect(() => {
     if (!tab.binding) return;
+    // Follow locks the editor immediately. Reload only when the host confirms the new tab revision.
     select(undefined);
     inform(undefined);
-    void read(!locked);
+    void read(!historical && !tabContext().readOnly);
     return () => { sequence.current++; };
-  }, [read, locked, tab.binding]);
+  }, [read, historical, tab.binding, tab.revision]);
 
   useEffect(() => {
     if (!card?.slots.some(link => link.pending) || busy) return;

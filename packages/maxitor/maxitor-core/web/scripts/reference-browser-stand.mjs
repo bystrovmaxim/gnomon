@@ -86,55 +86,87 @@ export async function organization(browser, seed, size, codeFor, folder, context
   return { owner, member, code, headers, email, root: rootPath, admin, panel, releases, phone, size, evidence: seed.evidence };
 }
 
-// Manual retry is refused until automatic delivery has exhausted its own backoff.
-// Observe that one operation from inside the private Tasks backend with its own read-only session.
-async function exhausted(container, operation) {
+async function privateVersion(org, plugin) {
+  const plan = await post(org.owner, "/api/v1/plugins/preview",
+    { code: org.code, passport_id: plugin.id, operation: "disable" }, org.headers);
+  assert.equal(plan.digest, plugin.sha256);
+  assert.match(plan.version_id, /^[0-9a-f-]{36}$/);
+  assert.match(plugin.shortName, /^reference_(tasks|projects|calendar)_[0-9a-f]{10}$/);
+  local();
+  return plan.version_id;
+}
+
+// Each private release belongs to just one test organization. Check for a real stop before a restart.
+export async function trackPrivateRelease(org, plugin) {
+  const version = await privateVersion(org, plugin);
+  const running = () => docker("ps", "--all", "--quiet", "--filter", "label=maxitor.plugin.runner=" + runner,
+    "--filter", "label=maxitor.plugin.version=" + version);
+  assert.equal(running().split(/\s+/).length, 2, "Expected the installed private frontend and backend");
+  return () => running() === "";
+}
+
+async function privateBackend(org, plugin) {
+  const version = await privateVersion(org, plugin);
+  const id = docker("ps", "--no-trunc", "--format", "{{.ID}}",
+    "--filter", "label=maxitor.plugin.runner=" + runner,
+    "--filter", "label=maxitor.plugin.kind=backend",
+    "--filter", "label=maxitor.plugin.version=" + version);
+  assert.match(id, /^[0-9a-f]{64}$/, "Expected exactly one private backend");
+  const backend = plugin.shortName + "_" + plugin.version.replaceAll(".", "_") + "-backend";
+  const guard = fileURLToPath(new URL("../../maxitor/core/plugins/delegation_guard.py", import.meta.url));
+  const image = `maxitor-plugin/${backend}:${plugin.sha256.slice(0, 12)}-sdk2-guard${createHash("sha256").update(readFileSync(guard)).digest("hex").slice(0, 12)}`;
+  assert.equal(docker("inspect", "--format", "{{.Name}} {{.Config.Image}}", id), `/maxitor-${runner}-${backend} ${image}`);
+  return id;
+}
+
+// Observe one operation from inside its own private consumer. A hidden link is not a release receipt.
+async function waitOperation(container, operation, generation = "") {
   assert.match(operation, /^[0-9a-f-]{36}$/);
   const probe = `
 import asyncio, asyncpg, os, sys, uuid
 async def wait():
+    args = [uuid.UUID(sys.argv[1])]
+    if sys.argv[2]:
+        args.append(uuid.UUID(sys.argv[2]))
+        query = ("SELECT EXISTS (SELECT FROM reference_steps WHERE reference_operation_id=$1"
+                 " AND reference_attachment_id=$2 AND reference_step_code='release' AND acknowledged_at IS NOT NULL)")
+    else:
+        query = ("SELECT EXISTS (SELECT FROM reference_operations WHERE id=$1 AND reference_operation_state='cancelled'"
+                 " AND next_retry_at IS NULL AND retry_count>0)")
     db = await asyncpg.connect(os.environ["MAXITOR_PLUGIN_DSN"], server_settings={"default_transaction_read_only":"on"})
     try:
         async with asyncio.timeout(90):
-            while not await db.fetchval(
-                "SELECT EXISTS (SELECT FROM reference_operations WHERE id=$1 AND reference_operation_state='cancelled'"
-                " AND next_retry_at IS NULL AND retry_count>0)", uuid.UUID(sys.argv[1])
-            ):
-                await asyncio.sleep(1)
+            while not await db.fetchval(query, *args):
+                await asyncio.sleep(0.25)
     finally:
         await db.close()
 asyncio.run(wait())
 `;
   try {
-    await promisify(execFile)("docker", ["exec", "--user", "65534:65534", container, "python", "-I", "-c", probe, operation],
+    await promisify(execFile)("docker",
+      ["exec", "--user", "65534:65534", container, "python", "-I", "-c", probe, operation, generation],
       { timeout: 100_000 });
   } catch {
-    throw new Error("The interrupted task never reached the manual retry state");
+    throw new Error(generation ? "The consumer never recorded the release receipt for this link" :
+      "The interrupted task never reached the manual retry state");
   }
 }
 
+export async function waitForRelease(org, plugin, change) {
+  assert.match(change.generation, /^[0-9a-f-]{36}$/);
+  await waitOperation(await privateBackend(org, plugin), change.operation_id, change.generation);
+}
+
+// Manual retry is refused until automatic delivery has exhausted its own backoff.
 export async function interruptReservation(org, exercise) {
   const { tasks } = org.releases;
-  const plan = await post(org.owner, "/api/v1/plugins/preview",
-    { code: org.code, passport_id: tasks.id, operation: "disable" }, org.headers);
-  assert.equal(plan.digest, tasks.sha256);
-  assert.match(plan.version_id, /^[0-9a-f-]{36}$/);
   assert.match(tasks.shortName, /^reference_tasks_[0-9a-f]{10}$/);
-  local();
-  const id = docker("ps", "--no-trunc", "--format", "{{.ID}}",
-    "--filter", "label=maxitor.plugin.runner=" + runner,
-    "--filter", "label=maxitor.plugin.kind=backend",
-    "--filter", "label=maxitor.plugin.version=" + plan.version_id);
-  assert.match(id, /^[0-9a-f]{64}$/, "Expected exactly one private Tasks backend");
-  const backend = tasks.shortName + "_" + tasks.version.replaceAll(".", "_") + "-backend";
-  const guard = fileURLToPath(new URL("../../maxitor/core/plugins/delegation_guard.py", import.meta.url));
-  const image = `maxitor-plugin/${backend}:${tasks.sha256.slice(0, 12)}-sdk2-guard${createHash("sha256").update(readFileSync(guard)).digest("hex").slice(0, 12)}`;
-  assert.equal(docker("inspect", "--format", "{{.Name}} {{.Config.Image}}", id), `/maxitor-${runner}-${backend} ${image}`);
+  const id = await privateBackend(org, tasks);
   const marker = "/tmp/maxitor-reference-pause";
   const execute = script => docker("exec", "--user", "65534:65534", id, "python", "-I", "-c", script, marker);
   execute("import sys; open(sys.argv[1], 'x').close()");
   try {
-    await exercise(operation => exhausted(id, operation));
+    await exercise(operation => waitOperation(id, operation));
   } finally {
     execute("import os, sys; os.unlink(sys.argv[1])");
   }

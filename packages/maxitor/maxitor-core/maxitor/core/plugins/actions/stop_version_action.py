@@ -14,7 +14,7 @@ from maxitor.core.plugins.runner_role import RunnerRole
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from pydantic import Field
 
-from aoa.action_machine.intents.aspects import summary_aspect
+from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.emits import emits
@@ -39,7 +39,7 @@ class StopVersionResult(BaseResult):
     stopped: bool = Field(description="Always true")
 
 
-@meta(description="Stop the processes of a version no organization runs and forget their rows", domain=PluginsDomain)
+@meta(description="Withdraw the addresses of an unused version and stop its processes", domain=PluginsDomain)
 @check_roles(RunnerRole)
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="The schema plugins")
 @connection(PluginProcessesController, key=PROCESSES_CONNECTION_KEY, description="The plugin processes on this host")
@@ -47,19 +47,27 @@ class StopVersionAction(BaseAction[StopVersionParams, StopVersionResult]):
     """
     AI-CORE-BEGIN
     ROLE: End a version's processes.
-    CONTRACT: Ends both processes if they run, deletes the version's rows, writes the event.
+    CONTRACT: Withdraws both addresses before stopping the processes, then records the stop.
     AI-CORE-END
     """
 
-    @summary_aspect("End the processes and forget their rows")
+    @regular_aspect("Withdraw this version from the gateway before removing either container")
+    async def withdraw_aspect(
+        self, params: StopVersionParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, str]:
+        """A concurrent re-enable must never discover a port already being removed."""
+        _ = state, box
+        await cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY]).forget_processes(params.version_id)
+        return {}
+
+    @summary_aspect("Stop the processes and record the completed shutdown")
     @emits(ProcessStoppedEvent)
     async def stop_summary(
         self, params: StopVersionParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> StopVersionResult:
-        """Two steps and the event."""
+        """A later round also discovers leftover containers and networks by their version labels."""
         _ = state
         await cast(PluginProcessesController, connections[PROCESSES_CONNECTION_KEY]).stop(params.version_id)
-        await cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY]).forget_processes(params.version_id)
         await box.info(
             Channel.business,
             "Version {%var.passport_id} {%var.version} stopped: no organization runs it",

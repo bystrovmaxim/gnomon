@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { assertIcons } from "./audit-icons.mjs";
 import { install, upload } from "./check-optional-events.mjs";
 import { button, frame, installed, post, waitForRunner } from "./check-optional-plugins.mjs";
-import { interruptReservation, organization, referencesStand, setup } from "./reference-browser-stand.mjs";
+import { interruptReservation, organization, referencesStand, setup, trackPrivateRelease, waitForRelease } from "./reference-browser-stand.mjs";
 
 export { referencesStand };
 
@@ -74,6 +74,7 @@ async function activate(org, plugin, enabled) {
 
 async function editor(org, page, plugin) {
   await page.goto(editorURL(org, plugin));
+  await page.locator("iframe.mx-panel-frame:not(.waiting)").waitFor();
   await frame(page).locator(".ref-editor h1").waitFor();
   await frame(page).getByRole("textbox", { name: "Description", exact: true }).waitFor();
 }
@@ -111,21 +112,30 @@ async function select(page, label, title, { replace = false, task = false, lost 
   }
 }
 
-async function remove(page, label) {
+async function remove(org, page, plugin, label) {
   const row = section(page, label);
   await button(row, "Remove · " + label).press("Enter");
   const dialog = frame(page).getByRole("dialog", { name: "Remove link?" });
+  const detached = page.waitForResponse(response =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === api(org, plugin) + "/references/detach");
   await button(dialog, "Remove link").press("Enter");
+  const response = await detached;
+  assert.equal(response.status(), 200);
+  const change = await response.json();
+  assert.equal(change.operation_id, response.request().postDataJSON().operation_id);
+  assert.equal(change.outcome, "saved");
   await row.getByText(/^No (note|task) linked$/).waitFor();
+  await waitForRelease(org, plugin, change);
 }
 
 async function noteAction(page, note, action) {
+  await page.locator("iframe.mx-panel-frame:not(.waiting)").waitFor();
   const card = frame(page).locator(`.nt-card[data-room-anchor="note:${note.id}"]`);
   await card.waitFor();
   if (await button(card, "Note actions").isVisible()) {
     await button(card, "Note actions").click();
     await button(frame(page).getByRole("dialog"), action + " in my draft").click();
-  } else await button(card, action).click();
+  } else await button(card, action).press("Enter");
 }
 
 async function publication(page, title, comment) {
@@ -161,11 +171,15 @@ async function destination(org, page, plugin, label, note) {
   await evidence(org, page, "opened-from-" + plugin.title);
 }
 
-async function refused(org, page, label, rollback = false) {
+async function submitRevision(org, page, label, rollback) {
   const request = page.waitForResponse(reply =>
     reply.request().method() === "POST" && reply.url().endsWith(api(org) + (rollback ? "/revisions/rollback" : "/revisions")));
   await button(frame(page).getByRole("dialog"), label).press("Enter");
-  const response = await request;
+  return request;
+}
+
+async function refused(org, page, label, rollback = false) {
+  const response = await submitRevision(org, page, label, rollback);
   assert.equal(response.status(), 409);
   const body = await response.json();
   assert.deepEqual(Object.keys(body).sort(), ["error", "message", "target_locator"]);
@@ -212,11 +226,13 @@ async function protectedPublication(org, ownerPage, reader, note) {
   const all = await read(org.owner, blockerURL(first));
   assert.deepEqual(all.visible.map(s => s.plugin).sort(), ["Projects", "Tasks"]);
   await editor(org, ownerPage, tasks);
-  await remove(ownerPage, brief);
+  await remove(org, ownerPage, tasks, brief);
   await until("Task link not released", async () => (await read(org.owner, blockerURL(first))).visible.length === 1);
   const second = await refused(org, reader, "Try again");
   await inspection(org, reader, second, false);
+  const projectsStopped = await trackPrivateRelease(org, projects);
   await activate(org, projects, false);
+  await until("The disabled Projects release still has containers", projectsStopped);
   await refused(org, reader, "Try again");
   assert.equal(await frame(reader).getByRole("textbox", { name: "Comment", exact: true }).inputValue(), reason);
   const before = await read(org.owner, api(org) + "/items/" + note.item + "/published");
@@ -227,9 +243,9 @@ async function protectedPublication(org, ownerPage, reader, note) {
   const stale = await org.owner.newPage();
   await editor(org, stale, projects);
   await button(section(stale, project), note.title).waitFor();
-  await remove(ownerPage, project);
+  await remove(org, ownerPage, projects, project);
   await until("Project link not released", async () => !(await read(org.owner, blockerURL(second))).visible.length);
-  await button(frame(reader), "Try again").press("Enter");
+  assert.equal((await submitRevision(org, reader, "Try again", false)).status(), 200);
   await reader.waitForURL(url => url.pathname === path + "/published");
   const after = await read(org.owner, api(org) + "/items/" + note.item + "/published");
   assert.equal(after.notes.length, 0);
@@ -261,13 +277,18 @@ async function calendar(org, page) {
   await page.waitForURL(url => url.pathname === editorURL(org, org.releases.tasks) && url.searchParams.get("task") === "42");
   await frame(page).getByRole("heading", { name: "Prepare the launch review" }).waitFor();
   await editor(org, page, calendar);
-  await remove(page, "Related task");
-  await remove(page, "Supporting note");
+  await remove(org, page, calendar, "Related task");
+  await remove(org, page, calendar, "Supporting note");
 }
 
 async function follow(org, leader, reader) {
-  await editor(org, leader, org.releases.tasks);
-  await editor(org, reader, org.releases.tasks);
+  const { tasks } = org.releases;
+  const taskRead = () => reader.waitForResponse(response =>
+    response.request().method() === "GET" && new URL(response.url()).pathname === api(org, tasks) + "/items");
+  await editor(org, leader, tasks);
+  const initial = taskRead();
+  await editor(org, reader, tasks);
+  const revision = Number((await initial).request().headers()["x-maxitor-tab-revision"]);
   // The administrator also has Settings open. Select this tab as the active one before following it.
   await leader.bringToFront();
   await frame(leader).locator(".ref-editor h1").click();
@@ -282,8 +303,13 @@ async function follow(org, leader, reader) {
       await reader.getByRole("group", { name: "People on this page" }).getByRole("button", { name: /Anna Morozova/ }).click();
     }
   } else await person.click();
+  const refresh = taskRead();
   await button(reader.getByRole("group", { name: "Anna Morozova", exact: true }), "Follow").click();
+  const response = await refresh;
+  assert.equal(response.status(), 200, "Follow must keep the task readable");
+  assert(Number(response.request().headers()["x-maxitor-tab-revision"]) > revision, "Follow read used the previous tab revision");
   const panel = frame(reader);
+  await panel.getByRole("heading", { name: "Prepare the launch review" }).waitFor();
   await panel.getByText("Read only", { exact: true }).waitFor();
   assert(await button(panel, "Save description").isDisabled());
   assert(await button(panel, "Link note · " + support).isDisabled());
@@ -316,7 +342,7 @@ async function staleEditor(org, ownerPage, reader) {
   await frame(reader).getByText("Description saved").waitFor();
   await editor(org, ownerPage, org.releases.tasks);
   assert.equal(await frame(ownerPage).getByRole("textbox", { name: "Description", exact: true }).inputValue(), draft);
-  await remove(ownerPage, support);
+  await remove(org, ownerPage, org.releases.tasks, support);
 }
 
 async function rollback(org, page, operator) {
@@ -340,10 +366,10 @@ async function rollback(org, page, operator) {
   await frame(page).getByRole("textbox", { name: "Comment", exact: true }).fill(reason);
   const target = await refused(org, page, "Roll back to v1", true);
   await evidence(org, page, "rollback");
-  await remove(operator, brief);
+  await remove(org, operator, org.releases.tasks, brief);
   await until("Rollback link not released", async () => !(await read(org.owner, blockerURL(target))).visible.length);
   assert.equal(await frame(page).getByRole("textbox", { name: "Comment", exact: true }).inputValue(), reason);
-  await button(frame(page), "Try again").press("Enter");
+  assert.equal((await submitRevision(org, page, "Try again", true)).status(), 200);
   await page.waitForURL(url => !url.searchParams.has("at"));
   await frame(page).getByText(first.body, { exact: true }).waitFor();
 }

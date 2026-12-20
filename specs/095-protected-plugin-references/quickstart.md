@@ -52,6 +52,7 @@ node --experimental-strip-types --test "$NOTES/web/tests/notes.test.ts"
 # Phase 3
 uv run --frozen --extra dev pytest "$SDK/tests/test_reference_operations.py" "$SDK/tests/test_reference_recovery.py" "$SDK/tests/test_reference_interventions.py" "$SDK/tests/test_reference_intervention_delivery.py" "$SDK/tests/test_reference_schema.py::TestConsumerSchema"
 uv run --frozen --extra dev pytest "$CORE/tests/test_reference_admission.py::TestConsumerSelection"
+uv run --frozen --extra dev pytest "$CORE/tests/test_plugins_running.py" -k quick_reenable
 uv run --frozen --extra dev pytest "$CORE/tests/test_reference_lifecycle.py" "$CORE/tests/test_reference_restore.py" "$CORE/tests/test_reference_repair.py" "$CORE/tests/test_event_handover.py" "$CORE/tests/test_optional_deploy.py"
 node --experimental-strip-types --test "$CORE/web/tests/reference-recovery.test.ts" "$CORE/web/tests/plugin-requirements.test.ts"
 ```
@@ -145,8 +146,11 @@ Install the private consumers through the marketplace. Run these checks with the
 
 1. With both links live, publish a text edit. From Now, open the note from Tasks and Projects. Verify the same note, new text and focus in each case.
 2. Try to publish a deletion with both links live. Inspect the retained draft and request details of that first refusal as the restricted reader. Verify one readable source, then none when verification is unavailable. Show no hidden count.
-3. Continue the SC-001 deletion sequence as the authorized editor. Verify the two remaining refusals and a successful fresh request after the last release. Reopen the note under its old key and verify that the old link cannot open the new lifetime.
-4. Use independent data for revoked read access, rollback with and without protection, interrupted editing, the reviewed operator journey and third-consumer installation. Verify no content is shown after revocation and no Notes reinstall is needed for the third consumer.
+3. Continue the SC-001 deletion sequence as the authorized editor. Verify the second refusal after removing the Tasks link. Disable the private Projects release and wait for its two containers to stop. Verify the third refusal and the original comment. Re-enable Projects, remove its link, wait for the release receipt and publish the same draft once. Reopen the note under its old key and verify that the old link cannot open the new lifetime.
+4. Start Follow on a task and check the next card read. It must use the new tab revision and return HTTP 200. Verify that the card stays visible and the editor, link controls and save button are read-only. Stop following and check that editing returns.
+5. Use independent data for revoked read access, rollback with and without protection, interrupted editing, the reviewed operator journey and third-consumer installation. Verify no content is shown after revocation and no Notes reinstall is needed for the third consumer.
+
+After each detach, the isolated test reads the matching operation and attachment generation in the private consumer's own read-only session. It waits for the owner to acknowledge that release. An empty list of visible links can appear earlier, including when the reader lacks access. The browser checks the list separately and makes one publication request per attempt.
 
 The journey writes screenshots under `.core-stand/reference-evidence/<commit>-<time>/` for each viewport. Keep these private. Stop the foreground stand and run `bash scripts/core-stand.sh down` in the original shell with the same environment. The next run needs an unused stand name and a clean checkout. Keep the normal development database separate.
 
