@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from maxitor.core.extension_api.delivery import EndPeriodParams
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
 from maxitor.core.plugins.event_authority_role import EventAuthorityRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -64,11 +63,11 @@ class ReconcileEventPeriodsAction(BaseAction[ReconcileParams, ReconcileResult]):
                 if not ids:
                     continue
                 try:
-                    reply = await intake.reconcile(EndPeriodParams(organization=org, subscriber=subscriber, periods=ids))
+                    confirmed = await intake.revoked(org, subscriber, ids)
                 except IntakeUnavailableError:
                     retry = True
                     continue
-                if reply.periods != ids:
+                if confirmed != ids:
                     retry = True
                     continue
                 await store.acknowledge_event_losses(org, ids, datetime.now(UTC))

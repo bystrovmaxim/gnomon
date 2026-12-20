@@ -8,7 +8,7 @@ from importlib.metadata import version
 from typing import Any, cast
 
 from maxitor.core.errors import ConflictError
-from maxitor.core.extension_api.events import OPTIONAL_EVENTS_CORE_RANGE, OPTIONAL_EVENTS_RANGE
+from maxitor.core.extensions.event_intake import OPTIONAL_EVENTS_CORE_RANGE, OPTIONAL_EVENTS_RANGE
 from maxitor.core.plugins.entities import PluginVersionCoreEntity
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain

@@ -157,12 +157,13 @@ async def test_the_migrator_runs_platform_then_organization_under_their_schemas(
         "plugins/0011_event_registry.sql",
         "plugins/0012_journal_approval.sql",
         "plugins/0013_plugin_optional_dependencies.sql",
+        "plugins/0014_plugin_event_periods.sql",
     ]
     paths = [q for q in connection.queries() if q.startswith("SET LOCAL search_path")]
     assert paths == (
         ['SET LOCAL search_path TO "platform", "extensions"'] * 5
         + ['SET LOCAL search_path TO "organization", "platform", "extensions"'] * 5
-        + ['SET LOCAL search_path TO "plugins", "organization", "platform", "extensions"'] * 13
+        + ['SET LOCAL search_path TO "plugins", "organization", "platform", "extensions"'] * 14
     )
     recorded = [params for query, params in connection.statements if query.startswith("INSERT INTO migration")]
     assert [name for name, _digest in recorded] == ran

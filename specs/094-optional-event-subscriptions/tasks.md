@@ -191,6 +191,12 @@ description: "Deliver optional event subscriptions and preserve pending work in 
 
 - [X] T077 Reproduce the missing manifest failure with version-gate v0.1.1. Register both private projects under `packages/maxitor/maxitor-core/tests/events_host/fixtures/` with their existing Python versions and change accounts. Keep the repository policy intact and compare all twelve assembled archives with the packaged stand.
 
+## Phase 9 · Full check run findings
+
+- [X] T078 Keep marketplace actions on the core intake interface. Check partial acknowledgements and closed bindings. Restore the package boundary check and verify all graph exports.
+- [X] T079 Include the new registry migration in the ordered schema test and preserve the textual version key in the installer’s SQLite fixture. Verify both organization states.
+- [X] T080 Synchronize the shared administration styles in both approved mockups. Match each original desktop and phone state. Verify all five scanner findings from their sources and record only the confirmed test values.
+
 ## Dependencies and execution order
 
 The issue phase is the commit boundary. A story label identifies who needs a task. The first safe activation needs some later stories' safeguards, so their implementation precedes their acceptance journeys.
@@ -204,6 +210,7 @@ The issue phase is the commit boundary. A story label identifies who needs a tas
                └─ 6  US4 author and operator walkthrough
                   └─ 7  Release review
                      └─ 8  PR verification
+                        └─ 9  Full check run findings
 ```
 
 | Increment | Prerequisites | Independently observable result |

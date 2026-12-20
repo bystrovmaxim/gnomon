@@ -60,7 +60,7 @@ async def test_installed_version_in_second_organization_blocks_before_build(tmp_
     assert [row["state"] for row in rows] == ["enabled", state, "installing", "failed", "removed"]
     assert len(stand["reads"]) == 1
     query = stand["reads"][0]
-    assert [r["organization_id"] for r in database.execute(query)] == ["one", "two"]
+    assert [(r["organization_id"], r["version_id"]) for r in database.execute(query)] == [("one", "2"), ("two", "1")]
     result = await setup_action.prepare(host, Bundle(tmp_path, "1.2.0").write())
     assert result.lock.extensions[0].version == "1.2.0"
     assert list(database.execute("SELECT * FROM plugins.organization_plugin")) == previous

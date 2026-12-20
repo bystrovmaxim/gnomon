@@ -19,6 +19,7 @@ from maxitor.core.extension_api.delivery import (
     PendingResult,
     SkipParams,
     SkipResult,
+    TargetParams,
 )
 from maxitor.core.extension_api.events import (
     EnabledParams,
@@ -41,7 +42,23 @@ from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
 
+# The marketplace uses the controller's typed inputs and queue evidence.
+# The core alone owns the socket, its dispatch table and the extension binding.
+__all__ = [
+    "INTAKE",
+    "OPTIONAL_EVENTS_CORE_RANGE",
+    "OPTIONAL_EVENTS_RANGE",
+    "EventIntakeController",
+    "IntakeUnavailableError",
+    "PendingParams",
+    "PendingResult",
+    "TargetParams",
+    "process_hashes",
+]
+
 INTAKE = "event_intake"
+OPTIONAL_EVENTS_RANGE = ">=1.5,<2"
+OPTIONAL_EVENTS_CORE_RANGE = ">=4.26,<5"
 
 
 class IntakeUnavailableError(CoreRefusalError):
@@ -179,6 +196,11 @@ class EventIntakeController(BaseController):
         await self.reconcile(
             EndPeriodParams(organization=organization, subscriber=subscriber, since=since, grant=grant)
         )
+
+    async def revoked(self, organization: UUID, subscriber: str, periods: tuple[UUID, ...]) -> tuple[UUID, ...]:
+        """Return only the period identities acknowledged by the selected binding."""
+        result = await self.reconcile(EndPeriodParams(organization=organization, subscriber=subscriber, periods=periods))
+        return result.periods
 
     async def pending(self, params: PendingParams) -> PendingResult:
         return await self._call("pending", params, PendingResult)

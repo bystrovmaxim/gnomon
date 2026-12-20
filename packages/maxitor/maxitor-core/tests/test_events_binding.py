@@ -5,7 +5,9 @@ from importlib.metadata import version
 from uuid import uuid4
 
 import pytest
+from maxitor.core.extension_api.delivery import EndPeriodParams, EndPeriodResult
 from maxitor.core.extensions.dispatch import Dispatch
+from maxitor.core.extensions.event_intake import EventIntakeController, IntakeUnavailableError
 from maxitor.core.extensions.registered_socket import registered_sockets
 from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.machine import EventMachine
@@ -153,3 +155,19 @@ def test_worker_requires_the_period_migration_before_serving_optional_events():
         verify_event_ledger(item, worker=True)
     item.completed, item.changes = 4, ()
     verify_event_ledger(item, worker=True)
+
+
+
+async def test_revocation_returns_only_confirmed_periods_while_connected():
+    intake = EventIntakeController({})
+    organization, subscriber = uuid4(), "io.test.reader"
+    periods = (uuid4(), uuid4())
+
+    async def acknowledge(request):
+        assert request == EndPeriodParams(organization=organization, subscriber=subscriber, periods=periods)
+        return EndPeriodResult(resolved=1, periods=periods[:1])
+
+    with intake.connected(acknowledge, operations={"reconcile": acknowledge}):
+        assert await intake.revoked(organization, subscriber, periods) == periods[:1]
+    with pytest.raises(IntakeUnavailableError):
+        await intake.revoked(organization, subscriber, periods)

@@ -3,7 +3,7 @@
 from typing import Any, Literal, cast
 
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
-from maxitor.core.extension_api.delivery import TargetParams
+from maxitor.core.extensions.event_intake import TargetParams
 from maxitor.core.plugins.actions.resolve_event_subscriptions_action import (
     EventSubscriptionsParams,
     ResolveEventSubscriptionsAction,

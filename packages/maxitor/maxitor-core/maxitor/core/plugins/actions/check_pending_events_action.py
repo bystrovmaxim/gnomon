@@ -8,8 +8,13 @@ from hashlib import sha256
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from maxitor.core.extension_api.delivery import PendingParams, PendingResult
-from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
+from maxitor.core.extensions.event_intake import (
+    INTAKE,
+    EventIntakeController,
+    IntakeUnavailableError,
+    PendingParams,
+    PendingResult,
+)
 from maxitor.core.plugins.actions.plan_event_change_action import (
     PlanEventChangeAction,
     PlanEventChangeParams,

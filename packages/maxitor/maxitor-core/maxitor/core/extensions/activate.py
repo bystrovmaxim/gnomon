@@ -11,14 +11,13 @@ from typing import Any, cast
 from maxitor.core.extension_api import Bind
 from maxitor.core.extension_api.delivery import OPERATIONS
 from maxitor.core.extension_api.events import (
-    OPTIONAL_EVENTS_RANGE,
     InspectParams,
     InspectResult,
     IntakeParams,
     IntakeResult,
 )
 from maxitor.core.extensions.dispatch import Dispatch
-from maxitor.core.extensions.event_intake import EventIntakeController
+from maxitor.core.extensions.event_intake import OPTIONAL_EVENTS_RANGE, EventIntakeController
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.extensions.migrate import apply_pending
 from maxitor.core.extensions.preflight import Plan, Prepared, preflight

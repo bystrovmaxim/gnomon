@@ -327,3 +327,26 @@ Both private projects have their own Python metadata. Adding a Python version ma
 `pyproject.toml` passed the same check in an isolated copy, without changing the repository rules.
 Each test project starts at 1.0.0. Calling `build` from `events_host/optional_build.py` in a fresh
 directory and comparing the wheel bytes with the phase 4 stand found twelve identical archives.
+
+
+## Phase 9 · Full check run findings
+
+The two Python jobs agreed on the same five failing steps. Package boundary checks, Ruff, Pylint and
+mypy passed on the affected code after routing the four imports through the core intake contract.
+The controller now builds the private loss request and returns only the acknowledged periods.
+A mutation returning the requested IDs instead failed only the new partial reply case (six others passed).
+The ten focused event and lifespan test files passed all 74 cases. All eleven graph exports were unchanged.
+
+The migration test now expects the fourteenth plugin step. Omitting it failed only the ledger test.
+The installer test runs the PostgreSQL text cast in SQLite syntax and checks both version IDs.
+Returning the plugin ID instead broke exactly the enabled and disabled variants.
+The two restored selections passed 81 and 21 tests respectively.
+
+The production administration block was missing from three style sections. The panel check moved
+from one failure to four passes. In software-rendered Chromium all 108 before and after screenshots
+and computed layouts matched across desktop, phone preview and a mobile viewport. The production
+styles still follow the shared block in the frame. The status disk check passed.
+
+The scanner flagged three verified historical migration digests, one reproducible contract digest
+and the literal test session value. Regenerating the fixture contract reproduced its exact bytes.
+Only these five findings entered the reviewed baseline. The normal scanner passed.
