@@ -4,7 +4,7 @@ You write a working Maxitor plugin step by step, on the plugin template `package
 
 The [plugin concept](../concept.md) explains how plugins are built and why; [versioned storage](../versioned-storage.md) explains how a plugin keeps its data and its past. [Compatibility](../compatibility.md) names the core version required by each API. This tutorial is the path through them.
 
-Use the [Core API reference](../core-api.md) to look up a call, its result and its limits. Read [Core and plugin responsibilities](../responsibilities.md) when deciding where a feature belongs.
+Use the [Core API reference](../core-api.md) to look up a call, its result and its limits. Read [Core and plugin responsibilities](../responsibilities.md) when deciding where a feature belongs. For a link that prevents deletion, follow [Protected references](../protected-references.md).
 
 | # | Chapter | What it gives | Written by |
 |---|---|---|---|
@@ -24,6 +24,6 @@ Use the [Core API reference](../core-api.md) to look up a call, its result and i
 | 14 | A release | The wheel, the marketplace | bystrovmaxim/gnomon#92 |
 | 15 | In an organization | Installing, disabling, enabling | bystrovmaxim/gnomon#92 |
 | 16 | Versions and compatibility | `requires.maxitor`, `sdk`, the major version | bystrovmaxim/gnomon#77 |
-| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Keep a provider required or make it optional, call its API, attach an item page and handle revocation. Check optional event rules with and without a catalog, compare grouped rules and follow a gap in delivery. | bystrovmaxim/gnomon#95, bystrovmaxim/gnomon#142, bystrovmaxim/gnomon#143 |
+| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Keep a provider required or make it optional, call its API, attach an item page and handle revocation. Check optional event rules, follow a delivery gap and protect a published object used by another plugin. | bystrovmaxim/gnomon#95, bystrovmaxim/gnomon#142, bystrovmaxim/gnomon#143, bystrovmaxim/gnomon#140 |
 
 A chapter without a link is written by the step named beside it, once what it describes runs.

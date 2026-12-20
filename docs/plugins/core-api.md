@@ -8,6 +8,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Know whether my plugin can run | [Installation and compatibility](#installation-and-compatibility) |
 | Authenticate a request or call a dependency | [Gateway](#gateway) |
 | Check an optional integration or handle a disappearing item | [Discover a connection](#discover-a-connection) |
+| Keep another plugin’s object available | [Protected references](#protected-reference-requests) |
 | Review a subscription or recover a failed delivery | [Event review and recovery](#review-and-recover-an-event-subscription) |
 | Enable following and check a record | [Follow support and record access](#follow-support-and-record-access) |
 | Save safely during Follow | [Writes and private editors](#writes-and-private-editors) |
@@ -17,7 +18,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.26.0, `maxitor-plugin-sdk` 2.3.0 and `@maxitor/panel` 0.19.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.27.0, `maxitor-plugin-sdk` 2.4.0 and `@maxitor/panel` 0.19.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -51,7 +52,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Maxitor 4.26.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5 and 6 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.27.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 
@@ -94,6 +95,8 @@ assert parse("now-30d..now", date(2026, 11, 12)) == (date(2026, 10, 13), date(20
 | `compat.PluginPassport.of(document)`, `decide(core, plugins, extensions=())`, `decide_change(core, installed, change, extensions=())` | For installation tools, parse the plugin and its `Dependency` constraints. Test a full set or a proposed `Change`. An empty list passes. Each `Refusal` explains a mismatch. An offline result grants no runtime access. |
 
 For detailed diagnostics the checker uses `retired_node`, `passport_role_problems`, `node_role_problems`, `opens_problems`, `navigation_problems` and `foreign_key_problems` on the corresponding declarations. `named_actions` extracts references, `action_names` discovers implementations and `source_problems` checks the two together. `find_cycle` returns a dependency cycle or `None`. `frontend.frontend_problems(root)` reports page layout violations. Prefer the combined check in plugin CI. See [the package walkthrough](tutorial/02-a-copy-of-the-template.md).
+
+Use [passport 7](compatibility.md#protected-references) with SDK 2.4 for protected references. In `plugin_schema`, `with_references` attaches the declared roles to the validated business schema. The installer reads `reference_layout` for the expected columns, `reference_statements` for the ordered definitions and `reference_permissions` for the exact runtime privileges. Keep the SDK's reserved tables out of plugin migrations.
 
 ## Gateway
 
@@ -237,6 +240,81 @@ HTTP 200 returns `stopped: true` and a `fact_id`. An authorized repeat by the sa
 Once the queue clears, `resolutions` still shows counts by subscriber and writer within retention. `skipped` counts manual decisions, `revoked` counts confirmed loss of optional access and `ineligible` counts ended installation or journal access. Bodies, credentials and private attempt identifiers stay out of status.
 
 Draining the queue never applies the blocked change. Request a new preview at zero and send its `review` with `code` and `passport_id` to `POST /api/v1/plugins/disable` from the same session and tab. A new affected arrival can invalidate the previous review even after it drains. On HTTP 409, inspect the current state and ask again.
+
+## Protected reference requests
+
+A [protected reference](protected-references.md) lets another plugin depend on an object remaining available. The core verifies a direct, approved connection in the same organization and the operation declared in both passports. The owner checks object access and decides whether deletion is safe. The consumer records the business decision. Event delivery can be offline throughout this exchange.
+
+### Select a provider and use its API
+
+`POST /api/v1/gateway/reference-provider` accepts the original plugin bearer and a body such as `{"organization":"atlas","provider_id":"io.github.bystrovmaxim.notes"}`. A successful reply contains `organization_id`, `consumer_organization_plugin_id`, `owner_organization_plugin_id` and the verified route name `owner`. Omitting `provider_id` resolves the consumer alone, so it can remove a local attachment during an outage. Credentials, membership, active releases, declared uses, compatible target types and approvals remain subject to checks. The caller cannot supply either installation ID as authority.
+
+The following paths are relative to `/p/{owner}/api/{organization}/references/v1`. The SDK makes the requests through the gateway. The runner and the receiving SDK check the signed scope. The reserved paths are unavailable with an ordinary browser bearer. A named service performs settlement for its recorded decision. It cannot initiate a new attachment.
+
+| Request | Purpose |
+| --- | --- |
+| `GET /targets/{type}?key=…&source=…&relation=…` | Resolve the allowed public key to its current `type`, `key` and `lifetime` before selection. |
+| `GET /targets/{type}/open?key=…&source=…&relation=…&lifetime=…` | Open a saved lifetime with current read access. The owner supplies the registered panel path and query. |
+| `POST /reserve` | Hold the exact target for the verified member, source, relation, slot, operation and generation before saving. |
+| `GET /operations/{operation_id}/{generation}?step=…` | Read the decision for this consumer and one of `reserve`, `confirm`, `cancel` or `release`. |
+| `POST /confirm`, `POST /cancel`, `POST /release` | Deliver the authenticated outcome `saved`, `cancelled` or `removed` for one generation. |
+
+A key is an opaque query value of 1–128 non-NUL ASCII characters. Encode it once. The key `team/7` travels as `key=team%2F7`, while the literal `team%2F7` travels as `key=team%252F7`. Keep it out of the path. Repeated fields, extra identity fields and an altered query fail verification. `POST /api/v1/gateway/exchange` binds the purpose, method, exact path and raw query, body, organization, selected installations, releases, activation periods and principal. For a protected request the trusted gateway passes the exact body bytes in base64. The runner verifies the delegation again before dispatch. Forwarding a received delegation to a third plugin conveys no authority.
+
+### Show a member what blocks deletion
+
+An owner returns HTTP 409 `reference_in_use` and an opaque `target_locator`. Request `GET /api/v1/plugins/references/blockers` with that value in the `target_locator` query parameter under the current member's session. Treat the locator as a hint and keep it out of permanent links. The core rechecks the reader, asks the owner for `candidates` and each eligible consumer for `sources`. These calls are internal. Each consumer reads its own records under the current reader's rights.
+
+The result can be `{"visible":[{"plugin":"Tasks","title":"Review 42"}]}` or `{"visible":[]}`. There is no count of hidden results. An empty list, an offline consumer or revoked read access never permits deletion. Keep the refusal visible. The user can revise the draft or ask an authorized colleague to check the attachment.
+
+### Inspect and repair a reservation
+
+Platform configuration grants individual operations using `MAXITOR_REFERENCE_OPERATORS`. Each comma-separated entry is `<organization UUID>/<account UUID>/<permission>`. Start with `inspect` for a specific active organization administrator. Grant `retry` or `repair` separately when needed. An administrator role alone is insufficient. Both write operations require inspection rights, the matching additional permission and a writable tab.
+
+Use `GET /api/v1/plugins/references/operations` with `organization` and the owner's `installation` UUID. Narrow the request to a known pair with `operation_id` and `generation` together. The core returns `operations`, `can_retry` and `can_repair`. For an observed `reserved` generation the decision describes the consumer evidence available at review time.
+
+| Decision | Safe response |
+| --- | --- |
+| `live` | Keep the protection. A normal saved attachment can be removed in the consumer. |
+| `missing` | Preserve the reservation until a matching final decision is available. |
+| `unknown` | The initial list has no decision yet. Verify this pair or retry eligible work from the list. |
+| `cancelled` | Check the identities and reason. A verified, irreversible cancellation can be redelivered. |
+
+`POST /api/v1/plugins/references/retry` requests another attempt for exhausted work using the initial `unknown` review. Send the same fields as in the example below except `reason`. A successful response is `{"outcome":"scheduled"}`. Scheduling leaves the owner's decision unchanged.
+
+`POST /api/v1/plugins/references/repair` sends the original terminal cancellation again. Use the current inspection's `operation_id`, `generation`, `attempt_id`, `observed` and `review` unchanged. Include `code`, `installation` and a specific nonblank reason. The sample IDs and review below illustrate the wire format. Always obtain a fresh live review for the operation.
+
+```json
+{
+  "code": "atlas",
+  "installation": "d3d38f48-5ae8-4267-abad-d0e6dd831663",
+  "operation_id": "aed85f7c-1c2c-458d-8957-2c7c78660886",
+  "generation": "12bc3c92-6da6-45ca-8d55-e8c7a4ba6677",
+  "attempt_id": "94d9a775-46d6-4aa8-99d0-4a0568412469",
+  "observed": "reserved",
+  "review": "ada5cb2e90a4bdceada5cb2e90a4bdceada5cb2e90a4bdceada5cb2e90a4bdce",
+  "reason": "The consumer cancelled the interrupted attachment before the save."
+}
+```
+
+After both sides verify the evidence, the owner records the cancellation and the response includes an audit receipt.
+
+```json
+{
+  "outcome": "repaired",
+  "audit": {
+    "operator": "d19ad2e8-975a-4d31-8b29-4321789fc413",
+    "recorded_at": "2026-12-20T08:40:00Z",
+    "reason": "The consumer cancelled the interrupted attachment before the save."
+  }
+}
+```
+
+The core rechecks the review and current authority. The consumer must prove the exact operation can never save. The owner checks the original generation before recording a repair. If cancellation cannot be proved, refuse repair and leave protection in place. A mismatched or stale review returns HTTP 409 `reference_review_stale`. Inspect again after a change of release or activation period.
+
+Use `attempt_id` to trace the decision. When the core refuses the request before contacting the owner, the restricted `maxitor.references.interventions` log records the actor's `account`, `organization`, `installation`, `command`, `attempt_id`, `operation_id`, `generation`, `observed`, `recorded_at` and safe `reason` and `outcome` codes. It excludes the operator's free text and the review value. The owner has no row for that refusal. When the owner decides a repair attempt, it stores the original reason and its own `cancelled` or `refused` outcome in `reference_repair_attempts`. The accepted cancellation and its audit commit together. Retrying the same reviewed attempt after a lost reply returns the original result.
+
+The SDK reserves `pending`, `evidence`, `reschedule`, `redeliver` and `repair` for scoped coordination by the host and participating backends. They confer no general operator access. See [the installer procedure](../../packages/maxitor/tools/plugin-installer/README.md#protected-reference-maintenance) for holds, restore and reconciliation.
 
 ## Follow support and record access
 

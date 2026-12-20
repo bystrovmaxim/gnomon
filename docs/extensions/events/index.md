@@ -1,6 +1,6 @@
 # Recording organization events
 
-Maxitor 4.26.0 can accept typed organization events from the core and plugins using SDK 2. The administrator installs the separate [events extension](../../../packages/maxitor-extension-events/README.md) once. A plugin can send events even if it has no database.
+Maxitor 4.27.0 can accept typed organization events from the core and plugins using SDK 2. The administrator installs the separate [events extension](../../../packages/maxitor-extension-events/README.md) once. A plugin can send events even if it has no database.
 
 There are two confirmations. `accepted` tells the writer that PostgreSQL recorded the decision and every matching queue entry. Later, each subscriber confirms its own result with `received`. A plugin can be offline between the two. The [Event Log plugin](../../../packages/maxitor-plugin-event-log/README.md) shows saved entries on the existing Now scale.
 

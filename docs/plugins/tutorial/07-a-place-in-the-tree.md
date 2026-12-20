@@ -83,7 +83,7 @@ The page declares its controls through `PanelPage` from `@maxitor/panel`. Draft 
 <!-- quote: packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx -->
 ```tsx
       filters={[{ title: "State", param: "state", rows: stateRows(changes) }]}
-      actions={locked ? [] : [
+      actions={!now ? [] : [
         { title: "New note", icon: "plus", onClick: () => { setWriting(true); setSaid(""); } },
         { title: "Publish", onClick: () => openPublishing() },
       ]}

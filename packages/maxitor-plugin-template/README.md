@@ -1,22 +1,32 @@
 # Maxitor plugin template
 
-The [Notes walkthrough](../../docs/extensions/events/plugins.md) uses Notes 0.21.0, Maxitor 4.23.0, SDK 2.1.0 and events 1.4.0. A successful item change emits its fact after the storage transaction. An unchanged title adds nothing. Only item creation and rename are public offers. A draft edit identifies the editor, item and note without sending draft text. Two worker calls for one invitation leave one count. See [the receipt test](../../docs/plugins/tutorial/13-tests.md#event-receivers).
+The [Notes walkthrough](../../docs/extensions/events/plugins.md) uses Notes 0.22.0, Maxitor 4.27.0, SDK 2.4.0 and events 1.4.0. A successful item change emits its fact after the storage transaction. An unchanged title adds nothing. Only item creation and rename are public offers. A draft edit identifies the editor, item and note without sending draft text. Two worker calls for one invitation leave one count. See [the receipt test](../../docs/plugins/tutorial/13-tests.md#event-receivers).
 
-A small but complete Maxitor plugin, `notes`: notes on its own items, kept like folders. Notes 0.21.0 reports item and note changes through the events extension and counts accepted invitations. It holds every part a real plugin has, so a new plugin starts as a copy of this package with the names changed.
+A small but complete Maxitor plugin, `notes`: notes on its own items, kept like folders. Notes 0.22.0 reports item and note changes through the events extension and counts accepted invitations. It holds every part a real plugin has, so a new plugin starts as a copy of this package with the names changed.
 
 A Maxitor plugin is an independent application that installs into Maxitor: a pip package or a ready wheel carrying a passport, an AOA backend, the sources of a Next.js frontend, which Maxitor builds with its own `@maxitor/panel`, and the declaration of its tables. It carries no SQL and no migrations. Maxitor's installer reads the passport, checks the dependencies, and deploys each version once: its schema `notes_<version>` and database user `plg_notes_<version>`, the tables of `schema.yaml` with their version tables, its key to the core. The plugin's user sees only its own schema; what it needs of the core — the organization's lock and change time, the watermark, membership, a member's name — it gets from the core's functions.
 
-Maxitor installs this plugin: an organization's administrator finds it in Settings → Plugins, and the local stand fills its marketplace with this package's wheel ([Run Maxitor core locally](../../docs/how-to/run-the-core-locally.md)). Maxitor's runner starts its backend and its built frontend in containers of their own, and its API answers through Maxitor's gateway at `/p/notes/api/<organization>/…` with the person's sign-in. Its files are checked by `maxitor-plugin-sdk`, the same code Maxitor checks a plugin with: `maxitor-plugin-check .` from this folder, and `maxitor plugin check . --core 4.23.0 --extension events=1.4.0` for whether it fits a core.
+Maxitor installs this plugin: an organization's administrator finds it in Settings → Plugins, and the local stand fills its marketplace with this package's wheel ([Run Maxitor core locally](../../docs/how-to/run-the-core-locally.md)). Maxitor's runner starts its backend and its built frontend in containers of their own, and its API answers through Maxitor's gateway at `/p/notes/api/<organization>/…` with the person's sign-in. Its files are checked by `maxitor-plugin-sdk`, the same code Maxitor checks a plugin with: `maxitor-plugin-check .` from this folder, and `maxitor plugin check . --core 4.27.0 --extension events=1.4.0` for whether it fits a core.
+
+## Protecting a published note
+
+Notes 0.22.0 declares `references.version: 1` and `targets: [note]` in its [format 7 passport](src/maxitor_notes/maxitor-plugin.yaml). It offers published notes to any authorized plugin with a direct dependency and matching use. No consumer names appear in the Notes schema. The event offers remain separate.
+
+[NotesStorage](src/maxitor_notes/storage/notes_storage.py) and [NotesStorageWrapper](src/maxitor_notes/storage/notes_storage_wrapper.py) bind SDK methods on the publication connection. [Startup](src/maxitor_notes/app.py) registers `NoteReferenceAccessAction` and the internal `/items/{item_id}/published` panel. A saved link checks read access again before opening the exact lifetime. Only the destination and the note key go back to the consumer.
+
+[WriteNoteRevisionAction](src/maxitor_notes/actions/write_note_revision_action.py) opens a lifetime on first publication and keeps it across text edits. The user may delete a note from a draft. If publication or rollback would remove a protected lifetime, `GuardReferenceRemovalAction` refuses the whole change with HTTP 409 `reference_in_use`. The previous revision and draft survive. Remove the last attachment in the consumer, let it deliver the release, then publish again. Restoring a formerly closed note opens a fresh lifetime.
+
+Follow the [author guide](../../docs/plugins/protected-references.md) for optional Tasks and required Projects examples, guarded calls, slot conflicts and opening a panel. For existing Notes data, bind [InventoryPublishedNotesAction](src/maxitor_notes/actions/inventory_published_notes_action.py) during [controlled adoption](../maxitor/tools/plugin-installer/README.md#protected-reference-maintenance). Verify the guard in [the Notes tests](tests/test_reference_guard.py).
 
 ## Documentation
 
-The current template requires Maxitor `>=4.23,<5`, SDK 2 and `events >=1.0,<2`. Draft state counts use `StatusDisk`, and Published comparisons use `changeFilterRows`, both supplied by the core's `@maxitor/panel`. All four comparison statuses keep their production SVG signs, including statuses absent from the selected interval.
+The current template requires Maxitor `>=4.27,<5`, `maxitor-plugin-sdk>=2.4,<3` and `events >=1.4,<2`. Draft state counts use `StatusDisk`, and Published comparisons use `changeFilterRows`, both supplied by the core's `@maxitor/panel`. All four comparison statuses keep their production SVG signs, including statuses absent from the selected interval.
 
 Published rereads its content on a watermark update whenever its selected moment is Now, including Diff and the B panel of Side by side. Comparison remains read only: refresh eligibility depends on the selected moment, independently of edit eligibility. Explicit historical dates, including A, keep their snapshots. `web/tests/live-comparison.test.ts` exercises the actual refresh hook in all these modes.
 
 
 - [Write a Maxitor plugin: a tutorial](../../docs/plugins/tutorial/index.md) — this template, chapter by chapter: copying it, its tables, reading, writing, the backend behind the gateway, its tests.
-- [The plugin concept](../../docs/plugins/concept.md): the passport, the core as a node of the dependency graph and the one compatibility check, delivery, database roles and schemas, cross-plugin foreign keys, one sign-in, the frame with its tree, panel, canvas and controls, rooms, the lifecycle and the rules.
+- [The plugin concept](../../docs/plugins/concept.md): the passport, the core as a node of the dependency graph and the one compatibility check, delivery, database roles and schemas, protected references between plugins, one sign-in, the frame with its tree, panel, canvas and controls, rooms, the lifecycle and the rules.
 - [Versioned storage](../../docs/plugins/versioned-storage.md) — how tables, versions and time are kept so that any past moment reads by the same actions as the present.
 
 ## Files
@@ -42,15 +52,15 @@ Published rereads its content on a watermark update whenever its selected moment
 ## Building a release
 
 ```bash
-uv run --all-extras maxitor plugin build . --core 4.23.0
+uv run --all-extras maxitor plugin build . --core 4.27.0
 uv build
 ```
 
 The first command builds the frontend the way Maxitor's installer will — in the core's builder image, with the core's `@maxitor/panel`, through its npm list, without a network — and prints the image or the first error; the second builds the wheel, which carries `web/` as sources. Maxitor builds them again when it installs the version, and again for every core it is upgraded to.
 
-Notes 0.21.0 declares event offers and a subscription in its [format 5 passport](src/maxitor_notes/maxitor-plugin.yaml). Maxitor 4.23.0 also accepts the original Notes 0.18.0 on SDK 1. The [format 5 guide](../maxitor-plugin-sdk/README.md#checking-event-subscriptions) explains how an author can declare an offer or receiver.
+Notes 0.22.0 declares event offers and a subscription in its [format 7 passport](src/maxitor_notes/maxitor-plugin.yaml). Maxitor 4.27.0 also accepts the original Notes 0.18.0 on SDK 1. The [event subscription guide](../maxitor-plugin-sdk/README.md#checking-event-subscriptions) explains how an author can declare an offer or receiver.
 
-The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.21.0, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both offer `business/info` to eligible subscribers. See the [ordinary observer example](../maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml) for the two subscriptions.
+The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.22.0, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both offer `business/info` to eligible subscribers. See the [ordinary observer example](../maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml) for the two subscriptions.
 
 The backend checks its installed SDK, registered receivers and typed catalog against the packaged evidence at startup. With recording enabled, [creation](src/maxitor_notes/actions/add_item_action.py) and [rename](src/maxitor_notes/actions/rename_item_action.py) bind the UUID returned by the membership check. Creation publishes the item id and title. A rename publishes the id and both titles. The text of a note stays in Notes. Saving the current title again adds no entry. The shared SDK submits the event to the core API. The item transaction can commit before the [central PostgreSQL queue](../../docs/extensions/events/index.md) records the event. See the [recovery exercise](../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery).
 
@@ -67,7 +77,7 @@ The organization journal can also record six changes to notes. After the storage
 
 The [invitation receiver](src/maxitor_notes/actions/invitation_accepted_action.py) handles `InvitationAcceptedEvent` from the core. Its single service counter per organization starts at zero. The SDK records the receipt with the increment. A repeated delivery has no further effect, even after receipt cleanup. This action stores no invitation details and changes no items or notes. It works independently of the [organization journal](../maxitor-plugin-event-log/README.md).
 
-From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.21.0` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
+From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.22.0` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
 
 ### Following a colleague
 

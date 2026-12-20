@@ -6,6 +6,7 @@ import ast
 import asyncio
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import get_args, get_type_hints
 from urllib.parse import unquote
@@ -17,6 +18,7 @@ from maxitor.core.actions.event_status_action import StatusResult
 from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewParams, PreviewResult
 from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryParams
 from maxitor_plugin_sdk.availability import Availability, AvailabilityError, GatewayClient
+from maxitor_plugin_sdk.compat import CorePassport, PluginPassport, build_refusals
 from maxitor_plugin_sdk.events.subscription_review import SubscriptionReview
 from pydantic import TypeAdapter
 
@@ -65,7 +67,7 @@ def test_sdk_reference_covers_modules_and_entry_points() -> None:
 def test_plugin_routes_match_the_reference() -> None:
     reference = REFERENCE.read_text(encoding="utf-8")
     core = (ROOT / "packages/maxitor/maxitor-core/maxitor/core/server.py").read_text(encoding="utf-8")
-    routes = re.findall(r'\("(get|post)", "(/api/v1/(?:gateway/[^"]+|presence/plugin-write|jwks|core/passport))"', core)
+    routes = re.findall(r'\("(get|post)", "(/api/v1/(?:(?:gateway|plugins/references)/[^"]+|presence/plugin-write|jwks|core/passport))"', core)
     assert routes
     for method, path in routes:
         assert f"`{method.upper()} {path}`" in reference, path
@@ -104,12 +106,27 @@ def test_event_routes_and_private_reads_are_distinct() -> None:
         assert f"](../extensions/events/{page}.md" in reference
 
 
-def test_optional_subscription_formats_and_author_verdicts() -> None:
-    core = yaml.safe_load((ROOT / "packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml").read_text())
+def test_documented_passport_formats_and_sdk_majors_match_admission() -> None:
+    package = ROOT / "packages/maxitor"
+    version = tomllib.loads((package / "pyproject.toml").read_text())["project"]["version"]
+    document = yaml.safe_load((package / "maxitor-core/maxitor/core/maxitor-core.yaml").read_text())
+    core = CorePassport.of(dict(document, version=version))
+    formats = re.findall(
+        r"^\| (?:\[(\d+)\]\([^)]+\)|(\d+)) \| (\d+(?: or \d+)*) \| (\d+(?: or \d+)*) \|",
+        (PAGES / "compatibility.md").read_text(), re.M,
+    )
+    assert [int(link or plain) for link, plain, _, _ in formats] == list(core.reads["plugin-passport"])
+    for link, plain, majors, navigation in formats:
+        declaration = {"plugin-passport": int(link or plain)}
+        assert majors == " or ".join(
+            str(major) for major in core.plugin_sdk_majors
+            if not build_refusals(core, PluginPassport("io.test.plugin", "1.0.0", f"=={version}", major, declaration))
+        )
+        assert navigation == " or ".join(map(str, core.reads["navigation"]))
+
+
+def test_optional_subscription_author_verdicts() -> None:
     compatibility = (PAGES / "compatibility.md").read_text()
-    formats = re.findall(r"^\| (?:\[(\d+)\]\([^)]+\)|(\d+)) \| (1 or 2|2) \| 3 or 4 \|", compatibility, re.M)
-    assert [int(link or plain) for link, plain, _ in formats] == core["reads"]["plugin-passport"]
-    assert [majors for _, _, majors in formats] == ["1 or 2", "1 or 2", "2", "2"]
     section = compatibility.split("## Optional event subscriptions\n", 1)[1].split("\n## ", 1)[0]
     assert "review_subscriptions" in section and "events.receives" in section
     for verdict in get_args(get_type_hints(SubscriptionReview)["status"]):

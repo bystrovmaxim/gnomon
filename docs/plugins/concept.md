@@ -69,15 +69,15 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-Maxitor 4.26.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
+Maxitor 4.27.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.26.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
-| Maxitor 4.26.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
-| Maxitor 4.26.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
+| Maxitor 4.27.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
+| Maxitor 4.27.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
+| Maxitor 4.27.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
 
 In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
 
@@ -140,6 +140,7 @@ database:
 | `title`, `description` | for people: the page of plugins, the installation plan |
 | `version` | strictly `x.y.z` (SemVer); equal to the version in the package's `pyproject.toml` |
 | `requires.maxitor` | the range of core versions — an edge to the node `maxitor` of the dependency graph (section 3.1) |
+| `references` | Format 7 declares public target types and protected uses of direct dependencies. A target belongs to one installation and organization. |
 | `dependencies` | Required plugins have an `id`, a `version` range and a `source`. A wheel source requires `sha256`. Format 4 adds extension requirements and format 6 adds optional plugins. |
 | `frontend.source` | the folder of the frontend's sources in the wheel: `package.json`, `package-lock.json` and the pages, without `node_modules`, `.next` or a built site (section 4.1) |
 | `frontend.navigation` | the file with the plugin's tree nodes, how each opens and their pages: the tree only (navigation format 4) |
@@ -149,7 +150,7 @@ Why both `id` and `name`. `id` is unique in the world and stands in other plugin
 
 Version ranges are written as pip writes them (`>=2.1,<3`, `~=2.1`), and what "breaking" means is defined the same for the core and for plugins (section 3.4).
 
-Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Format 6 adds [optional plugin dependencies](compatibility.md#optional-plugin-dependencies) and supports [optional event subscriptions](compatibility.md#optional-event-subscriptions) from Maxitor 4.26. Formats 1 and 2 of the plugin passport are retired.
+Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Format 6 adds [optional plugin dependencies](compatibility.md#optional-plugin-dependencies) and supports [optional event subscriptions](compatibility.md#optional-event-subscriptions) from Maxitor 4.26. Format 7 adds [protected references](protected-references.md) in Maxitor 4.27. The owner checks deletion locally even if a consumer has stopped. Formats 1 and 2 of the plugin passport are retired.
 
 ## 3. The core, dependencies and compatibility
 
@@ -160,9 +161,9 @@ The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.ya
 ```yaml
 passport: 2
 id: maxitor
-version: 4.26.0
+version: 4.27.0
 reads:
-  plugin-passport: [3, 4, 5, 6]
+  plugin-passport: [3, 4, 5, 6, 7]
   plugin-schema: [1]
   navigation: [3, 4]
   foreign-keys: [1]
@@ -196,7 +197,7 @@ Every edge of the graph is **an identifier and a version range**, as a pip requi
 
 A range is read by the rules of PEP 440 by one library — `packaging.specifiers`, the one pip uses. Nothing parses ranges by hand.
 
-**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Formats 5 and 6 require SDK 2. The plugin must also satisfy `requires.maxitor` and every file format check.
+**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Formats 5, 6 and 7 require SDK 2. Protected references require `maxitor-plugin-sdk>=2.4,<3`. The plugin must also satisfy `requires.maxitor` and every file format check.
 
 ### 3.3. One compatibility check
 
@@ -1132,12 +1133,12 @@ Starts the core with an empty database, installs the plugin from its sources by 
 **8. Checking and building.**
 
 ```bash
-maxitor plugin check . --core 4.26.0
-maxitor plugin build . --core 4.26.0
+maxitor plugin check . --core 4.27.0
+maxitor plugin build . --core 4.27.0
 uv build --wheel
 ```
 
-Run these commands from the project root with Maxitor 4.26.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.27.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 
@@ -1151,7 +1152,7 @@ Run these commands from the project root with Maxitor 4.26.0 installed. The chec
 4. Declare plugin dependencies in the passport with a PEP 440 range. Required entries need a source. Optional entries need the provider's exact short name.
 5. The core is a node of the dependency graph with the `id` `maxitor`; an edge to it is checked the same way as an edge to a plugin.
 6. One function, `maxitor_plugin_sdk.compat`, checks compatibility — on building, installing, upgrading, removing a plugin and on upgrading the core.
-7. The plugin's `sdk` must appear in `plugin_sdk_majors`. An event declaration requires plugin format 5 or 6, SDK 2 and a compatible events extension.
+7. The plugin's `sdk` must appear in `plugin_sdk_majors`. An event declaration requires plugin format 5, 6 or 7, SDK 2 and a compatible events extension.
 8. Tables, tree nodes, actions and roles are a contract: a breaking change of them raises the major version.
 9. Required dependencies must be enabled for activation. Optional dependencies can connect later.
 10. Refuse cycles in the proposed active connections before changing the selection.

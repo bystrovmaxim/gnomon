@@ -5,6 +5,14 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.27.0 — 2026-12-20 23:47
+
+### Added
+
+A task can now keep a published note available while the team relies on it. If someone tries to publish a deletion or roll back to a version without the note, Notes keeps the draft and shows the links the editor can inspect. Disabling a plugin preserves its links. After the last use ends, the editor can publish again.
+
+Authors declare [protected references](../../docs/plugins/protected-references.md) in plugin passport 7. The core checks access between plugins, and the owner checks its own database before removing an object. Before enabling writes on an existing installation, [verify the existing uses](tools/plugin-installer/README.md#protected-reference-maintenance). An operator can retry unfinished work and release a reservation once its cancellation is proven. The removal check only reports whether an installation can be removed. ([#140](https://github.com/bystrovmaxim/gnomon/issues/140))
+
 ## 4.26.0 — 2026-12-20 17:31
 
 ### Added

@@ -30,19 +30,19 @@ Maxitor is one package with parts you choose at install time:
 
 The web and core share one [graph](maxitor-web/graph.json). The installer and runner export their own graphs. Each exporter walks the service in a fresh process, including actions with no HTTP route. Run `graph-builder validate packages/maxitor/maxitor-web/graph.json` from the repository root to check the [2.1 format](../open-gnomon-protocol/README.md). The base installation can read this format without the plugin SDK.
 
-The Maxitor wheel carries `maxitor/core/event-contract.json`. It identifies the release, the digest of the combined graph and which organization events have typed fields. In 4.23.0 the core offers `InvitationAcceptedEvent` on `business/info`. Recording is still disabled. The [format 2 passport](maxitor-core/maxitor/core/maxitor-core.yaml) lists the SDK majors a plugin may use, even on installations without the events extension. The [SDK guide](../maxitor-plugin-sdk/README.md#comparing-event-contracts) explains how to compare releases.
+The Maxitor wheel carries `maxitor/core/event-contract.json`. It identifies the release, the digest of the combined graph and which organization events have typed fields. The core offers `InvitationAcceptedEvent` on `business/info`. Recording requires the events extension. The [format 2 passport](maxitor-core/maxitor/core/maxitor-core.yaml) lists the SDK majors a plugin may use, even on installations without the events extension. The [SDK guide](../maxitor-plugin-sdk/README.md#comparing-event-contracts) explains how to compare releases.
 
 ## Organization events
 
-Use the [operator guide](../../docs/extensions/events/setup.md) with Maxitor 4.23.0 and SDK 2.1.0. The ordinary core has three sockets reserved for `events`. The operator grants submission, inspection, reporting and skip on `events-accept`, two scoped reads on `core-reads` and delivery on `worker`. The worker runs separately after web activation. With no selected extension the core can continue serving plugins that require none. The previous 4.22.0 production catalog was empty. The test probe needs its own review build.
+Use the [operator guide](../../docs/extensions/events/setup.md) with Maxitor 4.27.0 and SDK 2.4.0. The ordinary core has three sockets reserved for `events`. The operator grants submission, inspection, reporting and skip on `events-accept`, two scoped reads on `core-reads` and delivery on `worker`. The worker runs separately after web activation. With no selected extension the core can continue serving plugins that require none. The previous 4.22.0 production catalog was empty. The test probe needs its own review build.
 
 The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows an action from the logger to its PostgreSQL receipt. Review the [journal scope](../../docs/extensions/events/journal.md) before enabling it in an organization.
 
 ## Reviewing a core extension
 
-Run `maxitor extension check probe.whl --core 4.23.0` to check a local wheel against the installed Maxitor 4.23.0. Add `--core-wheel test-core.whl` to select a particular build, even at the same version. Its own passport and socket catalog determine the result. If the installed version differs, supply a matching local wheel.
+Run `maxitor extension check probe.whl --core 4.27.0` to check a local wheel against the installed Maxitor 4.27.0. Add `--core-wheel test-core.whl` to select a particular build, even at the same version. Its own passport and socket catalog determine the result. If the installed version differs, supply a matching local wheel.
 
-The check runs offline. It reads both packages without installing them or calling the extension. A successful review prints the distribution, extension ID, version, SHA-256, setting names with secret flags and each requested socket and right. The standard 4.23.0 build declares only [event intake](../../docs/extensions/events/index.md). A package requesting `probe-read.version` therefore needs a test build that offers that read.
+The check runs offline. It reads both packages without installing them or calling the extension. A successful review prints the distribution, extension ID, version, SHA-256, setting names with secret flags and each requested socket and right. The standard 4.27.0 build declares only [event intake](../../docs/extensions/events/index.md). A package requesting `probe-read.version` therefore needs a test build that offers that read.
 
 ### Using a private socket
 
@@ -74,13 +74,17 @@ order, private resources and recovery after a failed start.
 
 ## Checking plugin requirements
 
+Maxitor 4.27.0 supports [protected references](../../docs/plugins/protected-references.md) in plugin passport 7. A consumer can link a record to a published note. The SDK routes requests between plugins through the [core gateway](../../docs/plugins/core-api.md#protected-reference-requests), which checks the organization, caller and declared use. Notes checks each removal in its own database, including during rollback. Disabling the consumer keeps the protection in place. A member must still have current access to open either record.
+
+Run `maxitor plugin check "$PROJECT" --core 4.27.0 --reference-owner "$OWNER_WHEEL"` to verify the target type and owner range. Without owner evidence the check reports an unchecked declaration. See the [verification guide](../../specs/095-protected-plugin-references/quickstart.md) for the three isolated author examples.
+
 Maxitor 4.25.0 adds [plugin passport 6](../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency).
-Use `maxitor plugin check ./my-plugin --core 4.26.0` to check a consumer with its optional providers absent.
+Use `maxitor plugin check ./my-plugin --core 4.27.0` to check a consumer with its optional providers absent.
 The command still requires every mandatory provider. The core passport stays at format 2 and lists plugin formats 3–6.
 When upgrading, run `maxitor-core migrate` to apply [migration 0013](maxitor-core/schema/plugins/README.md#optional-plugin-declarations).
 The [Dashboard walkthrough](../../docs/plugins/tutorial/17-depending-on-another-plugin.md) shows how to keep an independent page, call another plugin and add a page under one of its items.
 
-With Maxitor 4.26.0, a format 6 subscriber can name an explicitly declared optional provider before its wheel is available.
+With Maxitor 4.27.0, a format 6 subscriber can name an explicitly declared optional provider before its wheel is available.
 The [author check](../maxitor-plugin-sdk/README.md#checking-an-optional-event-source) reports `pending` for an absent
 provider and compares each available release separately. The marketplace preserves the whole declaration.
 Checking a release neither installs the provider nor authorizes delivery.
@@ -94,7 +98,7 @@ Check a local project against the installed Maxitor build with a simulated
 inventory. The example assumes a project that needs `probe >=1.0,<2`.
 
 ```bash
-maxitor plugin check ./my-plugin --core 4.23.0 --extension probe=1.1.0
+maxitor plugin check ./my-plugin --core 4.27.0 --extension probe=1.1.0
 ```
 
 Repeat `--extension` for each available release. To check a different Maxitor
@@ -104,16 +108,16 @@ covers the passport, older builds and refusals.
 
 ### Check the same project against two releases
 
-The [local extension stand](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) supplies historical test wheels. From the repository root with Maxitor 4.23.0 installed, compare the unchanged Notes template.
+The [local extension stand](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) supplies historical test wheels. From the repository root with Maxitor 4.27.0 installed, compare the unchanged Notes template.
 
 ```bash
 PROJECT=packages/maxitor-plugin-template
-maxitor plugin check "$PROJECT" --core 4.23.0
+maxitor plugin check "$PROJECT" --core 4.27.0
 maxitor plugin check "$PROJECT" --core 4.21.1 \
   --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
 ```
 
-The first command prints `the plugin fits maxitor 4.23.0`. The historical target exits 1 with `passport must be format 2`. Both author checks use an explicit wheel even at the installed version. A different version without its wheel exits 2. Keep the original tools with a format 1 installation until you review its replacement. `maxitor plugin build` uses the installed core.
+The first command prints `the plugin fits maxitor 4.27.0`. The historical target exits 1 with `passport must be format 2`. Both author checks use an explicit wheel even at the installed version. A different version without its wheel exits 2. Keep the original tools with a format 1 installation until you review its replacement. `maxitor plugin build` uses the installed core.
 
 A plugin in format 5 may declare event offers and receivers. The [offline catalog example](../maxitor-plugin-sdk/README.md#checking-event-subscriptions) includes the direct writers and the planned extension release. The installer saves the reviewed contracts with each version. An organization must approve any request for the common journal separately.
 

@@ -50,4 +50,4 @@ An unknown type is refused before any SQL exists:
 schema.yaml: tables/note/columns/body/type: 'varchar' is not one of ['uuid', 'text', 'integer', 'bigint', 'numeric', 'boolean', 'date', 'timestamptz', 'jsonb']
 ```
 
-On the local stand, after Notes 0.18.0 is installed, `psql` shows the schema `notes_0_18_0` with `item`, `note`, `revision` and `note_change`, each with its `_versions` table, and the user `plg_notes_0_18_0`, which reads and writes only that schema. Other installed versions use their own version suffix.
+On the local stand, after Notes 0.22.0 is installed, `psql` shows the schema `notes_0_22_0` with `item`, `note`, `revision` and `note_change`, each with its `_versions` table, and the user `plg_notes_0_22_0`, which reads and writes only that schema. The installer also provisions the SDK tables for receipts and protected references. The plugin declares its published target in the passport. Do not copy the SDK tables into `schema.yaml`. Other installed versions use their own version suffix.

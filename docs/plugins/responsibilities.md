@@ -18,15 +18,30 @@ Dashboard can show Overview on its own. Notes can gain a Dashboard page beneath 
 | What if the item disappears during a read? | Consumer page and host | The consumer discards stale results, clears sensitive content and reports the exact page scope. The host rechecks it, removes the denied page and keeps the tree usable. |
 | What if the provider stops? | Consumer and runner | The consumer offers a retry with fresh authorization and keeps independent pages usable. The runner restores the selected release. The consumer never searches another organization or version. |
 
-Use [discovery](core-api.md#discover-a-connection) to decide which controls to offer. A positive flag grants no access to records. An optional dependency alone grants no event subscription, journal access, SQL privilege or protected reference. The provider can delete an item under its own rules. The consumer must handle the missing item. A required dependency can block disabling a plugin, but cannot protect an individual record from deletion.
+Use [discovery](core-api.md#discover-a-connection) to decide which controls to offer. A positive flag grants no access to records. An optional dependency alone grants no event subscription, journal access, SQL privilege or protected reference. For an ordinary link the consumer handles a missing item. To prevent deletion declare a [protected reference](protected-references.md) and guard the owner's destructive actions.
+
+## Keeping another plugin's object available
+
+Consider two tasks that use one note. Removing one attachment must leave the other intact. A private project using that note must still protect it when a reader cannot see the project.
+
+| Participant | Responsibility |
+| --- | --- |
+| Plugin owning the target | Declare public target types. Check member access and the exact lifetime. Hold the reservation and refuse deletion, bulk removal or rollback while the lifetime is protected. Expose a registered internal panel for authorized reads. |
+| Consumer plugin | Declare the direct provider and each use. Check source rights, preserve independent slot versions, save the business result with its local recovery steps and return only source details visible to this reader. |
+| SDK | Provide local storage methods, owner decisions, consumer actions and recovery. Repeat a step for its original generation without creating another use. |
+| Core, gateway and runner | Check the organization, selected versions, approvals, identity, purpose and exact request. Ask both sides before showing details. Keep another plugin's business data out of the registry. |
+| Organization administrator | Review the effect on live connections in Settings → Plugins. A disabled plugin can still have live references. Re-enable it to resolve legitimate links. |
+| Authorized operator | Inspect a specific reservation, retry exhausted work or redeliver a proved cancellation. Missing evidence keeps the protection active. |
+
+[Build the two sides](protected-references.md) and read the [gateway and operator contract](core-api.md#protected-reference-requests). The [storage rules](versioned-storage.md#protected-references) apply equally when the participants use different databases. Removing an installed plugin and its organization data belongs to [#94](https://github.com/bystrovmaxim/gnomon/issues/94). Disabling a connection preserves its records.
 
 ## When a plugin requires an extension
 
-The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4, 5 or 6. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
+The plugin author declares an [extension ID and version range](compatibility.md#requiring-a-core-extension) in passport format 4, 5, 6 or 7. The core checks the requirement against the platform inventory, reports the result to the organization and rechecks it before enablement. Organization administrators can retry an installation after the platform is compatible.
 
 The platform administrator alone reviews the wheel, approves socket rights and runs setup. Setup writes the deployment directory and lock. A rebuild can reuse a complete prepared deployment. Do not assemble one by hand. A plugin owns its data and must use the [public API](core-api.md#installation-and-compatibility). Requiring an extension gives it no access to the extension's private schema, settings or core actions.
 
-For event declarations, use format 5 or 6 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only an administrator of the affected organization in a writable tab can approve Event Log or stop retries for the current failed position. The operator's installation view grants no intervention rights.
+For event declarations, use format 5, 6 or 7 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only an administrator of the affected organization in a writable tab can approve Event Log or stop retries for the current failed position. The operator's installation view grants no intervention rights.
 
 ## Who owns each decision
 
@@ -49,7 +64,7 @@ For event declarations, use format 5 or 6 and SDK 2. The [events extension](../e
 
 The plugin chooses when to emit a fact and which fields are safe to share. It verifies the organization, completes the business action and calls the SDK logger. The core authenticates that writer and supplies scoped installation decisions. The [extension](../extensions/events/index.md) commits acceptance and the matching queue copies in its own PostgreSQL transaction. A business commit and an event receipt can be separated by a failure.
 
-The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. An ordinary subscription can name the core or a direct plugin. Use format 6 to subscribe to a direct optional provider. Each `events.receives` rule selects public event, channel and level combinations from one named source. Even an event-name wildcard stays within that source's public offers. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
+The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. An ordinary subscription can name the core or a direct plugin. Use format 6 or 7 to subscribe to a direct optional provider. Each `events.receives` rule selects public event, channel and level combinations from one named source. Even an event-name wildcard stays within that source's public offers. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
 
 The core owns [permission periods](core-api.md#review-and-recover-an-event-subscription). The events extension owns queue positions, retries and retained outcomes. Neither exposes its private records to plugins. The subscriber stores its own receipts with its business changes so a retry can return the saved result. Keep the subscriber available when a provider is absent or incompatible.
 

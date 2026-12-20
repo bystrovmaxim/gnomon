@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Acceptance criteria](spec.md#measurable-outcomes) · [Contracts](contracts/declarations.md)
 
-Use a clean checkout at the commit under test. These are implementation acceptance instructions. The `test_reference_*` suites, passport 7, `--reference-owner`, `references` host group, private reference wheels and `--references` browser journey are planned deliverables. They are absent from the baseline. A missing suite or group is a failed prerequisite.
+Use a clean checkout at the commit under test. The [verification record](verification.md) gives the versions, results and negative controls. To check a single plugin integration, start with the [author guide](../../docs/plugins/protected-references.md) and [core API](../../docs/plugins/core-api.md#protected-reference-requests). The full matrix below exercises concurrency, lifecycle and recovery across installations.
 
 ## Prepare
 
@@ -83,6 +83,8 @@ Check that the first author run reports the missing optional evidence and succee
 
 Test one database first with distinct plugin schemas and logins. In the second topology leave Notes and core in A and provision consumers in B using the same trusted installer artifact. Use private per-version runtime configuration in the stand only. Assert actual database identity and effective role inside each participant. Reject cross-plugin and cross-tenant access. Use Tasks as a second owner of a task linked from Calendar. Neither fixture declares events. In a separate receipt case, verify that the [interruption barrier](../../packages/maxitor/maxitor-core/tests/events_host/failures/delivery.py#L80) reaches `NotesStorage.lock_mark` and a repeated invitation increments the count just once. For the reference cases, stop delivery after setup, keeping Notes' required extension installed. Verify that stalled event delivery never controls protection.
 
+For a short, independent reproduction follow [one local author and operator check](../../docs/plugins/protected-references.md#run-one-local-author-and-operator-check) after the stand starts. It uses a fresh disposable database and checks the first refused deletion, publication after release, adoption and repair. Skip the full `--group references` run if you only need that walkthrough. It makes no change to an existing organization. Finish the check before stopping the stand.
+
 ## Evidence matrix
 
 Use deterministic barriers and separate, genuinely concurrent transactions. Record observed IDs, decisions, row counts and committed revisions using sanitized identifiers. Tests may inspect each database independently. Plugin code cannot.
@@ -110,7 +112,7 @@ Use the [private wheel builder pattern](../../packages/maxitor/maxitor-core/test
 
 Before timing, attach through every participant. Compare the set of authenticated installation IDs recorded at the owner with the expected set in that organization. Reject a mismatch. Report the distinct count in `references.json`. Neither extra slots nor concurrent workers count as consumers.
 
-For the cost comparison use a fixed seed, 100 warmup operations and 1,000 measured attempts per case. Count successful and refused operations separately. Report workload mix, reference density, database versions, host limits, evidence of indexed lookup on populated data and the command. Inspect query plans and gateway call counts, including a check with all consumers offline. Report timings without adding a latency threshold.
+For the cost comparison use a fixed seed, 100 warmup operations and 1,000 measured attempts per case. Count successful and refused operations separately. Report workload mix, reference density, database versions, host limits, evidence of indexed lookup on populated data and the command. Inspect query plans and gateway call counts, including a check with all consumers offline. Report timings without adding a latency threshold. Compare the [measured results](verification.md#sc-007--owner-decisions) with the same pool limit and workload mix. The measurements cover the owner's guard transaction, including pool checkout. They exclude HTTP and revision publication. Use separate end-to-end timings to estimate what a member experiences.
 
 In isolation invalidate one invariant at a time, for example omit the pending-state check, ignore an old generation, or accept cancellation from a missing source record. Observe the intended focused failure, restore the condition and retain the green result. Keep private fault controls inside the harness. Do not publish a control route.
 
@@ -151,7 +153,7 @@ The journey writes screenshots under `.core-stand/reference-evidence/<commit>-<t
 For Phase 5 validate the runnable documentation against built wheels and run the focused guide checks.
 
 ```bash
-uv run --frozen --extra dev pytest tests/scripts/test_reference_guides.py tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py
+uv run --frozen --extra dev pytest tests/scripts/test_reference_guides.py tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py tests/scripts/test_event_guides.py
 ```
 
 The private `maxitor-references-*` stand runs this journey as part of its full `check-core.mjs` suite too. Run one of those two entry points per stand. The focused journey is separate from `bash scripts/check_before_pr.sh`. Start that existing browser check immediately after each authorized push, alongside CI on the same commit. Keep evidence from each phase with the command, exact packages and pass or refusal outcome. Never attach credentials, raw stand state or private data.

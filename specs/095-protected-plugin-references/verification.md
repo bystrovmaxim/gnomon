@@ -131,3 +131,27 @@ The [browser journey](quickstart.md#browser-and-release-evidence) is registered 
 - The separate slot-race and schema-comparison checks also passed in both layouts. Unrelated slots accepted two changes concurrently. An index added solely to the isolated test altered exactly the schema comparison. Dropping it restored the result.
 - All seven cases in `node --experimental-strip-types --test "$CORE/web/tests/reference-recovery.test.ts"` passed. A queued retry is reported as scheduled until the owner confirms the outcome.
 - Ruff passed on 53 Python files. The scoped operator type and lint checks passed. After these tests, `UV_OFFLINE=1 ./update-graphs.sh` rewrote the Maxitor graph. The other ten exports stayed identical.
+
+## Phase 5 · Author and operator verification
+
+### SC-008 · Reproduce a blocked deletion
+
+A second author followed the [published walkthrough](../../docs/plugins/protected-references.md#run-one-local-author-and-operator-check) in a fresh layout on the prepared local stand. The built SDK checked the four declared uses. Tasks and Projects can each use a note. Calendar can use a note and a task. No changes to the owner were needed.
+
+The first publication returned `409 reference_in_use`. The target was still in its slot. Once the author removed the attachment and settled the release, the same draft became revision 2. The walkthrough verified the existing publication and all live uses under a write hold, repeated adoption, performed five removal and maintenance preflights, refused an incompatible switch and exercised a compatible switch in both directions. The one-sided restore stayed closed until the inventories agreed. The four recovery results matched the [operator contract](../../docs/plugins/core-api.md#inspect-and-repair-a-reservation).
+
+| Evidence | HTTP | Effect |
+| --- | ---: | --- |
+| Missing record | 409 | Keep the reservation |
+| Live use | 409 | Keep the reservation |
+| Stale review | 409 | Require a new inspection |
+| Verified cancellation of the exact operation | 200 | Release the reservation and record the operator's reason |
+
+The [guide checks](quickstart.md#browser-and-release-evidence) passed 89 cases, including the real SDK and CLI wheels, tutorial excerpts and the acceptance commands. In an isolated process, changing the documented stale-review error broke only the repair example. The quickstart control stayed green. The unmodified page passed. The disposable packaged stand stopped cleanly.
+
+### Release and check coverage
+
+- Core 4.27.0 includes core web 1.25.0, maxitor-web 1.34.0, installer 1.10.0 and runner 1.4.8. SDK 2.4.0 supports plugin passport 7. Notes 0.22.0 includes web 0.13.0. Tasks, Projects and Calendar each ship as private 1.0.0 wheels on the test stand.
+- The packaging, template and CI selection checks passed 25 cases over eight built distributions. Earlier assertions still expected passport 5 and older SDK ranges. Correcting those assertions preserved the compatibility cases. Omitting the SDK reference manifest from a test wheel failed the packaging check. The import check caught all three forbidden dependencies in isolation. The package boundaries, changed Python files and `uv lock --check --offline` passed.
+- The fresh and populated PostgreSQL 16 script was missing from the normal test selection. The amended selection runs it once per test job. The long isolated matrix remains a separate acceptance exercise. The [graph configuration](../../graph-builder.toml) covers all eleven exporters, including the combined Maxitor graph, Notes, installer and runner. After the component version changes, `UV_OFFLINE=1 ./update-graphs.sh` reported eleven unchanged graphs.
+- The published commit carries its own CI and local browser status. The focused desktop and phone journey is verified separately on that same commit. This record covers the pre-publication checks only.

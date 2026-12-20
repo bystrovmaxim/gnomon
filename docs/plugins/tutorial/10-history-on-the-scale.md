@@ -95,21 +95,17 @@ Rolling back never erases. `RollbackPublicationAction` publishes the notes of a 
 
 <!-- quote: packages/maxitor-plugin-template/src/maxitor_notes/actions/rollback_publication_action.py -->
 ```py
-        number, changed_at = await storage.rollback_publication(
-            organization_id=organization_id,
-            item_id=params.item_id,
-            to_revision=params.to_revision,
-            title=params.title,
-            comment=params.comment,
-            publisher_id=person_id,
-            operation=type(self).__name__,
-        )
-        with organization_scope(organization_id):
-            await box.info(Channel.business, "Previous publication restored", PublicationRolledBackEvent())
-        return RollbackPublicationResult(number=number, back=params.to_revision, changed_at=changed_at)
+        await storage.begin()
+        try:
+            revision = await box.run(WriteNoteRevisionAction, request, {NOTES_CONNECTION_KEY: storage})
+            await storage.commit()
+        except BaseException:
+            await storage.rollback()
+            raise
+        return {"revision": revision, "organization": request.organization_id}
 ```
 
-Its milestone is of the kind `rollback`, a red point; its card says which revision it brought back.
+A successful rollback adds a red `rollback` milestone. Its card identifies the restored revision. The same [publication guard](../protected-references.md) checks every removed note before the change commits. If any note is protected, the current publication, draft and timeline stay intact. Restoring a previously removed note starts a new lifetime for its old identifier.
 
 ## Check it
 

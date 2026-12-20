@@ -54,4 +54,4 @@ Notes uses the SDK's [EventMachine](../../extensions/events/index.md#send-an-eve
 
 ## Check it
 
-On the local stand, signed in as a member: the reading of chapter 4 answers `200`. Signed out: `401`. With another organization's code: `404`. Maxitor's runner keeps the backend running in its container: for Notes 0.18.0, `docker kill maxitor-notes_0_18_0-backend`, and within a round it answers again. Use the container name of the version installed on your stand.
+On the local stand, signed in as a member: the reading of chapter 4 answers `200`. Signed out: `401`. With another organization's code: `404`. Maxitor's runner keeps the backend running in its container: for Notes 0.22.0, `docker kill maxitor-notes_0_22_0-backend`, and within a round it answers again. Use the container name of the version installed on your stand.
