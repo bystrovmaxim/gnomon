@@ -1,6 +1,7 @@
 """Operator consent, private discovery and recovery through authenticated core routes."""
 
 import json
+import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -57,7 +58,8 @@ def test_operator_policy_is_scoped_and_default_deny():
 
 @pytest.mark.parametrize("case", ["allowed", "inspection_only", "service", "installer", "different_org", "no_tab",
                                   "missing", "live", "moved", "stale", "unavailable", "retry", "altered", "lost_reply"])
-def test_a_review_never_unlocks_by_itself(monkeypatch, case):
+def test_a_review_never_unlocks_by_itself(monkeypatch, case, caplog):
+    caplog.set_level(logging.INFO, logger="maxitor.references.interventions")
     w = _references(True)
     owner = selected(w, "catalog")
     consumer = selected(w, "board")
@@ -136,6 +138,18 @@ def test_a_review_never_unlocks_by_itself(monkeypatch, case):
     if case == "lost_reply":
         assert response.status_code == 503
         response = w.client.post(ROOT + route, json=body, headers=tab)
+    if case != "no_tab":
+        records = [json.loads(entry.getMessage()) for entry in caplog.records if entry.name == "maxitor.references.interventions"]
+        expected = {
+            "allowed": ["repaired"], "retry": ["scheduled"], "lost_reply": ["unavailable", "repaired"],
+        }.get(case, ["refused"])
+        assert [record["outcome"] for record in records] == expected
+        for record in records:
+            assert record["attempt_id"] == body["attempt_id"] and record["command"] == route
+            assert record["generation"] == body["generation"] and record["operation_id"] == operation
+            assert record["installation"] == owner["id"] and record["organization"] == str(tenant)
+            assert UUID(record["account"]) and datetime.fromisoformat(record["recorded_at"]).tzinfo
+            assert record["reason"] and "Cancelled edit" not in json.dumps(record) and body["review"] not in json.dumps(record)
     if case in ("inspection_only", "no_tab"):
         assert response.status_code == 403 and "redeliver" not in calls
     elif case == "retry":

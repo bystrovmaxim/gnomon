@@ -1,0 +1,29 @@
+passport: 7
+id: io.test.reference-projects
+name: reference_projects
+title: Projects
+description: Share a project brief with everyone on the team.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.27,<5"
+  node: ">=22"
+backend:
+  app: reference_projects.app:create_app
+frontend:
+  source: reference_projects/web
+  navigation: reference_projects/navigation.yaml
+database:
+  schema: reference_projects/schema.yaml
+dependencies:
+  - id: io.github.bystrovmaxim.notes
+    version: ">=0.22,<1"
+    source:
+      pip: maxitor-plugin-template
+references:
+  version: 1
+  uses:
+    - owner: io.github.bystrovmaxim.notes
+      target: note
+      source: project
+      relation: brief

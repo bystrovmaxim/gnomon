@@ -76,3 +76,58 @@ The consumer persists its intent before reserving a target. Its local edit, slot
 - PostgreSQL 16 verified maintenance while a writer held the admission lock, idempotent backfill, a populated return switch, another organization and the refusal of incomplete restores. A first adoption without draining the old writer remained blocked. The deployed role and a real plugin configuration drove the switch.
 - Ruff passed on 117 Python files. Mypy passed on 109 sources. The affected actions and resources passed the scoped Pylint checks.
 - The graph build updated Maxitor, Notes, plugin-installer and plugin-runner. The seven other graphs stayed unchanged.
+
+## Phase 4 · Packaged participants and database checks
+
+The [packaged commands](quickstart.md#packaged-stand) built Maxitor 4.27.0, SDK 2.4.0, Notes 0.22.0, Events 1.5.0 and three private consumer wheels at 1.0.0. Python 3.12.4 ran the suite. The TypeScript checks compiled all three panels. The fixture installer issues separate roles, service keys and deployment identities. Each login was tested for its own permitted columns and the absence of access to other schemas.
+
+The Tasks author check returned `unchecked (no owner evidence)` without the Notes wheel and `compatible` with it. Both exited 0. Nine release comparisons plus a check without owner evidence covered author checks, installation and updates, including an indirect dependency, an unknown type and an obsolete SDK. A changed extracted file failed the integrity check. A delivery paused in `NotesStorage.lock_mark` while its duplicate finished. The two acknowledgements left one receipt and one accepted invitation.
+
+### What the two layouts proved
+
+In one layout the participants used distinct schemas in the same PostgreSQL cluster. In the other, Notes and the core stayed together while the consumers ran in a second cluster without the core tables. The two runs had the same four participant definitions and four distinct database roles. Both used real HTTP and gateway tickets with the delivery loop stopped. The independent fixture data and fault controls are confined to the private stand.
+
+- **SC-001.** Task 42 and Project 15 opened the same published note after its text changed. Three attempts to remove it failed with HTTP 409 and `reference_in_use`. First both links were present, then only Projects, then Projects was disabled. Re-enabling it and releasing its link left the draft intact. The next explicit publication wrote revision 3. A late attachment blocked overwrite and a bulk delete. Giving up the conflicting deletion preserved the other editor's text. A rollback retained history, and a restored identifier received a fresh lifetime.
+- **SC-002.** Calendar alone protected a note. The Notes code, wheel digest, schema and effective configuration stayed identical after the installation. Tasks could work without Notes. Projects was refused until Notes was present.
+- **SC-003 and SC-004.** Both orders of reserve against delete and reserve against cancel finished without an unprotected saved link. One same-slot update won. Separate targeted runs verified that both changes to distinct slots won in each layout. Both cross-slot foreign keys refused the wrong generation. The opaque keys `team/7` and `team%2F7` stayed distinct. Lost replies, reordering and restarts left only the last attachment for 7 → 8 → 9 and none for 7 → 8 → empty. Another owner continued serving its consumer.
+- **SC-005.** The administrator saw two sources, the restricted member one. When a source stopped, its details were omitted. Revoked access, a forged identity, missing direct authority and the same source key in a second organization gave no access to the original note. No note text or private source titles appeared in the owner's protection records.
+- **SC-006.** Migration waited for the old writer and accounted for the pre-existing publication once. Five removal and maintenance decisions checked live and pending uses. A compatible Tasks 1.0.0 → 1.0.1 → 1.0.0 transfer preserved them. An incompatible switch was refused. An incomplete restore stayed closed until both sides agreed. One other organization stayed unchanged. Missing evidence, a live link and a stale review returned 409. Verified cancellation returned 200. All four attempts were audited.
+- **Negative controls.** Omitting the admission lock exposed the undrained writer. Dropping the removal-proof condition failed the delayed confirmation case. Both process-local changes were removed before the successful exercises.
+
+### SC-007 · Owner decisions
+
+Run `uv run --frozen --extra dev python "$HOST" check --root "$RUN_DIR" --group references`. The `cost` section in each layout of `references.json` holds the measured values, storage sizes and query plans. The table reports throughput in decisions per second. The last three columns are in milliseconds. The last column is the longest sampled database lock wait. A zero means the sampler observed none. The report also times the complete locking statement.
+
+The stand used PostgreSQL 16.14 (Debian 16.14-1.pgdg13+1), arm64, 14 logical CPUs, 100 database connections allowed, Notes pool capped at 10. Seed 140. Each fresh organization had 32 confirmed links from exactly 1 or 32 independently installed consumers. All consumers were stopped before timing. After 100 warmups, each case made 1,000 decisions. Of these, 800 refused a protected deletion and 200 allowed an unrelated removal. Each attempt rolled back to keep the workload stable. This measures the SDK guard, pool checkout and transaction, excluding HTTP and the cost of publishing a revision.
+
+| Layout | Consumers | Workers | Protected targets | Decisions/s | Median | p95 | Observed lock wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| shared | 1 | 1 | 1 | 307.4 | 3.024 | 4.636 | 0 |
+| shared | 1 | 1 | 32 | 303.7 | 3.048 | 4.665 | 0 |
+| shared | 1 | 16 | 1 | 874.8 | 19.361 | 24.073 | 12.367 |
+| shared | 1 | 16 | 32 | 1655.2 | 9.379 | 13.628 | 0 |
+| shared | 32 | 1 | 1 | 246.8 | 3.808 | 5.867 | 0 |
+| shared | 32 | 1 | 32 | 260.5 | 3.508 | 5.542 | 0 |
+| shared | 32 | 16 | 1 | 398.4 | 33.914 | 89.985 | 65.499 |
+| shared | 32 | 16 | 32 | 1611.8 | 9.667 | 14.073 | 0 |
+| split | 1 | 1 | 1 | 279.2 | 3.262 | 5.244 | 0 |
+| split | 1 | 1 | 32 | 292.2 | 3.169 | 4.797 | 0 |
+| split | 1 | 16 | 1 | 621.4 | 26.36 | 36.276 | 30.277 |
+| split | 1 | 16 | 32 | 1236.9 | 12.624 | 18.511 | 0 |
+| split | 32 | 1 | 1 | 314.3 | 3.019 | 4.22 | 0 |
+| split | 32 | 1 | 32 | 322.8 | 2.923 | 4.152 | 0 |
+| split | 32 | 16 | 1 | 873.2 | 19.344 | 24.022 | 11.909 |
+| split | 32 | 16 | 32 | 1647.8 | 9.534 | 13.303 | 0 |
+
+All 16,000 decisions completed without retry or consumer requests. The measured plans used the target and active protection indexes. Each case added 2,048 released history records. The size of the owner protection table and its indexes across the organizations in a layout ranged from 1,146,880 to 8,593,408 bytes. A published read and a text-only edit followed by publication made zero target-lock or blocker lookups. This run establishes observations for the local stand. It sets no deployment latency threshold.
+
+The first load harness opened one direct connection per worker while the Notes web pool was still active. That could exceed the version role limit of 20. Returning the web pool and using the same 10-connection cap for the owner workload preserved the role limit and included the queueing cost.
+
+The [browser journey](quickstart.md#browser-and-release-evidence) is registered for the isolated stand. Its live checks run on the pushed commit. The mockup approval and package checks above do not establish browser results.
+
+### Additional acceptance checks
+
+- The separate denial checks exposed a gap in recovery logging. A deliberately missing proof failed the new scoped-record assertion while a request without a writable tab stayed blocked. All 18 cases in `uv run --frozen --extra dev pytest "$CORE/tests/test_reference_repair.py"` passed after the fix. In both storage layouts the three unauthorized or unproved attempts produced records in `maxitor.references.interventions` with the actor, organization, installation, operation, generation, attempt, observed state, decision time and reason code. The free-text reason and review proof stayed out of this log. The sole eligible cancellation produced an owner audit row with the original operator statement. An attempt evaluated by the owner and refused there keeps its own refusal row, as checked in Phase 3.
+- The separate slot-race and schema-comparison checks also passed in both layouts. Unrelated slots accepted two changes concurrently. An index added solely to the isolated test altered exactly the schema comparison. Dropping it restored the result.
+- All seven cases in `node --experimental-strip-types --test "$CORE/web/tests/reference-recovery.test.ts"` passed. A queued retry is reported as scheduled until the owner confirms the outcome.
+- Ruff passed on 53 Python files. The scoped operator type and lint checks passed. After these tests, `UV_OFFLINE=1 ./update-graphs.sh` rewrote the Maxitor graph. The other ten exports stayed identical.

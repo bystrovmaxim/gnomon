@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "maxitor-test-reference-projects"
+version = "1.0.0"
+description = "Share a project brief with everyone on the team."
+classifiers = ["Private :: Do Not Upload"]
+requires-python = ">=3.12"
+dependencies = [
+    "aoa-action-machine[postgres,jwt]>=1.6.0b2",
+    "aoa-fastapi-adapter>=1.5.0",
+    "maxitor-plugin-sdk>=2.4,<3",
+    "httpx>=0.28,<1",
+    "PyYAML>=6,<7",
+    "uvicorn>=0.30",
+]
+
+[project.entry-points."maxitor.plugins"]
+reference_projects = "reference_projects"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/reference_projects", "web"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"web" = "reference_projects/web"

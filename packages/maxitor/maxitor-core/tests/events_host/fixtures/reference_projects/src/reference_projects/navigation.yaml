@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: reference-projects
+    attach: root
+    title: Projects
+    icon: note
+    order: 560
+    page: /items
+    roles: [member]

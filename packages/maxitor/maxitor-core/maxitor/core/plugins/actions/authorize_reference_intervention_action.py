@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hmac
-import logging
 from typing import Any, Literal, cast
 from uuid import UUID
 
@@ -72,7 +71,6 @@ class AuthorizeReferenceInterventionAction(BaseAction[AuthorizeReferenceInterven
         )
         if ("administrator" not in access.roles or not policy.allows(params.organization, params.account, params.command)
                 or not policy.allows(params.organization, params.account, "inspect")):
-            logging.warning("Reference %s denied for %s on attempt %s", params.command, params.account, params.attempt_id)
             raise NotAllowedError("forbidden")
         return {"access": access}
 
@@ -100,5 +98,4 @@ class AuthorizeReferenceInterventionAction(BaseAction[AuthorizeReferenceInterven
                 if not process or not process.address:
                     raise ReferenceUnavailableError("reference_unavailable")
                 return AuthorizeReferenceInterventionResult(access=access, owner=owner, consumer=consumer, address=process.address)
-        logging.warning("Stale or unproven reference review %s for %s", params.attempt_id, params.organization)
         raise ConflictError("reference_review_stale")

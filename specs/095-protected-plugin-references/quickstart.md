@@ -64,7 +64,7 @@ Compare the compiled SDK installation manifest with the SQLAlchemy snapshot offl
 
 ## Packaged stand
 
-Extend the [existing isolated host](../../packages/maxitor/maxitor-core/tests/events_host/stand.py) for Phase 4. Prepare three separate private wheels under `tests/events_host/fixtures/`, named `reference_tasks`, `reference_projects` and `reference_calendar`. Give them distinct passport IDs, versions, backend identities and frontend packages. Keep one required connection and two optional ones. Keep fixtures out of default offers. Preparation must write the absolute path of the reviewed, correctly named Notes wheel to `$RUN_DIR/references/notes-wheel-path` and record its digest in the private manifest.
+Use the [isolated host](../../packages/maxitor/maxitor-core/tests/events_host/stand.py) for Phase 4. Preparation builds three private wheels from `tests/events_host/fixtures/` with separate passport IDs, backend identities, version records and frontend packages. `reference_projects` requires Notes. `reference_tasks` and `reference_calendar` can operate without Notes. These packages are absent from the default catalog. The file `$RUN_DIR/references/notes-wheel-path` contains the absolute path of the reviewed Notes wheel. The private manifest pins its digest.
 
 ```bash
 uv run --frozen --extra dev python "$HOST" prepare --root "$RUN_DIR"
@@ -129,7 +129,7 @@ export MAXITOR_STAND_MAIL=outbox
 bash scripts/core-stand.sh events
 ```
 
-In another terminal in the same checkout, run the proposed focused journey.
+In another terminal in the same checkout, wait for the application and run the focused journey. The disposable administrator belongs only to the two fresh organizations created on this stand.
 
 ```bash
 export MAXITOR_STAND_CONTAINER=maxitor-references-140
@@ -146,7 +146,7 @@ Install the private consumers through the marketplace. Run these checks with the
 3. Continue the SC-001 deletion sequence as the authorized editor. Verify the two remaining refusals and a successful fresh request after the last release. Reopen the note under its old key and verify that the old link cannot open the new lifetime.
 4. Use independent data for revoked read access, rollback with and without protection, interrupted editing, the reviewed operator journey and third-consumer installation. Verify no content is shown after revocation and no Notes reinstall is needed for the third consumer.
 
-Record screenshots and the tested commit. Stop the foreground stand and run `bash scripts/core-stand.sh down` in the original shell with the same environment.
+The journey writes screenshots under `.core-stand/reference-evidence/<commit>-<time>/` for each viewport. Keep these private. Stop the foreground stand and run `bash scripts/core-stand.sh down` in the original shell with the same environment. The next run needs an unused stand name and a clean checkout. Keep the normal development database separate.
 
 For Phase 5 validate the runnable documentation against built wheels and run the focused guide checks.
 
@@ -154,4 +154,4 @@ For Phase 5 validate the runnable documentation against built wheels and run the
 uv run --frozen --extra dev pytest tests/scripts/test_reference_guides.py tests/scripts/test_plugin_core_api.py tests/scripts/test_tutorial_quotes.py
 ```
 
-The focused journey is separate from `bash scripts/check_before_pr.sh`. Start that existing browser check immediately after each authorized push, alongside CI on the same commit. Keep evidence from each phase with the command, exact packages and pass or refusal outcome. Never attach credentials, raw stand state or private data.
+The private `maxitor-references-*` stand runs this journey as part of its full `check-core.mjs` suite too. Run one of those two entry points per stand. The focused journey is separate from `bash scripts/check_before_pr.sh`. Start that existing browser check immediately after each authorized push, alongside CI on the same commit. Keep evidence from each phase with the command, exact packages and pass or refusal outcome. Never attach credentials, raw stand state or private data.

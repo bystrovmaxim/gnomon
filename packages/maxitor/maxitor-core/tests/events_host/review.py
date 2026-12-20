@@ -17,7 +17,8 @@ from .runtime import initialize, setup
 BUNDLE = ROOT / "bundle"
 BASELINE = ROOT / "baseline"
 OLD = "4.22.0"
-CURRENT_SDK = "2.3.0"
+CURRENT_SDK = "2.4.0"
+CURRENT_NOTES = "maxitor-plugin-template==0.22.0"
 
 
 def resolve(package, expected):
@@ -107,11 +108,11 @@ def verify():
             matrix[package] = resolve(package, sdk)
     for project, sdk in (
         ("maxitor-plugin-template==0.18.0", "1.11.0"),
-        ("maxitor-plugin-template==0.21.0", CURRENT_SDK),
+        (CURRENT_NOTES, CURRENT_SDK),
         ("maxitor-plugin-event-log==1.3.0", CURRENT_SDK),
     ):
         matrix[project] = resolve(project, sdk)
-    resolve("maxitor-plugin-template==0.21.0 maxitor-plugin-sdk==1.11.0", None)
+    resolve(f"{CURRENT_NOTES} maxitor-plugin-sdk==1.11.0", None)
     resolve(f"maxitor-plugin-template==0.18.0 maxitor-plugin-sdk=={CURRENT_SDK}", None)
     refuse(current)
     print(json.dumps(dict(passport=info, resolved=matrix, refused=["format 1", "missing skip"], isolated=True)))

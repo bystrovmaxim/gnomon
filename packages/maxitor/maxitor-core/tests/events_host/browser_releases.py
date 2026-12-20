@@ -10,6 +10,7 @@ from zipfile import ZipFile
 import yaml
 from browser_controls import install_controls
 from optional_build import build
+from reference_build import consumers
 
 
 def prepare(project, variant, name, writer):
@@ -29,14 +30,18 @@ def prepare(project, variant, name, writer):
     return short
 
 
-def releases(root):
+def releases(root, *, references=False):
     writer = "optional_writer_" + secrets.token_hex(5)
 
     def customize(project, variant, name):
         return prepare(project, variant, name, writer)
 
     result = {}
-    for variant, path in build(root, ("standalone", "writer", "mixed"), customize=customize).items():
+    paths = (
+        consumers(root / "references", suffix=secrets.token_hex(5))
+        if references else build(root, ("standalone", "writer", "mixed"), customize=customize)
+    )
+    for variant, path in paths.items():
         with ZipFile(path) as wheel:
             (filename,) = [entry for entry in wheel.namelist() if entry.endswith("/maxitor-plugin.yaml")]
             passport = yaml.safe_load(wheel.read(filename))
@@ -52,4 +57,6 @@ def releases(root):
 
 
 if __name__ == "__main__":
-    print(json.dumps(releases(Path(sys.argv[1]))))
+    if len(sys.argv) != 2 and sys.argv[2:] != ["--references"]:
+        raise SystemExit("expected DIRECTORY [--references]")
+    print(json.dumps(releases(Path(sys.argv[1]), references=len(sys.argv) == 3)))

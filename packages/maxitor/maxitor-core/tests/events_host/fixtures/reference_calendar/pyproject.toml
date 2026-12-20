@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "maxitor-test-reference-calendar"
+version = "1.0.0"
+description = "Schedule a meeting and link it to notes and tasks."
+classifiers = ["Private :: Do Not Upload"]
+requires-python = ">=3.12"
+dependencies = [
+    "aoa-action-machine[postgres,jwt]>=1.6.0b2",
+    "aoa-fastapi-adapter>=1.5.0",
+    "maxitor-plugin-sdk>=2.4,<3",
+    "httpx>=0.28,<1",
+    "PyYAML>=6,<7",
+    "uvicorn>=0.30",
+]
+
+[project.entry-points."maxitor.plugins"]
+reference_calendar = "reference_calendar"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/reference_calendar", "web"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"web" = "reference_calendar/web"

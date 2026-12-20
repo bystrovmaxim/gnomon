@@ -14,7 +14,7 @@ const notes = { title: "Notes", id: "io.github.bystrovmaxim.notes", shortName: "
 const market = panel => panel.getByRole("radio", { name: /Marketplace/ });
 const api = org => "/api/v1/organizations/" + org.code + "/plugins";
 
-async function upload(org, plugin, throughDialog) {
+export async function upload(org, plugin, throughDialog) {
   const { panel, owner, code, headers } = org;
   if (throughDialog) {
     await button(panel, "Add a private plugin").press("Enter");
@@ -42,7 +42,7 @@ async function upload(org, plugin, throughDialog) {
   assert.equal(release.name, plugin.shortName);
 }
 
-async function install(org, plugin, review = false) {
+export async function install(org, plugin, review = false) {
   const { panel, owner, code } = org;
   await market(panel).click();
   const card = panel.locator(".mcard").filter({ has: button(panel, plugin.title) });

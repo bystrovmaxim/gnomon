@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import logging
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from maxitor.core.errors import ConflictError
+from maxitor.core.errors import ConflictError, CoreRefusalError
 from maxitor.core.plugins.actions.authorize_reference_intervention_action import (
     AuthorizeReferenceInterventionAction,
     AuthorizeReferenceInterventionParams,
@@ -63,6 +62,7 @@ class RepairReferenceOperationResult(BaseResult):
 @connection(ReferenceReadGateway, key=REFERENCE_READ, description="Read and reconcile only the reviewed selection")
 @depends(AuthorizeReferenceInterventionAction, mode=UseCase.include, description="Reject an altered or stale review")
 class RepairReferenceOperationAction(BaseAction[RepairReferenceOperationParams, RepairReferenceOperationResult]):
+    @result_instance("attempt", AuthorizeReferenceInterventionParams, required=True)  # type: ignore[untyped-decorator]
     @result_instance("dispatch", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Bind the administrator, purpose and exact generation in the current selection period")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id)
@@ -74,14 +74,20 @@ class RepairReferenceOperationAction(BaseAction[RepairReferenceOperationParams, 
         signer = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
         actor = UUID(str(ctx.get(Ctx.User.user_id)))
         async with store.read_period(params.code) as oid:
-            pair = await box.run(
-                AuthorizeReferenceInterventionAction,
-                AuthorizeReferenceInterventionParams(
-                    **params.model_dump(exclude={"code", "reason"}), organization=UUID(oid), account=actor, command="repair",
-                ),
-                {key: connections[key] for key in (REGISTRY, PLUGIN_TOKENS_CONNECTION_KEY, REFERENCE_OPERATORS)},
+            attempt = AuthorizeReferenceInterventionParams(
+                **params.model_dump(exclude={"code", "reason"}), organization=UUID(oid), account=actor, command="repair",
             )
+            policy = cast(ReferenceOperatorStorage, connections[REFERENCE_OPERATORS])
+            try:
+                pair = await box.run(
+                    AuthorizeReferenceInterventionAction, attempt,
+                    {key: connections[key] for key in (REGISTRY, PLUGIN_TOKENS_CONNECTION_KEY, REFERENCE_OPERATORS)},
+                )
+            except CoreRefusalError as error:
+                policy.record(attempt, outcome="unavailable" if error.status == 503 else "refused", reason=error.reason)
+                raise
             if not params.reason.strip():
+                policy.record(attempt, outcome="refused", reason="reference_reason_required")
                 raise ConflictError("reference_reason_required")
             expires = int(datetime.now(UTC).timestamp()) + 60
             ticket = signer.repair_ticket(
@@ -99,7 +105,7 @@ class RepairReferenceOperationAction(BaseAction[RepairReferenceOperationParams, 
                 owner=pair.owner, consumer=pair.consumer, body=body, purpose=request.action,
             )
             path = f"/p/{pair.consumer.name}/api/{params.code}/references/v1/{request.action}"
-        return {"dispatch": (pair.address, path, token, body)}
+        return {"attempt": attempt, "dispatch": (pair.address, path, token, body)}
 
     @summary_aspect("Contact the original installation outside the transaction and check its recorded result")
     @context_requires(Ctx.User.user_id)
@@ -107,15 +113,19 @@ class RepairReferenceOperationAction(BaseAction[RepairReferenceOperationParams, 
         self, params: RepairReferenceOperationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView,
     ) -> RepairReferenceOperationResult:
         _ = box
+        attempt = cast(AuthorizeReferenceInterventionParams, state["attempt"])
+        policy = cast(ReferenceOperatorStorage, connections[REFERENCE_OPERATORS])
         gateway = cast(ReferenceReadGateway, connections[REFERENCE_READ])
         response = await gateway.query(*cast(tuple[str, str, str, bytes], state["dispatch"]))
         try:
             result = ReferenceInterventionResult.model_validate_json(response or b"")
         except ValueError:
-            logging.warning("Reference redeliver unavailable for attempt %s", params.attempt_id)
+            policy.record(attempt, outcome="unavailable", reason="reference_unavailable")
             raise ReferenceUnavailableError("reference_unavailable") from None
         if result.outcome != "repaired" or result.recorded_at is None:
+            policy.record(attempt, outcome="refused", reason="reference_review_stale")
             raise ConflictError("reference_review_stale")
+        policy.record(attempt, outcome="repaired", reason="cancelled")
         return RepairReferenceOperationResult(
             outcome="repaired",
             audit=ReferenceAudit(operator=str(ctx.get(Ctx.User.user_id)), recorded_at=result.recorded_at, reason=params.reason),

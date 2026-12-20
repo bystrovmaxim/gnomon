@@ -23,7 +23,8 @@ async def _schema(db, *, previous=False, upgrade=False):
             for path in sorted(scripts.iterdir(), key=lambda file: file.name):
                 if not path.name.endswith(".sql"):
                     continue
-                new = folder == "plugins" and path.name >= "0014_"
+                # Delay only the event-period migration. The pinned wheels also declare independent reference roles.
+                new = folder == "plugins" and path.name.startswith("0014_")
                 if (previous and new) or (upgrade and not new):
                     continue
                 async with connection.transaction():

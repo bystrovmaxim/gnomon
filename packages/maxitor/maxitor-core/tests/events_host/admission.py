@@ -97,8 +97,8 @@ async def indexes(root, state):
         report = {"baseline": baseline}
         for version, folder, module in (
             ("notes_018", "legacy", "notes"),
-            ("notes_019", "plugins", "notes"),
-            ("event_log_100", "plugins", "event_log"),
+            ("notes_022", "plugins", "notes"),
+            ("event_log_130", "plugins", "event_log"),
         ):
             schema = packaged_schema(root / folder / ("maxitor_" + module) / "schema.yaml")
             if folder != "legacy":
@@ -128,8 +128,8 @@ async def indexes(root, state):
                 assert entries["event_log_entries_i1"]["definition"].endswith("(organization_id, queue_position)")
             assert await conn.fetch(query, version) == snapshot
             report[version] = sorted(k for k in entries if k.endswith("_versions_from"))
-        assert not await conn.fetchval("SELECT has_schema_privilege('plg_notes_019','event_log_100','USAGE')")
-        assert not await conn.fetchval("SELECT has_schema_privilege('plg_event_log_100','notes_019','USAGE')")
+        assert not await conn.fetchval("SELECT has_schema_privilege('plg_notes_022','event_log_130','USAGE')")
+        assert not await conn.fetchval("SELECT has_schema_privilege('plg_event_log_130','notes_022','USAGE')")
         return report
 
 
@@ -288,7 +288,9 @@ def optional_cli(root):
     version = extension.name.split("-")[1]
     (sdk,) = root.glob("host/lib/python*/site-packages/maxitor_plugin_sdk-*.dist-info/METADATA")
     installed = fixture_file(root, sdk.relative_to(root)).read_text().splitlines()
-    assert "Version: 2.3.0" in installed
+    (sdk_wheel,) = (root / "bundle").glob("maxitor_plugin_sdk-*.whl")
+    sdk_version = sdk_wheel.name.split("-")[1]
+    assert sdk_version == "2.4.0" and f"Version: {sdk_version}" in installed
 
     def verify(project, catalogs, code):
         args = [tool, "plugin", "check", project, "--core", current, "--extension", "events=" + version]
@@ -327,7 +329,7 @@ def optional_cli(root):
         for catalogs in ((), (catalog,)):
             assert "wrong receiver route" in verify(broken, catalogs, 1)
     return {
-        "sdk": "2.3.0",
+        "sdk": sdk_version,
         "standalone": {"pending": 2, "compatible": 2},
         "mixed": {"required": WRITER, "missing_refused": True},
         "invalid_route_refusals": 2,

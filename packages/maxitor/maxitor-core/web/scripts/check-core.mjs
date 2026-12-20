@@ -34,6 +34,7 @@ import { checkRootTreeAlignment, checkEnteredTreePosition } from "./check-root-t
 import { checkExtensionCards } from "./check-extension-cards.mjs";
 import { checkOptionalPlugins } from "./check-optional-plugins.mjs";
 import { checkOptionalEvents } from "./check-optional-events.mjs";
+import { checkReferences, referencesStand } from "./check-references.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const BASE = process.env.MAXITOR_STAND_URL ?? "http://localhost:3000";
@@ -147,10 +148,12 @@ async function letterTo(email, after, word) {
 const browser = await chromium.launch();
 const optionalJourney = () => checkOptionalPlugins(browser, BASE, codeFor);
 const eventJourney = () => checkOptionalEvents(browser, BASE, codeFor);
-if (process.argv.includes("--optional-plugins") || process.argv.includes("--optional-events")) {
+const referenceJourney = () => checkReferences(browser, BASE, codeFor);
+if (process.argv.includes("--optional-plugins") || process.argv.includes("--optional-events") || process.argv.includes("--references")) {
   try {
     if (process.argv.includes("--optional-plugins")) await optionalJourney();
     if (process.argv.includes("--optional-events")) await eventJourney();
+    if (process.argv.includes("--references")) await referenceJourney();
   } finally {
     await browser.close();
   }
@@ -1445,6 +1448,7 @@ await scenario("on a phone the template's notes fill the screen, a note's action
 
 await scenario("optional connections in two organizations and both revocation paths", optionalJourney);
 await scenario("optional events, protected deliveries and fresh confirmation", eventJourney);
+if (referencesStand()) await scenario("protected references and reviewed repair", referenceJourney);
 
 await browser.close();
 console.log(failures ? `${failures} failed` : "all passed");

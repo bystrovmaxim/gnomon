@@ -1,8 +1,13 @@
 """Deployment authorization for one administrator, organization and recovery operation."""
 
+import json
+import logging
+from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.model import BaseParams
 from aoa.action_machine.resources.base_storage import BaseStorage
 
 REFERENCE_OPERATORS = "reference_operators"
@@ -29,3 +34,14 @@ class ReferenceOperatorStorage(BaseStorage):
     def allows(self, organization: UUID, account: UUID, permission: str) -> bool:
         """A platform or service role cannot implicitly grant any intervention."""
         return (organization, account, permission) in self._grants
+
+    def record(
+        self, attempt: BaseParams, *, outcome: Literal["refused", "unavailable", "scheduled", "repaired"], reason: str,
+    ) -> None:
+        """Retain a scoped operational decision without copying the review, operator text or a credential."""
+        scope = attempt.model_dump(mode="json", include={
+            "organization", "account", "command", "installation", "operation_id", "generation", "attempt_id", "observed",
+        })
+        entry = dict(scope, outcome=outcome, reason=reason, recorded_at=datetime.now(UTC).isoformat())
+        level = logging.WARNING if outcome in {"refused", "unavailable"} else logging.INFO
+        logging.getLogger("maxitor.references.interventions").log(level, "%s", json.dumps(entry, sort_keys=True))

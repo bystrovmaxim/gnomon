@@ -156,7 +156,7 @@ export function ReferenceRecovery({ code, orgName, owner, installation, titles, 
           <Notice tone="ok" title="No pending operations" />
           <div className="ft"><Button onClick={close}>Done</Button></div>
         </> : <>
-          <Notice title="Confirmation pending" tone="warn">The reservation still protects its target. Automatic retries have stopped.</Notice>
+          <Notice title="Confirmation pending" tone="warn">The reservation still protects its target. Wait for automatic retries to finish before retrying manually.</Notice>
           {screen.report.operations.map(item => {
             const verify = beginReview(screen.report, item, "verify");
             const retry = beginReview(screen.report, item, "retry");

@@ -1,0 +1,12 @@
+schema: 1
+tables:
+  cards:
+    description: The fixture's business objects, including changes to their saved links.
+    columns:
+      public_key: {type: text, nullable: false, description: Stable case-sensitive public identifier.}
+      creator_id: {type: uuid, nullable: false, description: Verified account that created this card.}
+      title: {type: text, nullable: false, description: Visible name returned to authorized readers.}
+      body: {type: text, nullable: false, description: Local editable content.}
+      revision: {type: bigint, nullable: false, description: Increments once for every committed change.}
+    unique:
+      - [public_key]

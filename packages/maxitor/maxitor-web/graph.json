@@ -21577,6 +21577,15 @@
       "type": "@required_context"
     },
     {
+      "id": "maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect|@result_checker|maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect:attempt",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect",
+      "target_id": "maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect:attempt",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect|@result_checker|maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect:dispatch",
       "is_dag": false,
       "properties": {},
@@ -23136,6 +23145,15 @@
       "source_id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect",
       "target_id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect:reqctx:user.user_id",
       "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect|@result_checker|maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect:attempt",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect",
+      "target_id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect:attempt",
+      "type": "@result_checker"
     },
     {
       "id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect|@result_checker|maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect:dispatch",
@@ -60739,6 +60757,18 @@
       "type": "RegularAspect"
     },
     {
+      "id": "maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect:attempt",
+      "label": "attempt",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.repair_reference_operation_action.RepairReferenceOperationAction:authorize_aspect:dispatch",
       "label": "dispatch",
       "properties": {
@@ -62057,6 +62087,18 @@
         "description": "Bind the administrator, purpose and exact generation in the current selection period"
       },
       "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect:attempt",
+      "label": "attempt",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.retry_reference_operation_action.RetryReferenceOperationAction:authorize_aspect:dispatch",
