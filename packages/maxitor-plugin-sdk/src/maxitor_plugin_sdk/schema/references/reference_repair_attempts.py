@@ -25,6 +25,7 @@ reference_repair_attempts = Table(
     Column("reference_attachment_id", UUID, nullable=False, comment="Exact attachment generation supplied by the consumer."),
     Column("reference_reason_code", Text, nullable=False, comment="Selected reason from reference_reason_codes."),
     Column("reference_outcome_code", Text, nullable=False, comment="Whether the owner honoured the request, from reference_outcome_codes."),
+    Column("reason", Text, nullable=False, comment="Bounded operator statement recorded with this attempt."),
     Column("observed_decision", Text, nullable=False, comment="Decision observed by the operator when requesting the intervention."),
     Column("created_at", DateTime(timezone=True), nullable=False, comment="Time the writer created the record."),
     Column("updated_at", DateTime(timezone=True), nullable=True, comment="Time of the last change. NULL until the first update."),

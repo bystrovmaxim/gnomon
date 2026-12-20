@@ -9,6 +9,10 @@ from maxitor.core.plugins.actions.check_pending_events_action import (
     CheckPendingEventsParams,
     CheckPendingEventsResult,
 )
+from maxitor.core.plugins.actions.check_reference_change_action import (
+    CheckReferenceChangeAction,
+    CheckReferenceChangeParams,
+)
 from maxitor.core.plugins.actions.review_plugin_change_action import (
     ReviewChangeParams,
     ReviewChangeResult,
@@ -46,6 +50,7 @@ class ReviewHandoverResult(BaseResult):
 
 
 @meta(description="Check the same selection, approval and queue positions at each handover boundary", domain=PluginsDomain)
+@depends(CheckReferenceChangeAction, mode=UseCase.extend, description="Verify protected uses in both directions under the same guard")
 @check_roles(InstallerRole)
 @depends(ReviewPluginChangeAction, mode=UseCase.include, description="Review the exact replacement")
 @depends(CheckPendingEventsAction, mode=UseCase.include, description="Protect the changing reader and every affected subscriber")
@@ -70,6 +75,15 @@ class ReviewHandoverAction(BaseAction[ReviewHandoverParams, ReviewHandoverResult
         self, params: ReviewHandoverParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> ReviewHandoverResult:
         review = cast(ReviewChangeResult, state["review"])
+        if review.candidate and (
+            review.candidate.references.version or any(s.references.version for s in review.selections)
+        ):
+            protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                organization=params.organization, operation="switch",
+                selections=review.selections, candidate=review.candidate,
+            ))
+            if not protection.allowed:
+                raise ValueError(protection.reason)
         pending = await box.run(
             CheckPendingEventsAction,
             CheckPendingEventsParams(organization=params.organization, selections=review.selections, candidate=review.candidate),

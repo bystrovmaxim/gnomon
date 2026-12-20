@@ -67,6 +67,11 @@ __all__ = [
 
 # An author checking a passport offline does not need the PostgreSQL runtime.
 if TYPE_CHECKING or find_spec("asyncpg") is not None:
+    from maxitor_plugin_sdk.references.actions.attach_reference_action import (
+        AttachReferenceAction,
+        AttachReferenceParams,
+        AttachReferenceResult,
+    )
     from maxitor_plugin_sdk.references.actions.cancel_reference_action import (
         CancelReferenceAction,
         CancelReferenceParams,
@@ -82,6 +87,11 @@ if TYPE_CHECKING or find_spec("asyncpg") is not None:
         ConfirmReferenceParams,
         ConfirmReferenceResult,
     )
+    from maxitor_plugin_sdk.references.actions.detach_reference_action import (
+        DetachReferenceAction,
+        DetachReferenceParams,
+        DetachReferenceResult,
+    )
     from maxitor_plugin_sdk.references.actions.guard_reference_removal_action import (
         GuardReferenceRemovalAction,
         GuardReferenceRemovalParams,
@@ -92,17 +102,30 @@ if TYPE_CHECKING or find_spec("asyncpg") is not None:
         OpenReferenceTargetParams,
         OpenReferenceTargetResult,
     )
+    from maxitor_plugin_sdk.references.actions.open_saved_reference_action import (
+        OpenSavedReferenceAction,
+        OpenSavedReferenceParams,
+        OpenSavedReferenceResult,
+    )
     from maxitor_plugin_sdk.references.actions.read_reference_candidates_action import (
         ReadReferenceCandidatesAction,
         ReadReferenceCandidatesParams,
         ReadReferenceCandidatesResult,
     )
+    from maxitor_plugin_sdk.references.actions.read_reference_evidence_action import (
+        ReadReferenceEvidenceAction,
+        ReadReferenceEvidenceParams,
+        ReadReferenceEvidenceResult,
+    )
     from maxitor_plugin_sdk.references.actions.read_reference_source_visibility_action import (
         ReadReferenceSourceVisibilityAction,
         ReadReferenceSourceVisibilityParams,
         ReadReferenceSourceVisibilityResult,
-        ReferenceSourceAccessParams,
-        ReferenceSourceAccessResult,
+    )
+    from maxitor_plugin_sdk.references.actions.reconcile_reference_action import (
+        ReconcileReferenceAction,
+        ReconcileReferenceParams,
+        ReconcileReferenceResult,
     )
     from maxitor_plugin_sdk.references.actions.reference_status_action import (
         ReferenceStatusAction,
@@ -114,6 +137,16 @@ if TYPE_CHECKING or find_spec("asyncpg") is not None:
         ReleaseReferenceParams,
         ReleaseReferenceResult,
     )
+    from maxitor_plugin_sdk.references.actions.remove_reference_source_action import (
+        RemoveReferenceSourceAction,
+        RemoveReferenceSourceParams,
+        RemoveReferenceSourceResult,
+    )
+    from maxitor_plugin_sdk.references.actions.replace_reference_action import (
+        ReplaceReferenceAction,
+        ReplaceReferenceParams,
+        ReplaceReferenceResult,
+    )
     from maxitor_plugin_sdk.references.actions.reserve_reference_action import (
         ReserveReferenceAction,
         ReserveReferenceParams,
@@ -124,7 +157,59 @@ if TYPE_CHECKING or find_spec("asyncpg") is not None:
         ResolveReferenceTargetParams,
         ResolveReferenceTargetResult,
     )
+    from maxitor_plugin_sdk.references.actions.source_access_action import (
+        SourceAccessAction,
+        SourceAccessParams,
+        SourceAccessResult,
+    )
+    from maxitor_plugin_sdk.references.actions.write_reference_source_action import (
+        WriteReferenceSourceAction,
+        WriteReferenceSourceParams,
+        WriteReferenceSourceResult,
+    )
+    from maxitor_plugin_sdk.references.model.reference_attachment_core_entity import (
+        ReferenceAttachmentCoreEntity,
+        ReferenceAttachmentLifecycle,
+    )
+    from maxitor_plugin_sdk.references.model.reference_operation_core_entity import (
+        ReferenceOperationCoreEntity,
+        ReferenceOperationLifecycle,
+    )
+    from maxitor_plugin_sdk.references.model.reference_slot_core_entity import (
+        ReferenceSlotCoreEntity,
+    )
+    from maxitor_plugin_sdk.references.model.reference_source_core_entity import (
+        ReferenceSourceCoreEntity,
+    )
+    from maxitor_plugin_sdk.references.model.reference_step_core_entity import (
+        ReferenceStepCoreEntity,
+    )
+    from maxitor_plugin_sdk.references.reference_bindings import (
+        ReferenceBindings,
+    )
+    from maxitor_plugin_sdk.references.reference_bindings_controller import (
+        BINDINGS,
+        ReferenceBindingsController,
+    )
+    from maxitor_plugin_sdk.references.reference_provider import (
+        ReferenceProvider,
+    )
+    from maxitor_plugin_sdk.references.reference_recovery import (
+        ReferenceRecovery,
+    )
     from maxitor_plugin_sdk.references.routes import reference_refusal, register_reference_routes
+    from maxitor_plugin_sdk.references.storage.reference_consumer_storage import (
+        CONSUMER,
+        ReferenceConsumerStorage,
+    )
+    from maxitor_plugin_sdk.references.storage.reference_consumer_storage_wrapper import (
+        CONSUMER_ENTITIES,
+        ReferenceConsumerStorageWrapper,
+    )
+    from maxitor_plugin_sdk.references.storage.reference_gateway import (
+        REFERENCE_GATEWAY,
+        ReferenceGateway,
+    )
     from maxitor_plugin_sdk.references.storage.reference_owner_storage import OWNER, ReferenceOwnerStorage
     from maxitor_plugin_sdk.references.storage.reference_owner_storage_wrapper import (
         OWNER_ENTITIES,
@@ -132,8 +217,15 @@ if TYPE_CHECKING or find_spec("asyncpg") is not None:
     )
 
     __all__ += [
+        "BINDINGS",
+        "CONSUMER",
+        "CONSUMER_ENTITIES",
         "OWNER",
         "OWNER_ENTITIES",
+        "REFERENCE_GATEWAY",
+        "AttachReferenceAction",
+        "AttachReferenceParams",
+        "AttachReferenceResult",
         "CancelReferenceAction",
         "CancelReferenceParams",
         "CancelReferenceResult",
@@ -141,36 +233,72 @@ if TYPE_CHECKING or find_spec("asyncpg") is not None:
         "ConfirmReferenceAction",
         "ConfirmReferenceParams",
         "ConfirmReferenceResult",
+        "DetachReferenceAction",
+        "DetachReferenceParams",
+        "DetachReferenceResult",
         "GuardReferenceRemovalAction",
         "GuardReferenceRemovalParams",
         "GuardReferenceRemovalResult",
         "OpenReferenceTargetAction",
         "OpenReferenceTargetParams",
         "OpenReferenceTargetResult",
+        "OpenSavedReferenceAction",
+        "OpenSavedReferenceParams",
+        "OpenSavedReferenceResult",
         "ReadReferenceCandidatesAction",
         "ReadReferenceCandidatesParams",
         "ReadReferenceCandidatesResult",
+        "ReadReferenceEvidenceAction",
+        "ReadReferenceEvidenceParams",
+        "ReadReferenceEvidenceResult",
         "ReadReferenceSourceVisibilityAction",
         "ReadReferenceSourceVisibilityParams",
         "ReadReferenceSourceVisibilityResult",
+        "ReconcileReferenceAction",
+        "ReconcileReferenceParams",
+        "ReconcileReferenceResult",
         "ReferenceAccessParams",
         "ReferenceAccessResult",
+        "ReferenceAttachmentCoreEntity",
+        "ReferenceAttachmentLifecycle",
+        "ReferenceBindings",
+        "ReferenceBindingsController",
+        "ReferenceConsumerStorage",
+        "ReferenceConsumerStorageWrapper",
+        "ReferenceGateway",
+        "ReferenceOperationCoreEntity",
+        "ReferenceOperationLifecycle",
         "ReferenceOwnerStorage",
         "ReferenceOwnerStorageWrapper",
-        "ReferenceSourceAccessParams",
-        "ReferenceSourceAccessResult",
+        "ReferenceProvider",
+        "ReferenceRecovery",
+        "ReferenceSlotCoreEntity",
+        "ReferenceSourceCoreEntity",
         "ReferenceStatusAction",
         "ReferenceStatusParams",
         "ReferenceStatusResult",
+        "ReferenceStepCoreEntity",
         "ReleaseReferenceAction",
         "ReleaseReferenceParams",
         "ReleaseReferenceResult",
+        "RemoveReferenceSourceAction",
+        "RemoveReferenceSourceParams",
+        "RemoveReferenceSourceResult",
+        "ReplaceReferenceAction",
+        "ReplaceReferenceParams",
+        "ReplaceReferenceResult",
         "ReserveReferenceAction",
         "ReserveReferenceParams",
         "ReserveReferenceResult",
         "ResolveReferenceTargetAction",
         "ResolveReferenceTargetParams",
         "ResolveReferenceTargetResult",
+        "SourceAccessAction",
+        "SourceAccessParams",
+        "SourceAccessResult",
+        "WriteReferenceSourceAction",
+        "WriteReferenceSourceParams",
+        "WriteReferenceSourceResult",
         "reference_refusal",
         "register_reference_routes",
     ]

@@ -172,3 +172,94 @@ def test_public_owner_actions_have_local_contracts_and_class_named_modules():
             assert contract.model_config.get("frozen")
     assert len(references.__all__) == len(set(references.__all__))
     assert all(getattr(references, name) is not None for name in references.__all__)
+
+
+class TestConsumerSchema:
+    def test_only_selected_tables_and_columns_are_writable(self):
+        from maxitor_plugin_sdk.schema.build import compile_manifest
+
+        assert compile_manifest() == list(schemas._reference_manifest())
+        schema = schemas.parse_plugin_schema(DOCUMENT)
+        uses = [{"target": "item", "source": "task", "relation": "brief", "owner": "com.example.library"}]
+        consumer = schemas.with_references(schema, {"version": 1, "uses": uses})
+        assert consumer.reference_roles == ("consumer",)
+        permissions = {name: (insert, update) for name, insert, update in schemas.reference_permissions(("consumer",))}
+        assert "reference_targets" not in permissions
+        assert permissions["reference_slots"] == (True, ("slot_version", "updated_at"))
+        assert permissions["reference_attachments"] == (True, ("reference_attachment_state", "updated_at"))
+        assert permissions["reference_steps"] == (True, ("acknowledged_at", "claim_id", "claim_expires_at", "updated_at"))
+        assert permissions["reference_operations"] == (True, (
+            "reference_operation_state", "retry_count", "next_retry_at", "last_error_code", "resulting_slot_version", "updated_at",
+        ))
+        assert permissions["reference_admissions"] == permissions["reference_error_codes"] == (False, ())
+        both = schemas.with_references(schema, {**TARGETS, "uses": uses})
+        assert both.reference_roles == ("owner", "consumer")
+        sql = "\n".join(schemas.reference_statements(both.reference_roles))
+        for name in ("reference_admissions", "reference_step_codes", "reference_slots", "reference_targets"):
+            assert sql.count("CREATE TABLE " + name + " (") == 1
+
+    def test_both_generations_are_bound_to_one_slot_without_requiring_a_current_use(self):
+        tables = {row["name"]: row for row in schemas._reference_manifest()}
+        attachments = tables["reference_attachments"]
+        assert "UNIQUE (organization_id, reference_slot_id, id)" in attachments["create"]
+        assert any("CREATE UNIQUE INDEX" in sql and "(organization_id, reference_slot_id)" in sql
+                   and "WHERE reference_attachment_state = 'current'" in sql for sql in attachments["keys"])
+        operations = tables["reference_operations"]
+        for side in ("subject", "previous"):
+            expected = (
+                f"FOREIGN KEY(organization_id, reference_slot_id, {side}_reference_attachment_id) "
+                "REFERENCES reference_attachments (organization_id, reference_slot_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION"
+            )
+            assert any(expected in statement for statement in operations["keys"])
+        assert "previous_reference_attachment_id IS NOT NULL" in operations["create"]
+        assert "previous_reference_attachment_id <> subject_reference_attachment_id" in operations["create"]
+        assert "claim_id IS NULL" in tables["reference_steps"]["create"]
+        assert "claim_expires_at IS NULL" in tables["reference_steps"]["create"]
+        assert any("WHERE acknowledged_at IS NULL" in item for item in tables["reference_steps"]["keys"])
+
+    def test_consumers_bind_storage_columns_and_inverse_relationships(self):
+        from importlib import import_module
+
+        from maxitor_plugin_sdk.references.storage.reference_consumer_storage_wrapper import CONSUMER_ENTITIES
+
+        actual = {e.__name__: e for e in CONSUMER_ENTITIES if e.__name__.endswith("CoreEntity")}
+        mapping = {
+            "ReferenceAdmissionCoreEntity": ("reference_admissions", {"state": "reference_admission_state"}, ()),
+            "ReferenceSourceCoreEntity": ("reference_sources", {}, ("slots",)),
+            "ReferenceSlotCoreEntity": ("reference_slots", {"reference_source": "reference_source_id"}, ("attachments", "operations")),
+            "ReferenceAttachmentCoreEntity": ("reference_attachments", {
+                "reference_slot": "reference_slot_id", "state": "reference_attachment_state",
+            }, ("subject_operations", "replacements", "steps")),
+            "ReferenceOperationCoreEntity": ("reference_operations", {
+                "reference_slot": "reference_slot_id", "state": "reference_operation_state",
+                "subject_reference_attachment": "subject_reference_attachment_id",
+                "previous_reference_attachment": "previous_reference_attachment_id",
+                "reference_action": "reference_action_code", "last_error": "last_error_code",
+            }, ("steps",)),
+            "ReferenceStepCoreEntity": ("reference_steps", {
+                "reference_operation": "reference_operation_id", "reference_attachment": "reference_attachment_id",
+                "reference_step": "reference_step_code",
+            }, ()),
+        }
+        assert actual.keys() == mapping.keys()
+        for entity, (name, aliases, inverse) in mapping.items():
+            module = import_module(f"maxitor_plugin_sdk.schema.references.{name}")
+            assert_model(getattr(module, name), actual[entity], aliases, inverse)
+
+    def test_consumer_seed_values_match_runtime_codes(self):
+        import re
+
+        from maxitor_plugin_sdk.references.model.reference_action_enum_entity import ReferenceActionEnumEntity
+        from maxitor_plugin_sdk.references.model.reference_attachment_core_entity import ReferenceAttachmentStateEntity
+        from maxitor_plugin_sdk.references.model.reference_error_enum_entity import ReferenceErrorEnumEntity
+        from maxitor_plugin_sdk.references.model.reference_operation_core_entity import ReferenceOperationStateEntity
+
+        definitions = {row["name"]: row for row in schemas._reference_manifest()}
+        for name, kind in (
+            ("reference_action_codes", ReferenceActionEnumEntity),
+            ("reference_attachment_states", ReferenceAttachmentStateEntity),
+            ("reference_operation_states", ReferenceOperationStateEntity),
+            ("reference_error_codes", ReferenceErrorEnumEntity),
+        ):
+            actual = set(re.findall(r"\('([a-z_]+)', false,", definitions[name]["seed"]))
+            assert actual == set(kind.codes()), name

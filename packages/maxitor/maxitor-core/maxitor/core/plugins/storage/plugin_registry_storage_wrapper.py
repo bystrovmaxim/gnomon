@@ -36,6 +36,7 @@ from maxitor.core.plugins.entities import (
 )
 from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionCoreEntity
 
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
     from maxitor.core.schemas import CoreSchemas
 
 REGISTRY_ENTITIES = (
+    ReferenceAdmissionCoreEntity,
     UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
     PluginReferenceTargetCoreEntity,
@@ -109,6 +111,12 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
 
     async def active_extensions(self) -> tuple[EnabledExtension, ...]:
         return await self._reader.active_extensions()
+
+    async def reference_versions(self) -> tuple[PluginVersionCoreEntity, ...]:
+        return await self._reader.reference_versions()
+
+    async def reference_gates(self, namespace: str, organization: UUID | None = None) -> tuple[ReferenceAdmissionCoreEntity, ...]:
+        return await self._reader.reference_gates(namespace, organization)
 
     def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
         return self._reader.selected_extensions()

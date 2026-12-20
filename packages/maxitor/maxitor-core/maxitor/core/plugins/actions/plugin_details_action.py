@@ -33,6 +33,7 @@ from maxitor.core.plugins.event_preview import event_preview
 from maxitor.core.plugins.event_preview_schema import EventPreviewSchema
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.reference_use_decision import ReferenceUseDecision
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
@@ -75,6 +76,9 @@ class PluginPageSchema(BaseSchema):
 class DetailsResult(BaseResult):
     """The details panel."""
 
+    reference_targets: tuple[str, ...] = Field(default=(), description="Types protected by this exact release")
+    reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Current protected uses in both directions")
+    reference_installation: str | None = Field(default=None, description="Selected owner for separate operator inspection")
     pages: tuple[PluginPageSchema, ...] = Field(description="Declared standalone pages")
     required_by: tuple[str, ...] = Field(description="Enabled consumers blocking disablement")
     required_versions: dict[str, str] = Field(description="Required provider version ranges")
@@ -251,6 +255,11 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
             if node.page and node.title:
                 pages.append(PluginPageSchema(title=node.title, path=paths[node.parent], roles=node.roles))
         details = DetailsResult(
+            reference_targets=release.references.targets,
+            reference_uses=inspection.current_reference_uses,
+            reference_installation=(
+                release.installation if release.references.targets and release.state in ("enabled", "disabled") else None
+            ),
             pages=tuple(pages),
             required_by=tuple(
                 item.title

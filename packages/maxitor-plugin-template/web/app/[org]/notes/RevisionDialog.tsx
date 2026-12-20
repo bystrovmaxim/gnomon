@@ -21,7 +21,7 @@ function LinkDetails({ locator, rollback, back }: { locator: string; rollback: b
     <>
       {links === null ? <div role="status" className="nt-reference-muted">Reading…</div> : links.length ? (
         <>
-          <ul className="nt-references">
+          <ul className="nt-references" data-follow-private="">
             {links.map(({ title, plugin }, index) => (
               <li key={index}>
                 <span className="nt-reference-symbol"><Icon name="note" /></span>

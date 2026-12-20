@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
@@ -83,6 +84,7 @@ from maxitor.core.plugins.actions.drop_failed_install_action import DropFailedIn
 from maxitor.core.plugins.actions.enable_plugin_action import EnablePluginAction
 from maxitor.core.plugins.actions.exchange_token_action import ExchangeTokenAction
 from maxitor.core.plugins.actions.grant_journal_action import GrantJournalAction
+from maxitor.core.plugins.actions.inspect_reference_operations_action import InspectReferenceOperationsAction
 from maxitor.core.plugins.actions.list_plugins_action import ListPluginsAction
 from maxitor.core.plugins.actions.open_plugin_page_action import (
     MemberPageParams,
@@ -95,8 +97,11 @@ from maxitor.core.plugins.actions.plugin_details_action import PluginDetailsActi
 from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewPluginChangeAction
 from maxitor.core.plugins.actions.read_reference_blockers_action import ReadReferenceBlockersAction
 from maxitor.core.plugins.actions.reconcile_event_periods_action import ReconcileEventPeriodsAction, ReconcileParams
+from maxitor.core.plugins.actions.reference_provider_action import ReferenceProviderAction
+from maxitor.core.plugins.actions.repair_reference_operation_action import RepairReferenceOperationAction
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
+from maxitor.core.plugins.actions.retry_reference_operation_action import RetryReferenceOperationAction
 from maxitor.core.plugins.actions.revoke_journal_action import RevokeJournalAction
 from maxitor.core.plugins.actions.service_token_action import ServiceTokenAction
 from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryAction
@@ -129,6 +134,7 @@ from maxitor.core.roles import AccountRole, EventWriterRole
 from maxitor.core.schemas import CoreSchemas
 from maxitor.core.settings import CoreSettings
 from maxitor.core.storage.core_storage import CORE_CONNECTION_KEY, CoreStorage
+from maxitor.core.storage.reference_operator_storage import REFERENCE_OPERATORS, ReferenceOperatorStorage
 from maxitor.core.tokens import TOKENS_CONNECTION_KEY, SessionTokensController
 
 from aoa.action_machine.context.context import Context
@@ -192,6 +198,9 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/plugins/events/journal/revoke", RevokeJournalAction),
     ("get", "/api/v1/organizations/{code}/plugins", ListPluginsAction),
     ("get", "/api/v1/organizations/{code}/plugins/{passport_id}", PluginDetailsAction),
+    ("get", "/api/v1/plugins/references/operations", InspectReferenceOperationsAction),
+    ("post", "/api/v1/plugins/references/retry", RetryReferenceOperationAction),
+    ("post", "/api/v1/plugins/references/repair", RepairReferenceOperationAction),
     ("get", "/api/v1/plugins/references/blockers", ReadReferenceBlockersAction),
     ("post", "/api/v1/plugins/preview", PreviewPluginChangeAction),
     ("post", "/api/v1/plugins/install", RequestInstallAction),
@@ -206,6 +215,7 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/gateway/member-page", ReadMemberPageAction),
     ("post", "/api/v1/gateway/exchange", ExchangeTokenAction),
     ("post", "/api/v1/gateway/availability", PluginAvailabilityAction),
+    ("post", "/api/v1/gateway/reference-provider", ReferenceProviderAction),
     ("post", "/api/v1/gateway/delegation/check", CheckDelegationAction),
     ("post", "/api/v1/gateway/service-token", ServiceTokenAction),
     ("post", "/api/v1/presence/plugin-write", PluginWriteAction),
@@ -250,12 +260,14 @@ def register_http(adapter: FastApiAdapter, settings: CoreSettings, shared: Mappi
         GrantJournalAction,
         RevokeJournalAction,
         SkipDeliveryAction,
+        RetryReferenceOperationAction,
+        RepairReferenceOperationAction,
     }
     for method, path, action in ROUTES:
         connections = {key: shared[key] for key in declared_keys(action)}
         register: Callable[..., Any] = getattr(adapter, method)
         auth = write_auth if action in organization_writes else None
-        if action in (PluginAvailabilityAction, CheckDelegationAction, ExchangeTokenAction):
+        if action in (PluginAvailabilityAction, ReferenceProviderAction, CheckDelegationAction, ExchangeTokenAction):
             register(path, action, connections=connections, auth_coordinator=GatewayAuthCoordinator())
             continue
         register(path, action, connections=connections or None, auth_coordinator=auth)
@@ -418,6 +430,7 @@ def create_app(
         PLUGINS_CONNECTION_KEY: PerCallConnection(factory=open_plugins, finalize=close_storage),
         WHEELS_CONNECTION_KEY: WheelStorage(settings.wheel_store, settings.wheel_max_bytes),
         REFERENCE_READ: ReferenceReadGateway(),
+        REFERENCE_OPERATORS: ReferenceOperatorStorage(os.getenv("MAXITOR_REFERENCE_OPERATORS", "")),
         GEOIP_CONNECTION_KEY: GeoIpGateway(settings.geoip_database),
         MAIL_CONNECTION_KEY: mail_gateway(settings),
         TOKENS_CONNECTION_KEY: SessionTokensController(

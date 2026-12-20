@@ -368,3 +368,150 @@ async def test_activation_rechecks_an_already_deployed_reference_release(tmp_pat
     if fault:
         assert not any("enabled" in values for sql, values in site.connection.statements
                        if sql.startswith("UPDATE organization_plugin SET"))
+
+
+class TestConsumerSelection:
+    """Exercise the administrator's real details, preview and confirmation paths with reviewed fixture releases."""
+
+    @staticmethod
+    def _owner(site):
+        from maxitor_plugin_sdk.plugin_schema import reference_layout
+
+        from tests.optional_fixture import selected
+
+        installation = selected(site, "catalog")
+        version = installation["plugin_version_id"]
+        release = site.plugins._version_of(version)
+        processes = tuple(
+            (row["kind"], row["address"]) for row in site.plugins.tables["plugin_process"] if row["version_id"] == version
+        )
+        roles = ("owner",) if release["reference_targets"] else ()
+        return (
+            release["sha256"],
+            (version, release["purl"], processes),
+            (release["schema_name"], reference_layout(roles)),
+            (installation["id"], release["database_user"], release["core_range"], release["reference_targets"]),
+        )
+
+    @pytest.mark.parametrize("optional", [False, True])
+    @pytest.mark.parametrize("owner_first", [False, True])
+    def test_third_consumer_uses_an_unchanged_owner(self, optional, owner_first):
+        from tests.optional_fixture import selected
+        from tests.test_plugins_marketplace import _bound, _preview
+        from tests.test_reference_preview import _references
+
+        site = _references(True)
+        tab = _bound(site)
+        store = site.plugins
+        owner = selected(site, "catalog")
+        if not owner_first:
+            owner["state"] = "removed"
+        before = self._owner(site)
+        for name in ("projects", "calendar"):
+            required = name == "calendar" and not optional
+            version = store.offer("org." + name, name, name.title(), deployed=True, needs=("org.catalog",) if required else ())
+            release = store._version_of(version)
+            if not required:
+                store.tables["plugin_optional_dependencies"].append(
+                    dict(plugin_version_id=version, passport_id="org.catalog", provider_name="catalog", version_range=">=1,<2")
+                )
+            release["reference_uses"] = json.dumps([
+                dict(id=str(uuid4()), owner_passport_id="org.catalog", target_type="item", source_type=name,
+                     relation="brief", contract_version=1)
+            ])
+            if name == "projects":
+                store.tables["organization_plugin"].append(dict(
+                    selected(site, "board"), id=str(uuid4()), plugin_version_id=version, plugin_id=release["plugin_id"]
+                ))
+        plan = _preview(site, tab, "org.calendar", "install").json()
+        assert plan["current_reference_uses"] == []
+        assert plan["reference_uses"][0]["reason"] == ("connected" if owner_first else "missing")
+        if not owner_first and not optional:
+            assert plan["blocked"] == ["org.catalog"] and not plan["review"]
+            owner["state"] = "enabled"
+            plan = _preview(site, tab, "org.calendar", "install").json()
+        assert plan["review"] and not plan["blocked"]
+        result = site.client.post("/api/v1/plugins/install", headers=tab, json=dict(
+            code="atlas", passport_id="org.calendar", review=plan["review"]
+        ))
+        assert result.is_success, result.text
+        store.set_state(owner["organization_id"], "org.calendar", "enabled")
+        path = "/api/v1/organizations/atlas/plugins/org."
+        if not owner_first and optional:
+            unavailable = site.client.get(path + "calendar").json()
+            assert unavailable["reference_uses"][0]["reason"] == "missing"
+            owner["state"] = "enabled"
+        details = site.client.get(path + "catalog").json()
+        assert details["reference_targets"] == ["item"] and details["reference_installation"] == owner["id"]
+        assert {row["consumer"] for row in details["reference_uses"]} == {"org.board", "org.projects", "org.calendar"}
+        use, = site.client.get(path + "calendar").json()["reference_uses"]
+        assert use["reason"] == "connected" and use["optional"] is optional and use in details["reference_uses"]
+        assert self._owner(site) == before
+        assert "org.calendar" not in site.client.get("/api/v1/organizations/other/plugins/org.catalog").text
+
+    def test_uninstalled_consumer_explains_its_declared_use_without_granting_it(self):
+        from tests.optional_fixture import selected
+        from tests.test_reference_preview import _references
+
+        site = _references(False)
+        selected(site, "board")["state"] = "removed"
+        details = site.client.get("/api/v1/organizations/atlas/plugins/org.board").json()
+        assert details["reference_installation"] is None
+        assert [(row["reason"], row["relation"]) for row in details["reference_uses"]] == [("inactive", "attachment")]
+
+    def test_preview_withholds_confirmation_on_a_revoked_owner(self):
+        from tests.optional_fixture import selected
+        from tests.test_plugins_marketplace import _bound, _preview
+        from tests.test_reference_preview import _references
+
+        site = _references(True)
+        owner = selected(site, "catalog")
+        owner["state"] = "disabled"
+        site.plugins._version_of(owner["plugin_version_id"])["protected"] = True
+        plan = _preview(site, _bound(site), "org.catalog", "enable").json()
+        assert plan["refusal"] == "reference_unavailable" and not plan["review"]
+        assert owner["state"] == "disabled"
+
+    def test_preview_tracks_revocation_without_authorizing_a_stale_confirmation(self):
+        from tests.optional_fixture import selected
+        from tests.test_plugins_marketplace import _bound, _preview
+        from tests.test_reference_preview import _enable, _references
+
+        site = _references(True)
+        tab = _bound(site)
+        board = selected(site, "board")
+        board["state"] = "disabled"
+        plan = _preview(site, tab, "org.board", "enable").json()
+        assert plan["current_reference_uses"][0]["reason"] == "inactive"
+        assert plan["reference_uses"][0]["reason"] == "connected"
+        site.plugins._version_of(selected(site, "catalog")["plugin_version_id"])["protected"] = True
+        assert _enable(site, tab, "board", plan["review"]).json()["error"] == "stale_review"
+        assert board["state"] == "disabled"
+        assert _preview(site, tab, "org.board", "enable").json()["reference_uses"][0]["reason"] == "approval"
+        for user in site.storage.tables['"user"']:
+            if user["organization_id"] == board["organization_id"]:
+                user["is_admin"] = False
+        assert site.client.get("/api/v1/organizations/atlas/plugins/org.board").status_code == 404
+
+    async def test_queued_activation_rechecks_the_period_of_an_inactive_declared_consumer(self, switching_registry):
+        from datetime import timedelta
+
+        wrapper, db, selected, _, _ = switching_registry
+        owner, consumer = selected
+        owner["state"] = "installing"
+        consumer["state"] = "disabled"
+        previous = db.answer
+
+        def answer(sql, args):
+            if "AS registry_period" in sql and args[1] is not None:
+                earlier = MOMENT - timedelta(seconds=1)
+                return [owner, dict(consumer, created_at=earlier, since=earlier)]
+            return previous(sql, args)
+
+        db.answer = answer
+        params = ReviewChangeParams(organization=owner["organization_id"], installation=owner["id"],
+                                    version=owner["plugin_version_id"], mode="install")
+        machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
+        with pytest.raises(ValueError, match="stale installation review"):
+            await machine.run(INSTALLER, ReviewPluginChangeAction(), params, {REGISTRY: wrapper})
+        assert not any(q.startswith(("INSERT", "UPDATE", "DELETE")) for q in db.queries())

@@ -1,7 +1,37 @@
-import type { EventEffect, EventSubscription, PluginEffect } from "@/app/plugins";
+import type { EventEffect, EventSubscription, PluginEffect, PluginPreview, ReferenceUse } from "@/app/plugins";
 import { Icon } from "@/components/marks";
 import { effectCount, permission, permissionChange, ruleStatus, sourceName } from "@/lib/eventAccess";
 import { effectStatus, pageText } from "@/lib/pluginRequirements";
+
+/** Both sides of the reviewed selection come from the same guarded snapshot. */
+export function ReferenceEffects({ plan, titles }: { plan: PluginPreview; titles: ReadonlyMap<string, string> }) {
+  const uses = new Map<string, { current?: ReferenceUse; proposed?: ReferenceUse }>();
+  for (const [side, rows] of [["current", plan.current_reference_uses], ["proposed", plan.reference_uses]] as const) {
+    for (const use of rows) {
+      const key = JSON.stringify([use.consumer, use.owner, use.source, use.relation, use.target]);
+      uses.set(key, { ...uses.get(key), [side]: use });
+    }
+  }
+  if (!uses.size) return null;
+  const risk = plan.refusal === "reference_contract_lost" || plan.refusal === "reference_incompatible";
+  return <section className="plugin-effects">
+    <h4>Protected links</h4>
+    {[...uses].map(([key, { current, proposed }]) => {
+      const use = proposed ?? current!;
+      const unsupported = risk || !proposed || proposed.reason === "incompatible";
+      const unavailable = plan.refusal === "reference_unavailable" || plan.refusal === "reference_unverified";
+      return <table key={key}>
+        <caption>{sourceName(use.consumer, titles)} · {use.relation.replaceAll("_", " ")} → {sourceName(use.owner, titles)} · {use.target.replaceAll("_", " ")}</caption>
+        <thead><tr><th scope="col">Effect</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">New links</th><td>{current?.reason === "connected" ? "Available" : "Unavailable"}</td>
+            <td>{unsupported ? "Unsupported" : !unavailable && proposed?.reason === "connected" ? "Available" : "Unavailable"}</td></tr>
+          <tr><th scope="row">Existing links</th><td>Protected</td><td>{risk ? "At risk" : "Protected"}</td></tr>
+        </tbody>
+      </table>;
+    })}
+  </section>;
+}
 
 /** The server compares all affected pages, even when the list is filtered. */
 export function PluginEffects({ effects, queued = false, titles }: {

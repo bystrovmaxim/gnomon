@@ -92,6 +92,9 @@ class NotesStorage(PostgresStorage):
     reference_decisions = ReferenceOwnerStorage.reference_decisions
     add_reference_decision = ReferenceOwnerStorage.add_reference_decision
     reference_candidates = ReferenceOwnerStorage.reference_candidates
+    pending_references = ReferenceOwnerStorage.pending_references
+    reference_attempt = ReferenceOwnerStorage.reference_attempt
+    record_reference_attempt = ReferenceOwnerStorage.record_reference_attempt
 
     @classmethod
     def get_wrapper_class(cls) -> type[NotesStorageWrapper]:
@@ -510,6 +513,11 @@ class NotesStorage(PostgresStorage):
         """Take the organization clock before any lifetime or protection lock."""
         _, moment = await self._change_time_now(organization_id)
         return RevisionCoreEntity.partial(at=moment)
+
+    async def published_reference_targets(self, organization_id: UUID) -> tuple[NoteCoreEntity, ...]:
+        """Only current publications have a live target, irrespective of any private draft."""
+        rows = await self._fetch("SELECT id::text FROM note WHERE organization_id=$1 ORDER BY id", (organization_id,))
+        return tuple(NoteCoreEntity.partial(id=row["id"]) for row in rows)
 
     async def published_target(self, organization_id: UUID, note_id: UUID) -> NoteCoreEntity | None:
         """Only the live public row can provide an item destination."""

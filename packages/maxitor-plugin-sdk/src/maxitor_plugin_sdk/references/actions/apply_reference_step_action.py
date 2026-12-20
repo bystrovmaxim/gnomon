@@ -32,6 +32,7 @@ from maxitor_plugin_sdk.references.model.reference_step_enum_entity import Refer
 from maxitor_plugin_sdk.references.reference_bindings_controller import BINDINGS, ReferenceBindingsController
 from maxitor_plugin_sdk.references.reference_body import ReferenceBody
 from maxitor_plugin_sdk.references.reference_refusal_error import ReferenceRefusalError
+from maxitor_plugin_sdk.references.reference_repair_proof import ReferenceRepairProof
 from maxitor_plugin_sdk.references.reference_settlement import ReferenceSettlement
 from maxitor_plugin_sdk.references.references_domain import ReferencesDomain
 from maxitor_plugin_sdk.references.storage.reference_owner_storage import OWNER
@@ -64,8 +65,12 @@ class ApplyReferenceStepAction(BaseAction[ApplyReferenceStepParams, ApplyReferen
     async def authority_aspect(self, params: ApplyReferenceStepParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         scope = ctx.get("user.reference_scope")
         request = ctx.get("user.reference_input")
+        purpose: str = params.step
+        if isinstance(request, ReferenceRepairProof) and params.step == "cancel":
+            request = ReferenceSettlement.model_validate(request.model_dump(include=set(ReferenceSettlement.model_fields)))
+            purpose = "repair"
         if (
-            not isinstance(scope, VerifiedReferenceScope) or scope.purpose != params.step
+            not isinstance(scope, VerifiedReferenceScope) or scope.purpose != purpose
             or scope.consumer_organization_plugin_id is None or not isinstance(request, ReferenceBody)
             or request.model_dump() != params.request.model_dump()
         ):

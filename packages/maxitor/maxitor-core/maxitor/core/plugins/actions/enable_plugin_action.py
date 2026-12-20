@@ -19,6 +19,10 @@ from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
+from maxitor.core.plugins.actions.check_reference_change_action import (
+    CheckReferenceChangeAction,
+    CheckReferenceChangeParams,
+)
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import PluginEnabledEvent
@@ -48,6 +52,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Enable a disabled plugin of the organization", domain=PluginsDomain)
 @depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
+@depends(CheckReferenceChangeAction, mode=UseCase.extend, description="Verify protected uses in both directions under the same guard")
 @check_roles(AccountRole)
 @connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
@@ -109,6 +114,15 @@ class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                 raise ConflictError("dependency_disabled", dependencies=list(review.proposed.blocked))
             if review.proposed.cycle:
                 raise ConflictError("dependency_cycle", chain=list(review.proposed.cycle))
+            if review.candidate and (
+                review.candidate.references.version or any(s.references.version for s in review.selections)
+            ):
+                protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                    organization=UUID(organization["id"]), operation="enable",
+                    selections=review.selections, candidate=review.candidate,
+                ))
+                if not protection.allowed:
+                    raise ConflictError(protection.reason)
             await move(
                 connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__, changed
             )

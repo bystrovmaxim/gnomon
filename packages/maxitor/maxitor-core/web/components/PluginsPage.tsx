@@ -13,7 +13,8 @@ import { blockedChange, effectCount, journalId, sourceName } from "@/lib/eventAc
 import { AdminDialog } from "./administration/AdminDialog";
 
 import { useNotify, usePanelQuery, usePanelRouter } from "@maxitor/panel";
-import { EventEffects, PluginEffects } from "./PluginEffects";
+import { EventEffects, PluginEffects, ReferenceEffects } from "./PluginEffects";
+import { ReferenceRecovery } from "./ReferenceRecovery";
 import { useAdministrationLayers } from "./administration/AdministrationLayers";
 import { AdministrationActions } from "./administration/AdministrationPanel";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -65,7 +66,17 @@ function refusalText(refusal: Refusal): string {
     case "not_installable":
       return "It is not offered any more.";
     case "dependency_disabled":
-      return `It needs ${(refusal.dependencies as string[]).join(", ")}, which is disabled. Enable it first.`;
+      return Array.isArray(refusal.dependencies)
+        ? `It needs ${refusal.dependencies.join(", ")}, which is disabled. Enable it first.`
+        : "Enable the required plugin first.";
+    case "reference_contract_lost":
+    case "reference_incompatible":
+      return "The proposed release no longer supports protected links. Choose a compatible release.";
+    case "reference_in_use":
+      return "Existing links still need this installation.";
+    case "reference_unverified":
+    case "reference_unavailable":
+      return "Protected links could not be verified. Check access and try again.";
     case "pypi_is_public":
       return "A package on PyPI is the public marketplace's. A private plugin comes from GitHub or GitLab.";
     case "not_a_purl":
@@ -159,7 +170,10 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
   const setQuery = (value: string) => panelRouter.replace({ query: { ...panelQuery, search: value } });
   const [listing, setListing] = useState<Listing>(first);
   const titles = useMemo(() => new Map(
-    [...first.installed, ...listing.installed, ...listing.marketplace, ...listing.private].map(p => [p.passport_id, p.title])
+    [...first.installed, ...listing.installed, ...listing.marketplace, ...listing.private].map(p => [p.passport_id, p.title] as const)
+  ), [first, listing]);
+  const installedTitles = useMemo(() => new Map(
+    [...first.installed, ...listing.installed].map(row => [row.name, row.title])
   ), [first, listing]);
   useAdministrationLayers({ param: "tab", label: "Plugin views", default: pluginTab(), options: [
     { value: "installed", label: "Installed", count: listing.counts.installed },
@@ -421,7 +435,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
         {failure ? <div className="alert bad"><Icon.alert /><div>{failure}</div></div> : null}
         <div id="plugin-list">{body}</div>
       </div>
-      {panel && !dialog && <DetailsPanel titles={titles} code={code} onChanged={onChanged} details={panel} orgName={orgName}
+      {panel && !dialog && <DetailsPanel titles={titles} installedTitles={installedTitles} code={code} onChanged={onChanged} details={panel} orgName={orgName}
         installed={listing.installed.find(row => row.passport_id === panel.passport_id)} onClose={() => setPanel(null)}
         actions={panel.state ? listing.installed.filter(row => row.passport_id === panel.passport_id).map(row =>
           <span key={row.passport_id}>{rowActions(row,true)}</span>) : panel.fits_core && fitsExtensions(panel.extension_requirements) &&
@@ -433,6 +447,7 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
         onConfirm={(details, proof) => change(details, dialog.kind as Change,
           dialog.kind === "disable" ? details.title + " is disabled. Its data stays." :
           dialog.kind === "enable" ? details.title + " is enabled again." : details.title + " is being installed.", proof)}
+        onDetails={id => { setDialog(null); void openDetails(id); }}
         onFirst={passportId => setDialog({kind:"install",passportId})} />}
       {dialog?.kind === "needed" ? (
         <Sheet onClose={() => setDialog(null)}>
@@ -507,9 +522,36 @@ function OptionalRows({ connections, titles, incoming = false }: {
   });
 }
 
-function PluginOverview({ details: d, titles, orgName, code, installed, onChanged, onClose }: {
+function ProtectedLinks({ details, titles }: { details: Details; titles: PluginNames }) {
+  const { reference_uses: uses, reference_targets: targets } = details;
+  if (!targets.length && !uses.length) return null;
+  const active = uses.some(use => use.reason === "connected");
+  return <section className="plugin-access">
+    <h4>Protected links</h4>
+    {targets.length > 0 && <p>Objects stay available while another plugin links to them. Protected types · {targets.join(", ")}.</p>}
+    {uses.length > 0 && <p>{active ? "Each saved link protects its target until the link is removed."
+      : "New links are unavailable. Existing links still protect their targets."}</p>}
+    {uses.map(use => {
+      const peer = use.owner === details.passport_id ? use.consumer : use.owner;
+      const title = sourceName(peer, titles);
+      const connected = use.reason === "connected";
+      return <div key={JSON.stringify([use.owner, use.consumer, use.source, use.relation, use.target])} className="plugin-peer">
+        <Tile id={peer} title={title} />
+        <div><div className="plugin-fact"><strong>{title}</strong>
+          <span className={connected ? "plugin-sending" : "plugin-gap"}>
+            {connected ? <Icon.check /> : <Icon.info />}{connected ? "Active" : "Inactive"}
+          </span>
+        </div>
+          <p>{use.source.replaceAll("_", " ")} · {use.relation.replaceAll("_", " ")} → {use.target.replaceAll("_", " ")} · {use.optional ? "Optional" : "Required"}</p>
+        </div>
+      </div>;
+    })}
+  </section>;
+}
+
+function PluginOverview({ details: d, titles, orgName, code, installed, onChanged, onClose, onInspect }: {
   details: Details; titles: PluginNames; orgName: string; code: string; installed?: Installed;
-  onChanged: (message: string) => void; onClose: () => void;
+  onChanged: (message: string) => void; onClose: () => void; onInspect: () => void;
 }) {
   const locked = useTabReadOnly();
   const checksum = "?checksum=sha256:" + d.sha256;
@@ -557,6 +599,12 @@ function PluginOverview({ details: d, titles, orgName, code, installed, onChange
           {outgoing.some(row => row.pages.length) && " Attached pages require access to the selected item in the other plugin."}
         </p>
       </section>}
+      <ProtectedLinks details={d} titles={titles} />
+      {d.reference_installation && <section>
+        <h4>Recovery</h4>
+        <p className="desc">Check pending link changes for {d.title} in {orgName}.</p>
+        <Button variant="link" disabled={locked} onClick={onInspect}>Inspect operations</Button>
+      </section>}
       <EventAccess details={d} titles={titles} code={code} onClose={onClose} onChanged={d.state ? onChanged : undefined} />
       {hasScope && (d.state === "enabled" || d.state === "disabled") &&
         <EventStatus key={code + ":" + d.passport_id} code={code} subscriber={d.passport_id}
@@ -595,11 +643,18 @@ function PluginOverview({ details: d, titles, orgName, code, installed, onChange
   </div>;
 }
 
-function DetailsPanel({ details: d, titles, code, orgName, onChanged, onClose, installed, actions }: {
+function DetailsPanel({ details: d, titles, installedTitles, code, orgName, onChanged, onClose, installed, actions }: {
   details: Details; titles: PluginNames; code: string; orgName: string; installed?: Installed; actions: ReactNode;
+  installedTitles: PluginNames;
   onChanged: (message: string) => void; onClose: () => void;
 }) {
   const locked = useTabReadOnly();
+  const [inspect, setInspect] = useState(false);
+  useEffect(() => { if (locked) setInspect(false); }, [locked]);
+  if (inspect && !locked && d.reference_installation) {
+    return <ReferenceRecovery key={code + d.reference_installation} code={code} orgName={orgName}
+      owner={d.title} installation={d.reference_installation} titles={installedTitles} onClose={() => setInspect(false)} />;
+  }
   return <AdminDialog title={d.title} onClose={onClose}>
     <div className="panel plugin-profile" inert={locked || undefined}>
       <header>
@@ -610,16 +665,17 @@ function DetailsPanel({ details: d, titles, code, orgName, onChanged, onClose, i
         </div></div>
         <Button type="button" variant="icon" aria-label="Close dialog" onClick={onClose}><Icon.x /></Button>
       </header>
-      <PluginOverview details={d} titles={titles} code={code} installed={installed} orgName={orgName} onChanged={onChanged} onClose={onClose} />
+      <PluginOverview details={d} titles={titles} code={code} installed={installed} orgName={orgName} onChanged={onChanged} onClose={onClose}
+        onInspect={() => setInspect(true)} />
       <div className="pf"><Button type="button" variant="secondary" onClick={onClose}>Close</Button>{actions}</div>
     </div>
   </AdminDialog>;
 }
 
-function ChangeDialog({ code, orgName, titles, passportId, operation, onClose, onConfirm, onFirst, onChanged }: {
+function ChangeDialog({ code, orgName, titles, passportId, operation, onClose, onConfirm, onFirst, onChanged, onDetails }: {
   code: string; orgName: string; titles: PluginNames; passportId: string; operation: Change;
   onConfirm: (details: Details, proof: string) => Promise<boolean>; onFirst: (passport: string) => void;
-  onChanged: (message: string) => void; onClose: () => void;
+  onChanged: (message: string) => void; onClose: () => void; onDetails: (id: string) => void;
 }) {
   const [view, setView] = useState<{ details: Details; plan: PluginPreview }>();
   const [refused, setRefused] = useState("");
@@ -666,6 +722,11 @@ function ChangeDialog({ code, orgName, titles, passportId, operation, onClose, o
   const stranded = plan.event_effects.filter(effect => effect.affected > 0);
   const recovery = plan.refusal === "pending_events" || !!plan.pending_events || !!stranded.length;
   const unavailable = plan.refusal === "events_unavailable";
+  const protectedRefusal = plan.refusal?.startsWith("reference_");
+  const protectedDependency = plan.reference_uses.find(use => !use.optional && use.reason !== "connected" &&
+    use.reason !== "inactive" && (plan.blocked.includes(use.owner) || plan.blocked.includes(use.consumer)));
+  const blockedLink = protectedRefusal || !!protectedDependency;
+  const hasLinks = plan.reference_uses.length > 0 || plan.current_reference_uses.length > 0;
   const disable = operation === "disable";
   const queued = operation === "install" || operation === "retry";
   async function submit() {
@@ -679,13 +740,19 @@ function ChangeDialog({ code, orgName, titles, passportId, operation, onClose, o
   return <Sheet onClose={onClose}>
     {heading}
     {operation === "install" && <p>{details.title} {details.deployed ? "is already deployed in Maxitor" : "is deployed for the first time"}. Its pages will appear after activation.</p>}
-    {disable ? <p>Its pages will leave the tree for everyone in {orgName}. Saved data will stay available after reactivation.</p>
+    {disable ? !blockedLink && <p>{hasLinks ? "The plugin will leave the sidebar. Its saved links will continue to protect their targets."
+      : `Its pages will leave the tree for everyone in ${orgName}. Saved data will stay available after reactivation.`}</p>
       : <div className="plugin-requirements"><ExtensionRequirements requirements={details.extension_requirements} /></div>}
+    {operation === "enable" && hasLinks && !blocked && <p>Saved links will be checked again before pending work resumes.</p>}
+    {blockedLink && <div className="alert bad" role="alert"><Icon.alert /><span><strong>Change blocked. </strong>
+      {protectedDependency ? `${sourceName(protectedDependency.consumer, titles)} requires a compatible, enabled ${sourceName(protectedDependency.owner, titles)}.`
+        : refusalText({ error: plan.refusal! })} The current setup stays in place.</span></div>}
     {unavailable && <div className="alert bad" role="alert"><Icon.alert />
       <span>Delivery unavailable. Review again when the service recovers.</span></div>}
-    {plan.refusal && !unavailable && plan.refusal !== "pending_events" && <p role="alert">{plan.refusal === "core_range" ? "This release requires a different Maxitor version." : "This release does not meet the current installation requirements."}</p>}
+    {plan.refusal && !protectedRefusal && !unavailable && plan.refusal !== "pending_events" && <p role="alert">{plan.refusal === "core_range" ? "This release requires a different Maxitor version." : "This release does not meet the current installation requirements."}</p>}
     {!!plan.cycle.length && <p role="alert">Dependency cycle · {plan.cycle.map(id => sourceName(id, titles)).join(" → ")}</p>}
-    {!!plan.blocked.length && <p role="alert">{disable ? "Disable these plugins first" : "Required plugins unavailable"} · {plan.blocked.map(id => sourceName(id,titles)).join(", ")}</p>}
+    {!!plan.blocked.length && !protectedDependency && <p role="alert">{disable ? "Disable these plugins first" : "Required plugins unavailable"} · {plan.blocked.map(id => sourceName(id,titles)).join(", ")}</p>}
+    <ReferenceEffects plan={plan} titles={titles} />
     {!plan.approval && <PluginEffects effects={plan.effects} queued={queued} titles={titles} />}
     <EventEffects effects={plan.event_effects} queued={queued} titles={titles} />
     {!disable && <EventAccess details={details} titles={titles} code={code} onClose={onClose}
@@ -696,7 +763,8 @@ function ChangeDialog({ code, orgName, titles, passportId, operation, onClose, o
       <p>Wait for delivery or repair the receiver. Review again after the queue clears. No change will run automatically.</p>
     </>}
     {(!plan.approval || blocked) && <div className="ft">
-      <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>
+      {blockedLink ? <Button variant="secondary" onClick={() => onDetails(passportId)} disabled={pending}>Back to details</Button>
+        : <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>}
       {recovery || unavailable ? <Button type="button" variant="primary" disabled={pending || following} onClick={retry}>Review again</Button> :
         missing && !disable ? <Button type="button" variant="primary" onClick={() => onFirst(missing.passport_id)}>Install {sourceName(missing.passport_id, titles)} first</Button> :
         !blocked && <Button type="button" variant={disable ? "danger" : "primary"} disabled={!plan.review || pending || following} onClick={() => void submit()}>

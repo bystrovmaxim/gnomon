@@ -1,12 +1,17 @@
 """Read-only preview on the same writable organization tab as the eventual command."""
 
 from typing import Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit
 from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
+from maxitor.core.plugins.actions.check_reference_change_action import (
+    CheckReferenceChangeAction,
+    CheckReferenceChangeParams,
+)
 from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     ChangeEffectSchema,
     InspectParams,
@@ -47,6 +52,7 @@ class PreviewParams(PluginParams):
 
 
 class PreviewResult(BaseResult):
+    current_reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Existing uses before this change")
     reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
     version_id: str = Field(description="Reviewed release")
     version: str = Field(description="Release version")
@@ -67,6 +73,7 @@ class PreviewResult(BaseResult):
 @connection(PluginRegistryStorage, key=REGISTRY, description="One organization snapshot")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Seal the proposal")
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
+@depends(CheckReferenceChangeAction, mode=UseCase.extend, description="Check reference continuity before confirming a change")
 @depends(InspectPluginChangeAction, mode=UseCase.include, description="Resolve both sides of every affected connection")
 class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
     @access_decide("Require an active administrator")
@@ -128,6 +135,15 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 )
             except TreeRefusedError as error:
                 raise ConflictError("navigation", detail=error.reason) from None
+            eligible = not (refusal or approval or plan.proposed.blocked or plan.proposed.cycle)
+            if eligible and params.operation in ("enable", "disable") and plan.candidate and (
+                plan.candidate.references.version or any(s.references.version for s in plan.selections)
+            ):
+                protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                    organization=UUID(org), operation=params.operation, selections=plan.selections, candidate=plan.candidate,
+                ))
+                if not protection.allowed:
+                    refusal = protection.reason
         return {
             "release": {
                 "version_id": row["version_id"],
@@ -152,6 +168,7 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 refusal = "pending_events"
         return PreviewResult(
             event_effects=plan.event_effects,
+            current_reference_uses=plan.current_reference_uses,
             reference_uses=plan.reference_uses,
             pending_events=plan.pending_events,
             version_id=row["version_id"],

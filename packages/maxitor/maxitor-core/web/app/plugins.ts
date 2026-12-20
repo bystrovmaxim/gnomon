@@ -4,6 +4,7 @@
 "use server";
 
 import { core, type Refusal } from "@/lib/core";
+import { recoveryFailure, repairReason, type Receipt, type ReferenceReport, type ReferenceTarget, type Reply } from "@/lib/referenceRecovery";
 
 export type Dependency = { passport_id: string; installed: boolean };
 
@@ -20,8 +21,13 @@ export type OptionalConnection = {
   version_range: string; reason: string; pages: { id: string; title: string; parent: string; reason: string }[];
 };
 export type PluginEffect = { before: OptionalConnection; after: OptionalConnection };
+export type ReferenceUse = {
+  owner: string; consumer: string; source: string; target: string; relation: string; optional: boolean; reason: string;
+};
 export type PluginOperation = "install" | "retry" | "enable" | "disable" | "revoke";
 export type PluginPreview = {
+  current_reference_uses: ReferenceUse[];
+  reference_uses: ReferenceUse[];
   version_id: string; version: string; digest: string; blocked: string[]; cycle: string[];
   refusal: string | null; approval: boolean; effects: PluginEffect[]; review: string;
   event_effects: EventEffect[]; pending_events: number;
@@ -114,6 +120,9 @@ type Tab = { binding: string; revision: number };
 type Journal = { code: string; installation: string; digest: string };
 
 export type Details = {
+  reference_uses: ReferenceUse[];
+  reference_targets: string[];
+  reference_installation: string | null;
   optional_dependencies: OptionalConnection[];
   core_version: string;
   tables_known: boolean;
@@ -154,6 +163,36 @@ export async function listPlugins(code: string, query: string): Promise<Outcome<
 
 export async function pluginDetails(tab: Tab, code: string, passportId: string): Promise<Outcome<Details>> {
   return outcome(await core<Details>("GET", `/api/v1/organizations/${encodeURIComponent(code)}/plugins/${encodeURIComponent(passportId)}`, undefined, undefined, tab));
+}
+
+export async function inspectReferences(
+  tab: Tab, code: string, installation: string, target?: Pick<ReferenceTarget, "operation_id" | "generation">,
+): Promise<Reply<ReferenceReport>> {
+  const query = new URLSearchParams({ organization: code, installation });
+  if (target) {
+    query.set("operation_id", target.operation_id);
+    query.set("generation", target.generation);
+  }
+  const result = await core<ReferenceReport>("GET", `/api/v1/plugins/references/operations?${query}`, undefined, undefined, tab);
+  if (!result.ok) return { ok: false, failure: recoveryFailure(result) };
+  if (!Array.isArray(result.data.operations)) return { ok: false, failure: { stage: "offline" } };
+  return { ok: true, data: result.data };
+}
+
+function referenceRequest(code: string, installation: string, target: ReferenceTarget) {
+  const { operation_id, generation, attempt_id, observed, review } = target;
+  return { code, installation, operation_id, generation, attempt_id, observed, review };
+}
+
+export async function retryReference(tab: Tab, code: string, installation: string, target: ReferenceTarget): Promise<Reply<Receipt>> {
+  const result = await core<Receipt>("POST", "/api/v1/plugins/references/retry", referenceRequest(code, installation, target), undefined, tab);
+  return result.ok ? { ok: true, data: result.data } : { ok: false, failure: recoveryFailure(result) };
+}
+
+export async function repairReference(tab: Tab, code: string, installation: string, target: ReferenceTarget, reason: string): Promise<Reply<Receipt>> {
+  const result = await core<Receipt>("POST", "/api/v1/plugins/references/repair",
+    { ...referenceRequest(code, installation, target), reason: repairReason(reason) }, undefined, tab);
+  return result.ok ? { ok: true, data: result.data } : { ok: false, failure: recoveryFailure(result) };
 }
 
 export async function previewPluginChange(tab: Tab, code: string, passportId: string, operation: PluginOperation): Promise<Outcome<PluginPreview>> {

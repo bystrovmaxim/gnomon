@@ -9,6 +9,9 @@ function bound<A extends unknown[], R>(action: (tab: {binding: string; revision:
 }
 
 export const pluginDetails = bound(actions.pluginDetails);
+export const inspectReferences = bound(actions.inspectReferences);
+export const retryReference = bound(actions.retryReference);
+export const repairReference = bound(actions.repairReference);
 export const grantJournal = bound(actions.grantJournal);
 export const revokeJournal = bound(actions.revokeJournal);
 export const skipDelivery = bound(actions.skipDelivery);

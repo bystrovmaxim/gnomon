@@ -24,7 +24,8 @@ class ReferenceAuthCoordinator(BaseCoordinator):
 
     @classmethod
     def for_plugin(cls, recipient: str, jwks_url: str) -> ReferenceAuthCoordinator:
-        from aoa.action_machine.auth.jwt_auth.jwt_auth_coordinator import JwtAuthCoordinator
+        # The offline CLI does not install the token verifier.
+        from aoa.action_machine.auth.jwt_auth.jwt_auth_coordinator import JwtAuthCoordinator  # pylint: disable=import-outside-toplevel
 
         return cls(
             recipient, os.getenv("MAXITOR_REVIEWED_RELEASE", ""),
@@ -35,12 +36,13 @@ class ReferenceAuthCoordinator(BaseCoordinator):
         )
 
     async def process(self, request_data: Any) -> Context | None:
-        import jwt
+        import jwt  # pylint: disable=import-outside-toplevel
 
         request = request_data
-        if not self.release or request.scope.get("state", {}).get("maxitor_reference_verified") is not True:
-            return None
-        if len(request.headers.getlist("authorization")) != 1 or "cookie" in request.headers:
+        if (
+            not self.release or request.scope.get("state", {}).get("maxitor_reference_verified") is not True
+            or len(request.headers.getlist("authorization")) != 1 or "cookie" in request.headers
+        ):
             return None
         context = await self.tokens.process(request)
         if context is None:
@@ -52,25 +54,31 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             code = request.path_params["organization"]
             binding = VerifiedReferenceScope.model_validate(claims["reference"])
             internal = binding.purpose in INTERNAL
-            recipient = binding.consumer_release_id if binding.purpose == "sources" else binding.owner_release_id
+            recipient = binding.consumer_release_id if binding.purpose in {"sources", "evidence", "reschedule", "redeliver"} else binding.owner_release_id
             service = binding.purpose in SETTLEMENT
             if (
                 claims["iss"] != "maxitor" or claims["aud"] != self.recipient or claims["org"] != code
                 or claims["purpose"] != ("reference-read" if internal else "delegated")
-                or str(recipient) != self.release or claims["sub"] != context.user.user_id
+            ):
+                raise ValueError
+            if (
+                str(recipient) != self.release or claims["sub"] != context.user.user_id
                 or claims["sid"] != context.user.session_id
-                or any(type(claims[k]) is not int for k in ("iat", "exp"))
+            ):
+                raise ValueError
+            if (
+                any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("iat", "exp"))
                 or not 0 < claims["exp"] - claims["iat"] <= 60
                 or {"receiver", "journal"} & claims.keys()
             ):
-                return None
+                raise ValueError
             if internal != ("source" not in claims):
-                return None
+                raise ValueError
             if service:
                 if claims["roles"] != ["service"] or claims["sub"] != "plugin:" + claims["source"]:
-                    return None
+                    raise ValueError
             elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(("core:", "plugin:")):
-                return None
+                raise ValueError
             raw = request.scope["raw_path"].decode("ascii")
             query = request.scope["query_string"].decode("ascii")
             plugin = raw.split("/")[2]
@@ -79,11 +87,11 @@ class ReferenceAuthCoordinator(BaseCoordinator):
                 root=f"/p/{plugin}/api/{code}",
             )
             if parsed.purpose != binding.purpose or parsed.digest != binding.request_digest:
-                return None
+                raise ValueError
             if internal and parsed.inspection_pair(binding.organization_id) != (
                 binding.owner_organization_plugin_id, binding.consumer_organization_plugin_id,
             ):
-                return None
+                raise ValueError
         except (ValueError, KeyError, IndexError, TypeError, RecursionError, jwt.PyJWTError):
             return None
         request.state.reference_scope = binding

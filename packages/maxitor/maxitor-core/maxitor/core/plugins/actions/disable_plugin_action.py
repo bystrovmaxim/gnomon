@@ -19,6 +19,10 @@ from maxitor.core.plugins.actions.administrator import administrator_verdict, re
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
+from maxitor.core.plugins.actions.check_reference_change_action import (
+    CheckReferenceChangeAction,
+    CheckReferenceChangeParams,
+)
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import DisableRefusedEvent, PluginDisabledEvent
@@ -48,6 +52,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Disable an enabled plugin of the organization", domain=PluginsDomain)
 @depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
+@depends(CheckReferenceChangeAction, mode=UseCase.extend, description="Verify protected uses in both directions under the same guard")
 @check_roles(AccountRole)
 @connection(EventIntakeController, key=INTAKE, description="Resolve the ended delivery period after commit")
 @depends(
@@ -119,6 +124,15 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                 )
             if review.proposed.blocked or review.proposed.cycle:
                 raise ConflictError("stale_review")
+            if review.candidate and (
+                review.candidate.references.version or any(s.references.version for s in review.selections)
+            ):
+                protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                    organization=UUID(organization["id"]), operation="disable",
+                    selections=review.selections, candidate=review.candidate,
+                ))
+                if not protection.allowed:
+                    raise ConflictError(protection.reason)
             if intake.delivery_active:
                 org = UUID(organization["id"])
                 for item in await registry(connections).event_installations(org, params.passport_id):

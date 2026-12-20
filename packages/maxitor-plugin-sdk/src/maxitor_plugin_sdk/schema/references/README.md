@@ -14,3 +14,9 @@ Every opted-in plugin release has an isolated schema. The installer reads the re
 The owner publishes a local lifetime in `reference_targets` with the business revision. It writes one `protected_references` row per consumer generation. The consumer supplies its installation, source lifetime, slot and operation through a verified request. The owner checks live protections under the target lock before removing any object. `reference_decisions` stores the immutable request fingerprint and result for replay, even for a cancellation received before reservation. `reference_repair_attempts` records the assessed operator request, including refusals.
 
 The fixed admission and protection states and the step, outcome and reason codes come from the corresponding SDK lifecycles and dictionaries. The snapshot preserves prior values. Application code never seeds them.
+
+## Consumer data
+
+A source owns stable slots. Each attempt allocates a new generation in its slot. The partial unique index limits current choices to one per slot. The unconditional key on organization, slot and generation lets the operation refer to a previous choice even after its removal. Both generation references use that key. A replacement must name a different previous generation.
+
+The operation retains the original request fingerprint and local outcome. Its organization code and the attachment’s owner passport ID let a restarted backend look up the current route. It must verify the original organization and both installations before sending evidence. Each step carries its own claim, expiry and acknowledgement. The update grants exclude all identity, routing and input columns. A plugin that uses both roles still has one admission record and one step dictionary.

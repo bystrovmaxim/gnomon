@@ -14,7 +14,7 @@ from maxitor_plugin_sdk.references.declarations import target_compatible
 from maxitor_plugin_sdk.references.reference_request import ReferenceRequest
 from maxitor_plugin_sdk.references.reference_sources_request import ReferenceSourcesRequest
 from maxitor_plugin_sdk.references.reference_use import ReferenceUse
-from maxitor_plugin_sdk.references.verified_reference_scope import VerifiedReferenceScope
+from maxitor_plugin_sdk.references.verified_reference_scope import INTERNAL, OPERATOR, VerifiedReferenceScope
 from pydantic import Field, SecretStr
 
 from aoa.action_machine.auth import GuestRole
@@ -55,16 +55,22 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
     ) -> dict[str, Any]:
         _ = state, box
         root = f"/p/{params.plugin}/api/{params.organization}"
-        if params.scope not in (root + "/references/v1/candidates", root + "/references/v1/sources"):
+        if params.scope not in {root + "/references/v1/" + route for route in INTERNAL}:
             return {"inspection": {}}
         tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
         claims = tokens.read(cast(SecretStr, ctx.get("user.credential")).get_secret_value())
         if (
             not claims or claims.get("purpose") != "reference-read" or claims["org"] != params.organization
             or claims["roles"] not in (["member"], ["member", "administrator"])
-            or not isinstance(claims["sub"], str) or claims["sub"].startswith(("core:", "plugin:"))
+        ):
+            raise SignInRefusedError("unauthorized")
+        if (
+            not isinstance(claims["sub"], str) or claims["sub"].startswith(("core:", "plugin:"))
             or not isinstance(claims["sid"], str) or not claims["sid"]
-            or any(type(claims[k]) is not int for k in ("iat", "exp"))
+        ):
+            raise SignInRefusedError("unauthorized")
+        if (
+            any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("iat", "exp"))
             or not 0 < claims["exp"] - claims["iat"] <= 60
             or {"source", "scope", "receiver", "journal"} & claims.keys()
         ):
@@ -111,19 +117,26 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
             if (
                 oid != str(binding.organization_id) or access.membership.partition("/")[0] != str(binding.user_id)
                 or list(access.roles) != claims["roles"] or receiver.passport_id != claims["aud"]
-                or params.release != receiver.version_id or owner.version_id != str(binding.owner_release_id)
+            ):
+                raise SignInRefusedError("unauthorized")
+            if (
+                params.release != receiver.version_id or owner.version_id != str(binding.owner_release_id)
                 or owner.period != binding.owner_period or not owner.references.targets
                 or tokens.review_proof([access.identity(owner), access.identity(receiver)]) != claims.get("binding")
             ):
                 raise SignInRefusedError("unauthorized")
             value = request.value
-            if isinstance(value, ReferenceSourcesRequest):
+            if binding.purpose in OPERATOR and "administrator" not in access.roles:
+                raise SignInRefusedError("unauthorized")
+            if isinstance(value, ReferenceSourcesRequest) or binding.purpose in {"evidence", "reschedule", "redeliver"}:
                 if (
                     receiver.installation != str(binding.consumer_organization_plugin_id)
                     or receiver.version_id != str(binding.consumer_release_id) or receiver.period != binding.consumer_period
                     or owner.passport_id not in access.providers(receiver.passport_id)
                 ):
                     raise SignInRefusedError("unauthorized")
+                if not isinstance(value, ReferenceSourcesRequest):
+                    return {"internal": True}
                 for candidate in value.candidates:
                     use = ReferenceUse(owner.passport_id, value.target.type, candidate.source.type, candidate.relation)
                     if not target_compatible(receiver.references, use, owner.references):

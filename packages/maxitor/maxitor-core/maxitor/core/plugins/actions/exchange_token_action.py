@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hmac
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from urllib.parse import unquote
@@ -21,6 +22,7 @@ from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegi
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from maxitor_plugin_sdk.references.declarations import target_compatible
 from maxitor_plugin_sdk.references.reference_body import ReferenceBody
+from maxitor_plugin_sdk.references.reference_repair_proof import ReferenceRepairProof
 from maxitor_plugin_sdk.references.reference_request import MAX_REFERENCE_BYTES, ReferenceRequest
 from maxitor_plugin_sdk.references.reference_target_request import ReferenceTargetRequest
 from maxitor_plugin_sdk.references.verified_reference_scope import INTERNAL, SETTLEMENT, VerifiedReferenceScope
@@ -140,6 +142,14 @@ class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
             if use.owner == target.passport_id and target_compatible(origin.references, use, target.references)
         ]
         value = request.value
+        if isinstance(value, ReferenceRepairProof):
+            now = int(datetime.now(UTC).timestamp())
+            tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
+            if not now <= value.expires <= now + 60 or not hmac.compare_digest(value.ticket, tokens.repair_ticket(
+                caller.access, target, origin, value.operation_id, value.generation,
+                value.actor_id, value.attempt_id, value.reason, value.expires,
+            )):
+                raise SignInRefusedError("unauthorized")
         if isinstance(value, ReferenceBody):
             uses = [u for u in uses if (u.target, u.source, u.relation) == (value.target.type, value.source.type, value.relation)]
         elif isinstance(value, ReferenceTargetRequest):

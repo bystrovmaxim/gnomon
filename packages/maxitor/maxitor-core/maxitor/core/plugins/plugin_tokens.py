@@ -188,13 +188,23 @@ class PluginTokensController(BaseController):
         ):
             raise SignInRefusedError("unauthorized")
 
+    def repair_ticket(
+        self, access: LiveAccessResult, owner: Selection, consumer: Selection,
+        operation: uuid.UUID, generation: uuid.UUID, actor: uuid.UUID, attempt: uuid.UUID, reason: str, expires: int,
+    ) -> str:
+        """Bind the operator's review to the same selected releases at service exchange."""
+        return self.review_proof([
+            "protected-repair", access.organization, access.identity(owner)[3:], access.identity(consumer)[3:],
+            str(operation), str(generation), str(actor), str(attempt), reason, expires,
+        ])
+
     def issue_reference_read(
         self, *, access: LiveAccessResult, account: str, session: str, code: str, owner: Selection,
-        consumer: Selection | None, body: bytes,
+        consumer: Selection | None, body: bytes, purpose: str | None = None,
     ) -> str:
         """The core alone can request candidate identities or their visibility to a particular member."""
         recipient = consumer or owner
-        purpose = "sources" if consumer else "candidates"
+        purpose = purpose or ("sources" if consumer else "candidates")
         root = f"/p/{recipient.name}/api/{code}"
         request = ReferenceRequest.parse("POST", f"{root}/references/v1/{purpose}", body, root=root)
         organization = uuid.UUID(access.organization)
@@ -203,7 +213,10 @@ class PluginTokensController(BaseController):
                 uuid.UUID(owner.installation), uuid.UUID(consumer.installation) if consumer else None,
             )
             or not owner.period or access.by_id(owner.passport_id) != owner
-            or (consumer and (not consumer.period or access.by_id(consumer.passport_id) != consumer))
+        ):
+            raise SignInRefusedError("unauthorized")
+        if (
+            (consumer and (not consumer.period or access.by_id(consumer.passport_id) != consumer))
             or "member" not in access.roles
         ):
             raise SignInRefusedError("unauthorized")

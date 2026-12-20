@@ -85,7 +85,7 @@ class ReviewChangeResult(BaseResult):
     domain=PluginsDomain,
 )
 @check_roles(AccountRole, InstallerRole)
-@depends(ResolveReferenceUsesAction, mode=UseCase.include, description="Check both directions of the reference contract")
+@depends(ResolveReferenceUsesAction, mode=UseCase.extend, description="Check both directions when a plugin declares references")
 @depends(PlanEventChangeAction, mode=UseCase.include, description="Compare installation-time and final subscriptions")
 @depends(
     ResolvePluginConnectionsAction,
@@ -395,6 +395,9 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
                 e for e in decision.connections if identity in (e.consumer, e.provider) and e.reason != "inactive"
             )
             involved = {identity} | {e.consumer for e in edges} | {e.provider for e in edges}
+            # A disabled consumer can retain a protection even though its ordinary connection is inactive.
+            for use in uses:
+                involved.update((use.consumer, use.owner))
             members = tuple(
                 sorted(
                     (s for s in items if s.passport_id in involved and s.state in ("enabled", "disabled")),

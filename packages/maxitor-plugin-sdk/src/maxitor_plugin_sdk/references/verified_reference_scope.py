@@ -8,9 +8,10 @@ from pydantic import ConfigDict, Field, model_validator
 
 from aoa.action_machine.model.base_schema import BaseSchema
 
-ReferencePurpose = Literal["resolve", "open", "reserve", "status", "confirm", "cancel", "release", "candidates", "sources"]
-SETTLEMENT = frozenset({"status", "confirm", "cancel", "release"})
-INTERNAL = frozenset({"candidates", "sources"})
+ReferencePurpose = Literal["resolve", "open", "reserve", "status", "confirm", "cancel", "release", "candidates", "sources", "pending", "evidence", "reschedule", "redeliver", "repair"]
+SETTLEMENT = frozenset({"status", "confirm", "cancel", "release", "repair"})
+OPERATOR = frozenset({"pending", "evidence", "reschedule", "redeliver"})
+INTERNAL = frozenset({"candidates", "sources"}) | OPERATOR
 
 
 class VerifiedReferenceScope(BaseSchema):
@@ -32,7 +33,7 @@ class VerifiedReferenceScope(BaseSchema):
         if (self.user_id is None) != (self.purpose in SETTLEMENT):
             raise ValueError("wrong principal for the reference operation")
         for value in (self.consumer_organization_plugin_id, self.consumer_release_id, self.consumer_period):
-            if (value is None) != (self.purpose == "candidates"):
+            if (value is None) != (self.purpose in {"candidates", "pending"}):
                 raise ValueError("incomplete installation binding")
         if self.owner_organization_plugin_id == self.consumer_organization_plugin_id:
             raise ValueError("self references are forbidden")

@@ -72,6 +72,9 @@ class NotesStorageWrapper(SqlStorageWrapper):
     async def lock_publication_clock(self, organization_id: str) -> RevisionCoreEntity:
         return await self._storage().lock_publication_clock(organization_id)
 
+    async def published_reference_targets(self, organization_id: UUID) -> tuple[NoteCoreEntity, ...]:
+        return await self._storage().published_reference_targets(organization_id)
+
     async def published_target(self, organization_id: UUID, note_id: UUID) -> NoteCoreEntity | None:
         return await self._storage().published_target(organization_id, note_id)
 

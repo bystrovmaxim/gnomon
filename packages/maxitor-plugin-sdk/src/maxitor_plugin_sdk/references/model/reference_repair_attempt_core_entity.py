@@ -26,6 +26,7 @@ class ReferenceRepairAttemptCoreEntity(BaseCoreEntity):
     reference_reason: Annotated[AssociationOne[ReferenceReasonEnumEntity], NoInverse()] = Field(
         description="Operator's declared reason"
     )
+    reason: str = Field(min_length=1, max_length=256, description="Reviewed operator reason without request credentials")
     observed_decision: str = Field(description="Decision observed before the intervention")
     reference_outcome: Annotated[AssociationOne[ReferenceOutcomeEnumEntity], NoInverse()] = Field(
         description="Recorded outcome of the request"

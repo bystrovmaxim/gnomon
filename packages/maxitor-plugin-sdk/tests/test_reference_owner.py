@@ -22,12 +22,9 @@ from maxitor_plugin_sdk.references import (
     OpenReferenceTargetParams,
     ReadReferenceCandidatesAction,
     ReadReferenceCandidatesParams,
-    ReadReferenceSourceVisibilityAction,
-    ReadReferenceSourceVisibilityParams,
     ReferenceAccessParams,
     ReferenceAccessResult,
     ReferenceBody,
-    ReferenceCandidate,
     ReferenceCandidatesRequest,
     ReferenceObject,
     ReferenceOwnerStorage,
@@ -36,9 +33,6 @@ from maxitor_plugin_sdk.references import (
     ReferenceRefusalError,
     ReferenceSettlement,
     ReferenceSlot,
-    ReferenceSourceAccessParams,
-    ReferenceSourceAccessResult,
-    ReferenceSourcesRequest,
     ReferenceStatusAction,
     ReferenceStatusParams,
     ReferenceStatusRequest,
@@ -89,18 +83,6 @@ class ExampleAccessAction(BaseAction[ReferenceAccessParams, ReferenceAccessResul
         return ReferenceAccessResult(allowed=params.target_key in ("team/7", "team%2F7"), panel=panel)
 
 
-@meta(description="One readable task in the test consumer", domain=ReferencesDomain)
-@check_roles(MemberRole)
-@connection(ReferenceOwnerStorageWrapper, key=OWNER, description="Read the consumer's local database")
-class ExampleSourceAction(BaseAction[ReferenceSourceAccessParams, ReferenceSourceAccessResult]):
-    @summary_aspect("Read the test title only if this member can still see its source")
-    async def source_summary(self, params: ReferenceSourceAccessParams, state: BaseState, box: ToolsBox, connections: Connections) -> ReferenceSourceAccessResult:
-        assert isinstance(connections[OWNER], ReferenceOwnerStorageWrapper)
-        if params.candidate.source.key != "42":
-            raise ReferenceRefusalError("not_found", 404)
-        return ReferenceSourceAccessResult(title="Brief")
-
-
 @pytest.fixture(scope="module")
 def database(dsn):
     from maxitor_plugin_sdk.plugin_schema import reference_statements
@@ -133,7 +115,6 @@ class Owner:
         )
         self.bindings = ReferenceBindingsController(
             targets={"item": ExampleAccessAction}, panels=("/items/{id}",),
-            sources={"task": ExampleSourceAction}, uses=(("task", "attachment", "item"),),
         )
 
     def session(self):
@@ -163,10 +144,9 @@ class Owner:
             "open": (OpenReferenceTargetAction, OpenReferenceTargetParams),
             "status": (ReferenceStatusAction, ReferenceStatusParams),
             "candidates": (ReadReferenceCandidatesAction, ReadReferenceCandidatesParams),
-            "sources": (ReadReferenceSourceVisibilityAction, ReadReferenceSourceVisibilityParams),
         }[purpose]
         moment = datetime.now(UTC)
-        member = purpose in ("open", "resolve", "reserve", "candidates", "sources")
+        member = purpose in ("open", "resolve", "reserve", "candidates")
         scope = VerifiedReferenceScope(
             purpose=purpose, organization_id=self.org, user_id=self.member if member else None,
             owner_organization_plugin_id=self.owner, owner_release_id=uuid4(), owner_period=moment,
@@ -261,34 +241,13 @@ async def test_owner_registration_rejects_unknown_and_wrongly_typed_bindings_bef
         passport=OWNER_PASSPORT, auth=Mock(), panels=("/items/{id}",),
         storage=PerCallConnection(factory=owner.session, finalize=lambda store: store.close()),
     )
-    for targets in ({}, {"unregistered": ExampleAccessAction}, {"stock_item": ExampleSourceAction}):
+    for targets in ({}, {"unregistered": ExampleAccessAction}, {"stock_item": ReadReferenceCandidatesAction}):
         with pytest.raises(ValueError, match="reference access"):
             register_reference_routes(adapter, targets=targets, **registration)
     assert not adapter.mock_calls
     register_reference_routes(adapter, targets={"stock_item": ExampleAccessAction}, **registration)
     assert adapter.get.call_count == 3
-    assert adapter.post.call_count == 5
-
-
-async def test_source_batch_returns_only_visible_links_and_checks_both_installations(owner):
-    body = owner.request
-    visible = ReferenceCandidate(
-        consumer_organization_plugin_id=owner.consumer, source=body.source, relation=body.relation,
-        slot_id=body.slot.id, slot_key=body.slot.key, generation=body.generation,
-    )
-    hidden = visible.model_copy(update={"source": body.source.model_copy(update={"key": "secret"}), "generation": uuid4()})
-    unrelated = visible.model_copy(update={"relation": "other", "generation": uuid4()})
-    request = ReferenceSourcesRequest(
-        owner_organization_plugin_id=owner.owner, target=body.target, candidates=(hidden, unrelated, visible),
-    )
-    result = await owner.call("sources", request)
-    assert [(row.generation, row.title) for row in result.visible] == [(visible.generation, "Brief")]
-    with pytest.raises(ReferenceRefusalError, match="not_found"):
-        await owner.call("sources", request, consumer=uuid4())
-    with pytest.raises(ReferenceRefusalError, match="not_found"):
-        await owner.call("sources", request.model_copy(update={"owner_organization_plugin_id": uuid4()}))
-    with pytest.raises(ReferenceRefusalError, match="not_found"):
-        await owner.call("sources", request, signed=request.model_copy(update={"target": owner.targets[1]}))
+    assert adapter.post.call_count == 7
 
 
 async def test_lost_responses_and_terminal_release_cannot_restore_a_hold(owner):

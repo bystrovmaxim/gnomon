@@ -93,6 +93,7 @@ class InspectParams(BaseParams):
 
 
 class InspectResult(BaseResult):
+    current_reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Current uses in the reviewed selection")
     reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
     proposed: ConnectionDecisionResult = Field(description="Resolved candidate graph")
     releases: tuple[Selection, ...] = Field(description="Internal catalog and selection facts")
@@ -110,7 +111,7 @@ class InspectResult(BaseResult):
     description="Explain and bind optional connections on both sides of a marketplace operation", domain=PluginsDomain
 )
 @check_roles(AccountRole)
-@depends(ResolveReferenceUsesAction, mode=UseCase.include, description="Check effective uses for the administrator")
+@depends(ResolveReferenceUsesAction, mode=UseCase.extend, description="Check effective uses when a plugin declares references")
 @connection(EventIntakeController, key=INTAKE, description="Inspect affected positions in private subscriber queues")
 @depends(CheckPendingEventsAction, mode=UseCase.extend, description="Check coverage and pending positions in both directions")
 @connection(PluginRegistryStorageWrapper, key=REGISTRY, description="Read the caller's guarded registry")
@@ -294,17 +295,27 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
         candidates = cast(list[Selection], state["candidate"])
         selected = cast(tuple[Selection, ...], state["selections"])
         references: list[tuple[ReferenceUseDecision, ...]] = []
-        if candidates and params.operation != "catalog":
+        if candidates:
             candidate = candidates[0]
-            proposed = (*[item for item in selected if item.passport_id != candidate.passport_id], candidate)
             if any(item.references.uses for item in (*selected, candidate)):
-                for group, plan in zip((selected, proposed), plans, strict=True):
+                groups = [selected]
+                if params.operation != "catalog":
+                    groups.append((*[item for item in selected if item.passport_id != candidate.passport_id], candidate))
+                elif candidate.state == "absent":
+                    # An offer describes its own inactive declarations without joining the live selection.
+                    groups[0] = (*[item for item in selected if item.passport_id != candidate.passport_id], candidate)
+                for group, plan in zip(groups, plans, strict=True):
+                    direct = plan
+                    if params.operation == "catalog" and candidate.state == "absent":
+                        direct = await box.run(ResolvePluginConnectionsAction, ConnectionParams(
+                            organization=params.organization, selections=group,
+                        ))
                     resolved = await box.run(ResolveReferenceUsesAction, ResolveReferenceUsesParams(
-                        organization=params.organization, selections=group, connections=plan.connections,
+                        organization=params.organization, selections=group, connections=direct.connections,
                         subject=candidate.passport_id,
                     ))
                     references.append(resolved.uses)
-                    if group is proposed:
+                    if params.operation != "catalog" and plan is plans[-1]:
                         blocked = tuple(sorted(set(plan.blocked).union(resolved.blocked)))
                         plans[-1] = plan.model_copy(update={"blocked": blocked})
         return {"versions": state["versions"], "plans": plans, "rows": state["rows"], "effects": state["effects"],
@@ -392,6 +403,7 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                 raise ConflictError("stale_review")
         return InspectResult(
             releases=tuple(versions.values()),
+            current_reference_uses=references[0] if references else (),
             reference_uses=uses,
             proposed=plans[-1],
             optional=cast(dict[str, tuple[OptionalDependencySchema, ...]], state["rows"]),

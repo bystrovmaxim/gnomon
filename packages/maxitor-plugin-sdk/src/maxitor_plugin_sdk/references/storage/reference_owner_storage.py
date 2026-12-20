@@ -17,6 +17,8 @@ from maxitor_plugin_sdk.references.model.reference_admission_core_entity import 
 )
 from maxitor_plugin_sdk.references.model.reference_decision_core_entity import ReferenceDecisionCoreEntity
 from maxitor_plugin_sdk.references.model.reference_outcome_enum_entity import ReferenceOutcomeEnumEntity
+from maxitor_plugin_sdk.references.model.reference_reason_enum_entity import ReferenceReasonEnumEntity
+from maxitor_plugin_sdk.references.model.reference_repair_attempt_core_entity import ReferenceRepairAttemptCoreEntity
 from maxitor_plugin_sdk.references.model.reference_step_enum_entity import ReferenceStepEnumEntity
 from maxitor_plugin_sdk.references.model.reference_target_core_entity import ReferenceTargetCoreEntity
 from maxitor_plugin_sdk.references.storage.reference_owner_storage_wrapper import (
@@ -198,3 +200,45 @@ class ReferenceOwnerStorage(PostgresStorage):
             (organization, lifetime),
         )
         return tuple(ProtectedReferenceCoreEntity.partial(**row) for row in rows)
+
+    async def pending_references(self: PostgresStorage, organization: UUID, owner: UUID) -> tuple[ProtectedReferenceCoreEntity, ...]:
+        rows = await self._fetch(
+            "SELECT r.id, r.organization_id, r.consumer_organization_plugin_id, r.reference_operation_id,"
+            " r.reference_attachment_id, r.created_at FROM protected_references r"
+            " JOIN reference_targets t ON t.organization_id=r.organization_id AND t.id=r.reference_target_id"
+            " WHERE r.organization_id=$1 AND t.owner_organization_plugin_id=$2 AND r.protected_reference_state='reserved'"
+            " ORDER BY r.created_at, r.id LIMIT 32", (organization, owner),
+        )
+        return tuple(ProtectedReferenceCoreEntity.partial(**dict(row)) for row in rows)
+
+    async def reference_attempt(
+        self: PostgresStorage, organization: UUID, owner: UUID, consumer: UUID, attempt: UUID,
+    ) -> ReferenceRepairAttemptCoreEntity | None:
+        row = await self._fetchrow(
+            "SELECT id, organization_id, owner_organization_plugin_id, consumer_organization_plugin_id, actor_id,"
+            " attempt_id, reference_operation_id, reference_attachment_id, reference_reason_code, reference_outcome_code,"
+            " observed_decision, reason, created_at, updated_at FROM reference_repair_attempts WHERE organization_id=$1"
+            " AND owner_organization_plugin_id=$2 AND consumer_organization_plugin_id=$3 AND attempt_id=$4",
+            (organization, owner, consumer, attempt),
+        )
+        if row is None:
+            return None
+        data = dict(row)
+        reason = ReferenceReasonEnumEntity.by_code(data.pop("reference_reason_code"))
+        outcome = ReferenceOutcomeEnumEntity.by_code(data.pop("reference_outcome_code"))
+        return ReferenceRepairAttemptCoreEntity(
+            reference_reason=AssociationOne(id=reason.code, entity=reason),
+            reference_outcome=AssociationOne(id=outcome.code, entity=outcome), **data,
+        )
+
+    async def record_reference_attempt(self: PostgresStorage, record: ReferenceRepairAttemptCoreEntity) -> None:
+        await self._execute(
+            "INSERT INTO reference_repair_attempts (id, organization_id, owner_organization_plugin_id,"
+            " consumer_organization_plugin_id, reference_operation_id, reference_attachment_id, actor_id, attempt_id,"
+            " reference_reason_code, reference_outcome_code, observed_decision, reason, created_at, updated_at)"
+            " VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
+            (record.id, record.organization_id, record.owner_organization_plugin_id, record.consumer_organization_plugin_id,
+             record.reference_operation_id, record.reference_attachment_id, record.actor_id, record.attempt_id,
+             record.reference_reason.code, record.reference_outcome.code, record.observed_decision, record.reason,
+             record.created_at, record.updated_at),
+        )

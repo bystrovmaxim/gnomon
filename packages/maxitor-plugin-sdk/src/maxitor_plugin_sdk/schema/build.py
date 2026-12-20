@@ -18,8 +18,18 @@ OWNER = (
     "reference_targets", "protected_references", "reference_decisions", "reference_repair_attempts",
 )
 SHARED = ("reference_step_codes",)
-CONSUMER: tuple[str, ...] = ()
+CONSUMER = (
+    "reference_error_codes", "reference_action_codes", "reference_attachment_states", "reference_operation_states",
+    "reference_sources", "reference_slots", "reference_attachments", "reference_operations", "reference_steps",
+)
 UPDATES = {
+    "reference_sources": ["closed_at", "updated_at"],
+    "reference_slots": ["slot_version", "updated_at"],
+    "reference_attachments": ["reference_attachment_state", "updated_at"],
+    "reference_operations": [
+        "reference_operation_state", "retry_count", "next_retry_at", "last_error_code", "resulting_slot_version", "updated_at",
+    ],
+    "reference_steps": ["acknowledged_at", "claim_id", "claim_expires_at", "updated_at"],
     "reference_targets": ["closed_at", "updated_at"],
     "protected_references": ["protected_reference_state", "updated_at"],
 }
@@ -67,11 +77,11 @@ def compile_manifest() -> list[dict[str, Any]]:
             keys.append(_sql(CreateIndex(index)))
             description = index.info["description"].replace("'", "''")
             comments.append(f"COMMENT ON INDEX {index.name} IS '{description}'")
-        result.append(dict(
-            name=table.name, roles=roles, objects=sorted(objects), columns=list(table.columns.keys()),
-            create=create, keys=keys, comments=comments, seed=seed,
-            insert=not seed and table.name != "reference_admissions", update=UPDATES.get(table.name, []),
-        ))
+        result.append({
+            "name": table.name, "roles": roles, "objects": sorted(objects), "columns": list(table.columns.keys()),
+            "create": create, "keys": keys, "comments": comments, "seed": seed,
+            "insert": not seed and table.name != "reference_admissions", "update": UPDATES.get(table.name, []),
+        })
     return result
 
 

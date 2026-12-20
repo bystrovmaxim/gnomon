@@ -11,15 +11,17 @@ from uuid import UUID
 
 from maxitor_plugin_sdk.references.reference_body import ReferenceBody
 from maxitor_plugin_sdk.references.reference_candidates_request import ReferenceCandidatesRequest
+from maxitor_plugin_sdk.references.reference_operator_request import ReferenceOperatorRequest
+from maxitor_plugin_sdk.references.reference_repair_proof import ReferenceRepairProof
 from maxitor_plugin_sdk.references.reference_settlement import ReferenceSettlement
 from maxitor_plugin_sdk.references.reference_sources_request import ReferenceSourcesRequest
 from maxitor_plugin_sdk.references.reference_status_request import ReferenceStatusRequest
 from maxitor_plugin_sdk.references.reference_target_request import ReferenceTargetRequest
-from maxitor_plugin_sdk.references.verified_reference_scope import ReferencePurpose
+from maxitor_plugin_sdk.references.verified_reference_scope import OPERATOR, ReferencePurpose
 
 MAX_REFERENCE_BYTES = 65536
 ReferenceInput = (
-    ReferenceSettlement | ReferenceBody | ReferenceTargetRequest | ReferenceStatusRequest
+    ReferenceRepairProof | ReferenceOperatorRequest | ReferenceSettlement | ReferenceBody | ReferenceTargetRequest | ReferenceStatusRequest
     | ReferenceCandidatesRequest | ReferenceSourcesRequest
 )
 _OUTCOMES = {"confirm": "saved", "cancel": "cancelled", "release": "removed"}
@@ -66,22 +68,36 @@ class ReferenceRequest:
                 request = ReferenceStatusRequest(operation_id=UUID(status[1]), generation=UUID(status[2]), step=fields["step"])
                 return cls("status", request, digest)
         elif method == "POST" and not separator:
-            data = json.loads(body.decode("utf-8"), object_pairs_hook=_fields)
-            if route == "reserve":
-                return cls("reserve", ReferenceBody.model_validate(data), digest)
-            if route in _OUTCOMES:
-                settlement = ReferenceSettlement.model_validate(data)
-                if settlement.outcome != _OUTCOMES[route]:
-                    raise ValueError("wrong settlement outcome")
-                return cls(cast(ReferencePurpose, route), settlement, digest)
-            if route == "candidates":
-                return cls("candidates", ReferenceCandidatesRequest.model_validate(data), digest)
-            if route == "sources":
-                return cls("sources", ReferenceSourcesRequest.model_validate(data), digest)
+            return cls._post(route, body, digest)
+        raise ValueError("unsupported reference request")
+
+    @classmethod
+    def _post(cls, route: str, body: bytes, digest: str) -> Self:
+        data = json.loads(body.decode("utf-8"), object_pairs_hook=_fields)
+        if route == "repair":
+            return cls("repair", ReferenceRepairProof.model_validate(data), digest)
+        if route in OPERATOR:
+            operator = ReferenceOperatorRequest.model_validate(data)
+            if operator.action != route:
+                raise ValueError("wrong operator action")
+            return cls(operator.action, operator, digest)
+        if route == "reserve":
+            return cls("reserve", ReferenceBody.model_validate(data), digest)
+        if route in _OUTCOMES:
+            settlement = ReferenceSettlement.model_validate(data)
+            if settlement.outcome != _OUTCOMES[route]:
+                raise ValueError("wrong settlement outcome")
+            return cls(cast(ReferencePurpose, route), settlement, digest)
+        if route == "candidates":
+            return cls("candidates", ReferenceCandidatesRequest.model_validate(data), digest)
+        if route == "sources":
+            return cls("sources", ReferenceSourcesRequest.model_validate(data), digest)
         raise ValueError("unsupported reference request")
 
     def inspection_pair(self, organization: UUID) -> tuple[UUID, UUID | None]:
         """The internal routing identities must agree with the owner's exact locator or consumer batch."""
+        if isinstance(self.value, ReferenceOperatorRequest):
+            return self.value.owner_organization_plugin_id, self.value.consumer_organization_plugin_id
         if isinstance(self.value, ReferenceCandidatesRequest):
             locator = base64.urlsafe_b64decode(self.value.target_locator)
             if locator[:16] == organization.bytes:

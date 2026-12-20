@@ -50,7 +50,8 @@ node --experimental-strip-types --test "$CORE/web/tests/reference-gateway.test.t
 node --experimental-strip-types --test "$NOTES/web/tests/notes.test.ts"
 
 # Phase 3
-uv run --frozen --extra dev pytest "$SDK/tests/test_reference_operations.py" "$SDK/tests/test_reference_recovery.py"
+uv run --frozen --extra dev pytest "$SDK/tests/test_reference_operations.py" "$SDK/tests/test_reference_recovery.py" "$SDK/tests/test_reference_interventions.py" "$SDK/tests/test_reference_intervention_delivery.py" "$SDK/tests/test_reference_schema.py::TestConsumerSchema"
+uv run --frozen --extra dev pytest "$CORE/tests/test_reference_admission.py::TestConsumerSelection"
 uv run --frozen --extra dev pytest "$CORE/tests/test_reference_lifecycle.py" "$CORE/tests/test_reference_repair.py" "$CORE/tests/test_event_handover.py" "$CORE/tests/test_optional_deploy.py"
 node --experimental-strip-types --test "$CORE/web/tests/reference-recovery.test.ts" "$CORE/web/tests/plugin-requirements.test.ts"
 ```
