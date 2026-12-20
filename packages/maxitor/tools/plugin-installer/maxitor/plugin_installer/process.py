@@ -12,16 +12,30 @@ from pathlib import Path
 from typing import Any, cast
 
 from maxitor.core.plugins.actions.add_marketplace_version_action import AddMarketplaceVersionAction, AddVersionParams
+from maxitor.core.plugins.actions.complete_reference_restore_action import (
+    CompleteReferenceRestoreAction,
+    CompleteReferenceRestoreParams,
+)
+from maxitor.core.plugins.actions.prepare_reference_restore_action import (
+    PrepareReferenceRestoreAction,
+    PrepareReferenceRestoreParams,
+)
 from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.frontend_builder import BUILDER_CONNECTION_KEY, FrontendBuilderController
 from maxitor.core.plugins.gateways.wheel_source_gateway import WHEEL_SOURCE_CONNECTION_KEY, WheelSourceGateway
+from maxitor.core.plugins.reference_restore import ReferenceRestore
 from maxitor.core.plugins.storage.deploy_storage import DEPLOY_CONNECTION_KEY, DeployStorage
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import read_wheel
 from maxitor.plugin_installer.loop import run_action, run_forever
+from maxitor.plugin_installer.reference_backend import PRIVATE, ReferenceBackend
 from maxitor.plugin_installer.settings import InstallerSettings
+from maxitor_plugin_sdk.references.actions.recover_reference_admission_action import (
+    RecoverReferenceAdmissionAction,
+    RecoverReferenceAdmissionParams,
+)
 from packageurl import PackageURL
 
 from aoa.action_machine.resources import PerCallConnection
@@ -47,12 +61,53 @@ def connections_of(settings: InstallerSettings, pool: PostgresPool) -> dict[str,
     }
 
 
-async def run(settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None) -> None:
+async def recover_references(
+    machine: ActionProductMachine, connections: dict[str, Any], restore: ReferenceRestore | None = None,
+) -> bool:
+    """Run before the install loop. A restore needs the original checkpoint and live evidence from each held peer."""
+    prepared = await run_action(machine, connections, PrepareReferenceRestoreAction(), PrepareReferenceRestoreParams(restore=restore))
+    if not restore:
+        return True
+    if not restore.previous:
+        return False
+    current = None
+    peers, required = [], []
+    for schema, scope in prepared.scopes:
+        party = scope.participant
+        binding = ReferenceBackend(machine, connections[RUNTIME_CONNECTION_KEY], schema, party.release_id, party.digest)
+        inventory = await binding.inspect(scope)
+        if party.installation_id == restore.installation:
+            current = inventory
+        else:
+            peers.append(inventory)
+            required.append((party, scope.epoch))
+    if current is None:
+        return False
+    result = await machine.run(
+        PRIVATE, RecoverReferenceAdmissionAction(),
+        RecoverReferenceAdmissionParams(
+            selected=current.participant, operation_id=restore.operation, epoch=current.epoch, previous=restore.previous,
+            current=current, required=tuple(required), peers=tuple(peers),
+        ), {},
+    )
+    if not result.verified:
+        return False
+    await run_action(machine, connections, CompleteReferenceRestoreAction(), CompleteReferenceRestoreParams(scopes=prepared.scopes))
+    return True
+
+
+async def run(
+    settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None,
+    restore: ReferenceRestore | None = None,
+) -> None:
     """Open the pool and run the loop until the process is stopped."""
     settings = settings or InstallerSettings.from_environment()
     writer = core_machine(settings.writer, machine=machine)
     async with writer, PostgresPool(settings.dsn, min_size=1, max_size=4) as pool:
-        await run_forever(writer.machine, connections_of(settings, pool), settings.period_seconds)
+        connections = connections_of(settings, pool)
+        if not await recover_references(writer.machine, connections, restore):
+            raise ValueError("reference restoration remains held")
+        await run_forever(writer.machine, connections, settings.period_seconds)
 
 
 async def add_version(purl: str, sha256: str, settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None) -> str:

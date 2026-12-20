@@ -14,7 +14,7 @@ import runpy
 import shlex
 import shutil
 import subprocess
-import sys
+import tomllib
 from dataclasses import replace
 from pathlib import Path
 
@@ -109,7 +109,8 @@ def test_required_optional_and_api_only_examples_use_the_distributed_contracts()
     provider = PluginPassport.of(yaml.safe_load((PROVIDER / "maxitor-plugin.yaml").read_text()))
     schema = Draft202012Validator(json.loads((SCHEMAS / "plugin-passport-6.schema.json").read_text()))
     core_file = REPO_ROOT / "packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml"
-    core = CorePassport.of(dict(yaml.safe_load(core_file.read_text()), version="4.26.0"))
+    version = tomllib.loads((REPO_ROOT / "packages/maxitor/pyproject.toml").read_text())["project"]["version"]
+    core = CorePassport.of(dict(yaml.safe_load(core_file.read_text()), version=version))
     for doc, expected in ((required, ["dependency"]), (source, [])):
         schema.validate(doc)
         assert not passport_problems(doc)
@@ -147,17 +148,9 @@ def test_optional_declaration_is_direct_and_grouping_changes_the_unit_of_review(
 
 
 @pytest.fixture(scope="module", name="author_projects")
-def build_author_projects(tmp_path_factory):
-    """Install the real CLI and SDK from wheels, with the test interpreter supplying their dependencies."""
-    work = tmp_path_factory.mktemp("chapter17")
-    for package in ("maxitor", "maxitor-plugin-sdk", "maxitor-plugin-template"):
-        target = work / ("provider" if package == "maxitor-plugin-template" else "kit")
-        subprocess.run(["uv", "build", "--wheel", "--out-dir", target, REPO_ROOT / "packages" / package], check=True)
-    subprocess.run(
-        ["uv", "pip", "install", "--python", sys.executable, "--target", work / "tools",
-         "--no-index", "--no-deps", *(work / "kit").glob("*.whl")],
-        check=True,
-    )
+def build_author_projects(plugin_author_wheels):
+    """Add the event catalog, independent observer projects and a deliberately invalid declaration."""
+    work = plugin_author_wheels
     (notes,) = (work / "provider").glob("*.whl")
     entry = {
         "id": "io.github.bystrovmaxim.notes", "version": notes.name.split("-")[1],

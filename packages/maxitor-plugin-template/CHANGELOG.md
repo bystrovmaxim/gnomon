@@ -5,6 +5,14 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.22.0 — 2026-12-20 23:47
+
+### Added
+
+A linked note stays published when someone removes it from a draft or chooses an older revision without it. Notes explains why the change is blocked and lets the editor open the sources they may read. If Maxitor rechecks access while the editor is reviewing a link, the comment stays in the same tab. Once the last attachment is removed, the editor can publish the saved draft. Editing the note's text still works while it is linked.
+
+The template shows [how to protect a published note](../../docs/plugins/protected-references.md#make-an-owner) with Maxitor 4.27 and SDK 2.4. During an upgrade, pause writes and register the existing published notes before reopening the installation. A restored note with a reused key starts a new lifetime. Old links cannot silently open it. ([#140](https://github.com/bystrovmaxim/gnomon/issues/140))
+
 ## 0.21.0 — 2026-12-17 01:55
 
 ### Changed

@@ -106,9 +106,16 @@ class Registry:
                 None,
                 "ListFixture",
             )
-            await self.registry.publish_release(
-                {"plugin_id": str(plugin), "id": str(version)}, str(plugin), wheel, [], "ListFixture"
-            )
+        # The application opens the draft. Only the installer's login can publish immutable declarations.
+        installer = PluginRegistryStorage(connection_params=self.db["installer"])
+        await installer.open()
+        try:
+            async with installer.transaction():
+                await installer.publish_release(
+                    {"plugin_id": str(plugin), "id": str(version)}, str(plugin), wheel, [], "ListFixture"
+                )
+        finally:
+            await installer.close()
         await self.conn.execute(
             """INSERT INTO plugin_process(id,plugin_version_id,kind,address,started_at,failures,updated_at)
                VALUES ($1,$2,'backend','http://127.0.0.1:8040',$3,0,$3)""",

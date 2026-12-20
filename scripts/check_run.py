@@ -340,6 +340,11 @@ STEPS: tuple[Step, ...] = (
         home=CI,
     ),
     _after_fix("Vulture dead code", "uv run --extra dev task dead", "static"),
+    _after_fix(
+        "Protected references: fresh and populated PostgreSQL 16",
+        "uv run --extra dev python packages/maxitor/maxitor-core/tests/reference_registry_postgres.py",
+        "tests",
+    ),
     *(
         Step(
             f"Pytest {package}",

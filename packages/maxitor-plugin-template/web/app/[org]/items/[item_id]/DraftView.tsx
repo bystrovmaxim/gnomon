@@ -4,7 +4,7 @@
 "use client";
 import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 
-import { ChangeStepper, countsOf, Dialog, DiffCard, MaxitorCanvas, PanelPage, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
+import { Button, ChangeStepper, countsOf, Dialog, DiffCard, MaxitorCanvas, PanelPage, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -25,7 +25,8 @@ import {
   type Change,
 } from "../../notes/draft";
 import { Alert, Marking, StateDisk } from "../../notes/marking";
-import { CARD_GAP, cardsBounds, refusalText, when } from "../../notes/notes";
+import { CARD_GAP, cardsBounds, publicationBody, referenceLocator, refusalText, singleDeletion, when } from "../../notes/notes";
+import { RevisionDialog } from "../../notes/RevisionDialog";
 import { Bring, useFresh, Writer } from "../../notes/parts";
 import { HEAD, type PublishedNote, type Revision } from "../../notes/revision";
 
@@ -109,6 +110,7 @@ export function DraftView({
   const [reverting, setReverting] = useState<Change | null>(null);
   const [menu, setMenu] = useState<Change | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [locator, setLocator] = useState<string | null>(null);
   const [form, setForm] = useState({ title: "", comment: "", release: "" });
   const [conflicts, setConflicts] = useState<Change[] | null>(null);
   const [choices, setChoices] = useState<Record<string, "overwrite" | "give_up">>({});
@@ -145,6 +147,7 @@ export function DraftView({
   // The conflicts the draft already knows stand in the dialog from its first look; the server finds them again when
   // the draft is published, so one that came meanwhile is asked too.
   const openPublishing = () => {
+    setLocator(null);
     const known = conflictsOf(changes);
     setConflicts(known.length ? known : null);
     setChoices({});
@@ -152,12 +155,13 @@ export function DraftView({
     setPublishing(true);
   };
 
-  const close = () => {
+  const close = (retainForm = false) => {
+    setLocator(null);
     setPublishing(false);
     setConflicts(null);
     setChoices({});
     setSaid("");
-    setForm({ title: "", comment: "", release: "" });
+    if (!retainForm) setForm({ title: "", comment: "", release: "" });
   };
 
   const write = async () => {
@@ -199,15 +203,23 @@ export function DraftView({
     router.refresh();
   };
 
-  const publish = async (resolved: boolean) => {
+  const deletion = locator ? singleDeletion(changes) : null;
+  const keepNote = async () => {
+    if (!deletion || !now || busy) return;
     setBusy(true);
-    const answer = await call<{ number: number }>(org, "POST", "/revisions", {
-      item_id: itemId,
-      title: form.title,
-      comment: form.comment,
-      release: form.release.trim() || null,
-      resolutions: resolved ? Object.entries(choices).map(([note_id, choice]) => ({ note_id, choice })) : null,
-    });
+    const answer = await call(org, "DELETE", `/draft/${encodeURIComponent(deletion)}`);
+    setBusy(false);
+    if (!answer.ok) return setSaid(refusalText(answer.refusal, answer.status));
+    close(true);
+    router.refresh();
+  };
+
+  const publish = async (resolved: boolean) => {
+    if (!now || busy) return false;
+    setBusy(true);
+    setLocator(null);
+    setSaid("");
+    const answer = await call<{ number: number }>(org, "POST", "/revisions", publicationBody(itemId, form, resolved ? choices : null));
     setBusy(false);
     if (answer.ok) {
       // A publication that succeeds opens the item's Published, which shows it; the draft starts empty.
@@ -220,21 +232,24 @@ export function DraftView({
       setChoices({});
       return false;
     }
-    setSaid(refusalText(answer.refusal, answer.status));
+    const blocked = referenceLocator(answer.refusal, answer.status);
+    if (blocked) setLocator(blocked);
+    else setSaid(refusalText(answer.refusal, answer.status));
     return false;
   };
 
   const decided = conflicts?.every((conflict) => choices[conflict.note_id]) ?? false;
   useFollowEditor(!!editing || !!(writing && text.trim()) || publishing, async () => {
-    if (busy) return false;
+    if (busy || locator) return false;
     if (editing) return !!editing.body.trim() && await save();
     if (publishing) return !!form.title.trim() && !!form.comment.trim() && (!conflicts || decided) && await publish(!!conflicts);
     return !!text.trim() && await write();
   }, () => { closeEditing(); close(); setWriting(false); setText(""); });
   usePrivateDraft(`notes-draft:${itemId}`, !!editing || writing || publishing,
-    {editing, writing, text, publishing, form, conflicts, choices}, saved => {
+    {editing, writing, text, publishing, form, conflicts, choices, locator}, saved => {
       setEditing(saved.editing); setWriting(saved.writing); setText(saved.text);
       setPublishing(saved.publishing); setForm(saved.form); setConflicts(saved.conflicts); setChoices(saved.choices);
+      setLocator(saved.locator);
     });
   const plain = draftOrder(changes).filter((change) => !conflicts?.some((conflict) => conflict.note_id === change.note_id));
 
@@ -251,7 +266,7 @@ export function DraftView({
       history={DRAFT_HISTORY}
       stepper={other !== null ? <ChangeStepper entries={compared.steps} position={position} onGo={setPosition} /> : undefined}
       filters={[{ title: "State", param: "state", rows: stateRows(changes) }]}
-      actions={locked ? [] : [
+      actions={!now ? [] : [
         { title: "New note", icon: "plus", onClick: () => { setWriting(true); setSaid(""); } },
         { title: "Publish", onClick: () => openPublishing() },
       ]}
@@ -412,12 +427,12 @@ export function DraftView({
         </Dialog>
       ) : null}
 
-      {!locked && publishing ? (
-        <Dialog title={`Publish your draft as v${(revision?.number ?? 0) + 1}`} onClose={close}>
-          <div className="nt-foot">
+      {now && publishing ? (
+        <RevisionDialog key={locator} locator={locator} title={`Publish your draft as v${(revision?.number ?? 0) + 1}`} onClose={() => close(!!locator)}>
+          {!locator ? <div className="nt-foot">
             Every change of your draft goes in as one revision: from now on everyone in the organization reads it on
             Published, and it becomes a milestone of the time scale. Your draft starts empty again.
-          </div>
+          </div> : null}
           <label>Title<input value={form.title} onChange={(event) => setForm({ ...form, title: event.currentTarget.value })} autoFocus /></label>
           <label>Comment<textarea rows={3} value={form.comment} onChange={(event) => setForm({ ...form, comment: event.currentTarget.value })} /></label>
           <label>Release, if any<input value={form.release} onChange={(event) => setForm({ ...form, release: event.currentTarget.value })} placeholder="2026.11" /></label>
@@ -472,18 +487,18 @@ export function DraftView({
             ))}
           </div>
           {said ? <div className="nt-said" role="status">{said}</div> : null}
-          <div className="nt-row">
-            <button type="button" onClick={close}>Cancel</button>
-            <button
-              type="button"
-              className="nt-primary"
+          <div className="nt-reference-actions">
+            <Button onClick={() => close(!!locator)}>Cancel</Button>
+            {deletion ? <Button disabled={busy} onClick={keepNote}>Keep note</Button> : null}
+            <Button
+              variant="primary"
               disabled={busy || !form.title.trim() || !form.comment.trim() || (conflicts !== null && !decided)}
               onClick={() => publish(conflicts !== null)}
             >
-              Publish v{(revision?.number ?? 0) + 1}
-            </button>
+              {locator ? "Try again" : `Publish v${(revision?.number ?? 0) + 1}`}
+            </Button>
           </div>
-        </Dialog>
+        </RevisionDialog>
       ) : null}
     </PanelPage>
   );

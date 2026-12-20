@@ -1,0 +1,805 @@
+[
+  {
+    "name": "reference_admission_states",
+    "roles": [
+      "owner",
+      "consumer"
+    ],
+    "objects": [
+      "reference_admission_states",
+      "reference_admission_states_pk"
+    ],
+    "columns": [
+      "state",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_admission_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_admission_states_pk PRIMARY KEY (state)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_admission_states IS 'Whether this installation accepts local reference writes.'",
+      "COMMENT ON COLUMN reference_admission_states.state IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_admission_states.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_admission_states.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_admission_states.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_admission_states (state, is_obsolete, created_at, updated_at) VALUES\n('held', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('open', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_admissions",
+    "roles": [
+      "owner",
+      "consumer"
+    ],
+    "objects": [
+      "reference_admission_epoch",
+      "reference_admission_hold",
+      "reference_admission_installation",
+      "reference_admission_state",
+      "reference_admissions",
+      "reference_admissions_pk"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "organization_plugin_id",
+      "reference_admission_state",
+      "maintenance_operation_id",
+      "admission_epoch",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_admissions (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\torganization_plugin_id UUID NOT NULL,\n\treference_admission_state TEXT NOT NULL,\n\tmaintenance_operation_id UUID NULL,\n\tadmission_epoch BIGINT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_admissions_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_admission_installation UNIQUE (organization_id, organization_plugin_id),\n\tCONSTRAINT reference_admission_hold CHECK (maintenance_operation_id IS NULL OR reference_admission_state = 'held'),\n\tCONSTRAINT reference_admission_epoch CHECK (admission_epoch >= 0)\n)",
+    "keys": [
+      "ALTER TABLE reference_admissions ADD CONSTRAINT reference_admission_state FOREIGN KEY(reference_admission_state) REFERENCES reference_admission_states (state) ON DELETE NO ACTION ON UPDATE NO ACTION"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_admissions IS 'Local write admission across both roles of one installed plugin.'",
+      "COMMENT ON COLUMN reference_admissions.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_admissions.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_admissions.organization_plugin_id IS 'Plugin installation in the current organization.'",
+      "COMMENT ON COLUMN reference_admissions.reference_admission_state IS 'Current state from reference_admission_states.'",
+      "COMMENT ON COLUMN reference_admissions.maintenance_operation_id IS 'Maintenance request holding this installation. NULL outside a maintenance request.'",
+      "COMMENT ON COLUMN reference_admissions.admission_epoch IS 'Monotonic epoch of the latest admission change.'",
+      "COMMENT ON COLUMN reference_admissions.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_admissions.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_step_codes",
+    "roles": [
+      "owner",
+      "consumer"
+    ],
+    "objects": [
+      "reference_step_codes",
+      "reference_step_codes_pk"
+    ],
+    "columns": [
+      "code",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_step_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_step_codes_pk PRIMARY KEY (code)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_step_codes IS 'Operations on a specific attachment.'",
+      "COMMENT ON COLUMN reference_step_codes.code IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_step_codes.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_step_codes.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_step_codes.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_step_codes (code, is_obsolete, created_at, updated_at) VALUES\n('reserve', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('confirm', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('cancel', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('release', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "protected_reference_states",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "protected_reference_states",
+      "protected_reference_states_pk"
+    ],
+    "columns": [
+      "state",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE protected_reference_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT protected_reference_states_pk PRIMARY KEY (state)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE protected_reference_states IS 'Protection of one generation for its complete lifetime.'",
+      "COMMENT ON COLUMN protected_reference_states.state IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN protected_reference_states.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN protected_reference_states.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN protected_reference_states.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO protected_reference_states (state, is_obsolete, created_at, updated_at) VALUES\n('reserved', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('confirmed', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('cancelled', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('released', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_outcome_codes",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "reference_outcome_codes",
+      "reference_outcome_codes_pk"
+    ],
+    "columns": [
+      "code",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_outcome_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_outcome_codes_pk PRIMARY KEY (code)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_outcome_codes IS 'Immutable owner decisions on exact requests.'",
+      "COMMENT ON COLUMN reference_outcome_codes.code IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_outcome_codes.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_outcome_codes.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_outcome_codes.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_outcome_codes (code, is_obsolete, created_at, updated_at) VALUES\n('reserved', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('confirmed', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('cancelled', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('released', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('refused', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_reason_codes",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "reference_reason_codes",
+      "reference_reason_codes_pk"
+    ],
+    "columns": [
+      "code",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_reason_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_reason_codes_pk PRIMARY KEY (code)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_reason_codes IS 'Reasons for a reviewed attempt to settle an abandoned reservation.'",
+      "COMMENT ON COLUMN reference_reason_codes.code IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_reason_codes.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_reason_codes.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_reason_codes.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_reason_codes (code, is_obsolete, created_at, updated_at) VALUES\n('abandoned', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('interrupted', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('cancelled', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_targets",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "reference_targets",
+      "reference_targets_live",
+      "reference_targets_pk",
+      "target_key_ascii"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "owner_organization_plugin_id",
+      "target_type",
+      "target_key",
+      "closed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_targets (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\ttarget_type TEXT NOT NULL,\n\ttarget_key TEXT NOT NULL,\n\tclosed_at TIMESTAMP WITH TIME ZONE NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_targets_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT target_key_ascii CHECK (octet_length(target_key) BETWEEN 1 AND 128 AND octet_length(target_key) = char_length(target_key))\n)",
+    "keys": [
+      "CREATE UNIQUE INDEX reference_targets_live ON reference_targets (organization_id, owner_organization_plugin_id, target_type, target_key) WHERE closed_at IS NULL"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_targets IS 'An object during one uninterrupted period of publication.'",
+      "COMMENT ON COLUMN reference_targets.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_targets.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_targets.owner_organization_plugin_id IS 'Continuous installation of the target owner in this organization.'",
+      "COMMENT ON COLUMN reference_targets.target_type IS 'Public type declared by the owner.'",
+      "COMMENT ON COLUMN reference_targets.target_key IS 'Case-sensitive public object key.'",
+      "COMMENT ON COLUMN reference_targets.closed_at IS 'Time this lifetime ended. NULL while the object remains live.'",
+      "COMMENT ON COLUMN reference_targets.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_targets.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX reference_targets_live IS 'One open lifetime for each public object.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "closed_at",
+      "updated_at"
+    ]
+  },
+  {
+    "name": "protected_references",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "protected_reference_consumer_state",
+      "protected_reference_generation",
+      "protected_reference_state",
+      "protected_reference_target",
+      "protected_reference_target_state",
+      "protected_references",
+      "protected_references_pk",
+      "slot_key_ascii",
+      "source_key_ascii"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "reference_target_id",
+      "consumer_organization_plugin_id",
+      "reference_source_id",
+      "reference_slot_id",
+      "reference_attachment_id",
+      "reference_operation_id",
+      "protected_reference_state",
+      "source_type",
+      "source_key",
+      "relation",
+      "slot_key",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE protected_references (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_target_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\treference_source_id UUID NOT NULL,\n\treference_slot_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\tprotected_reference_state TEXT NOT NULL,\n\tsource_type TEXT NOT NULL,\n\tsource_key TEXT NOT NULL,\n\trelation TEXT NOT NULL,\n\tslot_key TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT protected_references_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT protected_reference_generation UNIQUE (organization_id, consumer_organization_plugin_id, reference_attachment_id),\n\tCONSTRAINT source_key_ascii CHECK (octet_length(source_key) BETWEEN 1 AND 128 AND octet_length(source_key) = char_length(source_key)),\n\tCONSTRAINT slot_key_ascii CHECK (octet_length(slot_key) BETWEEN 1 AND 128 AND octet_length(slot_key) = char_length(slot_key))\n)",
+    "keys": [
+      "ALTER TABLE protected_references ADD CONSTRAINT protected_reference_state FOREIGN KEY(protected_reference_state) REFERENCES protected_reference_states (state) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE protected_references ADD CONSTRAINT protected_reference_target FOREIGN KEY(organization_id, reference_target_id) REFERENCES reference_targets (organization_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "CREATE INDEX protected_reference_consumer_state ON protected_references (organization_id, consumer_organization_plugin_id, protected_reference_state)",
+      "CREATE INDEX protected_reference_target_state ON protected_references (organization_id, reference_target_id, protected_reference_state)"
+    ],
+    "comments": [
+      "COMMENT ON TABLE protected_references IS 'An exact source attachment protecting a published target.'",
+      "COMMENT ON COLUMN protected_references.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN protected_references.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN protected_references.reference_target_id IS 'Local lifetime in reference_targets.'",
+      "COMMENT ON COLUMN protected_references.consumer_organization_plugin_id IS 'Continuous installation of the source plugin in this organization.'",
+      "COMMENT ON COLUMN protected_references.reference_source_id IS 'Source lifetime at the consumer.'",
+      "COMMENT ON COLUMN protected_references.reference_slot_id IS 'Stable attachment slot of that source.'",
+      "COMMENT ON COLUMN protected_references.reference_attachment_id IS 'Exact attachment generation supplied by the consumer.'",
+      "COMMENT ON COLUMN protected_references.reference_operation_id IS 'Operation fixed by the initiating consumer.'",
+      "COMMENT ON COLUMN protected_references.protected_reference_state IS 'Current value from protected_reference_states.'",
+      "COMMENT ON COLUMN protected_references.source_type IS 'Public consumer object type.'",
+      "COMMENT ON COLUMN protected_references.source_key IS 'Case-sensitive public source key.'",
+      "COMMENT ON COLUMN protected_references.relation IS 'Declared purpose of the link.'",
+      "COMMENT ON COLUMN protected_references.slot_key IS 'Stable slot key on the source.'",
+      "COMMENT ON COLUMN protected_references.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN protected_references.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX protected_reference_consumer_state IS 'Inspect protections belonging to one consumer.'",
+      "COMMENT ON INDEX protected_reference_target_state IS 'Find live blockers for one lifetime.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "protected_reference_state",
+      "updated_at"
+    ]
+  },
+  {
+    "name": "reference_decisions",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "reference_decision_generation",
+      "reference_decision_request",
+      "reference_decisions",
+      "reference_decisions_pk",
+      "reference_outcome_code",
+      "reference_step_code"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "owner_organization_plugin_id",
+      "consumer_organization_plugin_id",
+      "reference_operation_id",
+      "reference_attachment_id",
+      "reference_step_code",
+      "reference_outcome_code",
+      "request_fingerprint",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_decisions (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_step_code TEXT NOT NULL,\n\treference_outcome_code TEXT NOT NULL,\n\trequest_fingerprint TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_decisions_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_decision_request UNIQUE (organization_id, owner_organization_plugin_id, consumer_organization_plugin_id, reference_operation_id, reference_attachment_id, reference_step_code)\n)",
+    "keys": [
+      "ALTER TABLE reference_decisions ADD CONSTRAINT reference_outcome_code FOREIGN KEY(reference_outcome_code) REFERENCES reference_outcome_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_decisions ADD CONSTRAINT reference_step_code FOREIGN KEY(reference_step_code) REFERENCES reference_step_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "CREATE INDEX reference_decision_generation ON reference_decisions (organization_id, owner_organization_plugin_id, consumer_organization_plugin_id, reference_attachment_id, reference_step_code)"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_decisions IS 'Owner result retained even when cancellation reaches the owner before reservation.'",
+      "COMMENT ON COLUMN reference_decisions.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_decisions.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_decisions.owner_organization_plugin_id IS 'Continuous installation of the target owner in this organization.'",
+      "COMMENT ON COLUMN reference_decisions.consumer_organization_plugin_id IS 'Continuous installation of the source plugin in this organization.'",
+      "COMMENT ON COLUMN reference_decisions.reference_operation_id IS 'Operation fixed by the initiating consumer.'",
+      "COMMENT ON COLUMN reference_decisions.reference_attachment_id IS 'Exact attachment generation supplied by the consumer.'",
+      "COMMENT ON COLUMN reference_decisions.reference_step_code IS 'Requested step from reference_step_codes.'",
+      "COMMENT ON COLUMN reference_decisions.reference_outcome_code IS 'Recorded result from reference_outcome_codes.'",
+      "COMMENT ON COLUMN reference_decisions.request_fingerprint IS 'Digest of the immutable request without temporary credentials.'",
+      "COMMENT ON COLUMN reference_decisions.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_decisions.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX reference_decision_generation IS 'Find a cancellation even before a protection exists.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": []
+  },
+  {
+    "name": "reference_repair_attempts",
+    "roles": [
+      "owner"
+    ],
+    "objects": [
+      "reference_outcome_code",
+      "reference_reason_code",
+      "reference_repair_attempts",
+      "reference_repair_attempts_pk",
+      "reference_repair_identity"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "owner_organization_plugin_id",
+      "consumer_organization_plugin_id",
+      "actor_id",
+      "attempt_id",
+      "reference_operation_id",
+      "reference_attachment_id",
+      "reference_reason_code",
+      "reference_outcome_code",
+      "reason",
+      "observed_decision",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_repair_attempts (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\tactor_id UUID NOT NULL,\n\tattempt_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_reason_code TEXT NOT NULL,\n\treference_outcome_code TEXT NOT NULL,\n\treason TEXT NOT NULL,\n\tobserved_decision TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_repair_attempts_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_repair_identity UNIQUE (organization_id, owner_organization_plugin_id, consumer_organization_plugin_id, attempt_id)\n)",
+    "keys": [
+      "ALTER TABLE reference_repair_attempts ADD CONSTRAINT reference_outcome_code FOREIGN KEY(reference_outcome_code) REFERENCES reference_outcome_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_repair_attempts ADD CONSTRAINT reference_reason_code FOREIGN KEY(reference_reason_code) REFERENCES reference_reason_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_repair_attempts IS 'Each evaluated request to settle a verified abandoned reservation.'",
+      "COMMENT ON COLUMN reference_repair_attempts.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_repair_attempts.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_repair_attempts.owner_organization_plugin_id IS 'Continuous installation of the target owner in this organization.'",
+      "COMMENT ON COLUMN reference_repair_attempts.consumer_organization_plugin_id IS 'Continuous installation of the source plugin in this organization.'",
+      "COMMENT ON COLUMN reference_repair_attempts.actor_id IS 'Authorized administrator who requested the intervention.'",
+      "COMMENT ON COLUMN reference_repair_attempts.attempt_id IS 'Identity of one reviewed intervention.'",
+      "COMMENT ON COLUMN reference_repair_attempts.reference_operation_id IS 'Operation fixed by the initiating consumer.'",
+      "COMMENT ON COLUMN reference_repair_attempts.reference_attachment_id IS 'Exact attachment generation supplied by the consumer.'",
+      "COMMENT ON COLUMN reference_repair_attempts.reference_reason_code IS 'Selected reason from reference_reason_codes.'",
+      "COMMENT ON COLUMN reference_repair_attempts.reference_outcome_code IS 'Whether the owner honoured the request, from reference_outcome_codes.'",
+      "COMMENT ON COLUMN reference_repair_attempts.reason IS 'Bounded operator statement recorded with this attempt.'",
+      "COMMENT ON COLUMN reference_repair_attempts.observed_decision IS 'Decision observed by the operator when requesting the intervention.'",
+      "COMMENT ON COLUMN reference_repair_attempts.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_repair_attempts.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": []
+  },
+  {
+    "name": "reference_error_codes",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_error_codes",
+      "reference_error_codes_pk"
+    ],
+    "columns": [
+      "code",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_error_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_error_codes_pk PRIMARY KEY (code)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_error_codes IS 'Safe diagnostic classifications for scheduling and verification.'",
+      "COMMENT ON COLUMN reference_error_codes.code IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_error_codes.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_error_codes.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_error_codes.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_error_codes (code, is_obsolete, created_at, updated_at) VALUES\n('owner_unavailable', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('access_denied', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('reference_slot_conflict', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('reference_conflict', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('target_unavailable', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('evidence_missing', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('interrupted', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_action_codes",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_action_codes",
+      "reference_action_codes_pk"
+    ],
+    "columns": [
+      "code",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_action_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_action_codes_pk PRIMARY KEY (code)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_action_codes IS 'Immutable kind of change requested on a source slot.'",
+      "COMMENT ON COLUMN reference_action_codes.code IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_action_codes.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_action_codes.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_action_codes.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_action_codes (code, is_obsolete, created_at, updated_at) VALUES\n('attach', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('replace', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('detach', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_attachment_states",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_attachment_states",
+      "reference_attachment_states_pk"
+    ],
+    "columns": [
+      "state",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_attachment_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_attachment_states_pk PRIMARY KEY (state)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_attachment_states IS 'The lifecycle of one generation of a link.'",
+      "COMMENT ON COLUMN reference_attachment_states.state IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_attachment_states.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_attachment_states.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_attachment_states.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_attachment_states (state, is_obsolete, created_at, updated_at) VALUES\n('proposed', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('current', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('abandoned', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('removed', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_operation_states",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_operation_states",
+      "reference_operation_states_pk"
+    ],
+    "columns": [
+      "state",
+      "is_obsolete",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_operation_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_operation_states_pk PRIMARY KEY (state)\n)",
+    "keys": [],
+    "comments": [
+      "COMMENT ON TABLE reference_operation_states IS 'Outcome of the requested local change.'",
+      "COMMENT ON COLUMN reference_operation_states.state IS 'Stable value used by the local reference protocol.'",
+      "COMMENT ON COLUMN reference_operation_states.is_obsolete IS 'Whether this value is retired for new records.'",
+      "COMMENT ON COLUMN reference_operation_states.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_operation_states.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "INSERT INTO reference_operation_states (state, is_obsolete, created_at, updated_at) VALUES\n('prepared', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('saved', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL),\n('cancelled', false, TIMESTAMPTZ '2026-12-20 00:00:00+00', NULL)",
+    "insert": false,
+    "update": []
+  },
+  {
+    "name": "reference_sources",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_sources",
+      "reference_sources_live",
+      "reference_sources_pk",
+      "source_key_ascii"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "consumer_organization_plugin_id",
+      "source_type",
+      "source_key",
+      "closed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_sources (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\tsource_type TEXT NOT NULL,\n\tsource_key TEXT NOT NULL,\n\tclosed_at TIMESTAMP WITH TIME ZONE NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_sources_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT source_key_ascii CHECK (octet_length(source_key) BETWEEN 1 AND 128 AND octet_length(source_key) = char_length(source_key))\n)",
+    "keys": [
+      "CREATE UNIQUE INDEX reference_sources_live ON reference_sources (organization_id, consumer_organization_plugin_id, source_type, source_key) WHERE closed_at IS NULL"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_sources IS 'One lifetime of an object using an external target.'",
+      "COMMENT ON COLUMN reference_sources.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_sources.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_sources.consumer_organization_plugin_id IS 'Continuous installation of the source plugin in this organization.'",
+      "COMMENT ON COLUMN reference_sources.source_type IS 'Type published by the referring plugin.'",
+      "COMMENT ON COLUMN reference_sources.source_key IS 'Public source key for this lifetime.'",
+      "COMMENT ON COLUMN reference_sources.closed_at IS 'Time this lifetime ended. NULL while the object remains live.'",
+      "COMMENT ON COLUMN reference_sources.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_sources.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX reference_sources_live IS 'Look up the only live source with this public identity.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "closed_at",
+      "updated_at"
+    ]
+  },
+  {
+    "name": "reference_slots",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_slot_identity",
+      "reference_slot_source",
+      "reference_slot_version",
+      "reference_slots",
+      "reference_slots_pk",
+      "slot_key_ascii"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "reference_source_id",
+      "relation",
+      "slot_key",
+      "slot_version",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_slots (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_source_id UUID NOT NULL,\n\trelation TEXT NOT NULL,\n\tslot_key TEXT NOT NULL,\n\tslot_version BIGINT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_slots_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_slot_identity UNIQUE (organization_id, reference_source_id, relation, slot_key),\n\tCONSTRAINT slot_key_ascii CHECK (octet_length(slot_key) BETWEEN 1 AND 128 AND octet_length(slot_key) = char_length(slot_key)),\n\tCONSTRAINT reference_slot_version CHECK (slot_version >= 0)\n)",
+    "keys": [
+      "ALTER TABLE reference_slots ADD CONSTRAINT reference_slot_source FOREIGN KEY(organization_id, reference_source_id) REFERENCES reference_sources (organization_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_slots IS 'Stable place for one link on a source, even while empty.'",
+      "COMMENT ON COLUMN reference_slots.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_slots.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_slots.reference_source_id IS 'Local source lifetime that owns the slot.'",
+      "COMMENT ON COLUMN reference_slots.relation IS 'Declared purpose of the link.'",
+      "COMMENT ON COLUMN reference_slots.slot_key IS 'Public slot key independent of display order.'",
+      "COMMENT ON COLUMN reference_slots.slot_version IS 'Version retained across edits and removal.'",
+      "COMMENT ON COLUMN reference_slots.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_slots.updated_at IS 'Time of the last change. NULL until the first update.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "slot_version",
+      "updated_at"
+    ]
+  },
+  {
+    "name": "reference_attachments",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_attachment_current",
+      "reference_attachment_generation",
+      "reference_attachment_owner",
+      "reference_attachment_slot",
+      "reference_attachment_state",
+      "reference_attachments",
+      "reference_attachments_pk",
+      "target_key_ascii"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "reference_slot_id",
+      "owner_organization_plugin_id",
+      "owner_passport_id",
+      "target_type",
+      "target_key",
+      "reference_target_id",
+      "reference_attachment_state",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_attachments (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_slot_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\towner_passport_id TEXT NOT NULL,\n\ttarget_type TEXT NOT NULL,\n\ttarget_key TEXT NOT NULL,\n\treference_target_id UUID NOT NULL,\n\treference_attachment_state TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_attachments_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_attachment_generation UNIQUE (organization_id, reference_slot_id, id),\n\tCONSTRAINT target_key_ascii CHECK (octet_length(target_key) BETWEEN 1 AND 128 AND octet_length(target_key) = char_length(target_key))\n)",
+    "keys": [
+      "ALTER TABLE reference_attachments ADD CONSTRAINT reference_attachment_slot FOREIGN KEY(organization_id, reference_slot_id) REFERENCES reference_slots (organization_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_attachments ADD CONSTRAINT reference_attachment_state FOREIGN KEY(reference_attachment_state) REFERENCES reference_attachment_states (state) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "CREATE UNIQUE INDEX reference_attachment_current ON reference_attachments (organization_id, reference_slot_id) WHERE reference_attachment_state = 'current'",
+      "CREATE INDEX reference_attachment_owner ON reference_attachments (organization_id, owner_organization_plugin_id, reference_attachment_state)"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_attachments IS 'One generation bound permanently to its slot and observed target.'",
+      "COMMENT ON COLUMN reference_attachments.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_attachments.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_attachments.reference_slot_id IS 'Slot in the same organization whose version controls the edit.'",
+      "COMMENT ON COLUMN reference_attachments.owner_organization_plugin_id IS 'Continuous installation of the target owner in this organization.'",
+      "COMMENT ON COLUMN reference_attachments.owner_passport_id IS 'Declared provider identity for discovery on restart. The installation must still match.'",
+      "COMMENT ON COLUMN reference_attachments.target_type IS 'Public type of the selected object.'",
+      "COMMENT ON COLUMN reference_attachments.target_key IS 'Exact public key observed when selecting the target.'",
+      "COMMENT ON COLUMN reference_attachments.reference_target_id IS 'Lifetime of the target in its own installation.'",
+      "COMMENT ON COLUMN reference_attachments.reference_attachment_state IS 'Current status from reference_attachment_states.'",
+      "COMMENT ON COLUMN reference_attachments.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_attachments.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX reference_attachment_current IS 'Only one generation can be the saved choice in each slot.'",
+      "COMMENT ON INDEX reference_attachment_owner IS 'Review active uses and unresolved generations by owner.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "reference_attachment_state",
+      "updated_at"
+    ]
+  },
+  {
+    "name": "reference_operations",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_action_code",
+      "reference_operation_due",
+      "reference_operation_error",
+      "reference_operation_origin",
+      "reference_operation_previous",
+      "reference_operation_previous_required",
+      "reference_operation_replaced",
+      "reference_operation_result",
+      "reference_operation_slot",
+      "reference_operation_state",
+      "reference_operation_subject",
+      "reference_operation_version",
+      "reference_operations",
+      "reference_operations_pk"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "reference_slot_id",
+      "organization_code",
+      "subject_reference_attachment_id",
+      "previous_reference_attachment_id",
+      "reference_action_code",
+      "expected_slot_version",
+      "request_fingerprint",
+      "reference_operation_state",
+      "retry_count",
+      "next_retry_at",
+      "last_error_code",
+      "actor_id",
+      "resulting_slot_version",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_operations (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_slot_id UUID NOT NULL,\n\torganization_code TEXT NOT NULL,\n\tsubject_reference_attachment_id UUID NOT NULL,\n\tprevious_reference_attachment_id UUID NULL,\n\treference_action_code TEXT NOT NULL,\n\texpected_slot_version BIGINT NOT NULL,\n\trequest_fingerprint TEXT NOT NULL,\n\treference_operation_state TEXT NOT NULL,\n\tretry_count INTEGER NOT NULL,\n\tnext_retry_at TIMESTAMP WITH TIME ZONE NULL,\n\tlast_error_code TEXT NULL,\n\tactor_id UUID NULL,\n\tresulting_slot_version BIGINT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_operations_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_operation_previous_required CHECK ((reference_action_code = 'replace' AND previous_reference_attachment_id IS NOT NULL AND previous_reference_attachment_id <> subject_reference_attachment_id) OR (reference_action_code <> 'replace' AND previous_reference_attachment_id IS NULL)),\n\tCONSTRAINT reference_operation_version CHECK (expected_slot_version >= 0 AND retry_count >= 0),\n\tCONSTRAINT reference_operation_result CHECK ((reference_operation_state = 'saved' AND resulting_slot_version IS NOT NULL AND resulting_slot_version = expected_slot_version + 1) OR (reference_operation_state <> 'saved' AND resulting_slot_version IS NULL))\n)",
+    "keys": [
+      "ALTER TABLE reference_operations ADD CONSTRAINT reference_action_code FOREIGN KEY(reference_action_code) REFERENCES reference_action_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_operations ADD CONSTRAINT reference_operation_error FOREIGN KEY(last_error_code) REFERENCES reference_error_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_operations ADD CONSTRAINT reference_operation_previous FOREIGN KEY(organization_id, reference_slot_id, previous_reference_attachment_id) REFERENCES reference_attachments (organization_id, reference_slot_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_operations ADD CONSTRAINT reference_operation_slot FOREIGN KEY(organization_id, reference_slot_id) REFERENCES reference_slots (organization_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_operations ADD CONSTRAINT reference_operation_state FOREIGN KEY(reference_operation_state) REFERENCES reference_operation_states (state) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_operations ADD CONSTRAINT reference_operation_subject FOREIGN KEY(organization_id, reference_slot_id, subject_reference_attachment_id) REFERENCES reference_attachments (organization_id, reference_slot_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "CREATE INDEX reference_operation_due ON reference_operations (organization_id, next_retry_at, id) WHERE next_retry_at IS NOT NULL",
+      "CREATE UNIQUE INDEX reference_operation_origin ON reference_operations (organization_id, subject_reference_attachment_id) WHERE reference_action_code IN ('attach', 'replace')",
+      "CREATE INDEX reference_operation_replaced ON reference_operations (organization_id, previous_reference_attachment_id)"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_operations IS 'Immutable request and retained local outcome of a slot change.'",
+      "COMMENT ON COLUMN reference_operations.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_operations.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_operations.reference_slot_id IS 'Slot in the same organization whose version controls the edit.'",
+      "COMMENT ON COLUMN reference_operations.organization_code IS 'Organization route for service renewal. Always recheck the organization UUID.'",
+      "COMMENT ON COLUMN reference_operations.subject_reference_attachment_id IS 'Candidate generation or the generation being detached.'",
+      "COMMENT ON COLUMN reference_operations.previous_reference_attachment_id IS 'Replaced generation in the same slot. NULL outside replacement.'",
+      "COMMENT ON COLUMN reference_operations.reference_action_code IS 'Requested change from reference_action_codes.'",
+      "COMMENT ON COLUMN reference_operations.expected_slot_version IS 'Version the editor observed.'",
+      "COMMENT ON COLUMN reference_operations.request_fingerprint IS 'Digest of the immutable business input without credentials or route information.'",
+      "COMMENT ON COLUMN reference_operations.reference_operation_state IS 'Local result from reference_operation_states.'",
+      "COMMENT ON COLUMN reference_operations.retry_count IS 'Number of unsuccessful automatic recovery attempts.'",
+      "COMMENT ON COLUMN reference_operations.next_retry_at IS 'Scheduled retry. NULL when automatic retry is not due.'",
+      "COMMENT ON COLUMN reference_operations.last_error_code IS 'Safe error from reference_error_codes. NULL when there was no failure.'",
+      "COMMENT ON COLUMN reference_operations.actor_id IS 'Verified member who initiated the change. NULL for imported state.'",
+      "COMMENT ON COLUMN reference_operations.resulting_slot_version IS 'Committed slot version, NULL until the change is saved.'",
+      "COMMENT ON COLUMN reference_operations.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_operations.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX reference_operation_due IS 'Read due operations in order within an organization.'",
+      "COMMENT ON INDEX reference_operation_origin IS 'Find the sole originating change for each candidate.'",
+      "COMMENT ON INDEX reference_operation_replaced IS 'Find the release obligation after replacing a generation.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "reference_operation_state",
+      "retry_count",
+      "next_retry_at",
+      "last_error_code",
+      "resulting_slot_version",
+      "updated_at"
+    ]
+  },
+  {
+    "name": "reference_steps",
+    "roles": [
+      "consumer"
+    ],
+    "objects": [
+      "reference_step_claim",
+      "reference_step_code",
+      "reference_step_generation",
+      "reference_step_identity",
+      "reference_step_operation",
+      "reference_step_pending",
+      "reference_steps",
+      "reference_steps_pk"
+    ],
+    "columns": [
+      "id",
+      "organization_id",
+      "reference_operation_id",
+      "reference_attachment_id",
+      "reference_step_code",
+      "acknowledged_at",
+      "claim_id",
+      "claim_expires_at",
+      "created_at",
+      "updated_at"
+    ],
+    "create": "CREATE TABLE reference_steps (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_step_code TEXT NOT NULL,\n\tacknowledged_at TIMESTAMP WITH TIME ZONE NULL,\n\tclaim_id UUID NULL,\n\tclaim_expires_at TIMESTAMP WITH TIME ZONE NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_steps_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_step_identity UNIQUE (organization_id, reference_operation_id, reference_attachment_id, reference_step_code),\n\tCONSTRAINT reference_step_claim CHECK ((claim_id IS NULL) = (claim_expires_at IS NULL))\n)",
+    "keys": [
+      "ALTER TABLE reference_steps ADD CONSTRAINT reference_step_code FOREIGN KEY(reference_step_code) REFERENCES reference_step_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_steps ADD CONSTRAINT reference_step_generation FOREIGN KEY(organization_id, reference_attachment_id) REFERENCES reference_attachments (organization_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "ALTER TABLE reference_steps ADD CONSTRAINT reference_step_operation FOREIGN KEY(organization_id, reference_operation_id) REFERENCES reference_operations (organization_id, id) ON DELETE NO ACTION ON UPDATE NO ACTION",
+      "CREATE INDEX reference_step_pending ON reference_steps (organization_id, reference_operation_id, claim_expires_at) WHERE acknowledged_at IS NULL"
+    ],
+    "comments": [
+      "COMMENT ON TABLE reference_steps IS 'One durable recovery obligation for one operation and generation.'",
+      "COMMENT ON COLUMN reference_steps.id IS 'Stable identity supplied by the writer.'",
+      "COMMENT ON COLUMN reference_steps.organization_id IS 'Organization to which this record belongs.'",
+      "COMMENT ON COLUMN reference_steps.reference_operation_id IS 'Operation fixed by the initiating consumer.'",
+      "COMMENT ON COLUMN reference_steps.reference_attachment_id IS 'Exact attachment generation supplied by the consumer.'",
+      "COMMENT ON COLUMN reference_steps.reference_step_code IS 'Requested evidence from reference_step_codes.'",
+      "COMMENT ON COLUMN reference_steps.acknowledged_at IS 'Time of verified acknowledgement. NULL while pending.'",
+      "COMMENT ON COLUMN reference_steps.claim_id IS 'Worker claim guarding acknowledgement. NULL while unclaimed.'",
+      "COMMENT ON COLUMN reference_steps.claim_expires_at IS 'Time the active claim may be replaced. NULL while unclaimed.'",
+      "COMMENT ON COLUMN reference_steps.created_at IS 'Time the writer created the record.'",
+      "COMMENT ON COLUMN reference_steps.updated_at IS 'Time of the last change. NULL until the first update.'",
+      "COMMENT ON INDEX reference_step_pending IS 'Find pending work by operation and claim expiry.'"
+    ],
+    "seed": "",
+    "insert": true,
+    "update": [
+      "acknowledged_at",
+      "claim_id",
+      "claim_expires_at",
+      "updated_at"
+    ]
+  }
+]

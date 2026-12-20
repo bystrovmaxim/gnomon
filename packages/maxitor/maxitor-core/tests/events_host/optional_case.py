@@ -101,7 +101,9 @@ class OptionalCase(Registry, OptionalOperations):
         )
         async with self.endpoint.publisher(self.secrets[initial]) as client:
             sender = Sender(f"{owner}/{proposal.source}", client)
-            control = HandoverController(proposal, sender.owner, WriterHandover(sender), 5)
+            control = HandoverController(
+                proposal, sender.owner, WriterHandover(sender), 5, current_approval=self.registry.journal_access,
+            )
             result = await self.machine.run(
                 Context(user=UserInfo(user_id="installer", roles=(InstallerRole,))),
                 ControlledHandoverAction(),

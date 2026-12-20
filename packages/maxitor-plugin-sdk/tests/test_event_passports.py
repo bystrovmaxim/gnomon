@@ -28,7 +28,7 @@ def test_installed_and_wheel_keep_the_same_offers(tmp_path):
     assert expected.sends[0]["organization_field"] == "organization_id"
     assert select_core(expected.version).passport == expected
     target = tmp_path / "core.whl"
-    current = extension_wheels.CORE_V2.replace(b"[3, 4, 5]", b"[3, 4, 5, 6]")
+    current = extension_wheels.CORE_V2.replace(b"[3, 4, 5]", b"[3, 4, 5, 6, 7]")
     target.write_bytes(extension_wheels.core(expected.version, passport=current))
     assert select_core(expected.version, target).passport == expected
     target.write_bytes(extension_wheels.core(expected.version, passport=extension_wheels.CORE_4211))
@@ -66,6 +66,7 @@ def test_closed_core_document(field, wrong):
 
 def incoming():
     data = yaml.safe_load(NOTES.read_bytes())
+    data.pop("references")
     data.update(
         passport=5,
         sdk=2,

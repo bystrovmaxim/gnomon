@@ -1,5 +1,13 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.4.0 — 2026-12-20 23:47
+
+### Added
+
+A plugin author can [protect a record another plugin uses](../../docs/plugins/protected-references.md) without adding a foreign key to another database. The owner declares a target and checks removal in the same transaction as the change. The consumer records its intent before reserving the target, confirms a saved link and retries interrupted work. A replacement keeps the previous object protected until release.
+
+Use passport 7 and Maxitor 4.27 or later in the 4.x series. Before switching an existing installation, account for its targets and live links while writes are paused. Plugins that do not use protected references can keep their current declarations. ([#140](https://github.com/bystrovmaxim/gnomon/issues/140))
+
 ## 2.3.0 — 2026-12-20 17:31
 
 ### Added

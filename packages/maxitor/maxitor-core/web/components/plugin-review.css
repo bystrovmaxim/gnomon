@@ -142,6 +142,12 @@
 .plugin-effects :is(td, th) { text-align: left; vertical-align: top; padding: 6px; border-bottom: 1px solid var(--mx-line); }
 .plugin-effects th { font-weight: 500; color: var(--mx-muted); }
 .plugin-effects td:last-child { font-weight: 600; }
+.reference-recovery .reference-caption { color: var(--mx-muted); font-size: var(--mx-text-md); margin-bottom: var(--mx-space-6); }
+.reference-recovery .reference-evidence { background: var(--mx-workspace); padding: var(--mx-space-5); border-radius: var(--mx-radius-md); }
+.reference-recovery section + section { margin-top: var(--mx-space-7); }
+.reference-recovery label { display: grid; gap: var(--mx-space-2); font-size: var(--mx-text-md); font-weight: var(--mx-weight-bold); }
+.reference-recovery textarea { box-sizing: border-box; width: 100%; resize: vertical; color: var(--mx-ink); padding: var(--mx-space-4) var(--mx-space-5); border: var(--mx-line-width) solid var(--mx-line-3); border-radius: var(--mx-radius-md); }
+.reference-recovery textarea:focus-visible { outline: var(--mx-ring) solid var(--mx-palette-blue); outline-offset: var(--mx-space-1); }
 @media (max-width: 760px) {
   .plugin-overview { grid-template-columns: minmax(0, 1fr); }
   .plugin-meta { border-left: 0; border-top: 1px solid var(--mx-line); }

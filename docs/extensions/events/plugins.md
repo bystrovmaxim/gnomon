@@ -6,11 +6,11 @@ Choose an ordinary subscription to act on particular changes. Choose the [approv
 
 ## Declare one release
 
-In the [Notes passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml), `passport: 5` and `sdk: 2` describe the plugin format and runtime major. The package requires `maxitor-plugin-sdk>=2.1,<3`. Its event declarations are fixed for that release. Review a change before installing another version.
+In the [Notes passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml), `passport: 7` and `sdk: 2` describe the plugin format and runtime major. The package requires `maxitor-plugin-sdk>=2.4,<3`. The excerpt shows the event-related fields. The [protected note target](../../plugins/protected-references.md) has a separate declaration. Its availability is independent of the delivery worker. Review a change before installing another version.
 
 ```yaml
 requires:
-  maxitor: ">=4.23,<5"
+  maxitor: ">=4.27,<5"
   node: ">=22"
 
 dependencies:
@@ -68,7 +68,7 @@ The logger selects the concrete event, channel and level against the reviewed wh
 
 For a journal-only event, declare the type in the domain and the action's `@emits`, then call `box.info` after the change with the same verified organization binding. Leave the type out of `events.sends`. SDK 2.1 includes the type in the catalog and sends the fields defined by the plugin, even without a public offer. Ordinary subscribers cannot select it. The [Notes actions](../../../packages/maxitor-plugin-template/README.md) use this path when someone adds, edits or deletes a note, discards a draft change, publishes a revision or restores a publication. Of those six events, `NoteEditedEvent` supplies the editor and note identifiers. The other five have no fields. A repeat that leaves the draft unchanged creates no entry.
 
-The [Notes 0.21.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
+The [Notes 0.22.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
 
 ```json
 {
@@ -196,7 +196,7 @@ In **Settings → Plugins**, open **Details** and check **Incoming events** for 
 An optional dependency alone gives no event access. The selected writer must match both the declared id
 and name. Both plugins must be enabled in this organization and authorization must still be current.
 For an existing optional connection, publish a new format 6 subscriber with explicit rules and the floors
-above. Use SDK 2.3.0 to rebuild and check its contract. Earlier tools rejected optional event sources.
+above. Use SDK 2.4.0 to rebuild and check its contract. Earlier tools rejected optional event sources.
 A required connection can remain required. To change it, [review queued deliveries](operations.md#changing-the-installation)
 before switching versions. The [tutorial](../../plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider)
 walks through a complete release.

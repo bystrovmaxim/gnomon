@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: reference-tasks
+    attach: root
+    title: Tasks
+    icon: note
+    order: 550
+    page: /items
+    roles: [member]

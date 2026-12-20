@@ -13,7 +13,7 @@ from tests.extension_host import build_host
 from tests.extension_host.build_probe import ROOT, digest, wheel
 from tests.extension_host.stand import image
 
-from . import optional_build
+from . import optional_build, reference_build
 from .admission import write_release_manifest
 from .installation import LABEL, docker, name, verify
 
@@ -103,4 +103,5 @@ def prepare(root, state):
             archive.extractall(root / "plugins")
     (root / "catalog.json").write_text(json.dumps({"releases": releases}))
     write_release_manifest(root, optional_build.build(root))
+    reference_build.build(root)
     return target

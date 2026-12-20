@@ -83,3 +83,28 @@
 .nt-head { display: flex; align-items: center; gap: var(--mx-space-4); flex-wrap: wrap; min-height: var(--mx-control); }
 .nt-head span { color: var(--mx-muted); font-size: var(--mx-text-sm); }
 .nt-head button { margin-left: auto; border: var(--mx-line-width) solid var(--mx-line-3); background: var(--mx-surface); border-radius: var(--mx-radius-md); padding: var(--mx-space-2) var(--mx-space-4); font: inherit; font-size: var(--mx-text-sm); color: var(--mx-ink); cursor: pointer; }
+
+/* Revision and reader-specific link dialogs share the shell's desktop and phone surfaces. */
+.mx-dialog:has(> .nt-reference-actions) { gap: var(--mx-text-lg); font: var(--mx-text-lg)/1.5 var(--mx-font); overflow-wrap: anywhere; overscroll-behavior: contain; }
+.mx-dialog:has(> .nt-reference-actions) > * { flex: none; }
+.mx-dialog:has(> .nt-reference-actions) label { font-size: var(--mx-text-md); color: var(--mx-ink-3); font-weight: var(--mx-weight-bold); }
+.mx-dialog:has(> .nt-reference-actions) :is(input, textarea) { font: 400 var(--mx-text-lg)/1.45 var(--mx-font); }
+.nt-reference-notice {
+  --tint: var(--mx-palette-blue);
+  display: flex; align-items: flex-start; gap: var(--mx-space-4); padding: var(--mx-space-5);
+  border-radius: var(--mx-radius-md); border: var(--mx-line-width) solid color-mix(in srgb, var(--tint) 30%, var(--mx-surface));
+  font-size: var(--mx-text-md); background: color-mix(in srgb, var(--tint) 6%, var(--mx-surface));
+  color: color-mix(in srgb, var(--tint) 60%, var(--mx-ink));
+}
+.nt-reference-notice.warn { --tint: var(--mx-palette-amber); }
+.nt-reference-notice > svg { flex: none; width: var(--mx-space-6); height: var(--mx-space-6); }
+.nt-reference-notice .mx-button { margin-top: var(--mx-space-3); }
+.nt-reference-muted { color: var(--mx-muted); font-size: var(--mx-text-md); }
+.nt-references { list-style: none; margin: 0; padding: 0; }
+.nt-references li { display: flex; gap: var(--mx-space-5); align-items: center; padding-block: var(--mx-space-5); border-bottom: var(--mx-line-width) solid var(--mx-line); }
+.nt-reference-symbol { display: grid; flex: none; place-items: center; width: var(--mx-control); height: var(--mx-control); color: var(--mx-palette-blue); border-radius: var(--mx-radius-md); background: var(--mx-band); }
+.nt-reference-symbol svg { width: var(--mx-space-6); height: var(--mx-space-6); }
+.nt-reference-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--mx-space-4); }
+@media (max-width: 520px) {
+  .nt-reference-actions { flex-direction: column-reverse; align-items: stretch; gap: var(--mx-space-3); }
+}

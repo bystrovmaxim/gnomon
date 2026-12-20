@@ -21,6 +21,7 @@ def _copy(tmp_path: Path) -> Path:
     shutil.copytree(TEMPLATE, copy, ignore=shutil.ignore_patterns("node_modules", ".next", "_web", "__pycache__", "dist"))
     def legacy(passport):
         passport.pop("events")
+        passport.pop("references")
         passport.update(passport=3, dependencies=[])
 
     _rewrite(copy, legacy)

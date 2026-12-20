@@ -18,8 +18,12 @@ LABEL = "maxitor.events.stand"
 MARKER = ".events-stand.json"
 
 
-def bind_fixtures(root, *, optional=False):
+def bind_fixtures(root, *, optional=False, references=False):
     """Load the packaged extension and pin both tenant ids before importing registry defaults."""
+    if references:
+        from . import reference_build
+
+        reference_build.bind(root)
     if optional:
         # No optional package enters the import path. Admission verifies the files for each isolated actor.
         owner = owned(root)

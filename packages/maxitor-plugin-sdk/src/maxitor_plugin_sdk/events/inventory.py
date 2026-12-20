@@ -113,7 +113,7 @@ def read_catalogs(paths: Sequence[Path]) -> Inventory:
                 _merge(states.setdefault(state, {}), catalog[state])
     distributions = tuple(sorted({(w.passport["id"], w.dist) for w in wheels}))
     for wheel in wheels:
-        if wheel.passport["passport"] == 6:
+        if wheel.passport["passport"] in (6, 7):
             check_separate_plugins(wheel.packages, distributions)
     return Inventory(
         checked_writers(writers),

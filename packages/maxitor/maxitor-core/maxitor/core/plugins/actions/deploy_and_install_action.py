@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from contextlib import ExitStack
 from typing import Any, Literal, cast
 from uuid import UUID
 
@@ -130,7 +131,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             return {"pending": {}}
         return {"pending": row}
 
-    @result_instance("attempt", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("attempt", dict, required=True, opaque=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Admit the exact pending request under the claim before deploying and enabling it")
     async def installation_aspect(
         self, params: DeployParams, state: BaseState, box: ToolsBox, connections: Connections
@@ -140,9 +141,8 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
             return {"attempt": {"outcome": "gone"}}
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         runtime = cast(PluginRuntimeStorage, connections[RUNTIME_CONNECTION_KEY])
-        schema_name = ""
         operation = type(self).__name__
-        wrote_env = False
+        cleanup = ExitStack()
         try:
             async with store.transaction():
                 await store.deployment_guard(organization=params.organization_id)
@@ -173,16 +173,17 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     raise FrontendNotBuiltError(problem)
                 schema_name = schema_name_of(version.plugin.entity.name, version.version)
                 built = version.deployed_at is None and version.schema_name is None
+                # A reused deployment still needs the original, digest-checked contract for this organization.
+                contents = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).contents(version.sha256)
                 if built:
                     service_key = secrets.token_urlsafe(32)
-                    contents = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).contents(version.sha256)
                     user, password = "", ""
                     if database := contents.passport.get("database"):
                         user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
                         plugin_schema = contents.plugin_schema(include_receipts=True)
                         keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
                         await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
-                    wrote_env = True
+                    cleanup.callback(runtime.remove_env, schema_name)
                     runtime.write_env(schema_name, user, password, service_key)
                     changed = await store.plugin_lock(version.plugin.id)
                     await store.update(
@@ -207,9 +208,17 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                         installation=params.row_id,
                         version=version.id,
                         mode="install",
+                        wheel_digest=version.sha256,
+                        wheel_references=contents.references,
                     ),
                     {REGISTRY: store},
                 )
+                if contents.references.version is not None:
+                    if not built and version.schema_name != schema_name:
+                        raise ValueError("unexpected reference schema")
+                    await store.activate_references(
+                        schema_name, contents.plugin_schema().reference_roles, params.organization_id, params.row_id, changed,
+                    )
                 await store.update(
                     "organization_plugin",
                     {"organization_id": params.organization_id, "id": params.row_id},
@@ -225,11 +234,8 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     ), {REGISTRY: store})
             return {"attempt": {"outcome": "built" if built else "skipped", "row": row, "schema": schema_name}}
         except DEPLOY_FAILURES as error:
-            if wrote_env:
-                runtime.remove_env(schema_name)
-            cause = error.__cause__ if isinstance(error, HandleError) and error.__cause__ is not None else error
-            reason = str(error) if isinstance(error, FrontendNotBuiltError) else f"{type(cause).__name__}: {cause}"
-            return {"attempt": {"outcome": "rolled_back", "row": row, "reason": reason[:500]}}
+            cleanup.close()
+            return {"attempt": {"outcome": "rolled_back", "row": row, "failure": error}}
 
     @result_instance("attempt", dict, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Reclaim a rolled-back request and record its failure only if the attempt is unchanged")
@@ -240,6 +246,9 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
         attempt = cast(dict[str, Any], state["attempt"])
         if attempt["outcome"] != "rolled_back":
             return {"attempt": attempt}
+        error = cast(Exception, attempt["failure"])
+        cause = error.__cause__ if isinstance(error, HandleError) and error.__cause__ is not None else error
+        reason = str(error) if isinstance(error, FrontendNotBuiltError) else f"{type(cause).__name__}: {cause}"
         row = attempt["row"]
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         async with store.transaction():
@@ -253,8 +262,8 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                 row.get("updated_at"),
             ):
                 return {"attempt": {"outcome": "gone"}}
-            await store.fail_installation(params.organization_id, params.row_id, attempt["reason"], type(self).__name__)
-        return {"attempt": {**attempt, "outcome": "failed"}}
+            await store.fail_installation(params.organization_id, params.row_id, reason[:500], type(self).__name__)
+        return {"attempt": {"outcome": "failed", "row": row, "reason": reason[:500]}}
 
     @summary_aspect("Report only the outcome that survived the transaction")
     @emits(VersionDeployedEvent, DeploySkippedEvent, PluginInstalledEvent, DeployFailedEvent)

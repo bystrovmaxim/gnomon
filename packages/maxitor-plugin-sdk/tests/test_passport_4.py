@@ -22,6 +22,7 @@ def project(tmp_path, edges, number=4):
     path = tmp_path / FILE
     document = yaml.safe_load(path.read_text())
     document.pop("events")
+    document.pop("references")
     document.update(passport=number, dependencies=edges)
     path.write_text(yaml.safe_dump(document))
     return read_plugin(tmp_path)

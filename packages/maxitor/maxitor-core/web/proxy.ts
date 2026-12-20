@@ -21,6 +21,8 @@ const PLUGIN_PATH = /^\/p\/([a-z][a-z0-9_]{0,30})\/(api\/)?([a-z0-9][a-z0-9-]{0,
 const PLUGIN_ASSET = /^\/p\/([a-z][a-z0-9_]{0,30})\/_next\//;
 const DECISIONS = new Set(["/api/v1/gateway/pass", "/api/v1/gateway/exchange", "/api/v1/gateway/panel-open", "/api/v1/gateway/member-page"]);
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const MAX_REFERENCE_BYTES = 65536;
+const IDENTITY_HEADERS = /^x-(maxitor-|reference-|user-|plugin-|organization-|forwarded-user)/i;
 
 type Pass = { address: string; token?: string };
 
@@ -60,10 +62,30 @@ function askPass(request: NextRequest, session: string, plugin: string, organiza
   });
 }
 
-function askExchange(request: NextRequest, token: string, plugin: string, organization: string, kind: string): Promise<Response> {
+async function referenceBody(request: NextRequest): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > MAX_REFERENCE_BYTES) return null;
+  // Next rewrites the original stream. Only the bounded clone is submitted to exchange.
+  const reader = request.clone().body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const part = await reader.read();
+    if (part.done) return Buffer.concat(chunks, length).toString("base64");
+    length += part.value.byteLength;
+    if (length > MAX_REFERENCE_BYTES) {
+      void reader.cancel();
+      return null;
+    }
+    chunks.push(part.value);
+  }
+}
+
+function askExchange(request: NextRequest, token: string, plugin: string, organization: string, kind: string, body?: string): Promise<Response> {
   return decision("/api/v1/gateway/exchange", forwardedFor(request), {
     token, plugin, organization, kind, method: request.method, write: !SAFE_METHODS.has(request.method),
     scope: request.nextUrl.pathname + request.nextUrl.search,
+    ...(body === undefined ? {} : {body}),
   });
 }
 
@@ -80,9 +102,18 @@ async function gateway(request: NextRequest, match: RegExpExecArray): Promise<Ne
   }
   const session = request.cookies.get(SESSION_COOKIE)?.value;
   const bearer = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+  const reference = api && request.nextUrl.pathname.startsWith('/p/' + plugin + '/api/' + organization + '/references/v1/');
   let answer: Response;
   try {
-    if (session) {
+    if (reference) {
+      if (!bearer || request.headers.has("cookie") || request.headers.has("content-encoding")
+          || Array.from(request.headers.keys()).some(key => IDENTITY_HEADERS.test(key))) {
+        return refused(401, "unauthorized");
+      }
+      const body = await referenceBody(request);
+      if (body === null) return refused(422, "invalid_reference_request");
+      answer = await askExchange(request, bearer, plugin, organization, kind, body);
+    } else if (session) {
       // A request carried by the browser's cookie must come from the site itself, or it may be forged elsewhere.
       const origin = request.headers.get("origin");
       if (!SAFE_METHODS.has(request.method) && origin !== siteOrigin(request)) return refused(403, "foreign_origin");
@@ -97,6 +128,7 @@ async function gateway(request: NextRequest, match: RegExpExecArray): Promise<Ne
     return refused(502, "core_unreachable");
   }
   if (!answer.ok) {
+    if (reference && answer.status === 422) return refused(422, "invalid_reference_request");
     if (answer.status === 403) return refused(403, (await answer.json()).error ?? "tab_write_refused");
     if (answer.status === 401) return refused(401, "unauthorized");
     if (answer.status >= 500) return refused(502, "not_running");

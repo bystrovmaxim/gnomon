@@ -76,3 +76,22 @@ recipients. The reverse index preserves access to the subscriber's prior matches
 have a separate recovery index. The installer may open a period or close it once. Only the core records
 loss of access and confirms that the extension settled the corresponding work. The queue stores the opaque
 identity and has no access to this schema.
+
+## Protected reference declarations
+
+[Migration 0015](../../maxitor/core/migrations/plugins/0015_plugin_references.sql) adds four tables to
+the plugins schema after `plugin_version`. Each declaration belongs to one reviewed release. An older
+release can have zero declarations. Organization selections determine which declarations apply.
+
+| Table | Stored declaration |
+| --- | --- |
+| `plugin_reference_targets` | One public target type per owner release, with its contract version. |
+| `plugin_reference_uses` | One combination of owner passport, target type, source type and relation per consumer release, with its contract version. An index locates all declarations for an owner. |
+| `plugin_reference_target_versions` | Half-open history of a target declaration. |
+| `plugin_reference_use_versions` | Half-open history of a use declaration. |
+
+Both foreign keys point to the declaring release. The expected owner may be absent, so its passport ID
+is a logical identity. The core checks the selected releases and their direct connection at activation.
+Only the installer can insert declarations and their first history periods, together in the release
+transaction. Each history permits one open period and rejects overlaps. Review and activation read
+immutable declarations. Plugin logins have no access. The registry holds no individual object links.

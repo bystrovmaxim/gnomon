@@ -25,32 +25,30 @@ core's schema of functions.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 from maxitor_plugin_sdk.core_functions import MEMBER_ORGANIZATION_SQL, change_time_sql, member_name, watermark_sql
-from maxitor_plugin_sdk.events.event_receipt_mark_core_entity import EventReceiptMarkCoreEntity
-from maxitor_plugin_sdk.events.handled_event_core_entity import HandledEventCoreEntity
 from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
 from maxitor_plugin_sdk.history import Version
 from maxitor_plugin_sdk.moments import in_force, moment_text, overlaps
+from maxitor_plugin_sdk.references import ReferenceOwnerStorage
 
-from aoa.action_machine.graph.core.exclude_graph_model import exclude_graph_model
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
-from aoa.action_machine.resources.sql import SqlStorageWrapper
+from aoa.action_machine.resources.postgres import PostgresStorage
 from maxitor_notes.draft_rules import PublishedNote, decide
-from maxitor_notes.entities.accepted_invitation_count import AcceptedInvitationCountCoreEntity
 from maxitor_notes.entities.item_entry_entity import ItemEntryCoreEntity
 from maxitor_notes.entities.milestone_card_entity import MilestoneCardCoreEntity
 from maxitor_notes.entities.milestone_entity import MilestoneCoreEntity
 from maxitor_notes.entities.note_author_entity import NoteAuthorCoreEntity
 from maxitor_notes.entities.note_change_entity import NoteChangeCoreEntity
-from maxitor_notes.entities.note_conflict_entity import NoteConflictCoreEntity
 from maxitor_notes.entities.note_edit_entity import NoteEditCoreEntity
 from maxitor_notes.entities.note_entity import NoteCoreEntity
 from maxitor_notes.entities.revision_entity import RevisionCoreEntity
 from maxitor_notes.notes_refusal_error import NotesRefusalError
+from maxitor_notes.storage.notes_storage_wrapper import NOTES_ENTITIES, NotesStorageWrapper
 
 #: The plugin's version tables: its change time and watermark follow them.
 VERSION_TABLES = ("item_versions", "note_versions", "note_change_versions", "revision_versions")
@@ -63,8 +61,8 @@ NOTES_CONNECTION_KEY = "notes"
 ITEM_ICON = "folder"
 
 @meta(description="The plugin's own schema, written as its version's user; the core reached only by its functions")
-@entities(AcceptedInvitationCountCoreEntity, HandledEventCoreEntity, EventReceiptMarkCoreEntity, ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity, RevisionCoreEntity, NoteChangeCoreEntity, NoteConflictCoreEntity, MilestoneCoreEntity, MilestoneCardCoreEntity)
-class NotesStorage(HandledEventsStorage):
+@entities(*NOTES_ENTITIES)
+class NotesStorage(PostgresStorage):
     """
     AI-CORE-BEGIN
     ROLE: The database of the plugin ``notes``.
@@ -76,6 +74,27 @@ class NotesStorage(HandledEventsStorage):
         string.
     AI-CORE-END
     """
+
+    lock_mark = HandledEventsStorage.lock_mark
+    advance = HandledEventsStorage.advance
+    receipts = HandledEventsStorage.receipts
+    claim = HandledEventsStorage.claim
+    reference_admission = ReferenceOwnerStorage.reference_admission
+    reference_target = ReferenceOwnerStorage.reference_target
+    reference_targets = ReferenceOwnerStorage.reference_targets
+    create_reference_target = ReferenceOwnerStorage.create_reference_target
+    close_reference_targets = ReferenceOwnerStorage.close_reference_targets
+    reference_in_use = ReferenceOwnerStorage.reference_in_use
+    lock_reference_generation = ReferenceOwnerStorage.lock_reference_generation
+    reference_protection = ReferenceOwnerStorage.reference_protection
+    add_reference_protection = ReferenceOwnerStorage.add_reference_protection
+    update_reference_protection = ReferenceOwnerStorage.update_reference_protection
+    reference_decisions = ReferenceOwnerStorage.reference_decisions
+    add_reference_decision = ReferenceOwnerStorage.add_reference_decision
+    reference_candidates = ReferenceOwnerStorage.reference_candidates
+    pending_references = ReferenceOwnerStorage.pending_references
+    reference_attempt = ReferenceOwnerStorage.reference_attempt
+    record_reference_attempt = ReferenceOwnerStorage.record_reference_attempt
 
     @classmethod
     def get_wrapper_class(cls) -> type[NotesStorageWrapper]:
@@ -309,7 +328,7 @@ class NotesStorage(HandledEventsStorage):
                 )
             else:
                 if body == base or (published is not None and body == published["body"]):
-                    await self._delete_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
+                    await self.discard_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
                     await self.commit()
                     return now, edit
                 if row["state"] != "deleted" and row["body"] == body:
@@ -363,7 +382,7 @@ class NotesStorage(HandledEventsStorage):
                 await self.rollback()
                 return now, False
             if row is not None and row["state"] == "new":
-                await self._delete_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
+                await self.discard_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
                 await self.commit()
                 return now, True
             writer_id = row["writer_id"] if row is not None else (published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id))
@@ -408,7 +427,7 @@ class NotesStorage(HandledEventsStorage):
             if row is None:
                 await self.rollback()
                 return now, False
-            await self._delete_change(organization_id, person_id, note_id, changed_at, person_id, operation)
+            await self.discard_change(organization_id, person_id, note_id, changed_at, person_id, operation)
             await self.commit()
         except BaseException:
             await self.rollback()
@@ -461,7 +480,7 @@ class NotesStorage(HandledEventsStorage):
             (organization_id, person_id, note_id, changed_at, editor_id, operation),
         )
 
-    async def _delete_change(
+    async def discard_change(
         self, organization_id: str, person_id: str, note_id: str, changed_at: Any, editor_id: str, operation: str
     ) -> None:
         """Close the draft's open version and remove the change from the draft."""
@@ -490,109 +509,43 @@ class NotesStorage(HandledEventsStorage):
         )
         return [NoteCoreEntity(**_mapping(row)) for row in rows]
 
-    async def publish_notes(
-        self,
-        organization_id: str,
-        item_id: str,
-        person_id: str,
-        title: str,
-        comment: str,
-        release: str | None,
-        resolutions: dict[str, str],
-        publisher_id: str,
-        operation: str,
-    ) -> tuple[int, str]:
-        """
-        Publish the person's whole draft as the item's next revision; return its number and the change time.
+    async def lock_publication_clock(self, organization_id: str) -> RevisionCoreEntity:
+        """Take the organization clock before any lifetime or protection lock."""
+        _, moment = await self._change_time_now(organization_id)
+        return RevisionCoreEntity.partial(at=moment)
 
-        Under the organization's lock the conflicts are found by value; while one has no choice the answer is the list
-        and nothing is written. Otherwise the changes are applied — new, changed, restored, deleted — the revision is
-        written, and the draft is emptied.
-        """
-        refusal: NotesRefusalError | None = None
-        number = 0
-        await self.begin()
-        try:
-            changed_at, now = await self._change_time_now(organization_id)
-            last = await self._last_revision(organization_id, item_id)
-            changes = await self._draft_changes(organization_id, item_id, person_id)
-            if not changes:
-                raise NotesRefusalError("nothing_to_publish", 409, revision=0 if last is None else last["number"])
-            published, identities = await self._published_notes_now(organization_id, item_id)
-            decisions = decide(changes, published)
-            conflicts = [decision.conflict for decision in decisions if decision.kind == "conflict" and decision.conflict is not None]
-            unanswered = [conflict for conflict in conflicts if resolutions.get(conflict.note_id) not in ("overwrite", "give_up")]
-            if unanswered:
-                raise NotesRefusalError("conflicts", 409, conflicts=[conflict.model_dump() for conflict in conflicts])
-            applied = 0
-            for decision in decisions:
-                if await self._apply(decision, organization_id, item_id, person_id, published, identities, resolutions, changed_at, publisher_id, operation):
-                    applied += 1
-            if applied:
-                number = 1 if last is None else int(last["number"]) + 1
-                await self._write_revision(organization_id, item_id, number, title, comment, release, changed_at, publisher_id, operation)
-            else:
-                refusal = NotesRefusalError("nothing_to_publish", 409, revision=0 if last is None else last["number"])
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
-        if refusal is not None:
-            raise refusal
-        return number, now
+    async def published_reference_targets(self, organization_id: UUID) -> tuple[NoteCoreEntity, ...]:
+        """Only current publications have a live target, irrespective of any private draft."""
+        rows = await self._fetch("SELECT id::text FROM note WHERE organization_id=$1 ORDER BY id", (organization_id,))
+        return tuple(NoteCoreEntity.partial(id=row["id"]) for row in rows)
 
-    async def rollback_publication(
-        self, organization_id: str, item_id: str, to_revision: int, title: str, comment: str, publisher_id: str, operation: str
-    ) -> tuple[int, str]:
-        """
-        Publish the notes revision ``to_revision`` held as the item's next revision, which names it as the one it
-        brings back; return its number and the change time.
+    async def published_target(self, organization_id: UUID, note_id: UUID) -> NoteCoreEntity | None:
+        """Only the live public row can provide an item destination."""
+        row = await self._fetchrow(
+            "SELECT id::text AS id, item_id::text AS item_id FROM note WHERE organization_id=$1 AND id=$2",
+            (organization_id, note_id),
+        )
+        return NoteCoreEntity.partial(**row) if row else None
 
-        Under the organization's lock: a note it held and the item no longer publishes is opened again with its own
-        creation moment, a note it did not hold is closed, a note whose text differs gets a new version. Nothing else is
-        touched — no draft, no revision between: everything published after it stays in the history.
-        """
-        await self.begin()
-        try:
-            changed_at, now = await self._change_time_now(organization_id)
-            last = await self._last_revision(organization_id, item_id)
-            if last is None or not 1 <= to_revision < int(last["number"]):
-                raise NotesRefusalError("not_a_past_revision", 422, revision=0 if last is None else last["number"])
-            row = await self._fetchrow(
-                f"SELECT {moment_text('created_at')} AS at FROM revision"
-                " WHERE organization_id = $1::text::uuid AND item_id = $2::text::uuid AND number = $3",
-                (organization_id, item_id, to_revision),
-            )
-            target = {note.id: note for note in await self.notes_of_item(organization_id, item_id, row["at"], None)}
-            published, identities = await self._published_notes_now(organization_id, item_id)
-            for note_id, note in target.items():
-                now_body = published[note_id].body if note_id in published else None
-                if now_body == note.body:
-                    continue
-                change = NoteChangeCoreEntity(note_id=note_id, state="changed", body=note.body, writer_id=note.writer_id, writer_name=note.writer_name, changed_at=now)
-                await self._apply_note(change, organization_id, item_id, published, identities, changed_at, publisher_id, operation)
-            for note_id, side in published.items():
-                if note_id in target or side.body is None:
-                    continue
-                change = NoteChangeCoreEntity(note_id=note_id, state="deleted", body=side.body, writer_id=identities[note_id]["writer_id"], writer_name="", changed_at=now)
-                await self._apply_note(change, organization_id, item_id, published, identities, changed_at, publisher_id, operation)
-            number = int(last["number"]) + 1
-            await self._write_revision(organization_id, item_id, number, title, comment, None, changed_at, publisher_id, operation, back_revision=to_revision)
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
-        return number, now
-
-    async def _last_revision(self, organization_id: str, item_id: str) -> Any:
-        """The item's last revision's number and moment, or nothing before the first."""
-        return await self._fetchrow(
-            "SELECT number, created_at FROM revision WHERE organization_id = $1::text::uuid AND item_id = $2::text::uuid"
+    async def latest_revision(self, organization_id: str, item_id: str) -> RevisionCoreEntity | None:
+        """The number of the last publication, absent before the first one."""
+        row = await self._fetchrow(
+            "SELECT number FROM revision WHERE organization_id = $1::text::uuid AND item_id = $2::text::uuid"
             " ORDER BY number DESC LIMIT 1",
             (organization_id, item_id),
         )
+        return RevisionCoreEntity.partial(number=row["number"]) if row else None
 
-    async def _draft_changes(self, organization_id: str, item_id: str, person_id: str) -> list[NoteChangeCoreEntity]:
+    async def numbered_revision(self, organization_id: str, item_id: str, number: int) -> RevisionCoreEntity | None:
+        """The exact instant of the selected publication."""
+        row = await self._fetchrow(
+            f"SELECT {moment_text('created_at')} AS at FROM revision"
+            " WHERE organization_id = $1::text::uuid AND item_id = $2::text::uuid AND number = $3",
+            (organization_id, item_id, number),
+        )
+        return RevisionCoreEntity.partial(at=row["at"], number=number) if row else None
+
+    async def draft_changes(self, organization_id: str, item_id: str, person_id: str) -> list[NoteChangeCoreEntity]:
         """The person's changes in force now, locked, in the order they were made."""
         rows = await self._fetch(
             "SELECT note_id::text AS note_id, state, body, base_body, base_revision, writer_id::text AS writer_id,"
@@ -604,66 +557,15 @@ class NotesStorage(HandledEventsStorage):
         )
         return [NoteChangeCoreEntity(**_mapping(row)) for row in rows]
 
-    async def _apply(
-        self,
-        decision: Any,
-        organization_id: str,
-        item_id: str,
-        person_id: str,
-        published: dict[str, PublishedNote],
-        identities: dict[str, dict[str, Any]],
-        resolutions: dict[str, str],
-        changed_at: Any,
-        publisher_id: str,
-        operation: str,
-    ) -> bool:
-        """Apply one change of the draft; answer whether anything reached the published notes."""
-        change = decision.change
-        give_up = decision.kind == "conflict" and resolutions.get(change.note_id) == "give_up"
-        if decision.kind == "drop" or give_up:
-            await self._delete_change(organization_id, person_id, change.note_id, changed_at, publisher_id, operation)
-            return False
-        applied = await self._apply_note(change, organization_id, item_id, published, identities, changed_at, publisher_id, operation)
-        await self._delete_change(organization_id, person_id, change.note_id, changed_at, publisher_id, operation)
-        return applied
-
-    async def _apply_note(
-        self,
-        change: NoteChangeCoreEntity,
-        organization_id: str,
-        item_id: str,
-        published: dict[str, PublishedNote],
-        identities: dict[str, dict[str, Any]],
-        changed_at: Any,
-        publisher_id: str,
-        operation: str,
-    ) -> bool:
-        """Write one change into the published notes: a new note, a changed or restored one, or a deletion."""
-        present = change.note_id in published and published[change.note_id].body is not None
-        if change.state == "new":
-            await self._insert_note(organization_id, item_id, change.note_id, change.writer_id, change.body, changed_at)
-            await self._open_note_version(organization_id, change.note_id, changed_at, publisher_id, operation)
-            return True
-        if change.state == "changed":
-            if present:
-                await self._replace_note(organization_id, change.note_id, change.body, changed_at, publisher_id, operation)
-                return True
-            identity = identities.get(change.note_id)
-            if identity is None:
-                raise NotesRefusalError("no_such_note", 404)
-            await self._insert_note(organization_id, item_id, change.note_id, identity["writer_id"], change.body, changed_at, identity["created_at"])
-            await self._open_note_version(organization_id, change.note_id, changed_at, publisher_id, operation)
-            return True
-        if not present:
-            return False
+    async def remove_note(self, organization_id: str, note_id: str, changed_at: datetime, publisher_id: str, operation: str) -> None:
+        """Remove the live row and close its last version on the caller's transaction."""
         await self._execute(
             "DELETE FROM note WHERE organization_id = $1::text::uuid AND id = $2::text::uuid",
-            (organization_id, change.note_id),
+            (organization_id, note_id),
         )
-        await self._close_note_version(organization_id, change.note_id, changed_at, publisher_id, operation)
-        return True
+        await self._close_note_version(organization_id, note_id, changed_at, publisher_id, operation)
 
-    async def _replace_note(self, organization_id: str, note_id: str, body: str, changed_at: Any, publisher_id: str, operation: str) -> None:
+    async def replace_note(self, organization_id: str, note_id: str, body: str, changed_at: Any, publisher_id: str, operation: str) -> None:
         """Give the published note a new text, closing its open version and opening the new one."""
         await self._execute(
             "UPDATE note SET body = $3, updated_at = $4 WHERE organization_id = $1::text::uuid AND id = $2::text::uuid",
@@ -672,7 +574,7 @@ class NotesStorage(HandledEventsStorage):
         await self._close_note_version(organization_id, note_id, changed_at, publisher_id, operation)
         await self._open_note_version(organization_id, note_id, changed_at, publisher_id, operation)
 
-    async def _write_revision(
+    async def write_revision(
         self,
         organization_id: str,
         item_id: str,
@@ -700,7 +602,7 @@ class NotesStorage(HandledEventsStorage):
             (organization_id, revision_id, changed_at, publisher_id, operation),
         )
 
-    async def _insert_note(
+    async def insert_note(
         self,
         organization_id: str,
         item_id: str,
@@ -708,7 +610,9 @@ class NotesStorage(HandledEventsStorage):
         writer_id: str,
         body: str,
         changed_at: Any,
-        created_at: Any | None = None,
+        publisher_id: str,
+        operation: str,
+        created_at: datetime | None = None,
     ) -> None:
         """Write a published note's current row, new or restored with its own creation moment."""
         await self._execute(
@@ -716,6 +620,8 @@ class NotesStorage(HandledEventsStorage):
             " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5, $6, $7)",
             (note_id, organization_id, item_id, writer_id, body, created_at or changed_at, changed_at),
         )
+
+        await self._open_note_version(organization_id, note_id, changed_at, publisher_id, operation)
 
     async def _open_note_version(self, organization_id: str, note_id: str, changed_at: Any, author_id: str, operation: str) -> None:
         """Open the published note's new version at the change time, from its current row."""
@@ -738,35 +644,30 @@ class NotesStorage(HandledEventsStorage):
             (organization_id, note_id, changed_at, editor_id, operation),
         )
 
-    async def _published_notes_now(self, organization_id: str, item_id: str) -> tuple[dict[str, PublishedNote], dict[str, dict[str, Any]]]:
-        """The item's published notes at now, and the writer and creation moment of every note it ever had."""
+    async def current_notes(self, organization_id: str, item_id: str) -> tuple[NoteCoreEntity, ...]:
+        """The publication sides used for value comparisons, with their editors and times."""
         rows = await self._fetch(
             f"SELECT n.id::text AS id, n.body AS body, n.writer_id::text AS writer_id,"
-            f" {member_name('n.organization_id', 'n.author_id', 'n.valid_from_at')} AS by_name,"
-            f" {moment_text('n.valid_from_at')} AS at, n.created_at AS created_at"
+            f" {member_name('n.organization_id', 'n.author_id', 'n.valid_from_at')} AS changed_by,"
+            f" {moment_text('n.valid_from_at')} AS since"
             f" FROM note_versions n"
             f" WHERE n.organization_id = $1::text::uuid AND n.item_id = $2::text::uuid AND n.valid_to_at IS NULL",
             (organization_id, item_id),
         )
-        published: dict[str, PublishedNote] = {}
-        identities: dict[str, dict[str, Any]] = {}
-        for row in rows:
-            published[row["id"]] = PublishedNote(body=row["body"], by_name=row["by_name"], at=row["at"])
-            identities[row["id"]] = {"writer_id": row["writer_id"], "created_at": row["created_at"]}
-        deletions = await self._deleted_notes(organization_id, item_id)
-        for note_id, (by_name, at) in deletions.items():
-            if note_id not in published:
-                published[note_id] = PublishedNote(body=None, by_name=by_name, at=at)
-        identities_rows = await self._fetch(
-            # The creation moment as the database keeps it: a restored note is written back with it, into a timestamptz.
-            "SELECT DISTINCT ON (n.id) n.id::text AS id, n.writer_id::text AS writer_id, n.created_at AS created_at"
+        return tuple(NoteCoreEntity.partial(**row) for row in rows)
+
+    async def prior_notes(self, organization_id: str, item_id: str, note_ids: tuple[str, ...]) -> tuple[NoteCoreEntity, ...]:
+        """The original writer and creation instant and the most recent deletion of each requested note."""
+        rows = await self._fetch(
+            "SELECT DISTINCT ON (n.id) n.id::text AS id, n.writer_id::text AS writer_id, n.created_at AS created_at,"
+            f" {member_name('n.organization_id', 'n.closed_by', 'n.valid_to_at')} AS changed_by,"
+            f" {moment_text('n.valid_to_at')} AS since"
             " FROM note_versions n WHERE n.organization_id = $1::text::uuid AND n.item_id = $2::text::uuid"
-            " ORDER BY n.id, n.valid_from_at DESC",
-            (organization_id, item_id),
+            " AND n.id=ANY($3::uuid[]) AND n.valid_to_at IS NOT NULL ORDER BY n.id, n.valid_from_at DESC",
+            (organization_id, item_id, tuple(UUID(key) for key in note_ids)),
         )
-        for row in identities_rows:
-            identities.setdefault(row["id"], {"writer_id": row["writer_id"], "created_at": row["created_at"]})
-        return published, identities
+        return tuple(NoteCoreEntity.partial(id=row["id"], writer_id=row["writer_id"], written=row["created_at"].isoformat(),
+                                            changed_by=row["changed_by"], since=row["since"]) for row in rows)
 
     async def _deleted_notes(self, organization_id: str, item_id: str) -> dict[str, tuple[str, str]]:
         """Who deleted each note of the item, and when: the versions closed with no successor, the last one per note."""
@@ -1001,124 +902,3 @@ def with_conflict(decision: Any) -> NoteChangeCoreEntity:
             "published_at": decision.conflict.published_at,
         }
     ))
-
-
-@exclude_graph_model
-class NotesStorageWrapper(SqlStorageWrapper):
-    """What a nested action receives: the storage's reads and writes, without control of the transaction."""
-
-    def _storage(self) -> NotesStorage:
-        """The storage this wrapper stands for."""
-        return cast(NotesStorage, self._connection_manager)
-
-    async def organization_of(self, code: str, user_id: str) -> str | None:
-        """Pass on the wrapped storage's membership check."""
-        return await self._storage().organization_of(code, user_id)
-
-    async def item_of(self, organization_id: str, item_id: str) -> bool:
-        """Pass on the wrapped storage's check of an item."""
-        return await self._storage().item_of(organization_id, item_id)
-
-    async def add_item(self, organization_id: str, title: str, author_id: str, operation: str) -> tuple[str, str]:
-        """Pass on the wrapped storage's adding of an item."""
-        return await self._storage().add_item(organization_id, title, author_id, operation)
-
-    async def rename_item(self, organization_id: str, item_id: str, title: str, base_moment: str, editor_id: str, operation: str) -> tuple[str, str, bool]:
-        """Pass on the wrapped storage's renaming of an item."""
-        return await self._storage().rename_item(organization_id, item_id, title, base_moment, editor_id, operation)
-
-    async def items_at(self, organization_id: str, moment: str | None, limit: int, after: str | None) -> list[ItemEntryCoreEntity]:
-        """Pass on the wrapped storage's read of the items."""
-        return await self._storage().items_at(organization_id, moment, limit, after)
-
-    async def add_note_change(self, organization_id: str, item_id: str, person_id: str, body: str, operation: str) -> str:
-        """Pass on the wrapped storage's adding of a change to the draft."""
-        return await self._storage().add_note_change(organization_id, item_id, person_id, body, operation)
-
-    async def edit_note(
-        self,
-        organization_id: str,
-        item_id: str,
-        note_id: str,
-        body: str,
-        base_body: str | None,
-        base_revision: int | None,
-        editor_id: str,
-        operation: str,
-    ) -> tuple[str, NoteEditCoreEntity | None]:
-        """Pass on the wrapped storage's edit."""
-        return await self._storage().edit_note(organization_id, item_id, note_id, body, base_body, base_revision, editor_id, operation)
-
-    async def delete_note(
-        self,
-        organization_id: str,
-        item_id: str,
-        note_id: str,
-        base_revision: int | None,
-        editor_id: str,
-        operation: str,
-    ) -> tuple[str, bool]:
-        """Pass on the wrapped storage's deletion."""
-        return await self._storage().delete_note(organization_id, item_id, note_id, base_revision, editor_id, operation)
-
-    async def revert_note_change(self, organization_id: str, note_id: str, person_id: str, operation: str) -> tuple[str, bool]:
-        """Pass on the wrapped storage's revert."""
-        return await self._storage().revert_note_change(organization_id, note_id, person_id, operation)
-
-    async def notes_of_item(self, organization_id: str, item_id: str, moment: str | None, writer_id: str | None) -> list[NoteCoreEntity]:
-        """Pass on the wrapped storage's read of an item's notes."""
-        return await self._storage().notes_of_item(organization_id, item_id, moment, writer_id)
-
-    async def publish_notes(
-        self,
-        organization_id: str,
-        item_id: str,
-        person_id: str,
-        title: str,
-        comment: str,
-        release: str | None,
-        resolutions: dict[str, str],
-        publisher_id: str,
-        operation: str,
-    ) -> tuple[int, str]:
-        """Pass on the wrapped storage's publication."""
-        return await self._storage().publish_notes(organization_id, item_id, person_id, title, comment, release, resolutions, publisher_id, operation)
-
-    async def published_notes(self, organization_id: str, item_id: str, moment: str | None) -> tuple[RevisionCoreEntity | None, list[NoteCoreEntity]]:
-        """Pass on the wrapped storage's read of the published notes."""
-        return await self._storage().published_notes(organization_id, item_id, moment)
-
-    async def draft(self, organization_id: str, item_id: str, person_id: str, moment: str | None) -> tuple[RevisionCoreEntity | None, list[NoteChangeCoreEntity]]:
-        """Pass on the wrapped storage's read of the draft."""
-        return await self._storage().draft(organization_id, item_id, person_id, moment)
-
-    async def note_versions_between(self, organization_id: str, item_id: str, start: str, end: str, writer_id: str | None) -> tuple[str, list[Version]]:
-        """Pass on the wrapped storage's read over a stretch."""
-        return await self._storage().note_versions_between(organization_id, item_id, start, end, writer_id)
-
-    async def draft_versions_between(self, organization_id: str, item_id: str, person_id: str, start: str, end: str) -> tuple[str, list[Version]]:
-        """Pass on the wrapped storage's read of a draft over a stretch."""
-        return await self._storage().draft_versions_between(organization_id, item_id, person_id, start, end)
-
-    async def rollback_publication(
-        self, organization_id: str, item_id: str, to_revision: int, title: str, comment: str, publisher_id: str, operation: str
-    ) -> tuple[int, str]:
-        """Pass on the wrapped storage's rollback."""
-        return await self._storage().rollback_publication(organization_id, item_id, to_revision, title, comment, publisher_id, operation)
-
-    async def milestones(self, organization_id: str, item_id: str, start: str, end: str) -> list[MilestoneCoreEntity]:
-        """Pass on the wrapped storage's milestones."""
-        return await self._storage().milestones(organization_id, item_id, start, end)
-
-    async def milestone_card(self, organization_id: str, item_id: str, milestone_id: str, moment: str | None) -> MilestoneCardCoreEntity:
-        """Pass on the wrapped storage's milestone card."""
-        return await self._storage().milestone_card(organization_id, item_id, milestone_id, moment)
-
-    async def note_authors(self, organization_id: str, item_id: str, moment: str | None, limit: int, after: str | None) -> list[NoteAuthorCoreEntity]:
-        """Pass on the wrapped storage's read of an item's writers."""
-        return await self._storage().note_authors(organization_id, item_id, moment, limit, after)
-
-    @classmethod
-    def get_wrapper_class(cls) -> type[NotesStorageWrapper]:
-        """Deeper nesting receives the same wrapper."""
-        return NotesStorageWrapper

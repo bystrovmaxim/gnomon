@@ -92,6 +92,7 @@ def _format6(tmp_path: Path, nodes: list[dict], version: int = 4) -> list[str]:
     path = root / NAVIGATION.with_name("maxitor-plugin.yaml")
     passport = yaml.safe_load(path.read_bytes())
     passport.pop("events")
+    passport.pop("references")
     edge = {"id": "org.team.inventory", "name": "catalog", "version": ">=1", "optional": True}
     passport.update(passport=6, name="summary", dependencies=[edge])
     path.write_text(yaml.safe_dump(passport))

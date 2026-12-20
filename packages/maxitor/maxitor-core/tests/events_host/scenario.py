@@ -11,8 +11,7 @@ import asyncpg
 import events_host as host
 import fixtures_events as registry
 import httpx
-from maxitor_plugin_sdk.plugin_schema import read_plugin_schema
-from plugin_database import prepare_plugin
+from plugin_database import packaged_schema, prepare_plugin
 from worker_fixture import Worker
 
 from . import installation
@@ -54,7 +53,7 @@ async def fresh(root, state, name, *, track_commits=False):
 
 
 def plugin_db(root, db, name):
-    schema = read_plugin_schema(root / f"plugins/maxitor_{name}/schema.yaml")
+    schema = packaged_schema(root / f"plugins/maxitor_{name}/schema.yaml")
     return prepare_plugin(db["postgres"].rsplit("/", 1)[0], schema)
 
 

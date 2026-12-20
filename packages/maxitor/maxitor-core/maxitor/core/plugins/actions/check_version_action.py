@@ -7,7 +7,7 @@ CheckVersionAction — the installer checks one draft version: active, rejected 
     the wheel ──► in the store by its sha256? ── no ──► download it (limits, allowed hosts) ──► store it
         │                                                    └── timeout / unreachable ──► stays draft, with the reason
         ▼
-    read it as a zip only ──► passport 3–6 ──► schema.yaml ──► navigation, its sources and its attachments to the core
+    read it as a zip only ──► passport 3–7 ──► schema.yaml ──► navigation, its sources and its attachments to the core
         ──► keys to the core ──► the core's range
         ──► its id and name are free, or the plugin is the same owner's ──► active
     any fault ──► rejected, with its reason
@@ -20,6 +20,7 @@ that id. A plugin's id and name are unique across the marketplace, private plugi
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from importlib.metadata import version as package_version
 from typing import Any, Literal, cast
 
@@ -47,7 +48,9 @@ from maxitor.core.plugins.wheel import WheelContents, WheelRefusedError, read_wh
 from maxitor_plugin_sdk.checks import passport_problems, passport_role_problems
 from maxitor_plugin_sdk.compat import PluginPassport, build_refusals
 from maxitor_plugin_sdk.core_target import select_core
+from maxitor_plugin_sdk.plugin_requirements import check_separate_plugins
 from maxitor_plugin_sdk.plugin_schema import PluginSchemaError
+from maxitor_plugin_sdk.references import reference_status
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pydantic import Field
 
@@ -255,61 +258,118 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
             await store.release(f"check:{params.version_id}")
             raise
 
-    @result_instance("verdict", dict, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Admit the draft against the locked inventory and publish all declarations atomically")
-    async def admission_aspect(
+    @result_instance("draft", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Check declared uses and identify owners whose distribution names need local evidence")
+    async def references_aspect(
         self, params: CheckParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> dict[str, Any]:
+        _ = box
         draft = cast(dict[str, Any], state["draft"])
-        if draft.get("state") == "busy":
+        if "state" in draft:
+            return {"draft": draft}
+        try:
+            contents = cast(WheelContents, draft["contents"])
+            candidate = PluginPassport.of(contents.passport)
+            if candidate.references != contents.references:
+                raise ValueError("declarations differ from the reviewed wheel")
+            owners = set()
+            for use in contents.references.uses:
+                if reference_status(candidate, use, None) != "missing":
+                    raise ValueError(f"{use.owner}.{use.target}: undeclared use")
+                owners.add(use.owner)
+            packages = contents.packages - {"maxitor-plugin-sdk"}
+            return {"draft": draft | {"candidate": candidate, "owners": sorted(owners) if packages else []}}
+        except (LookupError, ValueError) as error:
+            return {"draft": {"state": "rejected", "found": draft["found"], "reason": "references", "detail": str(error)}}
+        except BaseException:
+            await cast(PluginRegistryStorage, connections[REGISTRY]).release(f"check:{params.version_id}")
+            raise
+
+    @cast(Callable[[Any], Any], result_instance("draft", dict))
+    @regular_aspect("Admit the draft against the locked inventory and publish all declarations atomically")
+    async def admission_aspect(self, params: CheckParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        draft = cast(dict[str, Any], state["draft"])
+        if "state" in draft:
+            return {"draft": draft}
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        found = draft["found"]
+        contents = cast(WheelContents, draft["contents"])
+        passport = contents.passport
+        try:
+            async with store.transaction():
+                await store.deployment_guard()
+                current = await store.version(found["id"])
+                if current is None or current["state"] != "draft":
+                    return {"draft": {"state": "gone"}}
+                try:
+                    target_core = select_core(package_version("maxitor"))
+                    issues = build_refusals(target_core.passport, draft["candidate"])
+                    if issues:
+                        raise VersionRejectedError(issues[0].kind, issues[0].message)
+                    await box.run(
+                        CheckEventInventoryAction,
+                        EventInventoryParams(
+                            candidate=json.dumps(passport),
+                            contract=json.dumps(contents.contract) if contents.contract else "",
+                            digest=found["sha256"],
+                            distribution=contents.dist_name,
+                            core_version=target_core.passport.version,
+                            core_writer=target_core.writer,
+                        ),
+                        {REGISTRY: store},
+                    )
+                except ConflictError as error:
+                    raise VersionRejectedError(error.reason, str(error.details["detail"])) from None
+                except (LookupError, ValueError) as error:
+                    raise VersionRejectedError("event_contract", str(error)) from None
+                # The inventory lock taken by CheckEventInventoryAction lasts until publication commits.
+                owners = (
+                    await store.reference_owner_releases(found["owner_organization_id"], draft["owners"])
+                    if draft["owners"] else ()
+                )
+                wheels = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY])
+                distributions = []
+                for owner in owners:
+                    plugin = owner.plugin.entity
+                    try:
+                        peer = wheels.contents(owner.sha256)
+                    except (OSError, ValueError):
+                        raise VersionRejectedError("references", "cannot verify the owner wheel") from None
+                    if (plugin is None or peer.passport.get("id") != plugin.passport_id
+                            or peer.dist_version != owner.version):
+                        raise VersionRejectedError("references", "owner wheel differs from the reviewed release")
+                    distributions.append((plugin.passport_id, peer.dist_name))
+                try:
+                    check_separate_plugins(contents.packages, distributions)
+                except ValueError as error:
+                    raise VersionRejectedError("references", str(error)) from None
+                await store.publish_release(found, draft["target"], contents, draft["nodes"], type(self).__name__)
+            return {"draft": {"state": "active", "found": found, "passport": passport}}
+        except VersionRejectedError as error:
+            draft = {"state": "rejected", "found": found, "reason": error.reason, "detail": error.detail}
+        except HandleError as error:
+            draft = {
+                "state": "rejected",
+                "found": found,
+                "reason": "passport",
+                "detail": f"the marketplace refused the version: {error.__cause__ or error}",
+            }
+        except BaseException:
+            await store.release(f"check:{params.version_id}")
+            raise
+        return {"draft": draft}
+
+    @result_instance("verdict", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Record a refusal after rollback and release only the claim owned by this worker")
+    async def verdict_aspect(self, params: CheckParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        draft = cast(dict[str, Any], state["draft"])
+        if draft["state"] == "busy":
             return {"verdict": draft}
         store = cast(PluginRegistryStorage, connections[REGISTRY])
-        operation = type(self).__name__
         try:
-            if draft.get("state") == "gone":
+            if draft["state"] in ("gone", "active"):
                 return {"verdict": draft}
             found = draft["found"]
-            if "state" not in draft:
-                contents = cast(WheelContents, draft["contents"])
-                passport = contents.passport
-                try:
-                    async with store.transaction():
-                        await store.deployment_guard()
-                        current = await store.version(found["id"])
-                        if current is None or current["state"] != "draft":
-                            return {"verdict": {"state": "gone"}}
-                        try:
-                            target_core = select_core(package_version("maxitor"))
-                            issues = build_refusals(target_core.passport, PluginPassport.of(passport))
-                            if issues:
-                                raise VersionRejectedError(issues[0].kind, issues[0].message)
-                            await box.run(
-                                CheckEventInventoryAction,
-                                EventInventoryParams(
-                                    candidate=json.dumps(passport),
-                                    contract=json.dumps(contents.contract) if contents.contract else "",
-                                    digest=found["sha256"],
-                                    distribution=contents.dist_name,
-                                    core_version=target_core.passport.version,
-                                    core_writer=target_core.writer,
-                                ),
-                                {REGISTRY: store},
-                            )
-                        except ConflictError as error:
-                            raise VersionRejectedError(error.reason, str(error.details["detail"])) from None
-                        except (LookupError, ValueError) as error:
-                            raise VersionRejectedError("event_contract", str(error)) from None
-                        await store.publish_release(found, draft["target"], contents, draft["nodes"], operation)
-                    return {"verdict": {"state": "active", "found": found, "passport": passport}}
-                except VersionRejectedError as error:
-                    draft = {"state": "rejected", "found": found, "reason": error.reason, "detail": error.detail}
-                except HandleError as error:
-                    draft = {
-                        "state": "rejected",
-                        "found": found,
-                        "reason": "passport",
-                        "detail": f"the marketplace refused the version: {error.__cause__ or error}",
-                    }
             async with store.transaction():
                 changed = await store.plugin_lock(found["plugin_id"])
                 checked = {"checked_at": changed} if draft["state"] == "rejected" else {}
@@ -320,7 +380,7 @@ class CheckVersionAction(BaseAction[CheckParams, CheckResult]):
                     {"state": draft["state"], "reason": reason[:500], "updated_at": changed, **checked},
                     changed,
                     None,
-                    operation,
+                    type(self).__name__,
                 )
             return {"verdict": draft}
         finally:

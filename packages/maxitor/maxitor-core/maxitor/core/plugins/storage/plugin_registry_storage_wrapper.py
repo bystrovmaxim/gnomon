@@ -21,6 +21,8 @@ from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEvent
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
+from maxitor.core.datamodel.plugins.plugin_reference_target_core_entity import PluginReferenceTargetCoreEntity
+from maxitor.core.datamodel.plugins.plugin_reference_use_core_entity import PluginReferenceUseCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.plugins.entities import (
     FrontendGenerationCoreEntity,
@@ -34,6 +36,7 @@ from maxitor.core.plugins.entities import (
 )
 from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
+from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionCoreEntity
 
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
@@ -44,8 +47,11 @@ if TYPE_CHECKING:
     from maxitor.core.schemas import CoreSchemas
 
 REGISTRY_ENTITIES = (
+    ReferenceAdmissionCoreEntity,
     UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
+    PluginReferenceTargetCoreEntity,
+    PluginReferenceUseCoreEntity,
     EventInstallationCoreEntity,
     PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,
@@ -105,6 +111,36 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
 
     async def active_extensions(self) -> tuple[EnabledExtension, ...]:
         return await self._reader.active_extensions()
+
+    async def reference_versions(self) -> tuple[PluginVersionCoreEntity, ...]:
+        return await self._reader.reference_versions()
+
+    async def reference_gates(self, namespace: str, organization: UUID | None = None) -> tuple[ReferenceAdmissionCoreEntity, ...]:
+        return await self._reader.reference_gates(namespace, organization)
+
+    async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
+        return await self._reader.handover_installation(organization, installation)
+
+    async def handover_version(self, version: UUID, plugin: str, *, lock: bool) -> PluginVersionCoreEntity:
+        return await self._reader.handover_version(version, plugin, lock=lock)
+
+    async def close_reference_gate(self, namespace: str, gate: ReferenceAdmissionCoreEntity, operation: UUID) -> None:
+        await self._reader.close_reference_gate(namespace, gate, operation)
+
+    async def open_reference_gate(self, namespace: str, gate: ReferenceAdmissionCoreEntity) -> None:
+        await self._reader.open_reference_gate(namespace, gate)
+
+    async def copy_organization(self, organization: UUID, source: PluginVersionCoreEntity, target: PluginVersionCoreEntity) -> None:
+        await self._reader.copy_organization(organization, source, target)
+
+    async def transfer_references(
+        self, organization: UUID, installation: UUID, operation: UUID, source: PluginVersionCoreEntity,
+        target: PluginVersionCoreEntity, previous_roles: tuple[str, ...], proposed_roles: tuple[str, ...],
+        *, verify_only: bool = False,
+    ) -> None:
+        await self._reader.transfer_references(
+            organization, installation, operation, source, target, previous_roles, proposed_roles, verify_only=verify_only,
+        )
 
     def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
         return self._reader.selected_extensions()

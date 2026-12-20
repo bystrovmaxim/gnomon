@@ -15,6 +15,7 @@ from maxitor_plugin_sdk.events.journal_policy import journal_entry
 from maxitor_plugin_sdk.events.projection import canonical
 from maxitor_plugin_sdk.extensions.files import MAX_YAML_BYTES, distribution, read_yaml
 from maxitor_plugin_sdk.plugin_requirements import applicable_packages
+from maxitor_plugin_sdk.plugin_schema import parse_plugin_schema, with_receipts, with_references
 
 type Document = dict[str, Any]
 MAX_CONTRACT_BYTES = 2 * 1024 * 1024
@@ -81,13 +82,27 @@ def plugin_evidence(archive: ZipFile, passport_path: str) -> tuple[str, str, Doc
     return reviewed.dist, reviewed.version, reviewed.passport, reviewed.contract
 
 
+def _reference_storage(archive: ZipFile, passport: Document) -> None:
+    """Require the declared transactional store before accepting a participant's wheel."""
+    path = passport["database"]["schema"]
+    try:
+        raw = member(archive, path, MAX_YAML_BYTES)
+        schema = parse_plugin_schema((raw or b"").decode("utf-8"))
+        schema = with_references(schema, passport.get("references"))
+        events = passport.get("events", {})
+        if events.get("receives") or events.get("journal"):
+            with_receipts(schema)
+    except ValueError as error:
+        raise ValueError(f"{passport['id']} {passport['version']} database.schema {path}: {error}") from None
+
+
 def review_wheel(archive: ZipFile, passport_path: str) -> PluginWheel:
     dist, version, folder = distribution(archive)
     raw = member(archive, passport_path, MAX_YAML_BYTES)
     passport: Document = read_yaml(raw or b"", PLUGIN)
     owner = PurePosixPath(passport_path).parent
     projection = member(archive, str(owner / MEMBER), MAX_CONTRACT_BYTES, optional=True)
-    if passport.get("passport") in (5, 6) or projection is not None:
+    if passport.get("passport") in (5, 6, 7) or projection is not None:
         problems = passport_problems(passport)
         if problems:
             raise ValueError(f"{dist} {version} {PLUGIN}: {problems[0]}")
@@ -95,6 +110,8 @@ def review_wheel(archive: ZipFile, passport_path: str) -> PluginWheel:
     if passport.get("passport") in PASSPORT_FORMATS:
         headers = BytesHeaderParser().parsebytes(archive.read(f"{folder}/METADATA"))
         packages = applicable_packages(headers.get_all("Requires-Dist", []), passport)
+        if passport["passport"] == 7 and "references" in passport:
+            _reference_storage(archive, passport)
     contract = None
     if projection is not None:
         contract = read_json(projection)

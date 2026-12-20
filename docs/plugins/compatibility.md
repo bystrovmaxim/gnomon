@@ -4,12 +4,13 @@ A plugin says the cores it runs with in `requires.maxitor` of its passport and i
 
 | Part | Brought by | What a plugin writes |
 |---|---|---|
+| [Protected references](#protected-references) | Maxitor 4.27.0, `maxitor-plugin-sdk` 2.4.0, installer 1.10.0, runner 1.4.8 and Notes 0.22.0 | Use passport 7, SDK 2, `references.version: 1` and the plugin's database schema. |
 | [Optional event subscriptions](#optional-event-subscriptions) | Maxitor 4.26.0, `maxitor-plugin-sdk` 2.3.0, `events` 1.5.0 | Use passport 6, SDK 2 and a rule for the exact optional provider. |
 | [Optional plugin dependencies](#optional-plugin-dependencies) | Maxitor 4.25.0, `maxitor-plugin-sdk` 2.2.0, `@maxitor/panel` 0.19.0 | Use passport 6 and SDK 2. Use `usePageUnavailable` to report a denied contextual page. |
 | [Delivery diagnostics and journal approval](../extensions/events/index.md#review-incoming-access) | Maxitor 4.23.0, `events` 1.3.0 | Use the SDK 2 writer for health reporting. A journal receiver also needs explicit approval for each wheel. |
 | [Plugin passport format 5](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions) | Maxitor 4.23.0, `maxitor-plugin-sdk` 2.0.0 | Use `sdk: 2`. Any `events` section requires the `events` extension. |
 | [Plugin passport format 4](#requiring-a-core-extension) | Maxitor 4.22.0, `maxitor-plugin-sdk` 1.11.0 | Use `passport: 4` and a core range starting at 4.22 when a plugin needs a core extension. |
-| [Notes 0.21.0](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and [Event Log 1.3.0](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) | Maxitor 4.23.0, SDK 2.1, `events >=1.4,<2` | Install independently. Each uses format 5. The administrator approves each Event Log wheel and access to all supplied plugin fields. Earlier journal receivers with the old envelope require a coordinated upgrade. |
+| Notes 0.21.0 and [Event Log 1.3.0](../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) | Maxitor 4.23.0, SDK 2.1, `events >=1.4,<2` | Install independently. Each uses format 5. The administrator approves each Event Log wheel and access to all supplied plugin fields. Earlier journal receivers with the old envelope require a coordinated upgrade. |
 | Notes 0.18.0 | Maxitor 4.17.0 | Existing installations can use the earlier SDK 1 release without event capture. |
 | Page-view pills with a custom query parameter, accessible label and optional icons | Maxitor 4.12.1, `@maxitor/panel` 0.8.0 | `PanelPage.layers` with `param`, `label`, `default` and `options`; `requires.maxitor: ">=4.12.1,<5"`; the shell keeps the pills outside the canvas transform ([tutorial example](tutorial/08-the-page.md#create-page-pills-through-the-core-api)) |
 | The time scale: the pill, its card, a moment kept to the minute or the second, "now" and the hatched future | Maxitor 4.11.0 | nothing: every page has it |
@@ -28,7 +29,7 @@ History format 1 — a milestone's closed `kind`, `minor`, `release`, the legend
 
 ## Optional plugin dependencies
 
-Maxitor 4.26.0 publishes [core passport 2](../../packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml) through `GET /api/v1/core/passport`. The core accepts the following combinations. The navigation column lists the formats this release reads. Use navigation 4 for new pages.
+Maxitor 4.27.0 publishes [core passport 2](../../packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml) through `GET /api/v1/core/passport`. The core accepts the following combinations. The navigation column lists the formats this release reads. Use navigation 4 for new pages.
 
 | Plugin passport | SDK major in the plugin | Navigation | Dependency declarations |
 | --- | --- | --- | --- |
@@ -36,12 +37,28 @@ Maxitor 4.26.0 publishes [core passport 2](../../packages/maxitor/maxitor-core/m
 | 4 | 1 or 2 | 3 or 4 | Also required core extensions |
 | 5 | 2 | 3 or 4 | Also event declarations with a required events extension |
 | [6](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) | 2 | 3 or 4 | Also optional plugins with an exact ID, short name and version range. A separate rule can select their public events. |
+| [7](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/plugin-passport-7.schema.json) | 2 | 3 or 4 | Also protected reference target types and direct uses. |
 
-For the [Dashboard example](../../packages/maxitor-plugin-dashboard/README.md), set `passport: 6`, `sdk: 2`, `requires.maxitor: ">=4.25,<5"` and `maxitor-plugin-sdk>=2.2,<3`. This core supplies panel 0.19.0. Notes 0.21.0 keeps its format 5 passport and requires `events >=1.4,<2`. Dashboard needs neither that extension nor the Notes distribution for its independent page. A core whose `reads.plugin-passport` omits 6 refuses the new format even when a provider is enabled.
+For the [Dashboard example](../../packages/maxitor-plugin-dashboard/README.md), set `passport: 6`, `sdk: 2`, `requires.maxitor: ">=4.25,<5"` and `maxitor-plugin-sdk>=2.2,<3`. This core supplies panel 0.19.0. Notes 0.21.0 used format 5. [Notes 0.22.0](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) uses format 7 and still requires `events >=1.4,<2`. Dashboard needs neither that extension nor the Notes distribution for its independent page. A core whose `reads.plugin-passport` omits 6 refuses the new format even when a provider is enabled.
 
-A required dependency still needs `id`, `version` and `source`. On format 6, omitting `optional` or setting it to the boolean `false` has the same result. On earlier formats omit the field entirely. To migrate, preserve the ID and range, add the provider's actual `name` and set `optional: true`. A source is optional metadata for this branch. Extension requirements always remain mandatory. Use the release floors below if the plugin also subscribes to that provider.
+A required dependency still needs `id`, `version` and `source`. On formats 6 and 7, omitting `optional` or setting it to the boolean `false` has the same result. On earlier formats omit the field entirely. To migrate, preserve the ID and range, add the provider's actual `name` and set `optional: true`. A source is optional metadata for this branch. Extension requirements always remain mandatory. Use the release floors below if the plugin also subscribes to that provider.
 
-Check the [source and built wheel](tutorial/17-depending-on-another-plugin.md#check-the-packages) against the intended core. The SDK can identify a plugin distribution from `source.pip` or a supplied wheel. It cannot infer a Python package name from a passport ID. Before serving a format 6 backend, the runner checks installed distribution metadata for extra plugin entry points and passports. A mistaken Python requirement could already have caused a package download. Keep all other plugins out of `project.dependencies`.
+Check the [source and built wheel](tutorial/17-depending-on-another-plugin.md#check-the-packages) against the intended core. The SDK can identify a plugin distribution from `source.pip` or a supplied wheel. It cannot infer a Python package name from a passport ID. Before serving a format 6 or 7 backend, the runner checks installed distribution metadata for extra plugin entry points and passports. A mistaken Python requirement could already have caused a package download. Keep all other plugins out of `project.dependencies`.
+
+## Protected references
+
+Maxitor 4.27.0 advertises [plugin passport 7](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas/plugin-passport-7.schema.json). A participant sets `sdk: 2`, `requires.maxitor: ">=4.27,<5"` and a package dependency within `maxitor-plugin-sdk>=2.4,<3`. It provides `database.schema` and declares `references.version: 1`. A target type and a use are separate capabilities. A release can provide both. The core passport stays at 2 and navigation stays at 4. A plugin without reference declarations keeps its ordinary behavior on its supported formats.
+
+| Provider evidence | Optional use | Required use |
+| --- | --- | --- |
+| No selected owner | Install independently. The use stays inactive. | Installation requires the provider. Expect `missing_dependency` if absent. |
+| Owner has an incompatible release, contract or target type | Independent features remain available. New references are unavailable. | Resolve the incompatibility before activating the pair. |
+| Compatible enabled owner with current approvals | Offer the operation subject to member and object access. | The same access checks apply. The enabled consumer also blocks disabling its required owner. |
+| No direct dependency or malformed declaration | Correct the wheel. | Correct the wheel. |
+
+The [author check](protected-references.md#check-the-releases) can compare reviewed wheel evidence with `--reference-owner`. An optional use reports `unchecked (no owner evidence)`, `compatible` or `incompatible (optional use inactive)`. The installer checks the selected versions in the organization. A compatible package can still be unavailable to this member. A declaration alone cannot authorize data access.
+
+For an existing installation, first upgrade the core, installer, runner and SDK support for format 7. Preserve the independent event requirements. Notes 0.22.0 still needs `events >=1.4,<2`. The protection protocol itself runs independently of event delivery. Use a [controlled migration](../../packages/maxitor/tools/plugin-installer/README.md#protected-reference-maintenance) for releases with existing business data. Recheck the reverse dependency set and pending work on rollback too.
 
 ## Optional event subscriptions
 
@@ -64,6 +81,7 @@ An invalid route, an undeclared source or a missing required writer fails review
 | Installation | Core tools | Plugin runtime |
 | --- | --- | --- |
 | Maxitor 4.22.0 | Core passport 1 and SDK `>=1.11,<2` | Keep the original tools with the old core |
+| Maxitor 4.27.0 | Core passport 2 and SDK `>=2.4,<3` | Use format 7 for protected objects and uses. An event subscriber keeps its separate extension requirement. |
 | Maxitor 4.26.0 | Core passport 2 and SDK `>=2.3,<3` | Use events 1.5.0 and format 6 for optional subscriptions. Keep existing required subscriptions on format 5 or 6. |
 | Maxitor 4.23.0 | Core passport 2 and SDK `>=2.1,<3` | `plugin_sdk_majors: [1, 2]` admits legacy SDK 1 plugins and current SDK 2 plugins in separate environments |
 
@@ -105,7 +123,7 @@ For a project whose only dependency is the `probe` entry above, run the
 following from the project directory with `maxitor[plugins]` installed.
 
 ```bash
-maxitor plugin check . --core 4.26.0 --extension probe=1.1.0
+maxitor plugin check . --core 4.27.0 --extension probe=1.1.0
 ```
 
 | Supplied release | Result |
@@ -125,11 +143,11 @@ From the repository root use the current Notes project. The first check selects 
 ```bash
 PROJECT=packages/maxitor-plugin-template
 OLD="$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
-maxitor plugin check "$PROJECT" --core 4.26.0 --extension events=1.5.0
+maxitor plugin check "$PROJECT" --core 4.27.0 --extension events=1.5.0
 maxitor plugin check "$PROJECT" --core 4.21.1 --core-wheel "$OLD"
 ```
 
-Expect `the plugin fits maxitor 4.26.0` followed by a refusal for 4.21.1 with `passport must be format 2`. A rejected wheel or invalid contract exits 1. Omitting the required wheel exits 2.
+Expect `the plugin fits maxitor 4.27.0` followed by a refusal for 4.21.1 with `passport must be format 2`. A rejected wheel or invalid contract exits 1. Omitting the required wheel exits 2.
 
 ### Read the result in Settings
 

@@ -610,6 +610,15 @@ export class TabPresence {
       };
       socket.onclose = ({ code }) => {
         if (this.socket !== socket || this.stopped) return;
+        // Copy private inputs synchronously before the access check unmounts the current panel.
+        if (code === 4411 && this.attached && this.binding && !this.checkingAccess &&
+            !this.leader && !this.pendingFollow && !this.resumingFollower) {
+          try {
+            if (this.callbacks?.canRecover?.(this.page)) this.callbacks.preserveDrafts?.(this.binding);
+          } catch {
+            // A stale frame or an uncloneable value must never prevent an access check.
+          }
+        }
         this.resetPointers();
         this.socket = null;
         this.stopPreview();

@@ -1,0 +1,267 @@
+"""Real owner decisions, nested transactions and both orders of the first attachment races."""
+
+import asyncio
+from unittest.mock import Mock
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from maxitor_plugin_sdk.references import (
+    OWNER_ENTITIES,
+    ReadReferenceCandidatesAction,
+    ReferenceCandidatesRequest,
+    ReferenceOwnerStorage,
+    ReferenceOwnerStorageWrapper,
+    ReferenceRefusalError,
+    ReferenceStatusRequest,
+    ReferenceTargetRequest,
+    register_reference_routes,
+)
+
+from aoa.action_machine.exceptions.transaction_prohibited_error import TransactionProhibitedError
+from aoa.action_machine.resources.per_call_connection import PerCallConnection
+from aoa.action_machine.resources.postgres import PostgresStorage
+from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
+from tests.reference_owner_fixture import ExampleAccessAction
+from tests.reference_owner_fixture import database as database
+from tests.reference_owner_fixture import owner as owner
+from tests.test_handled_events import dsn as dsn
+from tests.test_reference_passport import OWNER as OWNER_PASSPORT
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_nested_wrappers_share_one_transaction_and_never_own_it(owner):
+    assert ReferenceOwnerStorage.__bases__ == (PostgresStorage,)
+    assert ReferenceOwnerStorageWrapper.__bases__ == (SqlStorageWrapper,)
+    assert ReferenceOwnerStorage._entities_info == ReferenceOwnerStorageWrapper._entities_info == OWNER_ENTITIES
+    store = owner.session()
+    await store.open()
+    try:
+        await store.begin()
+        wrapped = store
+        for _ in range(2):
+            wrapped = wrapped.get_wrapper_class()(wrapped)
+            assert isinstance(wrapped, ReferenceOwnerStorageWrapper)
+            for operation in (wrapped.open, wrapped.begin, wrapped.commit, wrapped.rollback, wrapped.close):
+                with pytest.raises(TransactionProhibitedError):
+                    await operation()
+        await owner.guard(wrapped, owner.targets)
+        assert not await wrapped.reference_targets(owner.org, owner.owner, "item", tuple(row.key for row in owner.targets))
+        await store.rollback()
+        assert len(await store.reference_targets(owner.org, owner.owner, "item", tuple(row.key for row in owner.targets))) == 2
+    finally:
+        await store.close()
+
+
+async def test_owner_registration_rejects_unknown_and_wrongly_typed_bindings_before_adding_routes(owner):
+    adapter = Mock()
+    registration = dict(
+        passport=OWNER_PASSPORT, auth=Mock(), panels=("/items/{id}",),
+        storage=PerCallConnection(factory=owner.session, finalize=lambda store: store.close()),
+    )
+    for targets in ({}, {"unregistered": ExampleAccessAction}, {"stock_item": ReadReferenceCandidatesAction}):
+        with pytest.raises(ValueError, match="reference access"):
+            register_reference_routes(adapter, targets=targets, **registration)
+    assert not adapter.mock_calls
+    register_reference_routes(adapter, targets={"stock_item": ExampleAccessAction}, **registration)
+    assert adapter.get.call_count == 3
+    assert adapter.post.call_count == 7
+
+
+async def test_lost_responses_and_terminal_release_cannot_restore_a_hold(owner):
+    first = await owner.call("reserve", owner.request)
+    assert first.decision == first.state == "reserved"
+    assert await owner.call("reserve", owner.request) == first
+    with pytest.raises(ReferenceRefusalError, match="reference_operation_conflict"):
+        await owner.call("reserve", owner.request.model_copy(update={"target": owner.targets[1]}))
+    async with owner.transaction() as store:
+        with pytest.raises(ReferenceRefusalError, match="reference_in_use") as denied:
+            await owner.guard(store, tuple(reversed(owner.targets)))
+        assert denied.value.target_locator
+        assert len(await store.reference_targets(owner.org, owner.owner, "item", tuple(row.key for row in owner.targets))) == 2
+    candidates = await owner.call("candidates", ReferenceCandidatesRequest(target_locator=denied.value.target_locator))
+    assert candidates.target == owner.targets[0]
+    assert [item.generation for item in candidates.candidates] == [first.generation]
+    saved = owner.settlement("saved")
+    confirmed = await owner.call("confirm", saved)
+    assert confirmed.state == "confirmed"
+    assert await owner.call("confirm", saved) == confirmed
+    with pytest.raises(ReferenceRefusalError):
+        await owner.call("cancel", owner.settlement("cancelled"))
+    release = owner.settlement("removed")
+    assert (await owner.call("release", release)).state == "released"
+    assert (await owner.call("release", release)).state == "released"
+    replay = await owner.call("reserve", owner.request)
+    assert (replay.decision, replay.state) == ("reserved", "released")
+    late = await owner.call("confirm", saved)
+    assert (late.decision, late.state) == ("confirmed", "released")
+    status = ReferenceStatusRequest(operation_id=first.operation_id, generation=first.generation, step="confirm")
+    assert (await owner.call("status", status)).state == "released"
+    with pytest.raises(ReferenceRefusalError, match="not_found"):
+        await owner.call("status", status, consumer=uuid4())
+    async with owner.transaction() as store:
+        await owner.guard(store, owner.targets)
+
+
+@pytest.mark.parametrize("first", ["reserve", "cancel"])
+async def test_cancel_and_reserve_serialize_even_before_any_owner_row(owner, first, monkeypatch):
+    entered, second, proceed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    original = ReferenceOwnerStorage.lock_reference_generation
+    sessions = []
+
+    async def pause(store, *args):
+        sessions.append(await store._fetchval("SELECT pg_backend_pid()"))
+        if entered.is_set():
+            second.set()
+            return await original(store, *args)
+        await original(store, *args)
+        entered.set()
+        await proceed.wait()
+
+    monkeypatch.setattr(ReferenceOwnerStorage, "lock_reference_generation", pause)
+    calls = {"reserve": owner.request, "cancel": owner.settlement("cancelled")}
+    other = "cancel" if first == "reserve" else "reserve"
+    async with asyncio.timeout(10):
+        left = asyncio.create_task(owner.call(first, calls[first]))
+        await entered.wait()
+        right = asyncio.create_task(owner.call(other, calls[other]))
+        await second.wait()
+        try:
+            await wait_for_blocker(owner, sessions, right)
+        finally:
+            proceed.set()
+            a, b = await asyncio.gather(left, right)
+    assert a.state == ("reserved" if first == "reserve" else "cancelled")
+    assert b.state == "cancelled"
+    assert (await owner.call("reserve", owner.request)).state == "cancelled"
+    assert (await owner.call("cancel", calls["cancel"])).state == "cancelled"
+    async with owner.transaction() as store:
+        await owner.guard(store, owner.targets)
+
+
+async def wait_for_blocker(owner, sessions, waiting):
+    observer = await asyncpg.connect(owner.url)
+    try:
+        async with asyncio.timeout(3):
+            while sessions[0] not in await observer.fetchval("SELECT pg_blocking_pids($1)", sessions[1]):
+                assert not waiting.done(), "the second writer ran before the first committed"
+                await asyncio.sleep(0.01)
+    finally:
+        await observer.close()
+
+
+@pytest.mark.parametrize("first", ["reserve", "remove"])
+async def test_first_reservation_and_removal_have_only_one_winner(owner, first, monkeypatch):
+    held, waiting, proceed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    sessions = []
+
+    def interrupt(name, mine):
+        original = getattr(ReferenceOwnerStorage, name)
+
+        async def pause(store, *args):
+            sessions.append(await store._fetchval("SELECT pg_backend_pid()"))
+            if mine == first:
+                result = await original(store, *args)
+                held.set()
+                await proceed.wait()
+                return result
+            waiting.set()
+            return await original(store, *args)
+
+        monkeypatch.setattr(ReferenceOwnerStorage, name, pause)
+
+    interrupt("reference_target", "reserve")
+    interrupt("reference_targets", "remove")
+
+    async def write(kind):
+        try:
+            if kind == "reserve":
+                return (await owner.call("reserve", owner.request)).state
+            async with owner.transaction() as store:
+                await owner.guard(store, owner.targets)
+            return "removed"
+        except ReferenceRefusalError as error:
+            return error.reason
+
+    async with asyncio.timeout(10):
+        winner = asyncio.create_task(write(first))
+        await held.wait()
+        loser = asyncio.create_task(write("reserve" if first == "remove" else "remove"))
+        await waiting.wait()
+        try:
+            await wait_for_blocker(owner, sessions, loser)
+        finally:
+            proceed.set()
+            pair = await asyncio.gather(winner, loser)
+    assert pair == (["reserved", "reference_in_use"] if first == "reserve" else ["removed", "not_found"])
+
+
+async def test_failure_before_recording_the_decision_rolls_back_the_protection(owner, monkeypatch):
+    async def interrupted(store, decision):
+        raise RuntimeError("storage unavailable")
+
+    monkeypatch.setattr(ReferenceOwnerStorage, "add_reference_decision", interrupted)
+    with pytest.raises(RuntimeError, match="storage unavailable"):
+        await owner.call("reserve", owner.request)
+    async with owner.transaction() as store:
+        assert not await store.reference_protection(owner.org, owner.consumer, owner.request.generation)
+        assert not await store.reference_decisions(owner.org, owner.owner, owner.consumer, owner.request.generation)
+        await owner.guard(store, owner.targets)
+
+
+async def test_held_admission_and_invalidated_member_input_never_reserve(owner):
+    with pytest.raises(ReferenceRefusalError, match="not_found"):
+        await owner.call("reserve", owner.request, signed=owner.request.model_copy(update={"generation": uuid4()}))
+    db = await asyncpg.connect(owner.url)
+    try:
+        await db.execute(
+            "UPDATE reference_admissions SET reference_admission_state='held', maintenance_operation_id=$3"
+            " WHERE organization_id=$1 AND organization_plugin_id=$2",
+            owner.org, owner.owner, uuid4(),
+        )
+    finally:
+        await db.close()
+    with pytest.raises(ReferenceRefusalError, match="reference_unavailable"):
+        await owner.call("reserve", owner.request)
+    with pytest.raises(ReferenceRefusalError, match="reference_unavailable"):
+        async with owner.transaction() as store:
+            await owner.guard(store, owner.targets)
+
+
+async def test_selection_opening_and_first_reservation_recheck_lifetime_and_input(owner):
+    key = owner.targets[0].key
+    select = ReferenceTargetRequest(type="item", key=key, source="task", relation="attachment")
+    target = await owner.call("resolve", select)
+    assert target.lifetime == owner.targets[0].lifetime
+    link = select.model_copy(update={"lifetime": target.lifetime})
+    opened = await owner.call("open", link)
+    assert opened.panel.path == "/items/demo" and opened.panel.query == {"focus": key}
+    with pytest.raises(ReferenceRefusalError, match="not_found"):
+        await owner.call("resolve", select, signed=select.model_copy(update={"key": "team%2F7"}))
+    with pytest.raises(ReferenceRefusalError, match="not_found"):
+        await owner.call("resolve", select.model_copy(update={"key": "secret"}))
+    async with owner.transaction() as store:
+        await owner.guard(store, owner.targets)
+        await store.create_reference_target(owner.target(owner.targets[0].model_copy(update={"lifetime": uuid4()})))
+    assert (await owner.call("resolve", select)).lifetime != target.lifetime
+    with pytest.raises(ReferenceRefusalError, match="not_found"):
+        await owner.call("open", link)
+    with pytest.raises(ReferenceRefusalError, match="not_found"):
+        await owner.call("reserve", owner.request)
+    with pytest.raises(ReferenceRefusalError, match="reference_lifetime_mismatch"):
+        async with owner.transaction() as store:
+            await owner.guard(store, owner.targets)
+
+
+async def test_release_before_confirmation_and_replay_with_altered_evidence(owner):
+    await owner.call("reserve", owner.request)
+    removal = owner.settlement("removed")
+    with pytest.raises(ReferenceRefusalError, match="reference_operation_conflict"):
+        await owner.call("release", removal.model_copy(update={"originating_operation_id": uuid4()}))
+    assert (await owner.call("release", removal)).state == "released"
+    assert (await owner.call("confirm", owner.settlement("saved"))).state == "released"
+    with pytest.raises(ReferenceRefusalError, match="reference_operation_conflict"):
+        await owner.call("release", removal.model_copy(update={"operation_id": uuid4()}))
+    async with owner.transaction() as store:
+        await owner.guard(store, owner.targets)

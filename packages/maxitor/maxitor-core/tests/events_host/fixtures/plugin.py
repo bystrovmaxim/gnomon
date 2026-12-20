@@ -10,7 +10,6 @@ import httpx
 import pytest
 from controls import Barrier
 from fastapi.testclient import TestClient
-from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
 from maxitor_plugin_sdk.events.intake_client import IntakeClient
 from plugin_database import ATLAS, BIRCH, sql
 from plugin_issuer import INVITE, KEYS, NOTES, private_issuer
@@ -18,17 +17,18 @@ from plugin_issuer import INVITE, KEYS, NOTES, private_issuer
 
 def notes(data, issuer, patch):
     from maxitor_notes.app import create_app
+    from maxitor_notes.storage.notes_storage import NotesStorage
 
     offers = []
     dsn = data["dsn"]
     if data.get("pause"):
-        lock = HandledEventsStorage.lock_mark
+        lock = NotesStorage.lock_mark
 
         async def pause(store, organization):
             Barrier(data["pause"]).block()
             return await lock(store, organization)
 
-        patch.setattr(HandledEventsStorage, "lock_mark", pause)
+        patch.setattr(NotesStorage, "lock_mark", pause)
     if data.get("write"):
 
         async def submit(_client, rows):

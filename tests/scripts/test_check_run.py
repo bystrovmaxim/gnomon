@@ -261,6 +261,16 @@ def test_dashboard_is_covered_once_by_the_standard_batches() -> None:
         assert not any("check-optional-plugins.mjs" in c or "check-core.mjs" in c for c in commands)
 
 
+def test_reference_migration_runs_once_outside_the_browser_and_packaging_jobs() -> None:
+    runner = _runner()
+    script = "packages/maxitor/maxitor-core/tests/reference_registry_postgres.py"
+    assert (REPO_ROOT / script).is_file()
+    for where in ("local", "ci"):
+        steps = runner._select(runner.STEPS, where, False, None, "packaging")
+        assert sum(script in step.command for step in steps) == 1
+        assert not any("events_host.stand" in step.command or "check-references.mjs" in step.command for step in steps)
+
+
 def test_maxitors_build_waits_out_the_client_build() -> None:
     """Maxitor's sdist packs the client folder, so the two never overlap when one selection holds both."""
     runner = _runner()

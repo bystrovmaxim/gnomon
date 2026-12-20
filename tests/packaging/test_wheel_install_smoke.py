@@ -97,11 +97,34 @@ def test_event_sdk_boundary(package: str, extra: str) -> None:
     ]
     sdk, = (dep for dep in deps if dep.name == "maxitor-plugin-sdk")
     current = parse_wheel_filename(_latest_wheel("maxitor-plugin-sdk").name)[1]
-    assert current in sdk.specifier and "2.3.0" in sdk.specifier
-    assert ("2.2.0" in sdk.specifier) == (package != "maxitor")
-    assert ("2.1.0" in sdk.specifier) == (package not in {"maxitor", "maxitor-plugin-dashboard"})
+    references = package in {"maxitor", "maxitor-plugin-template"}
+    assert current in sdk.specifier and "2.4.0" in sdk.specifier
+    assert ("2.3.0" in sdk.specifier) == (not references)
+    assert ("2.2.0" in sdk.specifier) == (not references)
+    assert ("2.1.0" in sdk.specifier) == (not references and package != "maxitor-plugin-dashboard")
     assert all(version not in sdk.specifier for version in ("1.11.0", "2.0.0", "3.0.0"))
     assert not {d.name for d in deps} & (set(_DIST_TREE) - {"maxitor", "maxitor-plugin-sdk"})
+
+
+def test_packaged_reference_contract() -> None:
+    """A reviewed owner must ship its declarations. Only the SDK supplies the trusted DDL."""
+    packages = REPO_ROOT / "packages"
+    with ZipFile(_latest_wheel("maxitor")) as core:
+        passport = yaml.safe_load(core.read("maxitor/core/maxitor-core.yaml"))
+        assert 7 in passport["reads"]["plugin-passport"]
+        migration = "maxitor/core/migrations/plugins/0015_plugin_references.sql"
+        assert core.read(migration) == (packages / "maxitor/maxitor-core" / migration).read_bytes()
+        assert core.read("maxitor/plugin_installer/reference_backend.py")
+    with ZipFile(_latest_wheel("maxitor-plugin-sdk")) as sdk:
+        for path in ("schemas/plugin-passport-7.schema.json", "schema/reference-manifest.json",
+                     "references/reference_auth_coordinator.py", "references/storage/reference_gateway.py"):
+            member = "maxitor_plugin_sdk/" + path
+            assert sdk.read(member) == (packages / "maxitor-plugin-sdk/src" / member).read_bytes()
+    with ZipFile(_latest_wheel("maxitor-plugin-template")) as notes:
+        owner = yaml.safe_load(notes.read("maxitor_notes/maxitor-plugin.yaml"))
+        assert owner["passport"] == 7 and owner["references"] == {"version": 1, "targets": ["note"]}
+        assert notes.read("maxitor_notes/actions/inventory_published_notes_action.py")
+        assert not any(name.endswith("reference-manifest.json") for name in notes.namelist())
 
 
 def test_dashboard_installs_without_a_provider(tmp_path: Path) -> None:

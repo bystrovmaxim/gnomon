@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: reference-calendar
+    attach: root
+    title: Calendar
+    icon: note
+    order: 570
+    page: /items
+    roles: [member]

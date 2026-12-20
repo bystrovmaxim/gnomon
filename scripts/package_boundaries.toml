@@ -15,14 +15,14 @@ future_roots = ["packages/maxitor/maxitor-web/maxitor/web"]
 import_prefixes = ["maxitor.web"]
 # plugins: ``maxitor plugin build`` runs the core's own step of building a plugin's frontend, so an author gets the
 # build the installer makes; nothing else of the web part touches the domain plugins.
-may_import = ["action_machine", "graph_builder", "graph_compare", "graph_map", "plugins"]
+may_import = ["action_machine", "graph_builder", "graph_compare", "graph_map", "plugins", "plugin_sdk"]
 
 # Only the command dispatcher may delegate to the existing web launcher.
 [packages.cli]
 current_roots = ["packages/maxitor/maxitor-core/maxitor/cli"]
 future_roots = ["packages/maxitor/maxitor-core/maxitor/cli"]
 import_prefixes = ["maxitor.cli"]
-may_import = []
+may_import = ["plugin_sdk"]
 
 # Maxitor's core: accounts, organizations and the session. It imports neither the graph viewer nor a tool; it reaches
 # the domain plugins only to serve its routes and the organization's tree.
@@ -30,7 +30,7 @@ may_import = []
 current_roots = ["packages/maxitor/maxitor-core/maxitor/core"]
 future_roots = ["packages/maxitor/maxitor-core/maxitor/core"]
 import_prefixes = ["maxitor.core"]
-may_import = ["action_machine", "plugins", "extension_api"]
+may_import = ["action_machine", "plugins", "extension_api", "plugin_sdk"]
 
 [packages.extension_api]
 current_roots = ["packages/maxitor/maxitor-core/maxitor/core/extension_api"]
@@ -42,7 +42,21 @@ may_import = ["action_machine"]
 current_roots = ["packages/maxitor-extension-events/src/maxitor_events"]
 future_roots = ["packages/maxitor-extension-events/src/maxitor_events"]
 import_prefixes = ["maxitor_events"]
-may_import = ["action_machine", "extension_api"]
+may_import = ["action_machine", "extension_api", "plugin_sdk"]
+
+# The SDK implements the shared contract independently of the core and any example plugin.
+[packages.plugin_sdk]
+current_roots = ["packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk"]
+future_roots = ["packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk"]
+import_prefixes = ["maxitor_plugin_sdk"]
+may_import = ["action_machine"]
+
+# A reference owner uses the public SDK. The core never imports the example.
+[packages.plugin_template]
+current_roots = ["packages/maxitor-plugin-template/src/maxitor_notes"]
+future_roots = ["packages/maxitor-plugin-template/src/maxitor_notes"]
+import_prefixes = ["maxitor_notes"]
+may_import = ["action_machine", "plugin_sdk"]
 
 # The core's domain plugins: the marketplace and the plugins of each organization. It builds on the core's storage,
 # roles and refusals, and never on the graph viewer or a tool.
@@ -50,21 +64,21 @@ may_import = ["action_machine", "extension_api"]
 current_roots = ["packages/maxitor/maxitor-core/maxitor/core/plugins"]
 future_roots = ["packages/maxitor/maxitor-core/maxitor/core/plugins"]
 import_prefixes = ["maxitor.core.plugins"]
-may_import = ["action_machine", "core"]
+may_import = ["action_machine", "core", "plugin_sdk"]
 
 # The installer: a process of its own that checks and deploys plugin versions by running the domain plugins' actions.
 [packages.plugin_installer]
 current_roots = ["packages/maxitor/tools/plugin-installer/maxitor/plugin_installer"]
 future_roots = ["packages/maxitor/tools/plugin-installer/maxitor/plugin_installer"]
 import_prefixes = ["maxitor.plugin_installer"]
-may_import = ["action_machine", "core", "plugins"]
+may_import = ["action_machine", "core", "plugins", "plugin_sdk"]
 
 # The runner: a process of its own that starts, watches and stops plugin processes by running the domain plugins' actions.
 [packages.plugin_runner]
 current_roots = ["packages/maxitor/tools/plugin-runner/maxitor/plugin_runner"]
 future_roots = ["packages/maxitor/tools/plugin-runner/maxitor/plugin_runner"]
 import_prefixes = ["maxitor.plugin_runner"]
-may_import = ["action_machine", "core", "plugins"]
+may_import = ["action_machine", "core", "plugins", "plugin_sdk"]
 
 # The repo-graph-port service: it never imports the front, and the front reads it over HTTP, never imports it.
 [packages.repo_graph_port]

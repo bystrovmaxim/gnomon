@@ -6,16 +6,17 @@
 "use client";
 import { usePrivateDraft, useFollowEditor, useTabReadOnly } from "@maxitor/panel/collaboration";
 
-import { changeFilterRows, ChangeStepper, countsOf, DataTable, Dialog, DiffCard, MaxitorCanvas, PanelPage, useBackToNow, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
+import { Button, changeFilterRows, ChangeStepper, countsOf, DataTable, Dialog, DiffCard, MaxitorCanvas, PanelPage, useBackToNow, useCounts, useMoment, usePanelPath, usePanelQuery, usePanelRouter } from "@maxitor/panel";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { call } from "../../../notes/api";
 import { compareNotes } from "../../../notes/compare";
 import { PUBLISHED_HISTORY } from "../../../notes/history";
 import { marksInDraft, STATE_LABEL, type Change } from "../../../notes/draft";
 import { DraftIcon } from "../../../notes/marking";
-import { CARD_GAP, cardsBounds, refusalText, when } from "../../../notes/notes";
+import { CARD_GAP, cardsBounds, publishedAnchor, referenceLocator, refusalText, when } from "../../../notes/notes";
+import { RevisionDialog } from "../../../notes/RevisionDialog";
 import { Bring, useFresh, Writer } from "../../../notes/parts";
 import { HEAD, RevisionCard, type PublishedNote, type Revision } from "../../../notes/revision";
 import { initials, paletteOf } from "../people";
@@ -28,6 +29,7 @@ function SINCE_FIRST(revision: Revision | null) {
 export function PublishedView({
   org,
   itemId,
+  note: linkedId,
   revision,
   notes,
   changes,
@@ -36,6 +38,7 @@ export function PublishedView({
 }: {
   org: string;
   itemId: string;
+  note?: string;
   revision: Revision | null;
   notes: PublishedNote[];
   changes: Change[];
@@ -61,7 +64,15 @@ export function PublishedView({
   const backToNow = useBackToNow();
   // Roll back, offered by the core exactly on a past publication: the dialog, and what it changes against now.
   const [rolling, setRolling] = useState<{ to: number; title: string; comment: string; current: PublishedNote[] | null } | null>(null);
+  const [locator, setLocator] = useState<string | null>(null);
+  const closeRollback = () => {
+    setRolling(null);
+    setLocator(null);
+    setSaid("");
+  };
   const openRollback = async (milestone: string) => {
+    setLocator(null);
+    setSaid("");
     const to = Number(milestone.replace(/^v/, ""));
     setRolling({ to, title: `Back to v${to}`, comment: "", current: null });
     const answer = await call(org, "GET", `/items/${encodeURIComponent(itemId)}/published`);
@@ -69,21 +80,28 @@ export function PublishedView({
     setRolling((was) => (was && was.to === to ? { ...was, current } : was));
   };
   const rollBack = async () => {
-    if (!rolling) return false;
+    if (!rolling || locked || busy) return false;
     setBusy(true);
+    setLocator(null);
+    setSaid("");
     const answer = await call(org, "POST", "/revisions/rollback", { item_id: itemId, to_revision: rolling.to, title: rolling.title, comment: rolling.comment });
     setBusy(false);
     if (!answer.ok) {
-      setSaid(refusalText(answer.refusal, answer.status));
+      const blocked = referenceLocator(answer.refusal, answer.status);
+      if (blocked) setLocator(blocked);
+      else setSaid(refusalText(answer.refusal, answer.status));
       return false;
     }
-    setRolling(null);
+    closeRollback();
     backToNow();
     return true;
   };
-  useFollowEditor(!!rolling, async () => !!rolling && !busy && !!rolling.title.trim() && !!rolling.comment.trim() && await rollBack(), () => setRolling(null));
+  useFollowEditor(!!rolling, async () => !!rolling && !locator && !busy && !!rolling.title.trim() && !!rolling.comment.trim() && await rollBack(), closeRollback);
 
-  usePrivateDraft(`notes-rollback:${itemId}`, !!rolling, rolling, setRolling);
+  usePrivateDraft(`notes-rollback:${itemId}`, !!rolling, {rolling, locator}, saved => {
+    setRolling(saved.rolling);
+    setLocator(saved.locator);
+  });
   const marks = marksInDraft(changes);
   const authors = [...new Map(notes.map((note) => [note.writer_id, note.writer_name])).entries()];
   const chosen = author ? new Set(author.split(",").filter(Boolean)) : null;
@@ -92,6 +110,11 @@ export function PublishedView({
   const changesChosen = change ? new Set(change.split(",").filter(Boolean)) : null;
   const all = [...notes, ...compared.ghosts];
   const shown = all.filter((note) => (!chosen || chosen.has(note.writer_id)) && (!changesChosen || changesChosen.has(compared.status.get(note.id) ?? "")));
+  const linked = publishedAnchor(linkedId, shown, !at && other === null);
+  const selected = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (linked) selected.current?.focus({ preventScroll: true });
+  }, [linked, view]);
   const statusOf = (note: PublishedNote) => compared.status.get(note.id);
   const paintChanges = other !== null && (paint ?? "change") === "change";
   const [position, setPosition] = useState<number | null>(null);
@@ -163,7 +186,7 @@ export function PublishedView({
         />
       ) : null}
       <MaxitorCanvas bounds={bounds} label="Published">
-        <Bring anchor={step?.key ?? null} />
+        <Bring anchor={step?.key ?? linked} />
         <RevisionCard revision={revision} notes={notes} waiting={changes.length} onOpenDraft={openDraft} empty="Nothing is published yet: publish the draft to make the first revision." />
         {said ? <div className="nt-said nt-over" style={{ top: HEAD - 58 }}>{said}</div> : null}
         {view === "table" ? (
@@ -190,8 +213,11 @@ export function PublishedView({
             ) : (
               shown.map((note) => {
                 const mark = marks.get(note.id);
+                const focused = linked === `note:${note.id}`;
                 return (
-                  <article key={note.id} className="mx-card nt-card" data-room-anchor={`note:${note.id}`} data-change={statusOf(note)}>
+                  <article key={note.id} className={`mx-card nt-card${focused ? " fresh" : ""}`}
+                    ref={focused ? selected : null} tabIndex={focused ? -1 : undefined}
+                    data-room-anchor={`note:${note.id}`} data-change={statusOf(note)}>
                     <div className="mx-card-head">
                       <Writer id={note.writer_id} name={note.writer_name} time={when(note.updated_at)} />
                       {now ? (
@@ -218,23 +244,23 @@ export function PublishedView({
         )}
       </MaxitorCanvas>
       {!locked && rolling ? (
-        <Dialog title={`Roll back to v${rolling.to}?`} onClose={() => setRolling(null)}>
-          <div className="nt-foot">
+        <RevisionDialog key={locator} locator={locator} rollback title={`Roll back to v${rolling.to}?`} onClose={closeRollback}>
+          {!locator ? <div className="nt-foot">
             Published becomes the next revision, holding the notes of v{rolling.to}. Nothing is lost: everything published after v{rolling.to} stays in the history and
             on the scale, and the new revision stands on it as a red point.
-          </div>
+          </div> : null}
           <label>Title<input value={rolling.title} onChange={(event) => setRolling({ ...rolling, title: event.currentTarget.value })} autoFocus /></label>
           <label>Comment<textarea rows={3} value={rolling.comment} onChange={(event) => setRolling({ ...rolling, comment: event.currentTarget.value })} placeholder="Why the notes go back" /></label>
           <div className="nt-sec">What the rollback changes against now</div>
           <div className="nt-foot">{rolling.current === null ? "Reading…" : rollbackSummary(compareNotes(notes, rolling.current, null).steps)}</div>
           {said ? <div className="nt-said" role="status">{said}</div> : null}
-          <div className="nt-row">
-            <button type="button" onClick={() => setRolling(null)}>Cancel</button>
-            <button type="button" className="nt-primary nt-danger" disabled={busy || !rolling.title.trim() || !rolling.comment.trim()} onClick={() => void rollBack()}>
-              Roll back to v{rolling.to}
-            </button>
+          <div className="nt-reference-actions">
+            <Button onClick={closeRollback}>Cancel</Button>
+            <Button variant="danger" disabled={busy || !rolling.title.trim() || !rolling.comment.trim()} onClick={() => void rollBack()}>
+              {locator ? "Try again" : `Roll back to v${rolling.to}`}
+            </Button>
           </div>
-        </Dialog>
+        </RevisionDialog>
       ) : null}
       {menu ? (
         <Dialog title="Note" onClose={() => setMenu(null)}>

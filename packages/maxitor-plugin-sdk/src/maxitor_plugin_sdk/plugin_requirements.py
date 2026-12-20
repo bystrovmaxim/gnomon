@@ -10,6 +10,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
 
 PASSPORT_FILE = "maxitor-plugin.yaml"
+REFERENCE_SDK = ">=2.4,<3"
 
 
 def dependency_problems(document: Mapping[str, Any], number: int) -> list[str]:
@@ -23,7 +24,7 @@ def dependency_problems(document: Mapping[str, Any], number: int) -> list[str]:
         if key in seen:
             problems.append(f"dependencies: duplicate {kind} {edge[kind]}")
         seen.add(key)
-        if number == 6 and kind == "id":
+        if number in (6, 7) and kind == "id":
             if edge["id"] == document["id"] or edge.get("name") == document["name"]:
                 problems.append(f"dependencies: {document['id']} cannot depend on itself")
             if edge.get("optional"):
@@ -36,8 +37,18 @@ def dependency_problems(document: Mapping[str, Any], number: int) -> list[str]:
                 problems.append(f"dependencies: empty version range for {edge[kind]}")
         except InvalidSpecifier:
             problems.append(f"dependencies: invalid version range for {edge[kind]}")
-    if number == 6:
+    if number in (6, 7):
         problems.extend(_writer_problems(document))
+    if number == 7 and "references" in document:
+        references = document["references"]
+        # JSON Schema treats 1.0 as an integer. The wire version requires an integer token.
+        if not isinstance(references["version"], int):
+            problems.append("references/version: expected the integer 1")
+        problems.extend(
+            f"references/uses/{index}/owner: {use['owner']} for {use['target']} must be a direct dependency"
+            for index, use in enumerate(references.get("uses", ()))
+            if use["owner"] == document["id"] or ("id", use["owner"]) not in seen
+        )
     return problems
 
 
@@ -65,11 +76,12 @@ def applicable_packages(requirements: Sequence[str], passport: Mapping[str, Any]
     """Intersect applicable requirements with the declared SDK major and keep plugins separate."""
     major = passport.get("sdk")
     packages = set()
-    specs = (
+    supported = (
         SpecifierSet(f">={major},<{major + 1}")
         if isinstance(major, int) and not isinstance(major, bool)
         else SpecifierSet()
     )
+    specs = SpecifierSet()
     try:
         for raw in requirements:
             requirement = Requirement(raw)
@@ -81,8 +93,12 @@ def applicable_packages(requirements: Sequence[str], passport: Mapping[str, Any]
                 specs &= requirement.specifier
     except (TypeError, ValueError):
         raise ValueError("invalid SDK requirement in package metadata") from None
-    if "maxitor-plugin-sdk" not in packages or specs.is_unsatisfiable():
+    if "maxitor-plugin-sdk" not in packages or (specs & supported).is_unsatisfiable():
         raise ValueError(f"package SDK requirement does not admit SDK {major}")
+    if "references" in passport and (
+        not (specs & "<2.4").is_unsatisfiable() or not (specs & ">=3").is_unsatisfiable()
+    ):
+        raise ValueError(f"references require a package SDK range within maxitor-plugin-sdk{REFERENCE_SDK}")
     # Legacy wheel readers perform the full schema check after reading the package metadata.
     declared = (
         (edge["id"], edge["source"]["pip"])
@@ -107,7 +123,7 @@ def project_problems(
         problems.append(
             f"{PASSPORT_FILE}: version {passport['version']} differs from pyproject.toml's {project['version']}"
         )
-    if passport["passport"] == 6:
+    if passport["passport"] in (6, 7):
         try:
             packages = applicable_packages(project.get("dependencies", []), passport)
             check_separate_plugins(packages, plugin_distributions)

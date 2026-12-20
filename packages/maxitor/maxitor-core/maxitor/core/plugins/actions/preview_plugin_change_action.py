@@ -1,12 +1,18 @@
 """Read-only preview on the same writable organization tab as the eventual command."""
 
+from collections.abc import Callable
 from typing import Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit
 from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
+from maxitor.core.plugins.actions.check_reference_change_action import (
+    CheckReferenceChangeAction,
+    CheckReferenceChangeParams,
+)
 from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     ChangeEffectSchema,
     InspectParams,
@@ -17,6 +23,7 @@ from maxitor.core.plugins.actions.request_install_action import PluginParams
 from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.reference_use_decision import ReferenceUseDecision
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
 from maxitor.core.roles import AccountRole
@@ -46,6 +53,8 @@ class PreviewParams(PluginParams):
 
 
 class PreviewResult(BaseResult):
+    current_reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Existing uses before this change")
+    reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
     version_id: str = Field(description="Reviewed release")
     version: str = Field(description="Release version")
     digest: str = Field(description="Exact package digest")
@@ -65,6 +74,7 @@ class PreviewResult(BaseResult):
 @connection(PluginRegistryStorage, key=REGISTRY, description="One organization snapshot")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Seal the proposal")
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
+@depends(CheckReferenceChangeAction, mode=UseCase.extend, description="Check reference continuity before confirming a change")
 @depends(InspectPluginChangeAction, mode=UseCase.include, description="Resolve both sides of every affected connection")
 class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
     @access_decide("Require an active administrator")
@@ -128,6 +138,7 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 raise ConflictError("navigation", detail=error.reason) from None
         return {
             "release": {
+                "organization": org,
                 "version_id": row["version_id"],
                 "version": row["version"],
                 "sha256": row["sha256"],
@@ -136,6 +147,25 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
             },
             "plan": plan,
         }
+
+    @cast(Callable[[Any], Any], result_instance("release", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("plan", InspectResult, required=True))
+    @regular_aspect("Check reference continuity against the captured selections without further registry reads")
+    async def continuity_aspect(self, params: PreviewParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        _ = connections
+        release = cast(dict[str, Any], state["release"])
+        plan = cast(InspectResult, state["plan"])
+        eligible = not any((release["refusal"], release["approval"], plan.proposed.blocked, plan.proposed.cycle))
+        if eligible and params.operation in ("enable", "disable") and plan.candidate and (
+            plan.candidate.references.version or any(s.references.version for s in plan.selections)
+        ):
+            protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                organization=UUID(release["organization"]), operation=params.operation, selections=plan.selections,
+                candidate=plan.candidate,
+            ))
+            if not protection.allowed:
+                release = {**release, "refusal": protection.reason}
+        return {"release": release, "plan": plan}
 
     @summary_aspect("Return the public release facts and withhold ordinary confirmation for a separate consent")
     async def preview_summary(self, params: PreviewParams, state: BaseState, box: ToolsBox, connections: Connections) -> PreviewResult:
@@ -150,6 +180,8 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 refusal = "pending_events"
         return PreviewResult(
             event_effects=plan.event_effects,
+            current_reference_uses=plan.current_reference_uses,
+            reference_uses=plan.reference_uses,
             pending_events=plan.pending_events,
             version_id=row["version_id"],
             version=row["version"],

@@ -1,0 +1,37 @@
+passport: 7
+id: io.test.reference-calendar
+name: reference_calendar
+title: Calendar
+description: Schedule a meeting and link it to notes and tasks.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.27,<5"
+  node: ">=22"
+backend:
+  app: reference_calendar.app:create_app
+frontend:
+  source: reference_calendar/web
+  navigation: reference_calendar/navigation.yaml
+database:
+  schema: reference_calendar/schema.yaml
+dependencies:
+  - id: io.github.bystrovmaxim.notes
+    version: ">=0.22,<1"
+    name: notes
+    optional: true
+  - id: io.test.reference-tasks
+    name: reference_tasks
+    version: ">=1,<2"
+    optional: true
+references:
+  version: 1
+  uses:
+    - owner: io.github.bystrovmaxim.notes
+      target: note
+      source: calendar_entry
+      relation: supporting_note
+    - owner: io.test.reference-tasks
+      target: task
+      source: calendar_entry
+      relation: related_task

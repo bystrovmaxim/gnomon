@@ -130,7 +130,7 @@ open(sys.argv[1], "wb").write(pem)
   (cd "$ROOT" && uv run --all-extras --all-packages maxitor-core migrate)
   [ -d "$WEB/node_modules" ] || (cd "$WEB" && npm ci --no-audit --no-fund)
   local -a api_env installer_env runner_env
-  local events_url="" role hash
+  local events_url="" role hash browser_seed="" reference_operators
   api_env=(env)
   installer_env=(env)
   runner_env=(env)
@@ -153,6 +153,13 @@ open(sys.argv[1], "wb").write(pem)
     done
     installer_env+=("${selection[@]}" "MAXITOR_EVENTS_INSTALLER_KEY_FILE=$EVENTS/private/installer.key")
     runner_env+=("${selection[@]}" "MAXITOR_EVENTS_RUNNER_KEY_FILE=$EVENTS/private/runner.key")
+    if [[ "${1:-}" = events && "$CONTAINER" =~ ^maxitor-references-[a-z0-9][a-z0-9-]*$ && "${MAXITOR_STAND_MAIL:-outbox}" = outbox ]]; then
+      # The browser stand grants only its freshly registered administrator two disposable organizations.
+      reference_operators="$(cd "$ROOT" && "${api_env[@]}" .venv/bin/python \
+        packages/maxitor/maxitor-core/tests/events_host/reference_browser_setup.py "$CONTAINER" "$DB_PORT")"
+      browser_seed="$EVENTS/private/reference-browser.json"
+      api_env+=("MAXITOR_REFERENCE_OPERATORS=$reference_operators")
+    fi
   elif [ -e "$EVENTS/deployment/current" ]; then
     echo "Invalid events selection" >&2
     return 1
@@ -162,7 +169,7 @@ open(sys.argv[1], "wb").write(pem)
   (cd "$ROOT" && exec "${api_env[@]}" .venv/bin/maxitor-core serve --port "$API_PORT") &
   local api=$!
   local worker="" installer="" runner="" web=""
-  trap 'kill "$api" ${worker:+"$worker"} ${installer:+"$installer"} ${runner:+"$runner"} ${web:+"$web"} 2>/dev/null || true; wait || true' EXIT
+  trap 'kill "$api" ${worker:+"$worker"} ${installer:+"$installer"} ${runner:+"$runner"} ${web:+"$web"} 2>/dev/null || true; wait || true; if [ -n "$browser_seed" ]; then rm -f "$browser_seed"; fi' EXIT
   trap 'exit 0' INT TERM
   if [ -n "$events_url" ]; then
     wait_for_core "$api" "$events_url"

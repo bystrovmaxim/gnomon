@@ -1,0 +1,30 @@
+passport: 7
+id: io.test.reference-tasks
+name: reference_tasks
+title: Tasks
+description: Plan work and attach published notes to a task.
+version: 1.0.0
+sdk: 2
+requires:
+  maxitor: ">=4.27,<5"
+  node: ">=22"
+backend:
+  app: reference_tasks.app:create_app
+frontend:
+  source: reference_tasks/web
+  navigation: reference_tasks/navigation.yaml
+database:
+  schema: reference_tasks/schema.yaml
+dependencies:
+  - id: io.github.bystrovmaxim.notes
+    version: ">=0.22,<1"
+    name: notes
+    optional: true
+references:
+  version: 1
+  targets: [task]
+  uses:
+    - owner: io.github.bystrovmaxim.notes
+      target: note
+      source: task
+      relation: attachment

@@ -10,7 +10,9 @@ DisablePluginAction — an administrator disables a plugin; its sections leave t
 from __future__ import annotations
 
 import logging
-from typing import cast
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any, cast
 from uuid import UUID
 
 from maxitor.core.errors import ConflictError
@@ -19,6 +21,10 @@ from maxitor.core.plugins.actions.administrator import administrator_verdict, re
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
+from maxitor.core.plugins.actions.check_reference_change_action import (
+    CheckReferenceChangeAction,
+    CheckReferenceChangeParams,
+)
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import DisableRefusedEvent, PluginDisabledEvent
@@ -33,8 +39,9 @@ from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
 from aoa.action_machine.intents.access_control import Verdict
 from aoa.action_machine.intents.access_decide import access_decide
-from aoa.action_machine.intents.aspects import summary_aspect
+from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
+from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
 from aoa.action_machine.intents.depends import UseCase, depends
@@ -48,6 +55,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Disable an enabled plugin of the organization", domain=PluginsDomain)
 @depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
+@depends(CheckReferenceChangeAction, mode=UseCase.extend, description="Verify protected uses in both directions under the same guard")
 @check_roles(AccountRole)
 @connection(EventIntakeController, key=INTAKE, description="Resolve the ended delivery period after commit")
 @depends(
@@ -73,10 +81,12 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
-    @summary_aspect("Refuse while an enabled plugin needs it, then move it to disabled")
+    @cast(Callable[[Any], Any], result_instance("organization_id", str))
+    @cast(Callable[[Any], Any], result_instance("ended", tuple, required=False))
+    @regular_aspect("Refuse while an enabled plugin needs it, then move it to disabled")
     @context_requires(Ctx.User.user_id)
-    @emits(DisableRefusedEvent, PluginDisabledEvent)
-    async def disable_summary(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
+    @emits(DisableRefusedEvent)
+    async def disable_aspect(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         """Every enabled plugin that needs it is named in the refusal."""
         _ = state
         account_id = str(ctx.get(Ctx.User.user_id))
@@ -119,6 +129,13 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                 )
             if review.proposed.blocked or review.proposed.cycle:
                 raise ConflictError("stale_review")
+            if review.candidate and any(s.references.version for s in (review.candidate, *review.selections)):
+                protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                    organization=UUID(organization["id"]), operation="disable",
+                    selections=review.selections, candidate=review.candidate,
+                ))
+                if not protection.allowed:
+                    raise ConflictError(protection.reason)
             if intake.delivery_active:
                 org = UUID(organization["id"])
                 for item in await registry(connections).event_installations(org, params.passport_id):
@@ -139,7 +156,16 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                     organization=UUID(organization["id"]), changed_at=changed,
                     selections=review.selections, candidate=review.candidate,
                 ), {REGISTRY: registry(connections)})
-        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
+        return {"organization_id": organization["id"], "ended": ended}
+
+    @summary_aspect("Invalidate the previous grants and reconcile delivery only after the change has committed")
+    @context_requires(Ctx.User.user_id)
+    @emits(PluginDisabledEvent)
+    async def disable_summary(self, params: ChangeParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
+        organization_id = cast(str, state["organization_id"])
+        ended = cast(tuple[UUID, str, datetime, UUID | None] | None, state["ended"])
+        intake = cast(EventIntakeController, connections[INTAKE])
+        cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization_id)
         if ended and (ended[1] == JOURNAL_ID or not await registry(connections).unsettled_event_losses(ended[0], ended[1])):
             try:
                 await intake.ended(*ended)
@@ -149,7 +175,7 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
             Channel.business,
             "{%var.passport_id} disabled in {%var.organization_id}",
             PluginDisabledEvent(
-                organization_id=organization["id"], passport_id=params.passport_id, account_id=account_id
+                organization_id=organization_id, passport_id=params.passport_id, account_id=str(ctx.get(Ctx.User.user_id))
             ),
         )
         return PluginStateResult(state="disabled")

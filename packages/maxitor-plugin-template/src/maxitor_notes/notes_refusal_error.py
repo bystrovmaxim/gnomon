@@ -8,6 +8,8 @@ moment not come yet, a note changed or deleted since the person saw it, nothing 
 
 from __future__ import annotations
 
+from maxitor_plugin_sdk.references import ReferenceRefusalError
+
 
 class NotesRefusalError(Exception):
     """
@@ -23,6 +25,13 @@ class NotesRefusalError(Exception):
         self.reason = reason
         self.status = status
         self.details = details
+
+    @classmethod
+    def from_reference(cls, error: ReferenceRefusalError) -> NotesRefusalError:
+        """Expose only the blocked target locator. Readable source names require a separate core request."""
+        if error.reason == "reference_in_use" and error.target_locator:
+            return cls("reference_in_use", 409, message="This note is still in use.", target_locator=error.target_locator)
+        return cls(error.reason, error.status)
 
     @property
     def body(self) -> dict[str, object]:

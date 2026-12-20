@@ -17,7 +17,8 @@ from .runtime import initialize, setup
 BUNDLE = ROOT / "bundle"
 BASELINE = ROOT / "baseline"
 OLD = "4.22.0"
-CURRENT_SDK = "2.3.0"
+CURRENT_SDK = "2.4.0"
+CURRENT_NOTES = "maxitor-plugin-template==0.22.0"
 
 
 def resolve(package, expected):
@@ -90,7 +91,7 @@ def verify():
         assert installed.read_bytes() == wheel.read("maxitor/core/maxitor-core.yaml")
     assert info == dict(yaml.safe_load(installed.read_bytes()), version=version("maxitor"))
     assert version("maxitor-plugin-sdk") == CURRENT_SDK
-    assert info["reads"]["plugin-passport"] == [3, 4, 5, 6]
+    assert info["reads"]["plugin-passport"] == [3, 4, 5, 6, 7]
     assert sorted(rows("SELECT code FROM organization.organization")) == [["atlas"], ["birch"]]
     assert value("""SELECT bool_and(tableowner=CASE WHEN tablename='extension_migrations'
                  THEN 'maxitor_installer' ELSE 'ext_events' END) FROM pg_tables WHERE schemaname='ext_events'""")
@@ -107,11 +108,11 @@ def verify():
             matrix[package] = resolve(package, sdk)
     for project, sdk in (
         ("maxitor-plugin-template==0.18.0", "1.11.0"),
-        ("maxitor-plugin-template==0.21.0", CURRENT_SDK),
+        (CURRENT_NOTES, CURRENT_SDK),
         ("maxitor-plugin-event-log==1.3.0", CURRENT_SDK),
     ):
         matrix[project] = resolve(project, sdk)
-    resolve("maxitor-plugin-template==0.21.0 maxitor-plugin-sdk==1.11.0", None)
+    resolve(f"{CURRENT_NOTES} maxitor-plugin-sdk==1.11.0", None)
     resolve(f"maxitor-plugin-template==0.18.0 maxitor-plugin-sdk=={CURRENT_SDK}", None)
     refuse(current)
     print(json.dumps(dict(passport=info, resolved=matrix, refused=["format 1", "missing skip"], isolated=True)))

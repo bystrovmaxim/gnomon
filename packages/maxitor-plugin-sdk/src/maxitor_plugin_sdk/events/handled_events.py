@@ -5,12 +5,12 @@ from uuid import UUID
 
 from maxitor_plugin_sdk.events.delivery import Delivery
 from maxitor_plugin_sdk.events.handled_event_core_entity import HandledEventCoreEntity
-from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
+from maxitor_plugin_sdk.events.receipt_transaction import ReceiptTransaction
 from maxitor_plugin_sdk.events.received_result import ReceivedResult
 
 
 async def receive(
-    storage: HandledEventsStorage,
+    storage: ReceiptTransaction,
     organization: UUID,
     event: Delivery,
     effect: Callable[[], Awaitable[None]],

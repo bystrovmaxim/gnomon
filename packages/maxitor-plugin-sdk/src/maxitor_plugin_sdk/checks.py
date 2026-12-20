@@ -28,11 +28,11 @@ from maxitor_plugin_sdk.extensions.files import read_yaml
 from maxitor_plugin_sdk.frontend import frontend_problems
 from maxitor_plugin_sdk.history import HISTORY_FOLDER
 from maxitor_plugin_sdk.plugin_requirements import PASSPORT_FILE, dependency_problems, project_problems
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_schema
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_schema, with_references
 from maxitor_plugin_sdk.roles import NODE_ROLES
 
 SCHEMAS = Path(__file__).parent / "schemas"
-PASSPORT_FORMATS = (3, 4, 5, 6)
+PASSPORT_FORMATS = (3, 4, 5, 6, 7)
 # A plugin's YAML is read before anything is installed; a larger file is refused unread.
 MAX_YAML_BYTES = 64 * 1024
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
@@ -90,14 +90,14 @@ def read_plugin(
         problems.extend(source_problems(navigation, action_names(package)))
     schema_file = passport.get("database", {}).get("schema")
     if schema_file is not None:
-        problems.extend(_schema_problems(package.parent / schema_file))
+        problems.extend(_schema_problems(package.parent / schema_file, passport.get("references")))
     keys_file = passport.get("database", {}).get("foreign_keys")
     if keys_file is not None:
         keys = _read(package.parent / keys_file, "foreign-keys-1", problems)
         if keys is not None:
             problems.extend(foreign_key_problems(keys, own_schema=passport["name"]))
     result = {**passport, "formats": _formats(passport, navigation, keys_file, schema_file)}
-    if passport["passport"] == 6 and navigation is not None and not problems:
+    if passport["passport"] in (6, 7) and navigation is not None and not problems:
         result["attachment_owners"] = sorted(_foreign_owners(navigation, passport["name"]))
     return result, problems
 
@@ -115,12 +115,12 @@ def retired_node(navigation: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _schema_problems(path: Path) -> list[str]:
+def _schema_problems(path: Path, references: Mapping[str, Any] | None) -> list[str]:
     """Every fault of the plugin's schema.yaml: Maxitor builds its tables only from a file that keeps every rule."""
     if not path.is_file():
         return [f"{path.name}: the file the passport's database.schema names is missing"]
     try:
-        read_plugin_schema(path)
+        with_references(read_plugin_schema(path), references)
     except PluginSchemaError as error:
         return [f"{path.name}: {problem}" for problem in error.problems]
     return []
@@ -248,7 +248,7 @@ def navigation_problems(navigation: Mapping[str, Any], passport: Mapping[str, An
                         problems.append(
                             f"navigation: {node_id!r} uses {{{name}}}, which neither it nor a list node above it defines"
                         )
-    if not problems and passport is not None and passport.get("passport") == 6:
+    if not problems and passport is not None and passport.get("passport") in (6, 7):
         problems.extend(_attachment_problems(navigation, passport))
     return problems
 
@@ -461,7 +461,7 @@ def passport_problems(document: object) -> list[str]:
         return [refusal]
     number = document.get("passport")
     if isinstance(number, bool) or not isinstance(number, int) or number not in PASSPORT_FORMATS:
-        return [f"passport format {number} is not read, expected 3, 4, 5 or 6"]
+        return [f"passport format {number} is not read, expected 3, 4, 5, 6 or 7"]
     schema = json.loads((SCHEMAS / f"plugin-passport-{number}.schema.json").read_bytes())
     problems = []
     for error in Draft202012Validator(schema).iter_errors(document):

@@ -29,6 +29,7 @@ export default async function PublishedNotesPage({ params, searchParams }: Props
     <PublishedView
       org={org}
       itemId={item_id}
+      note={!at && !against && typeof query.note === "string" ? query.note : undefined}
       revision={published?.revision ?? null}
       notes={published?.notes ?? []}
       changes={draft?.changes ?? []}

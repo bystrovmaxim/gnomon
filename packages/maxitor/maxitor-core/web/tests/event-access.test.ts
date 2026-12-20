@@ -56,8 +56,8 @@ test("gaps are explicit, cancellation is local and access checks own all frame s
   assert.doesNotMatch(frame, /window.location.reload\(\)/);
 });
 
-for (const mode of ["regular", "follow", "attached page"]) {
-  const attached = mode === "attached page";
+for (const mode of ["regular", "follow", "attached page", "revoked", "failed capture"]) {
+  const attached = !["regular", "follow"].includes(mode);
   const following = mode === "follow";
   test("permission changes discard cards and preserve the correct destination in " + mode, async t => {
     const sockets: Socket[] = [];
@@ -80,9 +80,15 @@ for (const mode of ["regular", "follow", "attached page"]) {
     const states: Presence[] = [];
     const destinations: string[] = [];
     const rechecked: string[] = [];
+    const captured: string[] = [];
     const tab = new TabPresence("pines", state => states.push(state), {
       context: () => {}, lost: () => {}, go: page => destinations.push(page),
       recheck: page => { rechecked.push(page); },
+      canRecover: () => mode !== "regular",
+      preserveDrafts: binding => {
+        captured.push(binding + (states.at(-1)?.checkingAccess ? "-late" : ""));
+        if (mode === "failed capture") throw new Error("uncloneable private field");
+      },
     });
     tab.navigate(attached ? "/reports/items/27" : "/event_log");
     if (!attached) assert.equal(states.at(-1)?.checkingAccess, true);
@@ -93,9 +99,16 @@ for (const mode of ["regular", "follow", "attached page"]) {
     a.receive({...frame, cards:{left:"old card"}});
     assert.equal(states.at(-1)?.journalReadable, !attached);
     const old = states.at(-1)?.accessRevision;
-    a.onclose?.({code:4411});
+    a.onclose?.({code:mode === "revoked" ? 4403 : 4411});
+    assert.deepEqual(captured, attached && mode !== "revoked" ? ["tab"] : []);
     assert.equal(states.at(-1)?.checkingAccess, true);
     assert.deepEqual(states.at(-1)?.cards, {});
+    if (mode === "revoked") {
+      t.mock.timers.tick(1000);
+      assert.equal(sockets.length, 1);
+      tab.stop();
+      return;
+    }
     t.mock.timers.tick(1000);
     const b = sockets[1];
     b.receive({type:"attached", follow:1});

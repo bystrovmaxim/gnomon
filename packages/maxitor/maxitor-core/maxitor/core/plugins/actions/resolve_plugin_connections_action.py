@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, cast
 
@@ -17,6 +17,7 @@ from maxitor.core.plugins.tree_builder import Node, PluginFile, TreeRefusedError
 from maxitor.core.roles import AccountRole, EventWriterRole
 from maxitor_plugin_sdk.checks import PLACEHOLDER, find_cycle
 from maxitor_plugin_sdk.compat import within
+from maxitor_plugin_sdk.references import ReferenceDeclarations, ReferenceUse
 from pydantic import Field
 
 from aoa.action_machine.auth import GuestRole
@@ -58,6 +59,7 @@ class Selection:
     generation: str | None = None
     title: str = ""
     event_writers: tuple[str, ...] = ()
+    references: ReferenceDeclarations = field(default_factory=ReferenceDeclarations)
 
     @classmethod
     def from_release(cls, release: PluginVersionCoreEntity, organization: str, protected: bool) -> Selection:
@@ -86,8 +88,20 @@ class Selection:
             )
             for n in release.nodes.entities
         )
+        targets = release.reference_targets.entities
+        uses = release.reference_uses.entities
+        contracts = {target.contract_version for target in targets} | {use.contract_version for use in uses}
+        if contracts and contracts != {1}:
+            raise ValueError("unsupported reference contract on the selected release")
         return cls(
             organization=organization,
+            references=ReferenceDeclarations(
+                version=1 if contracts else None,
+                targets=tuple(target.target_type for target in targets),
+                uses=tuple(ReferenceUse(
+                    owner=use.owner_passport_id, target=use.target_type, source=use.source_type, relation=use.relation,
+                ) for use in uses),
+            ),
             passport_id=plugin.passport_id,
             name=plugin.name,
             title=plugin.title,

@@ -27,6 +27,7 @@ from maxitor_plugin_sdk.checks import find_cycle
 from maxitor_plugin_sdk.events.contract_changes import contract_changes
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
+from maxitor_plugin_sdk.references import ReferenceDeclarations, reference_declarations, reference_status
 
 #: The names of the plugin files a core may read, as the core passport lists them.
 FILE_KINDS = ("plugin-passport", "plugin-schema", "navigation", "foreign-keys")
@@ -101,6 +102,7 @@ class PluginPassport:
     extension_requirements: tuple[ExtensionRequirement, ...] = ()
     name: str | None = None
     attachment_owners: tuple[str, ...] = ()
+    references: ReferenceDeclarations = field(default_factory=ReferenceDeclarations)
 
     @classmethod
     def of(cls, document: Mapping[str, Any]) -> PluginPassport:
@@ -115,10 +117,11 @@ class PluginPassport:
             formats=formats,
             name=document.get("name"),
             attachment_owners=tuple(document.get("attachment_owners", ())),
+            references=reference_declarations(document),
             dependencies=tuple(
                 Dependency(
                     str(d["id"]), str(d["version"]),
-                    optional=formats.get("plugin-passport") == 6 and d.get("optional") is True,
+                    optional=formats.get("plugin-passport") in (6, 7) and d.get("optional") is True,
                     name=d.get("name"),
                 )
                 for d in edges
@@ -359,7 +362,7 @@ def _core_range(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
 
 def _sdk_major(core: CorePassport, plugin: PluginPassport) -> list[Refusal]:
     majors = core.plugin_sdk_majors or (core.sdk,)
-    if plugin.sdk in majors and (plugin.formats.get("plugin-passport") not in (5, 6) or plugin.sdk == 2):
+    if plugin.sdk in majors and (plugin.formats.get("plugin-passport") not in (5, 6, 7) or plugin.sdk == 2):
         return []
     built = f"SDK {plugin.sdk}" if plugin.sdk is not None else "no SDK major in its passport"
     return [
@@ -394,7 +397,7 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
                     f"{plugin.label} needs {needed.id} {needed.versions}, and {present.label} is installed",
                 )
             )
-        elif present.name and plugin.formats.get("plugin-passport") == 6:
+        elif present.name and plugin.formats.get("plugin-passport") in (6, 7):
             if present.name == plugin.name or present.name in names:
                 refusals.append(Refusal(
                     "dependency", (plugin.label, present.label),
@@ -407,6 +410,25 @@ def _dependencies(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -
                 refusals.append(Refusal(
                     "dependency", (plugin.label, name), f"{plugin.label} attaches to undeclared dependency {name}",
                 ))
+    if not refusals and plugin.references.uses:
+        refusals.extend(_reference_refusals(plugin, by_id))
+    return refusals
+
+
+def _reference_refusals(plugin: PluginPassport, by_id: Mapping[str, PluginPassport]) -> list[Refusal]:
+    """An incompatible optional use stays inactive. A required use must fit the selected release."""
+    optional = {edge.id for edge in plugin.dependencies if edge.optional}
+    refusals = []
+    for use in plugin.references.uses:
+        owner = by_id.get(use.owner)
+        status = reference_status(plugin, use, owner)
+        if status == "compatible" or (status != "undeclared" and use.owner in optional):
+            continue
+        label = owner.label if owner else use.owner
+        refusals.append(Refusal(
+            "dependency", (plugin.label, label),
+            f"{plugin.label} references {use.source}.{use.relation} to {label} target {use.target}: {status}",
+        ))
     return refusals
 
 
