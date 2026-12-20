@@ -20,9 +20,9 @@ The builds work in `MAXITOR_PLUGIN_BUILDS` (`.core-stand/builds` by default): th
 
 ## Optional dependencies
 
-The installer records a format 6 release's [optional providers](../../../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) separately from its required providers. It saves the declarations, navigation nodes and their initial history in the same transaction as the release. An optional declaration grants no subscription to the provider's events.
+The installer records a format 6 release's [optional providers](../../../maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) separately from its required providers. It saves the declarations, navigation nodes and their initial history in the same transaction as the release. An optional declaration alone grants no subscription. The plugin can separately declare public event rules in its passport.
 
-A plugin can be installed on its own. The core checks the provider's full passport ID, short name, version and approvals within the organization. If a provider is missing or incompatible, the plugin keeps its independent pages. Only enabled consumers with a required dependency block disabling the provider.
+A plugin can be installed on its own. The core checks the provider's full passport ID, short name, version and approvals within the organization. If a provider is missing or incompatible, the plugin keeps its independent pages. Enabled required consumers block disabling the provider. An optional receiver also blocks a change that would strand accepted deliveries. Resolve the affected positions and request a [fresh review](../../../../docs/extensions/events/operations.md#before-disabling-a-source).
 
 Before activation the installer compares both sides of each affected connection with the state at the start of the attempt. A disabled required provider can count as installed when the request enters the queue. It must be enabled for activation. If the selection or approval changed during the build, resolve the conflict and retry. A retry starts a new review period. The [approval view](../../maxitor-core/schema/plugins/README.md#optional-plugin-declarations) lets the installer check continuity without reading the underlying grants.
 

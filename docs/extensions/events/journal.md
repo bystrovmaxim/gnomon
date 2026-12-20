@@ -2,11 +2,11 @@
 
 [Organization events](index.md) · [Plugin history](../../plugins/history.md) · [Permissions and recovery](operations.md)
 
-[Event Log 1.3.0](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) depends on the events extension. It can start with only core events. Each plugin enabled later joins the source set automatically. If an active writer cannot capture events, the page names the gap. An ordinary plugin that only needs Notes can instead declare the [two direct subscriptions](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml).
+[Event Log 1.3.0](../../../packages/maxitor-plugin-event-log/src/maxitor_event_log/maxitor-plugin.yaml) depends on the events extension. It can start with only core events. Each plugin enabled later joins the source set automatically. If an active writer cannot capture events, the page names the gap. For an ordinary receiver, choose a [required Notes connection](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml) if it needs Notes to function or an [optional connection](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/optional_observer/src/optional_observer/maxitor-plugin.yaml) if it can work alone.
 
 ## Review incoming access
 
-Open **Settings → Plugins** and choose **Details** or **Install**. Under **Incoming events**, read each source, receiver, event name, channel and level together. Expand **Current matches** to see the combinations the selected source actually offers. For example, a writer offering `Login/security/warning` and `Edit/business/info` has no match for `any/security/info`. A new `Login/security/info` offer would start matching automatically. Check the warning even when the current list is empty. The [graph projection](../../../packages/maxitor/core/graph_map/maxitor/graph_map/assemble.py) resolves selected offers on a display copy. A protected journal reference stays separate.
+Open **Settings → Plugins** and choose **Details** or **Install**. Under **Incoming events**, read each source, receiver, event name, channel and level together. Read **Matches** and **Since** to see the combinations the selected source actually offers and when coverage began. An inactive rule gives a reason. The provider's **Event subscribers** shows the same connection from the other side. For example, a writer offering `Login/security/warning` and `Edit/business/info` has no match for `any/security/info`. A new `Login/security/info` offer would start matching automatically. Check the warning even when the current list is empty. The [graph projection](../../../packages/maxitor/core/graph_map/maxitor/graph_map/assemble.py) resolves selected offers on a display copy. A protected journal reference stays separate.
 
 **Event Log** requests a distinct organization permission. Verify the organization, extension version, wheel version and SHA-256 digest. Review the list of enabled writers and coverage gaps. A writer without capture cannot contribute events. Approval covers the core, all enabled plugins, future writers and every level and channel, including debug and security. Only the organization's administrators can open the journal.
 
@@ -17,6 +17,18 @@ The writer, journal installation and current approval must all cover the writing
 The [journal action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/project_journal_event_action.py) copies the verified source, event name, channel, level, writing time and delivery identifiers. It places every supplied plugin field under `fields`. The plugin chooses those fields in its event type. A nested `writer` or `id` stays there and cannot override the source or delivery id. Core events such as an accepted invitation expose metadata alone. The grant generation stays in private storage.
 
 A signed administrator proof is checked on every read. A tab following an administrator still needs its own authority. To revoke access, open the installed plugin's details and choose **Withdraw journal access**, then **Confirm withdrawal**. When the transaction commits, the previous approval expires. The existing permission change signal closes the view in connected tabs, including Follow. The page discards cached rows, counts, bars and open details and ignores late replies. The server refuses the earlier proof even after a new grant. Saved results survive withdrawal. Events written in the gap never enter this journal.
+
+## Compare a receiver with the journal
+
+Suppose Notes publishes a rename while an optional observer has no matching rule. An approved Event Log
+can save it immediately. Enabling that observer later leaves its counter unchanged until the next
+matching write. In the opposite direction, withdrawing journal access leaves an active observer running.
+The [recovery exercise](operations.md#changing-the-installation) shows these decisions separately.
+
+**Access revoked** on an ordinary rule closes only positions covered by that permission. Earlier journal
+entries remain available to an authorized reader. A new journal approval starts a fresh interval. It cannot
+fill in the gap. When disabling a source, use the [pending count](operations.md#before-disabling-a-source)
+to find the affected receiver. The journal is never a source of retries for other plugins.
 
 ## Four entries in Atlas
 

@@ -253,3 +253,34 @@ Both the active and inactive rules, the long digest, the recovery details at 375
 Rebuilding the 12 non-browser stand releases after adding browser-only identities left all 12 digests
 unchanged. The test application's control module is inserted only into private mixed and writer builds.
 The verification driver stopped its own stand after recording these outcomes.
+
+
+## Phase 6 · Guides checked against distributions
+
+The three focused invocations used `uv run --frozen --extra dev pytest -q` with
+`tests/scripts/test_event_guides.py` (11 passed), `tests/scripts/test_plugin_core_api.py`
+(9 passed) and `tests/scripts/test_tutorial_quotes.py` (63 passed). The earlier guides failed the new
+checks. In isolated copies in memory, changing the 10:10 disconnect to 10:12, changing the documented
+skip position from 41 to 42 and removing the second standalone catalog argument each failed only the
+corresponding test in its file. The source pages remained intact. Ruff and the link checks passed.
+
+Follow [chapter 17](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider)
+in a clean environment with the wheel set from [setup](../../docs/extensions/events/setup.md).
+The extension check against the built Maxitor 4.26.0 wheel reported events 1.5.0, seven settings
+and three sockets. The SDK 2.3.0 CLI compared the private releases against the actual catalogs.
+
+| Input | Exit | Result |
+| --- | --- | --- |
+| Standalone with no catalog | 0 | Two pending checks |
+| Standalone with Notes 0.21.0 | 0 | Two compatible rules |
+| Mixed with only Notes | 1 | Required writer missing |
+| Mixed with both catalogs | 0 | Required writer and Notes available |
+| Separate and grouped against writer 1.0.0 | 0 | One compatible and one incompatible rule versus one incompatible group |
+| Undeclared `io.example.missing` | 1 | Invalid declaration |
+
+Reading the packaged report as shown in the tutorial gave `[0, 1, 0, 1]`, two effects and zero replay copies.
+The operator steps follow the live phase 5 run above. Its real pages and HTTP replies independently showed
+three Notes positions blocked out of four, no permission to skip as a member or read-only follower,
+a single saved skip across repeated confirmations and four saved effects after receiver replacement.
+Those results came from the browser and plugin API without SQL. The documentation check reused that
+live record.

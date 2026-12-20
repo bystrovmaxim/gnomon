@@ -1,8 +1,16 @@
 # Maxitor events extension
 
-[Install events 1.4.0](../../docs/extensions/events/setup.md) with Maxitor 4.23.0 and SDK 2.1.0. The [operations guide](../../docs/extensions/events/operations.md) explains the two acknowledgements, all 18 fault cases and the local 25 events/s measurement. The [receiver example](../../docs/extensions/events/plugins.md) covers future fields and event names. Only validated plugin fields and delivery metadata enter the approved journal. Core event payloads stay out.
+[Install events 1.5.0](../../docs/extensions/events/setup.md) with Maxitor 4.26.0 and SDK 2.3.0. The [operations guide](../../docs/extensions/events/operations.md) explains the two acknowledgements, recovery procedures and the local 25 events/s measurement. The [receiver example](../../docs/extensions/events/plugins.md) covers future fields and event names. Only validated plugin fields and delivery metadata enter the approved journal. Core event payloads stay out.
 
-This optional wheel provides durable event intake and ordered delivery for Maxitor 4.23.0. An approved organization journal receives all declared plugin fields under `fields`, including those of types without ordinary offers. Core events contribute metadata only. See [a draft edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) for the writer contract and the saved result. The entry point `maxitor_events:bind` supplies private AOA actions for receipt inspection, atomic routing, delivery and manual resolution. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
+This optional wheel provides durable event intake and ordered delivery for Maxitor 4.26.0. An approved organization journal receives all declared plugin fields under `fields`, including those of types without ordinary offers. Core events contribute metadata only. See [a draft edit](../../docs/extensions/events/index.md#identify-an-edit-in-notes) for the writer contract and the saved result. The entry point `maxitor_events:bind` supplies private AOA actions for receipt inspection, atomic routing, delivery and manual resolution. The [plugin guide](../../docs/extensions/events/index.md) shows the recording path, example responses and failure behavior.
+
+## Subscribe to an optional source
+
+[Plugin passport 6](../../docs/plugins/compatibility.md#optional-event-subscriptions) lets an observer run without Notes and receive new public events when Notes becomes available. Declare the direct optional dependency and a separate `events.receives` rule. Keep the events extension mandatory. A dependency alone grants no delivery. A format 5 subscription still uses the core or a required direct plugin.
+
+The core verifies each rule and its continuous permission in one organization. The extension stores only the authorized input for each position. Named inputs keep the fields declared by the receiver. An event-name wildcard accepts the full public input from that writer. A compatible repair keeps pending positions and their original inputs. A new permission starts at the reviewed change and never replays earlier events. Changing the rule requires a new plugin release.
+
+The [fourth migration](src/maxitor_events/migrations/0004_optional_event_periods.sql) preserves existing required and journal positions in the private queue schema. Only the core owns permission periods. The worker checks access again for each attempt. Keep receipts and business effects together in the subscriber's own storage.
 
 ## Review the wheel
 
@@ -12,10 +20,10 @@ Run these commands from the repository root in the development environment.
 out=$(mktemp -d)
 uv build --wheel --out-dir "$out" packages/maxitor-extension-events
 uv build --wheel --package maxitor --out-dir "$out"
-maxitor extension check "$out"/maxitor_extension_events-*.whl --core 4.23.0 --core-wheel "$out"/maxitor-4.23.0-*.whl
+uv run --frozen --extra dev maxitor extension check "$out"/maxitor_extension_events-*.whl --core 4.26.0 --core-wheel "$out"/maxitor-4.26.0-*.whl
 ```
 
-The check reports `maxitor-extension-events id=events version=1.4.0 core=4.23.0`, the SHA-256 of the wheel, seven settings and the requests on three sockets. Compare the result with the [operator profile](../../docs/extensions/events/index.md#approve-the-extension). Review the [passport](src/maxitor_events/maxitor-extension.yaml), [graph](graph.json) and [migrations](src/maxitor_events/migrations/) before approving a profile. The [standard installer](../../docs/extensions/tutorial/index.md) provisions the private role, schema and migration ledger. The core activates the handler only for the approved extension.
+The check reports `maxitor-extension-events id=events version=1.5.0 core=4.26.0`, the SHA-256 of the wheel, seven settings and the requests on three sockets. Compare the result with the [operator profile](../../docs/extensions/events/index.md#approve-the-extension). Review the [passport](src/maxitor_events/maxitor-extension.yaml), [graph](graph.json) and [migrations](src/maxitor_events/migrations/) before approving a profile. The [standard installer](../../docs/extensions/tutorial/index.md) provisions the private role, schema and migration ledger. The core activates the handler only for the approved extension.
 
 ## Configure writers
 
@@ -27,7 +35,9 @@ Follow the [worker instructions](../../docs/extensions/events/index.md#run-deliv
 
 ## Check delivery health
 
-[Organization administrators](../../docs/extensions/events/index.md#resolve-one-failed-delivery) can inspect and stop further attempts for one blocked event. Only accounts listed in `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` can open the [installation diagnostics](../../docs/extensions/events/index.md#diagnose-a-writer) at `/events`. The worker reports depth, age and retry alarms independently of dispatch. A stale or failed sender has a separate process signal.
+[Organization administrators](../../docs/plugins/core-api.md#review-and-recover-an-event-subscription) can inspect a subscriber's first unresolved position. A planned change that would strand optional work keeps the current selection in place. Restore the receiver and wait for delivery. Only an administrator of that organization in a writable tab can confirm a skip after a failed send. A prior attempt may already have saved its effect. Confirmed permission loss closes the affected positions automatically and counts them separately from manual skips. Review a blocked change again after the queue clears.
+
+Only accounts listed in `MAXITOR_EVENTS_OPERATOR_ACCOUNTS` can open the [installation diagnostics](../../docs/extensions/events/index.md#diagnose-a-writer) at `/events`. The worker reports depth, age and retry alarms independently of dispatch. A stale or failed sender has a separate process signal.
 
 ## Check the database boundary
 

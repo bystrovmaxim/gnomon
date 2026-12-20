@@ -32,13 +32,40 @@ The configured depth, age, attempt and byte thresholds are inclusive. Write fail
 
 The [profile settings](setup.md#approve-the-extension) arm the local example at 10 pending positions, an oldest age of 30 seconds, three failed attempts and 1048576 unconfirmed bytes. The 100-record batch limit and 100 records per second per writer are admission limits. The SDK waits up to one second. A timeout leaves a live sender retrying its original id. Failure before the PostgreSQL intake commit can lose the event if the process exits. A successful business write alone cannot prove acceptance.
 
+## Before disabling a source
+
+Open **Settings → Plugins → Installed**. Choose **Details** on the source and look under **Event subscribers**.
+Open the subscriber's **Incoming events** to compare its permissions, matches and start times.
+Select **Disable** on the source to review the impact. A required dependency can prevent the change
+even with an empty queue. An optional subscriber keeps working on its own. Its accepted work still matters.
+
+**Three pending deliveries** can block a change even when one request has already left the worker.
+The count includes the request awaiting a reply. A blocked review leaves the source enabled and gives
+no confirmation to apply later. If delivery status is unavailable, restore the service and choose
+**Review again**. A missing count gives no assurance that the queue is empty.
+
+Consider an organization with Notes and a second writer. A single subscriber receives both.
+
+| What you see | What to do |
+| --- | --- |
+| Four pending in the queue, three affected by disabling Notes | Check **First event**. If it belongs to the other writer, repair that delivery first. The three Notes events cannot pass it. |
+| One failed head and a working receiver | Let the worker retry. If your organization decides to abandon that head, use the [skip procedure](#resolve-one-failed-delivery). |
+| Three pending after one confirmed skip | Restore the subscriber. After a restart, check the saved result, **Recent outcomes** and **Refresh status**. The skipped count must remain one. |
+| **No pending deliveries** | Choose **Review again**. If the source should still be disabled, confirm the fresh review explicitly. |
+| Another administrator writes an item during confirmation | The earlier request fails with HTTP 409. A subsequent drain cannot make that request valid again. Read the new count and review again. |
+
+The [live verification](../../../specs/094-optional-event-subscriptions/quickstart.md) uses a private
+observer. It starts with one saved Notes effect, skips one failed event from the independent writer
+and reaches four saved effects after restarting the receiver. The source stays enabled. One intervening
+item and one after reconnection bring the count to six.
+
 ## Resolve one failed delivery
 
 Open **Settings → Plugins → Installed** and view the receiving plugin's details. An enabled subscriber with pending deliveries shows its own queue, including the depth, oldest age, current event name, id, position, failed attempts, safe error and next retry. Status refreshes every 15 seconds while the details are open. Choose **Refresh status** to check immediately. The operator view reports service availability separately.
 
 1. Check the blocked subscriber first. Repairing it lets the next successful attempt move the queue forward automatically.
-2. If the organization chooses to give up on this event, review the organization, subscriber, position and event id in a writable administrator tab. Choose **Skip further delivery attempts**.
-3. Read the warning. “The queue will continue. An attempt already sent may still finish. Changes already made will remain.” **Cancel** sends no request. Confirming saves one compliance decision for the exact position. HTTP 409 means that position changed or was already resolved. Refresh before acting again.
+2. Only a writable administrator tab in that organization can skip a head marked eligible after a failed attempt. Verify the source, subscriber, position and event id. Choose **Skip further delivery attempts** only if you accept the missing result. A first request still awaiting a reply, an offline receiver without a prior failed attempt and a read-only Follow tab do not qualify.
+3. Read the warning. “The queue will continue. An attempt already sent may still finish. Changes already made will remain.” **Cancel** sends no request. Confirming saves one compliance decision for the exact position. Repeating the same saved decision returns its original id. HTTP 409 means the selected position is no longer eligible. Refresh before acting again.
 
 ## When a reply is lost
 
@@ -50,7 +77,37 @@ The private skip operation targets one failed position and id. It records the ac
 
 ## Changing the installation
 
-Disabling a plugin or withdrawing journal access closes the affected period. On restart the worker checks eligibility again before sending. Re-enabling starts a new period. Previous results remain, and old outstanding positions do not cross that boundary.
+A compatible update keeps the start of every uninterrupted match. A newly matched type gets its own start.
+Changing a permission from **Required** to **Optional** or from **Optional** to **Required** starts a
+new period even when the event name and receiver stay the same. One waiting event that would lose its
+permission blocks the switch. Drain it or resolve an eligible failure, then review both sides again.
+An unrelated waiting event retains its position.
+
+A planned change and an access loss have different outcomes.
+
+| Change | Outcome |
+| --- | --- |
+| An administrator disables the subscriber itself | Its old receiving period ends. The worker preserves saved effects and records **Access period ended** for unresolved positions. If this plugin also publishes events, check its downstream subscribers before disabling it. |
+| The core confirms a loss of optional access | Delivery under that permission stops immediately. The affected positions close as **Access revoked**. This requires no manual skip. An interrupted reconciliation resumes after restart. |
+| The core approves a fresh grant | Only new matches within that grant can be delivered. Renewing an old request or replaying an event cannot reopen a closed position. |
+| An administrator withdraws [Event Log access](journal.md#review-incoming-access) | Only the journal's grant expires. Ordinary receivers keep their own permissions and saved results. |
+
+For example, a pending core event at position 41 must finish before the queue can move past a revoked
+Notes event at 42 to a required event at 43. If access loss commits first and the subscriber then closes,
+the final counts are one revoked and two ended. If the whole subscriber closes first, all three are ended.
+Both cases have zero skips. A late reply cannot change a recorded outcome.
+
+To check the timing, run the optional group on a fresh [isolated installation](setup.md#run-an-isolated-example).
+
+```sh
+uv run --frozen --extra dev python "$HOST" check --root "$RUN_DIR" --group optional
+```
+
+In `optional.json` inspect `timeline`. The observer connects at 10:00 UTC, drops its rule at 10:10 and
+regains it at 10:20. Notes stays enabled. Writes just before 10:00, exactly at 10:00, at 10:15 and exactly
+at 10:20 produce `optional_copies` of `[0, 1, 0, 1]`. Even a delayed submission uses its original writing
+time. The observer has two saved effects and `replay_copies` is zero. In `delivery`, the sequence
+`[3, 3, 0, 1, 0]` shows how a fresh arrival can block a new request after a drain.
 
 The [controlled upgrade exercise](../../../packages/maxitor/maxitor-core/tests/test_event_handover.py) uses two prepared releases. The installer pauses writes for one organization and waits for the core to confirm outstanding submissions. It checks all unresolved inputs against the target and verifies copied rows, histories and receipts before activation. A timeout, incompatible input or verification failure leaves the old version active. A confirmed writer can switch while a subscriber is offline. This exercise covers compatible fixture schemas. It does not supply a general schema migration service.
 

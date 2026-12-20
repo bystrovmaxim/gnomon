@@ -116,9 +116,113 @@ Every event keeps its original writing time. The core looks up the enabled insta
 1. `enabled-plugins` finds the authenticated writer and direct subscribers, their active versions and the start of each uninterrupted period of operation. It returns the journal approval separately.
 2. `version-events` reads the reviewed contract for that source event and the matching subscriptions of each eligible release. The scope expires with the decision.
 
-The [routing action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/route_event_action.py) matches the event name, channel and level as one combination. A plugin can subscribe to the core and to its declared direct dependencies. Two matching rules for the same receiver produce one copy. The event-name wildcard `events: any` preserves all validated public fields. A wildcard on just the channel or level keeps the named input. A named input drops optional additions outside its reviewed schema. The [declaration guide](../../../specs/091-plugin-events/contracts/declarations.md) covers compatibility and overlapping receivers.
+The [routing action](../../../packages/maxitor-extension-events/src/maxitor_events/actions/route_event_action.py) matches the event name, channel and level as one combination. A plugin can subscribe to the core and to its declared direct dependencies. Two matching rules for the same receiver produce one copy. The event-name wildcard `events: any` preserves all validated public fields. A wildcard on just the channel or level keeps the named input. A named input drops optional additions outside its reviewed schema. See [receiver compatibility](#add-a-field-without-breaking-a-named-receiver) for a concrete overlap.
 
-For example, a subscriber enabled at 10:00 can receive an event written exactly at 10:00. A continuous upgrade at 10:05 preserves that start. If an administrator disables it and enables it again at 10:20, a fact written at 10:15 stays out of its queue even if the sender retries at 10:25. Each installation change waits for current decisions in the same organization.
+## Choose which events must work together
+
+An observer can count item additions even when it cannot process renames. Give each event its own rule.
+Use the [standalone observer passport](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/optional_observer/src/optional_observer/maxitor-plugin.yaml)
+as a starting point. Keep `optional: true` on the dependency and use the full plugin id in each `from`.
+
+```yaml
+passport: 6
+sdk: 2
+requires:
+  maxitor: ">=4.26,<5"
+  node: ">=22"
+dependencies:
+  - extension: events
+    version: ">=1.5,<2"
+  - id: io.github.bystrovmaxim.notes
+    name: notes
+    version: ">=0.21,<1"
+    optional: true
+events:
+  receives:
+    - from: io.github.bystrovmaxim.notes
+      events: [ItemAddedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/item-added
+    - from: io.github.bystrovmaxim.notes
+      events: [ItemRenamedEvent]
+      channels: [business]
+      levels: [info]
+      receiver: /events/item-renamed
+```
+
+If the observer needs both events to maintain a useful index, replace the **entire** `receives` list
+with this single rule. Its [receiver](../../../packages/maxitor/maxitor-core/tests/events_host/fixtures/optional_observer/src/optional_observer/app.py)
+accepts `ReceivedEvent[Added] | ReceivedEvent[Renamed]`. Each delivery still carries one event.
+
+```yaml
+- from: io.github.bystrovmaxim.notes
+  events: [ItemAddedEvent, ItemRenamedEvent]
+  channels: [business]
+  levels: [info]
+  receiver: /events/items
+```
+
+Maxitor compares each rule with one writer release at a time. The same release must offer every named
+event on all requested channel and level combinations, with fields the receiver can read. For an
+otherwise approved connection, the difference is visible in the number of active rules.
+
+| Public offers in the selected release | Separate rules | One list |
+| --- | --- | --- |
+| Only addition on `business/info` | 1, additions arrive | 0, the missing rename holds both back |
+| Addition and rename on `business/info` | 2, additions continue and renames begin | 1, both begin together |
+
+The [optional exercise](setup.md#verify-optional-delivery) uses two releases of a private writer to make
+this change. Notes already offers both. Compare `rules.separate.active_rules` and `rules.grouped.active_rules`
+in `optional.json` for the counts `[1, 2]` and `[0, 1]`.
+
+### Check access before expecting an event
+
+Run [both release checks](setup.md#check-an-optional-subscriber). An unknown writer leaves the optional
+checks pending. An invalid receiver route or two overlapping rules that target different actions
+reject the release even with an empty catalog. An incompatible optional rule stays inactive while
+the rest of the plugin can operate. A missing required writer blocks the release.
+
+In **Settings → Plugins**, open **Details** and check **Incoming events** for this organization.
+
+| What you see | What to check |
+| --- | --- |
+| Waiting for verification. The source has no listed release. | Supply a reviewed writer release. |
+| The source version is outside the accepted range. | Compare the selected release with the dependency range. |
+| Administrator approval is required. | Review the requested connection with an organization administrator. |
+| The source does not offer ItemRenamedEvent. All events are required by this rule. | Check the public offers or split the rule if additions are useful alone. |
+| Active | Read **Matches** and **Since**. Check the original writing time against each match. |
+
+An optional dependency alone gives no event access. The selected writer must match both the declared id
+and name. Both plugins must be enabled in this organization and authorization must still be current.
+For an existing optional connection, publish a new format 6 subscriber with explicit rules and the floors
+above. Use SDK 2.3.0 to rebuild and check its contract. Earlier tools rejected optional event sources.
+A required connection can remain required. To change it, [review queued deliveries](operations.md#changing-the-installation)
+before switching versions. The [tutorial](../../plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider)
+walks through a complete release.
+
+## Follow an interruption in coverage
+
+Leave Notes enabled in Atlas. Connect the observer at 10:00 UTC. Once its first delivery finishes,
+switch to a release without the Notes rules at 10:10. Restore them at 10:20. Compare four distinct
+event ids in the [isolated example](setup.md#verify-optional-delivery).
+
+| Original writing time | New copies for the observer | Reason |
+| --- | --- | --- |
+| Just before 10:00 | 0 | Access has yet to start. |
+| 10:00 | 1 | The start instant counts. |
+| 10:15, first submitted after 10:20 | 0 | The write falls in the gap. |
+| 10:20 | 1 | A new period starts. |
+
+In `optional.json`, `timeline.optional_copies` is `[0, 1, 0, 1]` and `effects` is 2. After a restart,
+repeating all four ids leaves `replay_copies` at zero. Even a decision with no recipients survives.
+The [journal](journal.md#compare-a-receiver-with-the-journal) can record events during that gap under
+its own approval.
+
+A compatible upgrade preserves the start of each uninterrupted match. Adding `events: any` starts new
+coverage for the full input. A delayed write covered only by an earlier named rule keeps its named
+fields. The wildcard reaches public offers from that writer, including future ones within the chosen
+channels and levels. Review debug and security traffic before widening those filters.
 
 ### Add a field without breaking a named receiver
 

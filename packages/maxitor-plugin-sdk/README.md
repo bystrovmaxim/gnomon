@@ -126,7 +126,7 @@ The sender also reports [writer health](../../docs/extensions/events/index.md#di
 
 Maxitor 4.23.0 uses SDK 2. Its format 2 core passport lists `plugin_sdk_majors: [1, 2]`. A format 3 or 4 plugin can use either SDK in its own backend. An SDK 1.x plugin without `event-contract.json` remains usable with ordinary logging. The journal cannot recover events for that release. An SDK 2.x wheel includes the projection even when its public offer set is empty.
 
-Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) or 6 to declare events. In format 6, an ordinary subscription may name the core or a required direct plugin. Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
+Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) or 6 to declare events. Both formats support the core and required direct writers. Format 6 also supports [an optional direct writer](#checking-an-optional-event-source). Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
 
 ```yaml
 dependencies:
@@ -166,7 +166,7 @@ maxitor plugin check ./observer --core 4.23.0 --extension events=1.0.0 --event-c
 
 Repeat `--event-catalog <path>` to add releases. Use `id: core` and a Maxitor wheel for each additional core target. You can supply `"active": {"events": "1.0.0"}` in a catalog in place of `--extension events=1.0.0`. With `"selected": {"events": "2.0.0"}` the example fails with `extension_range` because the planned update falls outside `>=1,<2`.
 
-Every explicit event, channel and level combination must occur together in every known writer release in range. A wildcard accepts future values. Declare a POST action at `/p/observer/api/{organization}/events/created` for `EventsRole` alone. A named event uses `ReceivedEvent[E]` with a local closed payload model. An event-name wildcard uses `ReceivedAnyEvent`. Overlaps on a single action require every declared input. When both match, `envelope_kind: any` preserves all validated fields. Distinct actions on an overlap fail review in either order.
+For a required writer, every explicit event, channel and level combination must occur together in every known release in range. A wildcard accepts future values. Declare a POST action at `/p/observer/api/{organization}/events/created` for `EventsRole` alone. A named event uses `ReceivedEvent[E]` with a local closed payload model. An event-name wildcard uses `ReceivedAnyEvent`. Overlaps on a single action require every declared input. When both match, `envelope_kind: any` preserves all validated fields. Distinct actions on an overlap fail review in either order.
 
 Only the reviewed `maxitor-plugin-event-log` package can request `events.journal` for organization scope. Its `JournalEvent.fields` carries the plugin's validated JSON object. The core supplies metadata alone. Approval belongs to one installation and wheel digest. Offline review cannot approve a journal, deliver an event or write to the Now scale.
 
@@ -206,11 +206,20 @@ An API-only dependency needs no navigation entry. A page under `catalog:item` us
 
 ### Checking an optional event source
 
-An optional dependency grants no subscription by itself. To receive events, declare the `events` extension and use the full provider ID in `events.receives[].from`. Keep `optional: true` on the dependency alone. [Two examples](../../specs/094-optional-event-subscriptions/contracts/subscriptions.md#author-input) show when to use separate rules and when to put two names in one rule.
+Use passport 6 and SDK 2.3.0 to check an optional receiver. Target Maxitor `>=4.26,<5` and require the events extension `>=1.5,<2`. Put `optional: true` on the direct plugin dependency. Use the full provider ID in `events.receives[].from`. The dependency alone grants no delivery rights.
 
-Run `maxitor plugin check . --core 4.26.0 --extension events=1.5.0` to simulate the target extension. Add `--event-catalog <file>` to compare specific provider wheels. The checker validates the receiver route, role, envelope and filters even when the provider is missing. A missing required provider or invalid receiver fails the check.
+Follow [chapter 17](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider) to build the private examples and the Notes catalog. In that practice directory, compare the same standalone project twice.
 
-For optional sources, `review_subscriptions()` returns an immutable result for each rule and known release. A missing source gives `pending`. A mismatch gives `incompatible` with a reason. A rule is `compatible` only when one release covers its full selection. These results describe release compatibility. They grant no delivery rights.
+```bash
+maxitor plugin check optional/standalone/project --core 4.26.0 --extension events=1.5.0
+maxitor plugin check optional/standalone/project --core 4.26.0 --extension events=1.5.0 --event-catalog catalog.json
+```
+
+Both commands exit 0. Without Notes, both declarations are `pending`. With the verified Notes 0.21.0 wheel they are `compatible`. An undeclared writer, invalid receiver or missing required writer still fails. The mixed example also needs the separate `io.test.optional-writer` wheel. Supply `--event-catalog optional/writers.json` alongside the Notes catalog and enable that required writer before installing the mixed observer.
+
+[`review_subscriptions()`](src/maxitor_plugin_sdk/events/subscription.py) returns a result per optional rule and known release. An `incompatible` rule explains its mismatch and stays inactive. Choose [separate rules](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#choose-one-list-or-separate-rules) for independent features. Put names in one list when the receiver needs all of them from the same release. The entire list must match its public offers and field types.
+
+The administrator reviews actual access in each organization. Delivery starts when the connection becomes eligible. A [gap in coverage](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-gap-and-return) stays a gap even if an event written during it arrives after reconnection.
 
 For offline simulation, pass the proposed set to `decide`. Only an exact ID, name and matching version complete an optional edge. A cycle refusal includes the closed path. A local check gives no runtime permissions.
 

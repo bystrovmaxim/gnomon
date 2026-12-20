@@ -48,7 +48,11 @@ Separate containers are not a convenience but a condition of isolation. If all p
 
 ## When plugins exchange events
 
-An ordinary receiver declares its publisher as a required direct dependency or selects the core. An optional provider cannot supply a subscription. Its passport names an event, channel and level together. New optional fields can reach an `events: any` receiver. A receiver that accepts all three dimensions can also gain new traffic when a writer adds a type. Review the [matching rules](../extensions/events/plugins.md#choose-the-recipients) before installing. A recipient that cannot process an input holds up its own organization queue until it succeeds or an administrator intervenes.
+A receiver names the core or a direct plugin in `events.receives`. For example, an observer can work alone and also count new items when Notes is installed. It declares Notes as an optional plugin in [passport 6](compatibility.md#optional-event-subscriptions) and subscribes to `ItemAddedEvent` on `business` at `info`. The dependency by itself grants no subscription. The core verifies the public offer and receiver input before enabling that rule in each organization.
+
+Every name in one list must fit the same provider release. Separate rules can activate independently. A named input sees only the public fields it understands. An `events: any` input can also receive newly offered event types and fields within its channel and level filters. Review the [matching rules](../extensions/events/plugins.md#choose-the-recipients) before installing.
+
+Each matching combination has an inclusive start. The core compares the original writing time with that start, even for a delayed submission. A compatible change preserves continuous access. After a gap only events written during the new period qualify. Reconnecting never imports history.
 
 The [organization journal](../extensions/events/journal.md) is a separate, administrator-approved subscriber. A new writer does not require rebuilding Event Log. Plugins choose the business fields they emit. Their names and values remain separate from the verified source identity. The core contributes metadata alone. The author must keep private content out of the event, including events outside ordinary offers.
 
@@ -65,15 +69,15 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-Maxitor 4.23.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
+Maxitor 4.26.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.23.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
-| Maxitor 4.23.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
-| Maxitor 4.23.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
+| Maxitor 4.26.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
+| Maxitor 4.26.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
+| Maxitor 4.26.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
 
 In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
 
@@ -145,7 +149,7 @@ Why both `id` and `name`. `id` is unique in the world and stands in other plugin
 
 Version ranges are written as pip writes them (`>=2.1,<3`, `~=2.1`), and what "breaking" means is defined the same for the core and for plugins (section 3.4).
 
-Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Format 6 adds [optional plugin dependencies](compatibility.md#optional-plugin-dependencies). Formats 1 and 2 of the plugin passport are retired.
+Each passport format has a closed schema. Format 3 carries the frontend sources. Format 4 adds [requirements on core extensions](compatibility.md#requiring-a-core-extension). Format 5 adds [offers, subscriptions and the protected journal](../../packages/maxitor-plugin-sdk/README.md#checking-event-subscriptions). Format 6 adds [optional plugin dependencies](compatibility.md#optional-plugin-dependencies) and supports [optional event subscriptions](compatibility.md#optional-event-subscriptions) from Maxitor 4.26. Formats 1 and 2 of the plugin passport are retired.
 
 ## 3. The core, dependencies and compatibility
 
@@ -156,7 +160,7 @@ The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.ya
 ```yaml
 passport: 2
 id: maxitor
-version: 4.25.0
+version: 4.26.0
 reads:
   plugin-passport: [3, 4, 5, 6]
   plugin-schema: [1]
@@ -928,6 +932,8 @@ A missing required plugin or incompatible prerequisite blocks the request. For e
 
 ### Disabling and enabling
 
+Open [event delivery](core-api.md#review-and-recover-an-event-subscription) from either plugin's details. One subscriber has one ordered queue per organization across all writers. A failed delivery holds up later positions in that queue. Other subscribers can progress. If a change would strand deliveries while the subscriber stays enabled, the administrator sees the affected count and the source at the head. A restart or an empty queue never confirms the change. Request a new preview and confirm it explicitly.
+
 Disabling hides the plugin's sections and preserves its data. The core names any enabled consumer that requires this provider. An optional consumer stays enabled and loses only the affected features. Enabling a compatible release restores eligible connections. Old credentials remain stale even if the same version returns immediately.
 
 ### Removing
@@ -1126,12 +1132,12 @@ Starts the core with an empty database, installs the plugin from its sources by 
 **8. Checking and building.**
 
 ```bash
-maxitor plugin check . --core 4.23.0
-maxitor plugin build . --core 4.23.0
+maxitor plugin check . --core 4.26.0
+maxitor plugin build . --core 4.26.0
 uv build --wheel
 ```
 
-Run these commands from the project root with Maxitor 4.23.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.26.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 

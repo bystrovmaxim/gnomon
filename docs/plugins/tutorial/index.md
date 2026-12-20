@@ -24,6 +24,6 @@ Use the [Core API reference](../core-api.md) to look up a call, its result and i
 | 14 | A release | The wheel, the marketplace | bystrovmaxim/gnomon#92 |
 | 15 | In an organization | Installing, disabling, enabling | bystrovmaxim/gnomon#92 |
 | 16 | Versions and compatibility | `requires.maxitor`, `sdk`, the major version | bystrovmaxim/gnomon#77 |
-| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Keep a provider required or make it optional, call its API, attach an item page and handle revocation. Subscribe through required dependencies. | bystrovmaxim/gnomon#95, bystrovmaxim/gnomon#142 |
+| 17 | [Depending on another plugin](17-depending-on-another-plugin.md) | Keep a provider required or make it optional, call its API, attach an item page and handle revocation. Check optional event rules with and without a catalog, compare grouped rules and follow a gap in delivery. | bystrovmaxim/gnomon#95, bystrovmaxim/gnomon#142, bystrovmaxim/gnomon#143 |
 
 A chapter without a link is written by the step named beside it, once what it describes runs.
