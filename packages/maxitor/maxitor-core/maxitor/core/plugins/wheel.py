@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from maxitor_plugin_sdk.events.catalog import review_wheel, verify_digest
-from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema, with_receipts
+from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema, with_receipts, with_references
 from maxitor_plugin_sdk.references import ReferenceDeclarations, reference_declarations
 
 #: A wheel may expand to at most this many bytes.
@@ -59,6 +59,7 @@ class WheelContents:
             return PluginSchema()
         database = self.passport.get("database") or {}
         schema = parse_plugin_schema(self.file(database.get("schema")) or "")
+        schema = with_references(schema, self.passport.get("references"))
         events = self.passport.get("events", {})
         if include_receipts and (events.get("receives") or events.get("journal")):
             return with_receipts(schema)

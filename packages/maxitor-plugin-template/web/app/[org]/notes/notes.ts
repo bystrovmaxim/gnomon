@@ -1,6 +1,6 @@
 // web/app/[org]/notes/notes.ts — what the template's pages decide without a browser: the words of every refusal of
 // its actions, which notes are new since the page last read, the order of the cards and where they lie on the canvas.
-// Pure functions, tested by web/tests/notes.test.ts.
+// Decisions and the separate, read-only blocker request are tested by web/tests/notes.test.ts.
 
 /** A refusal of one of the template's actions, as its backend answers it: a reason and its details. */
 export type Refusal = { error: string; [detail: string]: unknown };
@@ -28,6 +28,8 @@ export function refusalText(refusal: Refusal | null, status = 0): string {
       return `${name("changed_by")} changed this note on ${when(String(refusal.changed_at ?? ""))} after you opened it. Your text is kept: save again to replace theirs, or cancel to read their version.`;
     case "deleted":
       return `${name("deleted_by")} deleted this note on ${when(String(refusal.deleted_at ?? ""))}. Your text is kept: copy it into a new note if it still matters.`;
+    case "reference_in_use":
+      return "This note is still in use.";
     case "nothing_to_publish":
       return `Nothing changed since revision ${Number(refusal.revision ?? 0) || "—"}: there is nothing to publish.`;
     case "no_such_item":
@@ -84,4 +86,56 @@ export function publishedLine(revision: { publisher_name: string; at: string; re
 /** A revision's line: `v3 · First release · 2026.11`. */
 export function revisionLine(revision: { ref: string; title: string; release?: string | null }): string {
   return [revision.ref, revision.title, revision.release].filter(Boolean).join(" · ");
+}
+
+/** Read the target-only locator from this attempt. Never trust source details in a refusal. */
+export function referenceLocator(refusal: Refusal | null, status: number): string | null {
+  const locator = refusal?.target_locator;
+  return status === 409 && refusal?.error === "reference_in_use" && typeof locator === "string" && locator.length > 0 ? locator : null;
+}
+
+export type ReferenceDetail = { plugin: string; title: string };
+
+/** The user explicitly asks the core to verify which links they can inspect right now. */
+export async function inspectReferences(locator: string, signal?: AbortSignal, request: typeof fetch = fetch): Promise<ReferenceDetail[]> {
+  try {
+    const answer = await request(`/api/v1/plugins/references/blockers?target_locator=${encodeURIComponent(locator)}`, {
+      credentials: "same-origin", cache: "no-store", redirect: "error", signal,
+    });
+    if (!answer.ok) return [];
+    const body = await answer.json();
+    if (!Array.isArray(body?.visible)) return [];
+    const visible: ReferenceDetail[] = [];
+    for (const row of body.visible) {
+      if (typeof row?.plugin === "string" && row.plugin.trim() && typeof row.title === "string" && row.title.trim()) {
+        visible.push({ plugin: row.plugin, title: row.title });
+      }
+    }
+    return visible;
+  } catch {
+    return [];
+  }
+}
+
+/** A deep link can locate a card only in the current, authorized and filtered result. */
+export function publishedAnchor(note: unknown, visible: readonly {id: string}[], now: boolean): string | null {
+  return now && typeof note === "string" && visible.some(row => row.id === note) ? `note:${note}` : null;
+}
+
+/** A locator cannot identify a draft row. With several deletions the author reverts a chosen card in Draft. */
+export function singleDeletion(changes: readonly {note_id: string; state: string}[]): string | null {
+  const removed = changes.filter(change => change.state === "deleted");
+  return removed.length === 1 ? removed[0].note_id : null;
+}
+
+/** Each explicit submit takes a fresh snapshot, leaving the editable form intact on refusal. */
+export function publicationBody(
+  itemId: string,
+  form: { title: string; comment: string; release: string },
+  choices: Record<string, "overwrite" | "give_up"> | null,
+) {
+  return {
+    item_id: itemId, title: form.title, comment: form.comment, release: form.release.trim() || null,
+    resolutions: choices ? Object.entries(choices).map(([note_id, choice]) => ({ note_id, choice })) : null,
+  };
 }

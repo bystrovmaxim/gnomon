@@ -1,6 +1,6 @@
 # maxitor-plugin.yaml — the passport of the plugin: who it is and what it needs.
 # Maxitor's installer reads it from the wheel before installing anything.
-passport: 5
+passport: 7
 
 # The global identifier: reverse domain notation, never changes.
 id: io.github.bystrovmaxim.notes
@@ -10,17 +10,20 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.21.0
+version: 0.22.0
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
 
 requires:
-  maxitor: ">=4.23,<5"
+  maxitor: ">=4.27,<5"
   node: ">=22"
 
 dependencies:
   - extension: events
     version: ">=1.4,<2"
+references:
+  version: 1
+  targets: [note]
 events:
   sends:
     - event: ItemAddedEvent

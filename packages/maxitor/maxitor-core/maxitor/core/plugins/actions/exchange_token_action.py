@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from urllib.parse import unquote
+from uuid import UUID
 
 from maxitor.core.errors import NotAllowedError, OrganizationNotFoundError, PluginNotRunningError, SignInRefusedError
 from maxitor.core.plugins.actions.check_plugin_caller_action import CallerParams, CallerResult, CheckPluginCallerAction
@@ -12,10 +14,16 @@ from maxitor.core.plugins.actions.check_plugin_page_action import CheckPluginPag
 from maxitor.core.plugins.actions.pass_request_action import ORGANIZATION_CODE, PLUGIN_NAME
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.reference_request_error import ReferenceRequestError
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+from maxitor_plugin_sdk.references.declarations import target_compatible
+from maxitor_plugin_sdk.references.reference_body import ReferenceBody
+from maxitor_plugin_sdk.references.reference_request import MAX_REFERENCE_BYTES, ReferenceRequest
+from maxitor_plugin_sdk.references.reference_target_request import ReferenceTargetRequest
+from maxitor_plugin_sdk.references.verified_reference_scope import INTERNAL, SETTLEMENT, VerifiedReferenceScope
 from pydantic import Field, SecretStr
 
 from aoa.action_machine.auth import GuestRole
@@ -35,6 +43,8 @@ class RouteParams(BaseParams):
     plugin: str = Field(pattern=PLUGIN_NAME)
     method: str = Field(pattern="^[A-Z]{3,12}$")
     scope: str = Field(min_length=1, max_length=8192)
+    body: str = Field(default="", repr=False, max_length=4 * ((MAX_REFERENCE_BYTES + 2) // 3),
+                      description="Base64 of the exact bytes on a reserved reference route")
 
 
 class ExchangeParams(RouteParams):
@@ -58,6 +68,7 @@ class DirectResult(BaseResult):
     destination: str
     release: str
     scope: str
+    reference: VerifiedReferenceScope | None = None
 
 
 @meta(description="Validate an exact direct destination against current periods", domain=PluginsDomain)
@@ -98,6 +109,53 @@ class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
         )
         return {"caller": caller}
 
+    @result_instance("caller", CallerResult, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reference", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Bind the original principal and one declared use to this exact reference request")
+    async def reference_aspect(
+        self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = box, connections
+        caller = cast(CallerResult, state["caller"])
+        root = f"/p/{params.plugin}/api/{params.organization}"
+        prefix = root + "/references/v1"
+        path = unquote(params.scope.partition("?")[0])
+        if params.kind != "backend" or not (path == prefix or path.startswith(prefix + "/")):
+            if params.body:
+                raise ReferenceRequestError("invalid_reference_request")
+            return {"caller": caller, "reference": {}}
+        try:
+            request = ReferenceRequest.parse(
+                params.method, params.scope, base64.b64decode(params.body, validate=True), root=root,
+            )
+        except (ValueError, RecursionError):
+            raise ReferenceRequestError("invalid_reference_request") from None
+        service = caller.access.roles == ("service",)
+        if request.purpose in INTERNAL or service != (request.purpose in SETTLEMENT):
+            raise SignInRefusedError("unauthorized")
+        target = caller.access.named(params.plugin)
+        origin = caller.origin
+        uses = [
+            use for use in origin.references.uses
+            if use.owner == target.passport_id and target_compatible(origin.references, use, target.references)
+        ]
+        value = request.value
+        if isinstance(value, ReferenceBody):
+            uses = [u for u in uses if (u.target, u.source, u.relation) == (value.target.type, value.source.type, value.relation)]
+        elif isinstance(value, ReferenceTargetRequest):
+            uses = [u for u in uses if (u.target, u.source, u.relation) == (value.type, value.source, value.relation)]
+        if not uses or target.period is None or origin.period is None:
+            raise OrganizationNotFoundError("not_found")
+        binding = VerifiedReferenceScope(
+            organization_id=UUID(caller.access.organization),
+            user_id=None if service else UUID(caller.access.membership.partition("/")[0]),
+            owner_organization_plugin_id=UUID(target.installation), owner_release_id=UUID(target.version_id),
+            owner_period=target.period, consumer_organization_plugin_id=UUID(origin.installation),
+            consumer_release_id=UUID(origin.version_id), consumer_period=origin.period,
+            purpose=request.purpose, request_digest=request.digest,
+        )
+        return {"caller": caller, "reference": binding.model_dump(mode="json")}
+
     @summary_aspect("Require the current direct connection and the exact release and request proof")
     async def decision_summary(
         self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections
@@ -114,16 +172,22 @@ class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
             raise OrganizationNotFoundError("not_found")
         if tokens.review_proof(caller.access.direct_periods(caller.origin)) != caller.claims["edges"]:
             raise SignInRefusedError("unauthorized")
-        proof = tokens.review_proof(
-            [caller.access.identity(target), params.kind, params.method, params.scope, params.write]
-        )
+        reference = cast(dict[str, Any], state["reference"]) or None
+        evidence: list[Any] = [caller.access.identity(target), params.kind, params.method, params.scope, params.write]
+        if reference:
+            evidence.append(reference)
+        proof = tokens.review_proof(evidence)
         if params.recipient is not None and (
             params.recipient != target.version_id
             or caller.claims["aud"] != target.passport_id
             or caller.claims.get("scope") != proof
+            or caller.claims.get("reference") != reference
         ):
             raise SignInRefusedError("unauthorized")
-        return DirectResult(caller=caller, destination=target.passport_id, release=target.version_id, scope=proof)
+        return DirectResult(
+            caller=caller, destination=target.passport_id, release=target.version_id, scope=proof,
+            reference=VerifiedReferenceScope.model_validate(reference) if reference else None,
+        )
 
 
 @meta(description="Exchange an original bearer for a single request to a direct dependency", domain=PluginsDomain)
@@ -193,6 +257,7 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
                 edges=claims["edges"],
                 source=direct.caller.origin.passport_id,
                 scope=direct.scope,
+                reference=direct.reference,
                 expires=claims["exp"],
             )
             return ExchangeResult(token=bearer, address=process.address)

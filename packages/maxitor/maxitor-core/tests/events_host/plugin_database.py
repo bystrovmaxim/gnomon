@@ -11,8 +11,9 @@ from uuid import uuid4
 
 import asyncpg
 import pytest
+import yaml
 from maxitor.core.plugins.ddl import build_statements
-from maxitor_plugin_sdk.plugin_schema import read_plugin_schema, with_receipts
+from maxitor_plugin_sdk.plugin_schema import read_plugin_schema, with_receipts, with_references
 
 ATLAS = "00000000-0000-4000-8000-000000000001"
 BIRCH = "00000000-0000-4000-8000-000000000002"
@@ -79,8 +80,15 @@ def sql(dsn, statement, *args):
 @pytest.fixture
 def dsn(postgres, request):
     plugin = Path(request.path).parents[1] / "src"
-    schema = read_plugin_schema(next(plugin.glob("*/schema.yaml")))
+    schema = packaged_schema(next(plugin.glob("*/schema.yaml")))
     return prepare_plugin(postgres, schema)
+
+
+def packaged_schema(path):
+    """Take SDK roles from the same reviewed package as the business schema."""
+    schema = read_plugin_schema(path)
+    passport = yaml.safe_load(path.with_name("maxitor-plugin.yaml").read_bytes())
+    return with_references(schema, passport.get("references"))
 
 
 def prepare_plugin(postgres, schema, *, receipts=True):
@@ -99,4 +107,9 @@ def prepare_plugin(postgres, schema, *, receipts=True):
     """
         + ";\n".join(build_statements(with_receipts(schema) if receipts else schema)),
     )
+    if schema.reference_roles:
+        for organization in (ATLAS, BIRCH):
+            sql(target, """INSERT INTO reference_admissions
+                (id,organization_id,organization_plugin_id,reference_admission_state,admission_epoch,created_at)
+                VALUES ($1,$2,$3,'open',1,clock_timestamp())""", uuid4(), organization, uuid4())
     return target

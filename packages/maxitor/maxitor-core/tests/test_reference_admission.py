@@ -330,7 +330,7 @@ async def test_switch_requires_live_core_approval_for_the_exact_peer(switching_r
     assert not any(q.startswith(("INSERT", "UPDATE", "DELETE")) for q in db.queries())
 
 
-@pytest.mark.parametrize("fault", ["digest", "target", "relation", "lost", None])
+@pytest.mark.parametrize("fault", ["digest", "target", "relation", "lost", "layout", None])
 async def test_activation_rechecks_an_already_deployed_reference_release(tmp_path, fault):
     from tests.test_plugins_deploy import VERSION as INSTALLED
     from tests.test_plugins_deploy import World as Deployment
@@ -343,6 +343,10 @@ async def test_activation_rechecks_an_already_deployed_reference_release(tmp_pat
         path.write_bytes(b"unreviewed wheel")
 
     def answer(sql, args):
+        if "c.relname=ANY" in sql and fault != "layout":
+            from maxitor_plugin_sdk.plugin_schema import reference_layout
+
+            return [dict(relname=name, columns=columns) for name, columns in reference_layout(("owner", "consumer")).items()]
         if "AS protected" in sql:
             [release] = site.releases()
             if fault != "lost":

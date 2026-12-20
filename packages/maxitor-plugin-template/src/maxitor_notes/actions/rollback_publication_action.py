@@ -13,6 +13,7 @@ RollbackPublicationAction — a member brings back the notes of a past publicati
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
 from maxitor_plugin_sdk.events.event_record import organization_scope
 from maxitor_plugin_sdk.roles import MemberRole
@@ -20,20 +21,27 @@ from pydantic import Field
 
 from aoa.action_machine.context.context_view import ContextView
 from aoa.action_machine.context.ctx_constants import Ctx
-from aoa.action_machine.intents.access_control import Verdict
+from aoa.action_machine.exceptions.access_denied import AccessDenied
+from aoa.action_machine.intents.access_control import FORBIDDEN_OBJECT, Allowed, Verdict
 from aoa.action_machine.intents.access_decide import access_decide
-from aoa.action_machine.intents.aspects import summary_aspect
+from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
+from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_notes.actions.write_note_revision_action import (
+    WriteNoteRevisionAction,
+    WriteNoteRevisionParams,
+    WriteNoteRevisionResult,
+)
 from maxitor_notes.events import PublicationRolledBackEvent
-from maxitor_notes.membership import item_access, member_organization_id
 from maxitor_notes.notes_domain import NotesDomain
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
 
@@ -57,6 +65,7 @@ class RollbackPublicationResult(BaseResult):
 
 @meta(description="Publish the notes of a past revision again as the item's next revision", domain=NotesDomain)
 @check_roles(MemberRole)
+@depends(WriteNoteRevisionAction, mode=UseCase.include, description="Write the restored note set and its protections atomically")
 @connection(NotesStorage, key=NOTES_CONNECTION_KEY, description="The plugin's own schema notes")
 class RollbackPublicationAction(BaseAction[RollbackPublicationParams, RollbackPublicationResult]):
     """
@@ -68,32 +77,47 @@ class RollbackPublicationAction(BaseAction[RollbackPublicationParams, RollbackPu
     AI-CORE-END
     """
 
-    @access_decide("Refuse a person who is not a member of the organization of the address, and an item that is not one of it")
+    @access_decide("Require current membership and an item of the organization in the address")
     @context_requires(Ctx.User.user_id, "user.organization")
     async def item_access_decide(self, params: RollbackPublicationParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
-        """The organization of the address must be the person's, and the item one of its items now."""
-        _ = box
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
-        return await item_access(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id), params.item_id)
+        org = await storage.organization_of(str(ctx.get("user.organization")), str(ctx.get(Ctx.User.user_id)))
+        if org is None or not await storage.item_of(org, params.item_id):
+            return FORBIDDEN_OBJECT
+        return Allowed()
 
-    @summary_aspect("Publish the past revision's notes as the next revision and return its number")
-    @emits(PublicationRolledBackEvent)
+    @result_instance("request", WriteNoteRevisionParams, required=True)
+    @regular_aspect("Bind the selected past publication to this item without the member's draft")
     @context_requires(Ctx.User.user_id, "user.organization")
-    async def rollback_summary(self, params: RollbackPublicationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> RollbackPublicationResult:
-        """The organization's id again, then one transaction under the organization's lock."""
-        _ = state
+    async def request_aspect(self, params: RollbackPublicationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, WriteNoteRevisionParams]:
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
-        organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
-        person_id = str(ctx.get(Ctx.User.user_id))
-        number, changed_at = await storage.rollback_publication(
-            organization_id=organization_id,
-            item_id=params.item_id,
-            to_revision=params.to_revision,
-            title=params.title,
-            comment=params.comment,
-            publisher_id=person_id,
-            operation=type(self).__name__,
-        )
-        with organization_scope(organization_id):
+        org = await storage.organization_of(str(ctx.get("user.organization")), str(ctx.get(Ctx.User.user_id)))
+        if org is None:
+            raise AccessDenied(FORBIDDEN_OBJECT)
+        return {"request": WriteNoteRevisionParams(
+            organization_id=UUID(org), item_id=params.item_id, operation=type(self).__name__,
+            title=params.title, comment=params.comment, back_revision=params.to_revision,
+        )}
+
+    @result_instance("organization", UUID, required=True)
+    @result_instance("revision", WriteNoteRevisionResult, required=True)
+    @regular_aspect("Commit the restoration and lifetime changes together or roll back both")
+    async def rollback_aspect(self, params: RollbackPublicationParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, WriteNoteRevisionResult | UUID]:
+        storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
+        request = cast(WriteNoteRevisionParams, state["request"])
+        await storage.begin()
+        try:
+            revision = await box.run(WriteNoteRevisionAction, request, {NOTES_CONNECTION_KEY: storage})
+            await storage.commit()
+        except BaseException:
+            await storage.rollback()
+            raise
+        return {"revision": revision, "organization": request.organization_id}
+
+    @summary_aspect("Report only a committed restoration")
+    @emits(PublicationRolledBackEvent)
+    async def rollback_summary(self, params: RollbackPublicationParams, state: BaseState, box: ToolsBox, connections: Connections) -> RollbackPublicationResult:
+        revision = cast(WriteNoteRevisionResult, state["revision"])
+        with organization_scope(str(state["organization"])):
             await box.info(Channel.business, "Previous publication restored", PublicationRolledBackEvent())
-        return RollbackPublicationResult(number=number, back=params.to_revision, changed_at=changed_at)
+        return RollbackPublicationResult(number=revision.number, back=params.to_revision, changed_at=revision.changed_at)

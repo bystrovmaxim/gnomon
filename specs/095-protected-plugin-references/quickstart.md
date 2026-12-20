@@ -41,9 +41,13 @@ uv run --frozen --extra dev pytest "$CORE/tests/test_event_handover.py" -k contr
 
 # Phase 2
 uv run --frozen --extra dev pytest "$SDK/tests/test_reference_schema.py" "$SDK/tests/test_reference_owner.py" "$SDK/tests/test_plugin_schema.py" "$SDK/tests/test_handled_events.py"
-uv run --frozen --extra dev pytest "$CORE/tests/test_reference_gateway.py" "$CORE/tests/test_plugins_tokens.py" "$CORE/tests/test_plugins_ddl.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_reference_gateway.py" "$CORE/tests/test_reference_blockers.py" "$CORE/tests/test_plugins_tokens.py" "$CORE/tests/test_plugins_ddl.py"
 uv run --frozen --extra dev pytest "$NOTES/tests/test_reference_guard.py" "$NOTES/tests/test_revisions.py" "$NOTES/tests/test_organization_auth.py"
 uv run --frozen --extra dev python "$CORE/tests/reference_registry_postgres.py"
+
+uv run --frozen --extra dev pytest "$CORE/tests/test_reference_admission.py" -k already_deployed_reference_release
+node --experimental-strip-types --test "$CORE/web/tests/reference-gateway.test.ts"
+node --experimental-strip-types --test "$NOTES/web/tests/notes.test.ts"
 
 # Phase 3
 uv run --frozen --extra dev pytest "$SDK/tests/test_reference_operations.py" "$SDK/tests/test_reference_recovery.py"

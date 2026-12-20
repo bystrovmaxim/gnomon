@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardsBounds, latestFirst, newSince, refusalText, revisionLine, when } from "../app/[org]/notes/notes.ts";
+import { cardsBounds, inspectReferences, latestFirst, newSince, publicationBody, publishedAnchor, referenceLocator, refusalText, revisionLine, singleDeletion, when } from "../app/[org]/notes/notes.ts";
 
 test("reading again marks the notes the page did not hold; the first reading marks none", () => {
   assert.deepEqual([...newSince(null, ["a", "b"])], []);
@@ -44,4 +44,61 @@ test("Published's head line says who published it, when, the release and how man
   const notes = [{ writer_id: "a" }, { writer_id: "b" }, { writer_id: "a" }];
   assert.equal(publishedLine(revision, notes), "Anna Kovaleva published it 10 Nov 2026, 09:40 · release handbook 2026.11 · 3 notes by 2 authors · read only");
   assert.equal(publishedLine({ ...revision, release: null }, [{ writer_id: "a" }]), "Anna Kovaleva published it 10 Nov 2026, 09:40 · 1 note by 1 author · read only");
+});
+
+test("a protected removal has a stable answer distinct from an ordinary content conflict", () => {
+  const refusal = { error: "reference_in_use", message: "Private title", target_locator: "opaque" };
+  assert.equal(refusalText(refusal, 409), "This note is still in use.");
+  assert.equal(referenceLocator(refusal, 409), "opaque");
+  assert.equal(referenceLocator({ error: "conflicts", target_locator: "anything" }, 409), null);
+  assert.equal(referenceLocator(refusal, 403), null);
+  assert.equal(referenceLocator({ error: "reference_in_use" }, 409), null);
+});
+
+test("only a separate request can return verified titles, never a hidden count or an earlier refusal", async () => {
+  const calls: string[] = [];
+  const refusal = { error: "reference_in_use", target_locator: "a+b&?%", title: "Secret" };
+  const locator = referenceLocator(refusal, 409);
+  assert.ok(locator);
+  assert.deepEqual(calls, []);
+  const links = await inspectReferences(locator, undefined, async (input, init) => {
+    calls.push(String(input));
+    assert.equal(init?.cache, "no-store");
+    assert.equal(init?.credentials, "same-origin");
+    return Response.json({ visible: [{ plugin: "Tasks", title: "Review brief", hidden: "Secret" }], total: 2, hidden: ["Secret"] });
+  });
+  assert.deepEqual(calls, ["/api/v1/plugins/references/blockers?target_locator=a%2Bb%26%3F%25"]);
+  assert.deepEqual(links, [{ plugin: "Tasks", title: "Review brief" }]);
+  for (const status of [403, 404, 503]) {
+    assert.deepEqual(await inspectReferences(locator, undefined, async () => Response.json({ visible: links }, { status })), []);
+  }
+  assert.deepEqual(await inspectReferences(locator, undefined, async () => { throw new Error("offline"); }), []);
+  assert.deepEqual(await inspectReferences(locator, undefined, async () => Response.json({ visible: [{ title: "Secret" }] })), []);
+});
+
+test("a link focuses the exact visible published note at Now only", () => {
+  const notes = [{ id: "note-a" }, { id: "note-b" }];
+  assert.equal(publishedAnchor("note-b", notes, true), "note:note-b");
+  assert.equal(publishedAnchor("note-b", notes, false), null);
+  assert.equal(publishedAnchor("note-c", notes, true), null);
+  assert.equal(publishedAnchor(["note-a", "note-b"], notes, true), null);
+});
+
+test("a refusal leaves the draft and form editable and a corrected attempt uses only the new decision", () => {
+  const draft = [{ note_id: "a", state: "deleted" }, { note_id: "b", state: "changed" }];
+  const form = { title: "Launch", comment: "Before review", release: " 2.1 " };
+  const first = publicationBody("item", form, { a: "overwrite" });
+  const blocked = referenceLocator({ error: "reference_in_use", target_locator: "opaque" }, 409);
+  assert.ok(blocked);
+  assert.deepEqual(form, { title: "Launch", comment: "Before review", release: " 2.1 " });
+  assert.equal(singleDeletion(draft), "a");
+  assert.equal(singleDeletion([...draft, { note_id: "c", state: "deleted" }]), null);
+  assert.deepEqual(draft, [{ note_id: "a", state: "deleted" }, { note_id: "b", state: "changed" }]);
+  form.comment = "After review";
+  assert.deepEqual(publicationBody("item", form, { a: "give_up" }), {
+    item_id: "item", title: "Launch", comment: "After review", release: "2.1", resolutions: [{ note_id: "a", choice: "give_up" }],
+  });
+  assert.equal(first.comment, "Before review");
+  assert.deepEqual(first.resolutions, [{ note_id: "a", choice: "overwrite" }]);
+  assert.equal(publicationBody("item", form, null).resolutions, null);
 });

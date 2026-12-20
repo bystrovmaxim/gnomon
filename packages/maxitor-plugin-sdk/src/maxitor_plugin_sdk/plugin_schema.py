@@ -10,7 +10,9 @@ semicolon — so a refused file never yields a statement.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +84,8 @@ class PluginSchema:
     """Every table of a plugin, versioned ones first, in the file's order."""
 
     tables: tuple[Table, ...] = field(default_factory=tuple)
+
+    reference_roles: tuple[str, ...] = ()
 
     def table(self, name: str) -> Table | None:
         """The table ``name``, or ``None``."""
@@ -176,4 +180,62 @@ def with_receipts(schema: PluginSchema) -> PluginSchema:
     )
     if any(schema.table(t.name) for t in (marks, receipts)):
         raise PluginSchemaError(["the SDK owns event_receipt_marks and handled_events"])
-    return PluginSchema((*schema.tables, marks, receipts))
+    return replace(schema, tables=(*schema.tables, marks, receipts))
+
+
+@cache
+def _reference_manifest() -> tuple[dict[str, Any], ...]:
+    """Only the copy in the trusted installer SDK may contribute executable statements."""
+    path = Path(__file__).with_name("schema") / "reference-manifest.json"
+    return tuple(json.loads(path.read_bytes()))
+
+
+def _participating(roles: tuple[str, ...]) -> tuple[dict[str, Any], ...]:
+    if not set(roles).issubset({"owner", "consumer"}):
+        raise PluginSchemaError(["unknown reference role"])
+    if not roles:
+        return ()
+    return tuple(row for row in _reference_manifest() if set(roles).intersection(row["roles"]))
+
+
+def reference_statements(roles: tuple[str, ...]) -> tuple[str, ...]:
+    """Install every table first, then keys, descriptions and fixed values."""
+    rows = _participating(roles)
+    return (
+        *(row["create"] for row in rows),
+        *(sql for row in rows for sql in row["keys"]),
+        *(sql for row in rows for sql in row["comments"]),
+        *(row["seed"] for row in rows if row["seed"]),
+    )
+
+
+def reference_permissions(roles: tuple[str, ...]) -> tuple[tuple[str, bool, tuple[str, ...]], ...]:
+    """Each table is readable. Only the named columns may change after insertion."""
+    return tuple((row["name"], row["insert"], tuple(row["update"])) for row in _participating(roles))
+
+
+def reference_layout(roles: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
+    """Expected ordered columns for each role in the installed release."""
+    return {row["name"]: tuple(row["columns"]) for row in _participating(roles)}
+
+
+def with_references(schema: PluginSchema, references: Mapping[str, Any] | None) -> PluginSchema:
+    """Select the immutable SDK structures from the checked passport, independent of dependency count."""
+    if references is None:
+        return schema
+    roles = tuple(role for key, role in (("targets", "owner"), ("uses", "consumer")) if references.get(key))
+    if not roles or references.get("version") != 1:
+        raise PluginSchemaError(["unsupported or empty reference declaration"])
+    reserved = {name for entry in _reference_manifest() for name in entry["objects"]}
+    names: set[str] = set()
+    for table in schema.tables:
+        name = table.name
+        names.update((name, f"{name}_pk"))
+        names.update(f"{name}_u{i}" for i in range(1, len(table.unique) + 1))
+        names.update(f"{name}_i{i}" for i in range(1, len(table.indexes) + 1))
+        if not table.mechanics:
+            names.update(name + "_versions" + suffix for suffix in ("", "_pk", "_no_overlap", "_open", "_from"))
+    collisions = sorted(reserved.intersection(names))
+    if collisions:
+        raise PluginSchemaError([f"the SDK owns {name}" for name in collisions])
+    return replace(schema, reference_roles=roles)

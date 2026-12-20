@@ -213,6 +213,12 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     ),
                     {REGISTRY: store},
                 )
+                if contents.references.version is not None:
+                    if not built and version.schema_name != schema_name:
+                        raise ValueError("unexpected reference schema")
+                    await store.activate_references(
+                        schema_name, contents.plugin_schema().reference_roles, params.organization_id, params.row_id, changed,
+                    )
                 await store.update(
                     "organization_plugin",
                     {"organization_id": params.organization_id, "id": params.row_id},

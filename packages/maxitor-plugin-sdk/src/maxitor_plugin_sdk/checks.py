@@ -28,7 +28,7 @@ from maxitor_plugin_sdk.extensions.files import read_yaml
 from maxitor_plugin_sdk.frontend import frontend_problems
 from maxitor_plugin_sdk.history import HISTORY_FOLDER
 from maxitor_plugin_sdk.plugin_requirements import PASSPORT_FILE, dependency_problems, project_problems
-from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_schema
+from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_schema, with_references
 from maxitor_plugin_sdk.roles import NODE_ROLES
 
 SCHEMAS = Path(__file__).parent / "schemas"
@@ -90,7 +90,7 @@ def read_plugin(
         problems.extend(source_problems(navigation, action_names(package)))
     schema_file = passport.get("database", {}).get("schema")
     if schema_file is not None:
-        problems.extend(_schema_problems(package.parent / schema_file))
+        problems.extend(_schema_problems(package.parent / schema_file, passport.get("references")))
     keys_file = passport.get("database", {}).get("foreign_keys")
     if keys_file is not None:
         keys = _read(package.parent / keys_file, "foreign-keys-1", problems)
@@ -115,12 +115,12 @@ def retired_node(navigation: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _schema_problems(path: Path) -> list[str]:
+def _schema_problems(path: Path, references: Mapping[str, Any] | None) -> list[str]:
     """Every fault of the plugin's schema.yaml: Maxitor builds its tables only from a file that keeps every rule."""
     if not path.is_file():
         return [f"{path.name}: the file the passport's database.schema names is missing"]
     try:
-        read_plugin_schema(path)
+        with_references(read_plugin_schema(path), references)
     except PluginSchemaError as error:
         return [f"{path.name}: {problem}" for problem in error.problems]
     return []

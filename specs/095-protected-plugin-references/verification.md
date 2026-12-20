@@ -51,3 +51,13 @@ The focused groups covered 323 distinct passing cases after corrections. Only ch
 - On synthetic local projects, `maxitor plugin check tasks --core 4.27.0` returned unchecked without owner evidence. Adding `--reference-owner item.whl` returned compatible. With `--reference-owner product.whl` the optional check reported `incompatible (optional use inactive)` and exited 0. The required check on `projects` exited 1 for the same wheel.
 
 The graph build updated Maxitor, plugin-installer and plugin-runner. The other eight graphs were unchanged. No reference operations are exposed by this phase.
+
+## Phase 2 · Protecting a published object
+
+The focused checks covered 56 SDK cases, 73 core cases, 29 Notes cases and 11 gateway and Notes client cases. The fresh and populated PostgreSQL 16 installer trials passed with real role logins. The Notes web type check passed. Ruff checked 102 Python files and mypy checked 88 sources. Four offline builds with different hash seeds produced identical SQL manifests.
+
+- Two signed clients reserved the same published note. Publishing its removal returned HTTP 409 with `reference_in_use` and a target locator. No private source label, count or draft entered that response. Separate inspection returned only readable links and discarded the answer if the selected version changed. Removing the last protection allowed a fresh publication. A refused rollback also retained the revision and draft.
+- One removed note can be restored with Keep note. With multiple removals the editor can revert an individual change in the draft. A reopened identifier received a new lifetime. A forced failure between guard and revision rolled both back.
+- Both orderings of an initial reservation against deletion and cancellation ran against PostgreSQL. Dropping the generation lock in an isolated process broke the intended reservation race. Ignoring reserved protections failed the designated refusal case and left the other 28 Notes cases green.
+- Faults in body binding, admission update privileges and the second selection check each broke their corresponding test. The unmodified checks passed. No test needed access to a production installation.
+- The graph build updated Maxitor, Notes, plugin-installer and plugin-runner. Seven graphs stayed unchanged.

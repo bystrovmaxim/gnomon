@@ -93,6 +93,7 @@ from maxitor.core.plugins.actions.pass_request_action import PassRequestAction
 from maxitor.core.plugins.actions.plugin_availability_action import PluginAvailabilityAction
 from maxitor.core.plugins.actions.plugin_details_action import PluginDetailsAction
 from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewPluginChangeAction
+from maxitor.core.plugins.actions.read_reference_blockers_action import ReadReferenceBlockersAction
 from maxitor.core.plugins.actions.reconcile_event_periods_action import ReconcileEventPeriodsAction, ReconcileParams
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
@@ -103,6 +104,7 @@ from maxitor.core.plugins.actions.upload_private_plugin_action import UploadPriv
 from maxitor.core.plugins.event_authority_role import EventAuthorityRole
 from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.gateway_auth import GatewayAuthCoordinator, PrivateGatewayResponses
+from maxitor.core.plugins.gateways.reference_read_gateway import REFERENCE_READ, ReferenceReadGateway
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
@@ -190,6 +192,7 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/plugins/events/journal/revoke", RevokeJournalAction),
     ("get", "/api/v1/organizations/{code}/plugins", ListPluginsAction),
     ("get", "/api/v1/organizations/{code}/plugins/{passport_id}", PluginDetailsAction),
+    ("get", "/api/v1/plugins/references/blockers", ReadReferenceBlockersAction),
     ("post", "/api/v1/plugins/preview", PreviewPluginChangeAction),
     ("post", "/api/v1/plugins/install", RequestInstallAction),
     ("post", "/api/v1/plugins/retry", RetryInstallAction),
@@ -414,6 +417,7 @@ def create_app(
         ),
         PLUGINS_CONNECTION_KEY: PerCallConnection(factory=open_plugins, finalize=close_storage),
         WHEELS_CONNECTION_KEY: WheelStorage(settings.wheel_store, settings.wheel_max_bytes),
+        REFERENCE_READ: ReferenceReadGateway(),
         GEOIP_CONNECTION_KEY: GeoIpGateway(settings.geoip_database),
         MAIL_CONNECTION_KEY: mail_gateway(settings),
         TOKENS_CONNECTION_KEY: SessionTokensController(

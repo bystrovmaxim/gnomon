@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import yaml
-from maxitor.core.plugins.ddl import build_statements
+from maxitor.core.plugins.ddl import build_statements, version_grants
 from maxitor_plugin_sdk.events.catalog import read_json
 from maxitor_plugin_sdk.plugin_schema import read_plugin_schema, with_receipts
 
@@ -73,7 +73,7 @@ def _history_indexes(schema, entries, snapshot):
 
 
 async def indexes(root, state):
-    from plugin_database import prepare_plugin
+    from plugin_database import packaged_schema, prepare_plugin
     from plugin_issuer import NOTES, Issuer
     from tests.test_event_preview import test_enabled_release_controls_the_preview_and_coverage
 
@@ -100,7 +100,7 @@ async def indexes(root, state):
             ("notes_019", "plugins", "notes"),
             ("event_log_100", "plugins", "event_log"),
         ):
-            schema = read_plugin_schema(root / folder / ("maxitor_" + module) / "schema.yaml")
+            schema = packaged_schema(root / folder / ("maxitor_" + module) / "schema.yaml")
             if folder != "legacy":
                 schema = with_receipts(schema)
             ddl = build_statements(schema)
@@ -112,7 +112,7 @@ async def indexes(root, state):
             await conn.execute("RESET ROLE; SET search_path=app,ext_events")
             await conn.execute(
                 f"GRANT USAGE ON SCHEMA {version} TO plg_{version}; "
-                f"GRANT SELECT,INSERT,UPDATE ON ALL TABLES IN SCHEMA {version} TO plg_{version}"
+                + ";".join(version_grants(schema, version, "plg_" + version))
             )
             query = """SELECT t.relname AS table_name,i.relname,am.amname,pg_get_indexdef(i.oid) AS definition,
                    obj_description(i.oid,'pg_class') AS note,x.indisunique, x.indpred IS NOT NULL AS partial,

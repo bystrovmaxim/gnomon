@@ -15,7 +15,7 @@ from maxitor_plugin_sdk.events.journal_policy import journal_entry
 from maxitor_plugin_sdk.events.projection import canonical
 from maxitor_plugin_sdk.extensions.files import MAX_YAML_BYTES, distribution, read_yaml
 from maxitor_plugin_sdk.plugin_requirements import applicable_packages
-from maxitor_plugin_sdk.plugin_schema import parse_plugin_schema, with_receipts
+from maxitor_plugin_sdk.plugin_schema import parse_plugin_schema, with_receipts, with_references
 
 type Document = dict[str, Any]
 MAX_CONTRACT_BYTES = 2 * 1024 * 1024
@@ -88,6 +88,7 @@ def _reference_storage(archive: ZipFile, passport: Document) -> None:
     try:
         raw = member(archive, path, MAX_YAML_BYTES)
         schema = parse_plugin_schema((raw or b"").decode("utf-8"))
+        schema = with_references(schema, passport.get("references"))
         events = passport.get("events", {})
         if events.get("receives") or events.get("journal"):
             with_receipts(schema)

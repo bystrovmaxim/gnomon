@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from aoa.action_machine.exceptions.access_denied import AccessDenied
 from aoa.action_machine.intents.access_control import FORBIDDEN_OBJECT, Allowed, Verdict
-from maxitor_notes.storage.notes_storage import NotesStorage, NotesStorageWrapper
+from maxitor_notes.storage.notes_storage import NotesStorage
+from maxitor_notes.storage.notes_storage_wrapper import NotesStorageWrapper
 
 
 async def _organization_id(storage: NotesStorage | NotesStorageWrapper, code: object, user_id: object) -> str | None:

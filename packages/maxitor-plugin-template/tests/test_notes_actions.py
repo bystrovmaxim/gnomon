@@ -91,10 +91,6 @@ class ScriptedNotesStorage(NotesStorage):
         self.calls.append(("revert_note_change", organization_id, note_id, person_id, operation))
         return MOMENT, True
 
-    async def publish_notes(self, organization_id, item_id, person_id, title, comment, release, resolutions, publisher_id, operation):
-        self.calls.append(("publish_notes", organization_id, item_id, person_id, title, comment, release, resolutions, publisher_id, operation))
-        return 1, MOMENT
-
     async def published_notes(self, organization_id, item_id, moment):
         self.calls.append(("published_notes", organization_id, item_id, moment))
         return None, []
@@ -262,9 +258,14 @@ async def test_a_call_without_member_cannot_edit_or_delete(action, params) -> No
 
 
 async def test_a_member_publishes_as_themselves_and_a_call_without_member_cannot() -> None:
-    result, storage = await _run(PublishNotesAction(), PublishNotesParams(item_id=ITEM, title="First review", comment="Agreed", release="handbook 2026.11"))
-    assert (result.number, result.changed_at) == (1, MOMENT)
-    assert storage.calls[-1] == ("publish_notes", ACME, ITEM, ANN, "First review", "Agreed", "handbook 2026.11", {}, ANN, "PublishNotesAction")
+    from tests.test_revisions import NOW, _change, _open, script
+
+    storage, db = await _open(script(changes=[_change(state="new", base_body=None, base_revision=None)], last=None))
+    result, _ = await _run(PublishNotesAction(), PublishNotesParams(item_id=ITEM, title="First review", comment="Agreed", release="handbook 2026.11"), storage=storage)
+    assert (result.number, result.changed_at) == (1, NOW)
+    revision = next(args for sql, args in db.statements if sql.startswith("INSERT INTO revision "))
+    assert revision[1:8] == (ACME, ITEM, 1, "First review", "Agreed", "handbook 2026.11", ANN)
+    assert any("INSERT INTO revision_versions " in sql and args[-1] == "PublishNotesAction" for sql, args in db.statements)
     with pytest.raises(AccessDenied):
         await _run(PublishNotesAction(), PublishNotesParams(item_id=ITEM, title="T", comment="C"), roles=(ServiceRole,))
 

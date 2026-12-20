@@ -16,7 +16,7 @@ from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEvent
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
-from maxitor.core.plugins.ddl import build_statements, literal
+from maxitor.core.plugins.ddl import build_statements, literal, version_grants
 from maxitor.core.plugins.entities import (
     OrganizationPluginCoreEntity,
     OrganizationPluginLifecycle,
@@ -39,7 +39,7 @@ from maxitor.core.plugins.tree_builder import Node
 from maxitor.core.plugins.wheel import WheelContents
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
-from maxitor_plugin_sdk.plugin_schema import PluginSchema
+from maxitor_plugin_sdk.plugin_schema import PluginSchema, reference_layout
 
 from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
@@ -347,7 +347,8 @@ class PluginRegistryStorage(PostgresStorage):
                 (),
             )
         await self._execute(f"GRANT USAGE ON SCHEMA {schema} TO {role}", ())
-        await self._execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {role}", ())
+        for grant in version_grants(plugin_schema, schema_name, user):
+            await self._execute(grant, ())
         await self._execute(
             f"ALTER ROLE {role} SET search_path TO {schema}, {identifier(schemas.organization)},"
             f" {identifier(schemas.extensions)}",
@@ -357,6 +358,41 @@ class PluginRegistryStorage(PostgresStorage):
             f"SET LOCAL search_path TO {identifier(schemas.plugins)}, {identifier(schemas.organization)},"
             f" {identifier(schemas.extensions)}",
             (),
+        )
+
+    async def activate_references(
+        self, namespace: str, roles: tuple[str, ...], organization: str, installation: str, changed: datetime
+    ) -> None:
+        """Admit one new installation atomically with selection. Never reopen a maintenance hold."""
+        expected = reference_layout(roles)
+        if not expected:
+            raise ValueError("missing reference roles")
+        layout = await self._fetch(
+            """SELECT c.relname, array_agg(a.attname ORDER BY a.attnum) AS columns
+               FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+               JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+               WHERE n.nspname=$1 AND c.relname=ANY($2::text[]) AND c.relkind='r'
+                 AND n.nspowner='maxitor_installer'::regrole AND c.relowner=n.nspowner
+               GROUP BY c.relname""", (namespace, sorted(expected)),
+        )
+        if {row["relname"]: tuple(row["columns"]) for row in layout} != expected:
+            raise ValueError("incomplete reference layout")
+        table = f"{identifier(namespace)}.reference_admissions"
+        await self._execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",
+            (f"admission:{organization}:{installation}",),
+        )
+        await self._execute(
+            f"""INSERT INTO {table}
+                (id,organization_id,organization_plugin_id,reference_admission_state,admission_epoch,created_at)
+                VALUES ($1,$2::text::uuid,$3::text::uuid,'held',0,$4)""",
+            (uuid4(), organization, installation, changed),
+        )
+        await self._execute(
+            f"""UPDATE {table} SET reference_admission_state='open',admission_epoch=1,updated_at=$3
+                WHERE organization_id=$1::text::uuid AND organization_plugin_id=$2::text::uuid
+                  AND reference_admission_state='held' AND maintenance_operation_id IS NULL AND admission_epoch=0""",
+            (organization, installation, changed),
         )
 
     async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
@@ -493,6 +529,11 @@ class PluginRegistryStorage(PostgresStorage):
                 raise if_missing or OrganizationNotFoundError("not_found")
             await self.lifecycle_guard(owner.id, exclusive=False)
             yield owner.id
+
+    async def reference_organization(self, organization: UUID) -> OrganizationCoreEntity | None:
+        """Resolve an owner locator to the core's address before checking the active member."""
+        row = await self._fetchrow("SELECT id::text,code FROM organization WHERE id=$1", (organization,))
+        return OrganizationCoreEntity.partial(**row) if row else None
 
     async def gateway_organization(self, code: str) -> OrganizationCoreEntity | None:
         row = await self._fetchrow("SELECT id::text,code FROM organization WHERE code=$1", (code,))

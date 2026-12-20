@@ -35,6 +35,12 @@ from maxitor_plugin_sdk.events.plugin_writer import verify_plugin
 from maxitor_plugin_sdk.events.receiver_auth_coordinator import ReceiverAuthCoordinator
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 from maxitor_plugin_sdk.follow_guard import FollowGuard
+from maxitor_plugin_sdk.references import (
+    ReferenceAuthCoordinator,
+    ReferenceRefusalError,
+    reference_refusal,
+    register_reference_routes,
+)
 from maxitor_plugin_sdk.roles import CORE_ROLES
 from pydantic import ValidationError
 
@@ -57,6 +63,7 @@ from maxitor_notes.actions.list_items_action import ListItemsAction
 from maxitor_notes.actions.list_note_authors_action import ListNoteAuthorsAction
 from maxitor_notes.actions.list_note_draft_action import ListNoteDraftAction
 from maxitor_notes.actions.list_published_notes_action import ListPublishedNotesAction
+from maxitor_notes.actions.note_reference_access_action import NoteReferenceAccessAction
 from maxitor_notes.actions.publish_notes_action import PublishNotesAction
 from maxitor_notes.actions.read_follow_anchor_action import ReadFollowAnchorAction
 from maxitor_notes.actions.rename_item_action import RenameItemAction
@@ -144,7 +151,13 @@ def create_app(
     # answer their bars there, over a stretch.
     adapter.get(f"{prefix}/history/list_published_notes", ListPublishedNotesAction, connections=connections)
     adapter.get(f"{prefix}/history/list_note_draft", ListNoteDraftAction, connections=connections)
+    register_reference_routes(
+        adapter, passport=passport, storage=connections[NOTES_CONNECTION_KEY],
+        auth=ReferenceAuthCoordinator.for_plugin(passport["id"], keys),
+        targets={"note": NoteReferenceAccessAction}, panels=("/items/{item_id}/published",),
+    )
     app = adapter.build(lifespan=lifespan)
+    app.add_exception_handler(ReferenceRefusalError, reference_refusal)
     app.state.action_adapter = adapter
 
     @app.exception_handler(NotesRefusalError)

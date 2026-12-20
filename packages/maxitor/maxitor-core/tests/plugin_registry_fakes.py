@@ -15,6 +15,12 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
 
     clock: datetime
 
+    async def reference_organization(self, organization):
+        for row in self.core.tables["organization"]:
+            if row["id"] == str(organization):
+                return await self.gateway_organization(row["code"])
+        return None
+
     async def gateway_organization(self, code):
         from maxitor.core.entities import OrganizationCoreEntity
 

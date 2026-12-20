@@ -15,7 +15,7 @@ the constraint that no two versions of a row overlap, and the index of the versi
 from __future__ import annotations
 
 from maxitor.core.schemas import identifier
-from maxitor_plugin_sdk.plugin_schema import TYPES, PluginSchema, Table
+from maxitor_plugin_sdk.plugin_schema import TYPES, PluginSchema, Table, reference_permissions, reference_statements
 
 
 def literal(text: str) -> str:
@@ -132,4 +132,25 @@ def build_statements(schema: PluginSchema) -> list[str]:
             statements += _versions(table)
     for table in schema.tables:
         statements += _keys(table)
+    statements.extend(reference_statements(schema.reference_roles))
     return statements
+
+
+def version_grants(schema: PluginSchema, schema_name: str, user: str) -> list[str]:
+    """Keep write access to business data separate from the SDK's fixed permissions."""
+    namespace, role = identifier(schema_name), identifier(user)
+    if not schema.reference_roles:
+        return [f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {namespace} TO {role}"]
+    grants = []
+    for table in schema.tables:
+        names = (table.name,) if table.mechanics else (table.name, table.name + "_versions")
+        for name in names:
+            grants.append(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {namespace}.{identifier(name)} TO {role}")
+    for name, insert, update in reference_permissions(schema.reference_roles):
+        rights = ["SELECT"]
+        if insert:
+            rights.append("INSERT")
+        if update:
+            rights.append(f"UPDATE ({_names(update)})")
+        grants.append(f"GRANT {', '.join(rights)} ON {namespace}.{identifier(name)} TO {role}")
+    return grants

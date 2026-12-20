@@ -13,6 +13,9 @@ from importlib.metadata import Distribution
 from typing import Any
 from urllib.parse import urlsplit
 
+MAX_REFERENCE_BYTES = 65536
+_IDENTITY_PREFIXES = (b"x-maxitor-", b"x-reference-", b"x-user-", b"x-plugin-", b"x-organization-", b"x-forwarded-user")
+
 
 def check_image(installed: Iterable[Distribution]) -> None:
     """Inspect installed file manifests, including packages with unrelated project names."""
@@ -44,7 +47,7 @@ class DelegationGuard:
                 headers={"Authorization": credential, "Content-Type": "application/json"},
             )
             response = client.getresponse()
-            if response.status in (401, 403, 404):
+            if response.status in (401, 403, 404, 422):
                 return response.status
             if response.status == 200 and json.loads(response.read(128)) == {"accepted": True}:
                 return 200
@@ -65,27 +68,32 @@ class DelegationGuard:
                 return "invalid"
         except (ValueError, UnicodeError):
             return "invalid"
-        if "source" in claims or claims.get("purpose") == "delegated":
+        if "source" in claims or claims.get("purpose") in ("delegated", "reference-read"):
             return "delegated"
         if claims.get("purpose") in ("original", "host") or claims.get("sub") == "core:events":
             return "ordinary"
         return "invalid" if claims.get("iss") == "maxitor" and "org" in claims else "ordinary"
 
-    async def admission(self, scope: dict[str, Any]) -> int:
+    async def admission(self, scope: dict[str, Any], body: bytes | None = None) -> int:
         headers = [v for k, v in scope["headers"] if k.lower() == b"authorization"]
+        if body is not None and any(
+            key.lower() in (b"cookie", b"content-encoding") or key.lower().startswith(_IDENTITY_PREFIXES)
+            for key, _ in scope["headers"]
+        ):
+            return 401
         if not headers:
-            return 200
+            return 200 if body is None else 401
         if len(headers) != 1:
             return 401
         header = headers[0].decode("latin1")
         purpose = self.purpose(header)
         if purpose != "delegated":
-            return 200 if purpose == "ordinary" else 401
+            return 200 if purpose == "ordinary" and body is None else 401
         if scope["type"] != "http":
             return 401
-        return await self.delegated(scope, header)
+        return await self.delegated(scope, header, body)
 
-    async def delegated(self, scope: dict[str, Any], header: str) -> int:
+    async def delegated(self, scope: dict[str, Any], header: str, body: bytes | None = None) -> int:
         """Prove the actual request as received at this release's entry point."""
         try:
             raw = scope["raw_path"].decode("ascii")
@@ -100,13 +108,33 @@ class DelegationGuard:
                 "method": scope["method"],
                 "scope": raw + ("?" + query if query else ""),
             }
+            if body is not None:
+                if raw != scope["path"]:
+                    return 404
+                request["body"] = base64.b64encode(body).decode("ascii")
             return await asyncio.to_thread(self.verify, header, request)
         except (ValueError, OSError, http.client.HTTPException, KeyError):
             return 502
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] in ("http", "websocket"):
-            status = await self.admission(scope)
+            parts = scope.get("path", "").split("/")
+            reference = len(parts) >= 7 and parts[1] == "p" and parts[3] == "api" and parts[5:7] == ["references", "v1"]
+            body = None
+            if reference and scope["type"] == "http":
+                data = bytearray()
+                while True:
+                    message = await receive()
+                    if message["type"] != "http.request":
+                        return
+                    chunk = message.get("body", b"")
+                    if len(data) + len(chunk) > MAX_REFERENCE_BYTES:
+                        break
+                    data.extend(chunk)
+                    if not message.get("more_body"):
+                        body = bytes(data)
+                        break
+            status = 422 if reference and body is None else await self.admission(scope, body)
             if status != 200:
                 if scope["type"] == "websocket":
                     await send({"type": "websocket.close", "code": 4403})
@@ -119,6 +147,19 @@ class DelegationGuard:
                     }
                 )
                 await send({"type": "http.response.body", "body": b""})
+                return
+            if body is not None:
+                scope.setdefault("state", {})["maxitor_reference_verified"] = True
+                delivered = False
+
+                async def replay() -> Any:
+                    nonlocal delivered
+                    if delivered:
+                        return await receive()
+                    delivered = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+
+                await self.app(scope, replay, send)
                 return
         await self.app(scope, receive, send)
 

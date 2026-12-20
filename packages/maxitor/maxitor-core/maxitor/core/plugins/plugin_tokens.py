@@ -21,16 +21,22 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from maxitor.core.errors import SignInRefusedError
+from maxitor_plugin_sdk.references.reference_request import ReferenceRequest
+from maxitor_plugin_sdk.references.verified_reference_scope import VerifiedReferenceScope
 from maxitor_plugin_sdk.roles import CORE_ROLES
 
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
+
+if TYPE_CHECKING:
+    from maxitor.core.plugins.actions.read_plugin_access_action import LiveAccessResult
+    from maxitor.core.plugins.actions.resolve_plugin_connections_action import Selection
 
 #: Connection key under which actions receive the controller.
 PLUGIN_TOKENS_CONNECTION_KEY = "plugin_tokens"
@@ -109,6 +115,7 @@ class PluginTokensController(BaseController):
         edges: str | None = None,
         source: str | None = None,
         scope: str | None = None,
+        reference: VerifiedReferenceScope | None = None,
         expires: int | None = None,
     ) -> str:
         """A token for the plugin ``audience``: the person or service, the organization and the roles, for 60 s."""
@@ -116,6 +123,7 @@ class PluginTokensController(BaseController):
             "purpose": "delegated" if source else "original" if binding else "host",
             **({"binding": binding, "edges": edges} if binding else {}),
             **({"source": source, "scope": scope} if source else {}),
+            **({"reference": reference.model_dump(mode="json")} if reference else {}),
             **({"tab": tab, "tab_revision": tab_revision} if tab else {}),
             **({"journal": journal} if journal else {}),
             "iss": ISSUER,
@@ -148,7 +156,9 @@ class PluginTokensController(BaseController):
 
         claims = self.read(token)
         purpose = "delegated" if delegated else "original"
-        if not claims or claims.get("purpose") != purpose or claims["org"] != organization:
+        if not claims or claims.get("purpose") != purpose or claims["org"] != organization or (
+            not delegated and "reference" in claims
+        ):
             raise SignInRefusedError("unauthorized")
         required = ("sid", "aud", "sub", "binding", "edges")
         if any(not isinstance(claims.get(key), str) or not claims[key] for key in required):
@@ -177,6 +187,42 @@ class PluginTokensController(BaseController):
             ("plugin:", "core:")
         ):
             raise SignInRefusedError("unauthorized")
+
+    def issue_reference_read(
+        self, *, access: LiveAccessResult, account: str, session: str, code: str, owner: Selection,
+        consumer: Selection | None, body: bytes,
+    ) -> str:
+        """The core alone can request candidate identities or their visibility to a particular member."""
+        recipient = consumer or owner
+        purpose = "sources" if consumer else "candidates"
+        root = f"/p/{recipient.name}/api/{code}"
+        request = ReferenceRequest.parse("POST", f"{root}/references/v1/{purpose}", body, root=root)
+        organization = uuid.UUID(access.organization)
+        if (
+            request.inspection_pair(organization) != (
+                uuid.UUID(owner.installation), uuid.UUID(consumer.installation) if consumer else None,
+            )
+            or not owner.period or access.by_id(owner.passport_id) != owner
+            or (consumer and (not consumer.period or access.by_id(consumer.passport_id) != consumer))
+            or "member" not in access.roles
+        ):
+            raise SignInRefusedError("unauthorized")
+        binding = VerifiedReferenceScope(
+            purpose=request.purpose, request_digest=request.digest, organization_id=organization,
+            user_id=uuid.UUID(access.membership.partition("/")[0]), owner_period=owner.period,
+            owner_organization_plugin_id=uuid.UUID(owner.installation), owner_release_id=uuid.UUID(owner.version_id),
+            consumer_organization_plugin_id=uuid.UUID(consumer.installation) if consumer else None,
+            consumer_release_id=uuid.UUID(consumer.version_id) if consumer else None,
+            consumer_period=consumer.period if consumer else None,
+        )
+        issued = int(datetime.now(UTC).timestamp())
+        claims = {
+            "iss": ISSUER, "aud": recipient.passport_id, "sub": account, "sid": session, "org": code,
+            "roles": list(access.roles), "iat": issued, "exp": issued + 60, "purpose": "reference-read",
+            "binding": self.review_proof([access.identity(owner), access.identity(recipient)]),
+            "reference": binding.model_dump(mode="json"),
+        }
+        return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
 
     def jwks(self) -> dict[str, list[dict[str, str]]]:
         """The public key as a JSON Web Key Set."""
