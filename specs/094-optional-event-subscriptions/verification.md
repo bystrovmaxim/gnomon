@@ -1,0 +1,94 @@
+# Optional event subscriptions · verification
+
+Baseline `b9a41695` with AOA `5036ae06`. Design commit `fbd417ff`. The [#95 delivery contract](../091-plugin-events/contracts/delivery.md) keeps the durable admission decision, subscriber queue, transactional receipt and manual skip. [#143](contracts/delivery.md) adds a continuous permission for a particular optional match within an organization. Static compatibility grants no permission.
+
+## Expected results
+
+These are targets for the [transition table](spec.md#transition-decisions). Evidence follows separately.
+
+| Change or interleaving | Expected observation |
+| --- | --- |
+| Provider unknown | A valid subscriber passes local review. Verification waits for a contract. No installation or delivery is triggered. |
+| Listed only, disabled, missing installation or incompatible connection | No coverage. Other subscriber features still work. |
+| Two rules, one compatible | One eligible rule. Show the reason for the second. |
+| One rule naming two events, one missing | Zero eligible names until both match a single release. |
+| Start, gap, restore | Writes just before 10:00, at 10:00, at 10:15 during the gap and at 10:20 after reconnection yield 0, 1, 0, 1. Replays add zero. |
+| Outage or missing acknowledgement | Keep the head and retry under its original authority. The receipt protects the saved effect. |
+| Compatible change | Surviving matches retain their start, ID, positions and receipts. Newly available matches start at approval. |
+| Planned withdrawal, including provider disablement | Count each stranded position once, including in-flight work. Refuse at three. Draining the queue requires fresh review and confirmation. |
+| Change required ↔ optional | In either direction, one affected position blocks. Zero allows a fresh switch with unrelated work retained and no historical delivery. |
+| Revocation | Only the core can close a grant. Three affected positions close with the revocation reason and no skips. Two core events progress. A stale grant opens nothing. A fresh one opens a new period. |
+| Disable or remove subscriber | End its whole delivery period. Preserve effects. #94 owns physical removal. |
+| Revocation before disablement or reverse | For positions 41–43, reasons count 1 revoked and 2 whole-period ends versus 0 and 3. Restart and reversed notices never change a reason. |
+| Intake before switch or reverse | Review sees the accepted position or intake sees only the new selection. No split decision. |
+| Failed or cancelled switch | Prior version, starts and ordered work survive. No switch is scheduled. |
+
+Each interval links two distinct installations using one organization key. Test both inverse collections. Check entity-only reads, wrapper ownership and declared action calls. Use separate standalone and mixed observer releases. A separate journal grant remains independent.
+
+## Checks by phase
+
+Follow the [focused commands](quickstart.md#focused-checks) with one owner per test.
+
+| Phase | Checks and evidence |
+| --- | --- |
+| 1 | T002–T005. Three SDK files, three core files, CLI and packaging. Compare equivalent author and registry inputs. |
+| 2 | T011–T015. Registry, migrations, permissions, routing, replay and costs in 15 files. |
+| 3 | T029–T034. Changes, delivery, recovery and diagnostics in 16 files. |
+| 4 | T051–T060. Packaged PostgreSQL matrix, clean install and populated upgrade. |
+| 5 | T061–T065. Isolated marketplace browser journey and defect review. Keep its evidence separate from the pushed-commit browser status. |
+| 6 | T066–T072. Guide checks and reproducible author and operator examples. |
+| 7 | T073–T076. Package versions, graphs and changelogs. CI and local browser status require a later authorized push. |
+
+
+## Phase 1 · Release declarations
+
+### Failing cases and restoration
+
+The first focused selections failed in the SDK (10 cases), the registry and admission checks (9), the CLI (1) and the wheel round trip (1). The old passport check refused direct optional sources. The registry returned driver records and there was no shared review action. The wheel fixture also needed its duplicate YAML anchors removed before the archive reader could reach the declaration check.
+
+The missing-provider tests exposed an extra unclaimed named input. A mixed receiver test showed that an early missing mandatory source could hide a later broken route. The SDK now checks every local receiver before comparing sources. A separate registry test caught an unfiltered handover read. The same restriction now protects pending work, delivery tokens and receiver lookup. A missing contract can no longer silently discard an inactive declaration. Draft rejection before admission requires a conditional AOA dependency. Five early refusals failed with an unconditional dependency and passed with the conditional declaration.
+
+In a temporary SDK copy, checking only the first name of a group broke the existing required-source check and the optional grouping check. Restricting the defect to optional sources failed only `test_optional_rules_and_indivisible_list_keep_exact_release_evidence` (1 failed, 89 passed at that point). Restored the original module and verified the expanded group below. The checkout never used the defective copy for a build.
+
+### Results on the local candidate
+
+Run the [phase 1 commands](quickstart.md#focused-checks) with `--frozen`. The four groups cover 180 distinct cases.
+
+| Group | Passed | Observation |
+| --- | ---: | --- |
+| SDK | 93 | Direct identity, isolated releases, private events, tuple coverage, grouped rules, conflicts, mixed receivers, malformed fields and old passports |
+| Core | 43 | Real action machine with a recording database, immutable release review, typed relations, one owner transaction, rejection, setup and rollback |
+| Author CLI | 22 | Error-list compatibility, exit codes and deferred messages |
+| Event packaging | 22 | Built archives, deterministic service graphs, action ownership, exact grouped declarations and receiver evidence |
+
+The affected installer and journal checks also passed. The commands below identify the additional cases without counting overlapping admission cases twice.
+
+```bash
+uv run --frozen --extra dev pytest "$CORE/tests/test_plugins_check.py" "$CORE/tests/test_plugins_deploy.py" "$CORE/tests/test_journal_grants.py"
+uv run --frozen --extra dev pytest tests/packaging/test_wheel_install_smoke.py::test_event_sdk_boundary
+```
+
+The first three files cover 98 additional cases. The seven package metadata cases used the six wheels built by the packaging group and a local SDK wheel. Both Maxitor extras require SDK 2.3 while existing plugin floors are unchanged. Ruff passed on the changed Python files and mypy passed on the affected modules with `maxitor/core/schemas.py` included explicitly. Both forms of the inventory statement parsed with pglast. The dependency lock passed `uv lock --check --offline`.
+
+The final `./update-graphs.sh` run wrote Maxitor, plugin-installer and plugin-runner. The first two export the shared admission action. The runner gained only the resource relationship to `PluginOptionalDependencyCoreEntity`. Its component version is 1.4.7. The web and installer versions are 1.33.0 and 1.9.0. The other eight exports were unchanged.
+
+### Equivalent author and registry inputs
+
+Use `test_optional_inventory_matches_author_and_nested_marketplace` to create the six isolated projects. With `CASE` pointing to the empty catalog case, the command returned 0.
+
+```console
+$ maxitor plugin check "$CASE" --core 4.26.0 --event-catalog "$CASE/catalog.json"
+events.receives[0] run.aoa.maxitor.notes → /events/created · pending — provider contract unavailable
+the plugin fits maxitor 4.26.0
+```
+
+| Evidence | CLI and registry | Draft |
+| --- | --- | --- |
+| No wheel | Pending | Accepted |
+| One matching wheel | Compatible at 0.4.0 | Accepted |
+| Two matching wheels | Separate checks at 0.4.0 and 0.5.0 | Accepted |
+| Wrong short name | Incompatible, expected other and found notes | Accepted |
+| Integer in place of text | Incompatible at fields.title | Accepted |
+| Broken local route | Wrong receiver route, CLI exit 1 | Rejected |
+
+The reverse-order check also accepts a provider with an incompatible optional consumer. A corrupt saved payload digest still fails. Standalone event declarations and journal approval remain separate. The tests exercise static admission only. No live optional delivery or organization grant is enabled. Real PostgreSQL period checks belong to phase 2. No shared demo or deployment was used.

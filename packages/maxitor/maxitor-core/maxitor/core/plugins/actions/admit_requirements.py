@@ -5,7 +5,6 @@ import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from importlib.metadata import version as package_version
 from typing import Any, Literal
 from uuid import UUID
 
@@ -13,11 +12,9 @@ from maxitor.core.errors import ConflictError, OrganizationNotFoundError
 from maxitor.core.extensions.event_intake import EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, lifecycle_store
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
-from maxitor.core.plugins.event_inventory import review_inventory
 from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
 from maxitor_plugin_sdk.compat import extension_refusals, inventory
-from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from maxitor_plugin_sdk.extensions.requirement import Requirement as ExtensionRequirement
@@ -65,8 +62,8 @@ async def display_requirements(
     return result
 
 
-async def admit(store: PluginsStorage | PluginRegistryStorage, version: dict[str, Any], *, journal_transition: bool = False) -> None:
-    """Check only the requested version. The caller already holds the deployment guard."""
+async def admit(store: PluginsStorage | PluginRegistryStorage, version: dict[str, Any], *, journal_transition: bool = False) -> bool:
+    """Check extension availability and report whether the action must review event evidence."""
     key = version["version_id"]
     needed = (await _requirements(store, [key])).get(key, [])
     label = f"{version['passport_id']} {version['version']}"
@@ -109,17 +106,7 @@ async def admit(store: PluginsStorage | PluginRegistryStorage, version: dict[str
         not journal_transition or not any(item.extension == "events" for item in needed)
     ):
         raise ConflictError("journal_approval", detail=f"{label}: separate journal approval required")
-    if any(item.extension == "events" for item in needed):
-        try:
-            rows = await store.event_inventory()
-            review_inventory(rows, select_core(package_version("maxitor")), version_id=key)
-            reviewed = next(row for row in rows if row["version_id"] == key)
-            if reviewed["sha256"] != version.get("sha256", reviewed["sha256"]):
-                raise ValueError(f"{label}: reviewed wheel digest changed")
-            if reviewed["passport_id"] == JOURNAL_ID and not json.loads(reviewed["declarations"]).get("journal"):
-                raise ConflictError("journal_approval", detail=f"{label}: separate journal approval required")
-        except (ValueError, LookupError) as error:
-            raise ConflictError("event_contract", detail=str(error)) from None
+    return any(item.extension == "events" for item in needed)
 
 
 @asynccontextmanager

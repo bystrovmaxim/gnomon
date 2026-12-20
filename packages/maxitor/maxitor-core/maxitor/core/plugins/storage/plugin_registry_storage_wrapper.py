@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
 from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
@@ -37,6 +37,7 @@ from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapp
 
 if TYPE_CHECKING:
     from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+    from maxitor.core.schemas import CoreSchemas
 
 REGISTRY_ENTITIES = (
     UserCoreEntity,
@@ -70,6 +71,26 @@ REGISTRY_ENTITIES = (
 @entities(*REGISTRY_ENTITIES)
 class PluginRegistryStorageWrapper(SqlStorageWrapper):
     """Expose only the reads needed by the nested registry decision."""
+
+    _setup: CoreSchemas | None = None
+
+    @classmethod
+    def for_setup(cls, session: Any, schemas: CoreSchemas) -> PluginRegistryStorageWrapper:
+        """Borrow the authorized setup session without starting another transaction."""
+        wrapper = cls(session)
+        wrapper._setup = schemas
+        return wrapper
+
+    async def event_inventory(self, *, writing: bool = False) -> list[PluginVersionCoreEntity]:
+        if self._setup is not None:
+            from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+
+            if writing:
+                raise ValueError("setup cannot publish a release")
+            return await PluginRegistryStorage.setup_inventory(self._connection_manager, self._setup)
+        if writing:
+            return await self._reader.event_inventory(writing=True)
+        return await self._reader.event_inventory()
 
     @classmethod
     def get_wrapper_class(cls) -> type[PluginRegistryStorageWrapper]:

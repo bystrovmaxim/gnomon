@@ -10,6 +10,7 @@ from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, display_requirements, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import move
+from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.event_preview import event_preview
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
@@ -74,6 +75,7 @@ class GrantResult(BaseResult):
 
 @meta(description="Authorize the organization journal for this reviewed release", domain=PluginsDomain)
 @check_roles(AccountRole)
+@depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
     InspectPluginChangeAction,
     mode=UseCase.include,
@@ -145,7 +147,12 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
             )
             if plan.installation != str(params.installation) or not hmac.compare_digest(params.review, plan.review):
                 raise ConflictError("stale_review")
-            await admit(store, row, journal_transition=True)
+            if await admit(store, row, journal_transition=True):
+                await box.run(
+                    CheckEventInventoryAction,
+                    EventInventoryParams(version_id=row["version_id"], digest=row.get("sha256", "")),
+                    {REGISTRY: store},
+                )
             destination = "installing" if row["row_state"] in (None, "failed") else "enabled"
             if not row["row_id"]:
                 await store.insert(

@@ -5,6 +5,7 @@ from typing import Any, Literal, cast
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit
+from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     ChangeEffectSchema,
     InspectParams,
@@ -58,6 +59,7 @@ class PreviewResult(BaseResult):
 @check_roles(AccountRole)
 @connection(PluginRegistryStorage, key=REGISTRY, description="One organization snapshot")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Seal the proposal")
+@depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(InspectPluginChangeAction, mode=UseCase.include, description="Resolve both sides of every affected connection")
 class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
     @access_decide("Require an active administrator")
@@ -101,7 +103,12 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                     refusal = "core_range"
                 else:
                     try:
-                        await admit(store, row, journal_transition=approval)
+                        if await admit(store, row, journal_transition=approval):
+                            await box.run(
+                                CheckEventInventoryAction,
+                                EventInventoryParams(version_id=row["version_id"], digest=row.get("sha256", "")),
+                                {REGISTRY: store},
+                            )
                     except ConflictError as error:
                         refusal = error.reason
             try:

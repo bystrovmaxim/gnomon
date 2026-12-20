@@ -16,7 +16,8 @@ write these tables and nothing else of the core. No SQL names a schema: the role
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+import json
+from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -36,6 +37,7 @@ from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCo
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
+from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity
 from maxitor.core.extensions.selection import selected
 from maxitor.core.plugins.entities import (
@@ -56,7 +58,7 @@ from maxitor.core.storage.organization_lifecycle_guard import lifecycle_lock
 from maxitor_plugin_sdk.events.journal_policy import approved
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
-from aoa.action_machine.domain import AssociationOne, CompositeMany
+from aoa.action_machine.domain import AssociationOne, BaseCoreEntity, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
@@ -109,6 +111,11 @@ _MATCH = (
 )
 
 
+def _loaded[T: BaseCoreEntity](items: Iterable[T]) -> CompositeMany[T]:
+    children = tuple(items)
+    return CompositeMany(ids=tuple(child.id for child in children), entities=children)
+
+
 def like_pattern(query: str) -> str:
     """``query`` as an ILIKE pattern that matches it anywhere, its ``%``, ``_`` and ``\\`` taken literally."""
     text = query.strip()
@@ -136,6 +143,7 @@ def like_pattern(query: str) -> str:
     PluginExtensionRequirementCoreEntity,
     EnabledExtension,
     PluginDependencyCoreEntity,
+    PluginOptionalDependencyCoreEntity,
     PluginNodeCoreEntity,
     OrganizationPluginCoreEntity,
     PluginProcessCoreEntity,
@@ -301,11 +309,66 @@ class PluginsStorage(PluginEventStorage):
         if organization is not None:
             await self.lifecycle_guard(organization, exclusive=True)
 
-    async def event_inventory(self: PluginsStorage | PluginRegistryStorage, *, writing: bool = False) -> list[dict[str, Any]]:
+    @staticmethod
+    def _inventory_release(row: Mapping[str, Any]) -> PluginVersionCoreEntity:
+        data = json.loads(row["declarations"])
+        plugin = PluginCoreEntity.partial(id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"])
+        required = _loaded(
+            PluginDependencyCoreEntity.partial(id=d["key"], passport_id=d["id"], version_range=d["version"])
+            for d in data["dependencies"] or ()
+        )
+        optional = _loaded(
+            PluginOptionalDependencyCoreEntity.partial(
+                id=UUID(d["key"]), passport_id=d["id"], provider_name=d["name"], version_range=d["version"]
+            )
+            for d in data["optional"] or ()
+        )
+        catalog = []
+        for event in data["catalog"] or ():
+            offers = _loaded(
+                PluginEventOfferCoreEntity.partial(
+                    id=UUID(pair["id"]),
+                    channel=AssociationOne[ChannelEnumEntity](id=pair["channel"]),
+                    level=AssociationOne[LevelEnumEntity](id=pair["level"]),
+                )
+                for pair in event["pairs"] or ()
+            )
+            catalog.append(PluginEventTypeCoreEntity.partial(
+                id=UUID(event["id"]), name=event["name"], payload_schema=event["payload"],
+                schema_digest=event["digest"], offers=offers,
+            ))
+        rules = []
+        for rule in data["rules"] or ():
+            rules.append(PluginEventStorage._subscription({
+                "id": UUID(rule["id"]), "ordinal": rule["ordinal"], "writer_key": rule["from"],
+                "receiver": rule["receiver"], "receiver_schema": rule["schema"],
+                "any_event": rule["events"] == "any", "any_channel": rule["channels"] == "any",
+                "any_level": rule["levels"] == "any",
+                "names": () if rule["events"] == "any" else rule["events"] or (),
+                "name_ids": tuple(UUID(key) for key in rule["name_ids"] or ()),
+                "channels": () if rule["channels"] == "any" else rule["channels"] or (),
+                "levels": () if rule["levels"] == "any" else rule["levels"] or (),
+            }))
+        capture = data["capture"]
+        journal = data["journal"]
+        return PluginVersionCoreEntity.partial(
+            id=row["version_id"], version=row["version"], core_range=row["core_range"], sha256=row["sha256"],
+            plugin=AssociationOne(id=plugin.id, entity=plugin), dependencies=required, optional_dependencies=optional,
+            event_types=_loaded(catalog), event_subscriptions=_loaded(rules),
+            event_captures=_loaded([PluginEventCaptureCoreEntity.partial(id=UUID(capture))] if capture else []),
+            event_journals=_loaded([PluginEventJournalCoreEntity.partial(
+                id=UUID(journal["id"]), receiver=journal["receiver"], scope=journal["scope"],
+                receiver_schema=journal["schema"],
+            )] if journal else []),
+        )
+
+    async def event_inventory(
+        self: PluginsStorage | PluginRegistryStorage, *, writing: bool = False
+    ) -> list[PluginVersionCoreEntity]:
         """Serialize release changes with final admission and re-read all affected versions."""
         lock = "pg_advisory_xact_lock" if writing else "pg_advisory_xact_lock_shared"
         await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
-        return [dict(row) for row in await self._fetch(inventory_sql(), ())]
+        return [PluginsStorage._inventory_release(row) for row in await self._fetch(inventory_sql(), ())]
 
     async def event_sources(self: PluginsStorage | PluginRegistryStorage, organization: str) -> list[PluginVersionCoreEntity]:
         rows = await self._fetch(

@@ -1,5 +1,6 @@
 """Compare the exported validation schema of an action with the public SDK inputs."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -63,6 +64,28 @@ def _shape(schema: Document, definitions: Document, depth: int = 0) -> Document:
 
 def shape(schema: Document) -> Document:
     return _shape(schema, schema.get("$defs", {}))
+
+
+def local_inputs(alternatives: Sequence[Document], path: str) -> tuple[Document | None, ...]:
+    """Check the local SDK envelope even when there is no writer schema to compare yet."""
+    wildcard = shape(ReceivedAnyEvent.model_json_schema())
+    named = shape(ReceivedEvent[BaseModel].model_json_schema())
+    del named["properties"]["fields"]
+    result: list[Document | None] = []
+    for schema in alternatives:
+        actual = shape(schema)
+        if actual == wildcard:
+            result.append(None)
+            continue
+        fields = actual.get("properties", {}).pop("fields", None)
+        if (actual != named or not isinstance(fields, dict) or fields.get("type") != "object"
+                or fields.get("additionalProperties") is not False
+                or not set(fields.get("required", ())) <= fields.get("properties", {}).keys()):
+            raise ValueError(f"{path}: invalid receiver envelope")
+        result.append(fields)
+    if not result:
+        raise ValueError(f"{path}: empty receiver envelope")
+    return tuple(result)
 
 
 def accepts(schema: Document, payload: Document | None) -> bool:

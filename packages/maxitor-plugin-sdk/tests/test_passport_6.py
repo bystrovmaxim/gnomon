@@ -97,10 +97,20 @@ def test_format6_source_checks_python_requirements_without_events(tmp_path, requ
     assert problems and ("separately" if len(requirements) == 2 else "SDK") in problems[0]
 
 
-def test_format6_optional_subscription_is_invalid_in_the_passport():
+def test_format6_subscription_names_a_direct_plugin_even_without_a_locator():
     rule = {"from": OPTIONAL["id"], "receiver": "/events/order", "events": "any", "levels": "any", "channels": "any"}
     subscription = PASSPORT | {"dependencies": [OPTIONAL, EXTENSION], "events": {"receives": [rule]}}
-    assert "optional" in passport_problems(subscription)[0]
+    assert passport_problems(subscription) == []
+    assert passport_problems(subscription | {"dependencies": [OPTIONAL]})
+    for wrong in ("org.example.indirect", PASSPORT["id"], OPTIONAL["name"]):
+        assert passport_problems(subscription | {"events": {"receives": [rule | {"from": wrong}]}})
+    assert passport_problems(subscription | {"dependencies": [OPTIONAL, REQUIRED | {"id": OPTIONAL["id"]}, EXTENSION]})
+    for key in ("events", "levels", "channels"):
+        for value in ([], "all", ["bad value"]):
+            assert passport_problems(subscription | {"events": {"receives": [rule | {key: value}]}})
+        assert passport_problems(subscription | {"events": {"receives": [{k: v for k, v in rule.items() if k != key}]}})
+    for number in (3, 4, 5):
+        assert passport_problems(subscription | {"passport": number})
     assert "direct dependency" in passport_problems(subscription | {"dependencies": [EXTENSION]})[0]
     assert not passport_problems(subscription | {"dependencies": [REQUIRED | {"id": OPTIONAL["id"]}, EXTENSION]})
 

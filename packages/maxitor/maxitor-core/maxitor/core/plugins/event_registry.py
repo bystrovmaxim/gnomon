@@ -15,7 +15,10 @@ def declaration_rows(
     version: str, passport: Mapping[str, Any], contract: Mapping[str, Any] | None, at: datetime
 ) -> Iterator[Row]:
     """Assign ids before writing child rows and use one instant for the entire review."""
+    events = passport.get("events", {})
     if contract is None:
+        if events:
+            raise ValueError(f"{version}: missing event contract")
         return
 
     def row(**fields: Any) -> dict[str, Any]:
@@ -41,7 +44,7 @@ def declaration_rows(
                 "plugin_event_offers",
                 row(plugin_event_type_id=record["id"], channel_code=pair["channel"], level_code=pair["level"]),
             )
-    events = passport.get("events", {})
+    # Persist every declaration in passport order, independently of present writer compatibility.
     for ordinal, selection in enumerate(events.get("receives", [])):
         path = selection["receiver"]
         record = row(

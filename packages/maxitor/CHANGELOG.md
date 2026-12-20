@@ -5,6 +5,12 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.26.0 — 2026-12-20 17:31
+
+### Added
+
+A plugin can declare events from an optional provider before that provider reaches the marketplace. [`maxitor plugin check`](README.md#checking-plugin-requirements) reports which subscriptions are waiting and identifies incompatible fields by release. The marketplace keeps the reviewed declarations without installing the provider or enabling delivery. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
+
 ## 4.25.0 — 2026-12-18 04:41
 
 ### Added

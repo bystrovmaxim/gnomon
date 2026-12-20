@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, ClassVar, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
@@ -24,12 +24,15 @@ from maxitor.core.plugins.entities import (
     PluginVersionCoreEntity,
     PluginVersionLifecycle,
 )
+from maxitor.core.plugins.event_inventory import inventory_sql
 from maxitor.core.plugins.event_registry import declaration_rows
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
 from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS, PluginEventStorage
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
+from maxitor.core.plugins.tree_builder import Node
+from maxitor.core.plugins.wheel import WheelContents
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
@@ -93,6 +96,7 @@ class PluginRegistryStorage(PostgresStorage):
     sections = PluginsStorage.sections
     deployment_guard = PluginsStorage.deployment_guard
     event_inventory = PluginsStorage.event_inventory
+
     event_sources = PluginsStorage.event_sources
     public_offers = PluginsStorage.public_offers
     last_journal_grant = PluginsStorage.last_journal_grant
@@ -111,6 +115,12 @@ class PluginRegistryStorage(PostgresStorage):
     build = PluginsStorage.build
     lifecycle_guard = PluginsStorage.lifecycle_guard
 
+    @staticmethod
+    async def setup_inventory(session: Any, schemas: CoreSchemas) -> list[PluginVersionCoreEntity]:
+        """The caller already holds the exclusive deployment guard on this setup session."""
+        rows = await session.fetch(inventory_sql(identifier(schemas.plugins)))
+        return [PluginsStorage._inventory_release(row) for row in rows]
+
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[None]:
         """Release transaction locks before a sender pause or after the guarded switch."""
@@ -128,6 +138,105 @@ class PluginRegistryStorage(PostgresStorage):
         """Write declarations with their history in the existing review transaction."""
         for table, row in declaration_rows(version_id, passport, contract, at):
             await self.insert(table, row, at, None, operation)
+
+    async def publish_release(
+        self, found: dict[str, Any], target: str, contents: WheelContents, nodes: list[Node], operation: str
+    ) -> None:
+        """Record a reviewed release and all its declarations under the same plugin lock and change time."""
+        passport = contents.passport
+        changed = await self.plugin_lock(target)
+        await self.register_events(found["id"], passport, contents.contract, changed, operation)
+        if target == found["plugin_id"]:
+            await self.update(
+                "plugin",
+                {"id": target},
+                {
+                    "passport_id": passport["id"],
+                    "name": passport["name"],
+                    "title": passport["title"],
+                    "description": passport["description"],
+                    "updated_at": changed,
+                },
+                changed,
+                None,
+                operation,
+            )
+        else:
+            await self.update(
+                "plugin", {"id": found["plugin_id"]}, {"state": "withdrawn", "updated_at": changed}, changed, None, operation
+            )
+        for dependency in passport.get("dependencies") or []:
+            extension = "extension" in dependency
+            optional = dependency.get("optional", False)
+            table = "plugin_extension_requirements" if extension else "plugin_dependency"
+            await self.insert(
+                "plugin_optional_dependencies" if optional else table,
+                {
+                    "id": str(uuid4()),
+                    "plugin_version_id": found["id"],
+                    ("extension_key" if extension else "passport_id"): dependency["extension" if extension else "id"],
+                    **({"provider_name": dependency["name"]} if optional else {}),
+                    "version_range": dependency["version"],
+                    "created_at": changed,
+                    "updated_at": None,
+                },
+                changed,
+                None,
+                operation,
+            )
+        for node in nodes:
+            await self.insert(
+                "plugin_node",
+                {
+                    "id": str(uuid4()),
+                    "plugin_version_id": found["id"],
+                    "full_name": node.full_name,
+                    "parent": node.parent,
+                    "position": node.position,
+                    "node_order": node.order,
+                    "title": node.title,
+                    "icon": node.icon,
+                    "page": node.page,
+                    "each_source": node.each_source,
+                    "each_key": node.each_key,
+                    "roles": list(node.roles),
+                    "opens": node.opens,
+                    "created_at": changed,
+                    "updated_at": None,
+                },
+                changed,
+                None,
+                operation,
+            )
+        await self.update(
+            "plugin_version",
+            {"id": found["id"]},
+            {
+                "plugin_id": target,
+                "version": passport["version"],
+                "core_range": passport["requires"]["maxitor"],
+                # What a page's history is checked against when the page gives it (spec 082).
+                "history_actions": sorted(contents.actions),
+                "history_compare": list((passport.get("history") or {}).get("compare") or []),
+                "state": "active",
+                "reason": None,
+                "checked_at": changed,
+                "updated_at": changed,
+            },
+            changed,
+            None,
+            operation,
+        )
+
+    async def fail_installation(self, organization: str, row_id: str, reason: str, operation: str) -> None:
+        """Persist a failure on the attempt already claimed by the installer."""
+        changed = await self.organization_lock(organization)
+        await self.update(
+            "organization_plugin",
+            {"organization_id": organization, "id": row_id},
+            {"state": "failed", "reason": reason, "updated_at": changed},
+            changed, None, operation,
+        )
 
     async def build_version(
         self,

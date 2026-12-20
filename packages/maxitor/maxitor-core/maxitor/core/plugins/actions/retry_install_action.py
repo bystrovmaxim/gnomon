@@ -13,6 +13,7 @@ from maxitor.core.errors import ConflictError
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
+from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
@@ -38,6 +39,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Retry a failed install of a plugin", domain=PluginsDomain)
 @check_roles(AccountRole)
+@depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
     InspectPluginChangeAction,
     mode=UseCase.include,
@@ -68,7 +70,12 @@ class RetryInstallAction(BaseAction[ChangeParams, PluginStateResult]):
         account_id = str(ctx.get(Ctx.User.user_id))
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
             row = await live_row(connections, organization["id"], params.passport_id, "failed")
-            await admit(registry(connections), row)
+            if await admit(registry(connections), row):
+                await box.run(
+                    CheckEventInventoryAction,
+                    EventInventoryParams(version_id=row["version_id"], digest=row.get("sha256", "")),
+                    {REGISTRY: registry(connections)},
+                )
             try:
                 review = await box.run(
                     InspectPluginChangeAction,

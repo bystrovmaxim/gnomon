@@ -1,5 +1,11 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.3.0 — 2026-12-20 17:31
+
+### Added
+
+Authors can [check subscriptions to optional providers](README.md#checking-an-optional-event-source) in passport 6. `review_subscriptions()` reports each rule as pending, compatible or incompatible for an exact release. A list of event names succeeds only when one release supports the whole list. Missing required providers and invalid receivers still fail the check. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
+
 ## 2.2.0 — 2026-12-18 04:41
 
 ### Added

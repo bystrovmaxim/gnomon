@@ -5710,6 +5710,243 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect:releases",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect:releases",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:affected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:affected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:checks",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:checks",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:writers",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:core",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:core",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:releases",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:releases",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:writers",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "The registry on the caller's transaction",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@regular_aspect|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@regular_aspect|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@regular_aspect|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@summary_aspect|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscriptions_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscriptions_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|generic:params|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|generic:result|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:candidate",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:contract",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:contract",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:core_version",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:core_version",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:core_writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:core_writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:digest",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:digest",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:distribution",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:distribution",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:installed_ids",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:installed_ids",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:version_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:version_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult:diagnostics",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult:diagnostics",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_version_action.CheckParams|field|maxitor.core.plugins.actions.check_version_action.CheckParams:version_id",
       "is_dag": false,
       "properties": {},
@@ -5726,6 +5963,15 @@
       "source_id": "maxitor.core.plugins.actions.check_version_action.CheckResult",
       "target_id": "maxitor.core.plugins.actions.check_version_action.CheckResult:state",
       "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect|@result_checker|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect:verdict",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect:verdict",
+      "type": "@result_checker"
     },
     {
       "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:check_summary|@emits|maxitor.core.plugins.events.DownloadTimedOutEvent",
@@ -5753,6 +5999,24 @@
       "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:check_summary",
       "target_id": "maxitor.core.plugins.events.VersionRejectedEvent",
       "type": "@emits"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect|@result_checker|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect:draft",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect:draft",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect|@result_checker|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect:draft",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect:draft",
+      "type": "@result_checker"
     },
     {
       "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
@@ -5798,6 +6062,45 @@
       "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction",
       "target_id": "maxitor.core.plugins.storage.wheel_storage.WheelStorage",
       "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction|@depends|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Check the reviewed event declarations",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction|@regular_aspect|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction",
+      "target_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction|@regular_aspect|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction",
+      "target_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction|@regular_aspect|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction",
+      "target_id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect",
+      "type": "@regular_aspect"
     },
     {
       "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction|@summary_aspect|maxitor.core.plugins.actions.check_version_action.CheckVersionAction:check_summary",
@@ -6064,6 +6367,24 @@
       "type": "@emits"
     },
     {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect|@result_checker|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect:attempt",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect:attempt",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect|@result_checker|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect:attempt",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect:attempt",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
       "is_dag": false,
       "properties": {},
@@ -6109,6 +6430,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@depends|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Check the reviewed event declarations",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "type": "@depends"
+    },
+    {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@depends|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
       "is_dag": true,
       "properties": {
@@ -6119,6 +6452,24 @@
       "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
       "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
       "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@regular_aspect|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@regular_aspect|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect",
+      "type": "@regular_aspect"
     },
     {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@summary_aspect|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
@@ -10292,6 +10643,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
       "target_id": "maxitor.core.datamodel.plugins.plugin_extension_requirement.PluginExtensionRequirementCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity.PluginOptionalDependencyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugins_storage.PluginsStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity.PluginOptionalDependencyCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -16505,6 +16865,241 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "label": "CheckEventInventoryAction",
+      "properties": {
+        "description": "Review event declarations against individual immutable releases"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect",
+      "label": "inventory_aspect",
+      "properties": {
+        "description": "Pin the selected releases and verify the reviewed wheel and journal identity"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect:releases",
+      "label": "releases",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect",
+      "label": "subscribers_aspect",
+      "properties": {
+        "description": "Check the draft and select only its dependents or the requested installations"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:affected",
+      "label": "affected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:checks",
+      "label": "checks",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscribers_aspect:writers",
+      "label": "writers",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:subscriptions_summary",
+      "label": "subscriptions_summary",
+      "properties": {
+        "description": "Recheck each saved receiver against the same catalog while preserving optional diagnostics"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect",
+      "label": "writers_aspect",
+      "properties": {
+        "description": "Verify stored schema digests and compare distinct public releases in version order"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:core",
+      "label": "core",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:releases",
+      "label": "releases",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:writers_aspect:writers",
+      "label": "writers",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "label": "EventInventoryParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:candidate",
+      "label": "candidate",
+      "properties": {
+        "description": "Draft passport serialized by the wheel reader",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:contract",
+      "label": "contract",
+      "properties": {
+        "description": "Verified contract of that same draft",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:core_version",
+      "label": "core_version",
+      "properties": {
+        "description": "Proposed core version, otherwise the running core",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:core_writer",
+      "label": "core_writer",
+      "properties": {
+        "description": "Event evidence of the proposed core",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:digest",
+      "label": "digest",
+      "properties": {
+        "description": "Expected wheel SHA-256",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:distribution",
+      "label": "distribution",
+      "properties": {
+        "description": "Checked wheel distribution for a reserved journal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:installed_ids",
+      "label": "installed_ids",
+      "properties": {
+        "description": "Installed releases covered by the setup guard",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:version_id",
+      "label": "version_id",
+      "properties": {
+        "description": "Exact listed release at final admission",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult",
+      "label": "EventInventoryResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult:diagnostics",
+      "label": "diagnostics",
+      "properties": {
+        "description": "Optional checks only, never a delivery grant",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_version_action.CheckParams",
       "label": "CheckParams",
       "properties": {},
@@ -16547,12 +17142,72 @@
       "type": "Action"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect",
+      "label": "admission_aspect",
+      "properties": {
+        "description": "Admit the draft against the locked inventory and publish all declarations atomically"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:admission_aspect:verdict",
+      "label": "verdict",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:check_summary",
       "label": "check_summary",
       "properties": {
-        "description": "Have the wheel, read it, check every rule, then record active or rejected"
+        "description": "Report the recorded verdict after the transaction has finished"
       },
       "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect",
+      "label": "identity_aspect",
+      "properties": {
+        "description": "Check the wheel and resolve the permitted marketplace identity"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:identity_aspect:draft",
+      "label": "draft",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect",
+      "label": "wheel_aspect",
+      "properties": {
+        "description": "Claim the draft and obtain the exact wheel under its session lock"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_version_action.CheckVersionAction:wheel_aspect:draft",
+      "label": "draft",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction",
@@ -16715,9 +17370,49 @@
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:deploy_summary",
       "label": "deploy_summary",
       "properties": {
-        "description": "Claim the row, build the version if needed, enable the plugin — or record why not"
+        "description": "Report only the outcome that survived the transaction"
       },
       "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect",
+      "label": "installation_aspect",
+      "properties": {
+        "description": "Admit the exact pending request under the claim before deploying and enabling it"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect:attempt",
+      "label": "attempt",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect",
+      "label": "recovery_aspect",
+      "properties": {
+        "description": "Reclaim a rolled-back request and record its failure only if the attempt is unchanged"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect:attempt",
+      "label": "attempt",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployParams",

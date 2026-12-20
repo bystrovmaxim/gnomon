@@ -1,5 +1,7 @@
 """One organization, actor and item per decision, independent of the examples' names."""
 
+from datetime import UTC, datetime
+
 import httpx
 import pytest
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
@@ -265,7 +267,17 @@ def test_an_optional_edge_grants_neither_a_subscription_nor_a_cross_schema_key()
         "dependencies": [edge, {"extension": "events", "version": ">=1,<2"}],
     }
     assert not passport_problems(passport)
-    assert "optional" in passport_problems({**passport, "events": {"receives": [rule]}})[0]
+    assert "events" not in passport
+    declared = {**passport, "events": {"receives": [rule]}}
+    assert not passport_problems(declared)
+    assert passport_problems({**declared, "dependencies": passport["dependencies"][1:]})
+    from maxitor.core.plugins.event_registry import declaration_rows
+
+    evidence = {"catalog": {}, "capture": False, "receivers": {rule["receiver"]: {}}}
+    assert list(declaration_rows("version", passport, evidence, datetime.now(UTC))) == []
+    assert [table for table, _ in declaration_rows("version", declared, evidence, datetime.now(UTC))] == [
+        "plugin_event_subscriptions"
+    ]
     schema = parse_plugin_schema("""schema: 1
 tables:
   summary:

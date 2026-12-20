@@ -333,3 +333,58 @@ print(json.dumps(export({"sends": [{"event": "ItemRenamedEvent", "channels": ["b
     schema["required"].remove("old_title")
     refusal, = event_refusals(original, project(graph, "1.1.0"))
     assert "org.observer:ItemRenamedEvent.old_title" in refusal.message
+
+
+def test_grouped_optional_rule_survives_the_wheel_as_one_declaration() -> None:
+    from hashlib import sha256
+
+    from maxitor_plugin_sdk.checks import passport_problems
+    from maxitor_plugin_sdk.events.catalog import review_wheel, verify_digest
+    from maxitor_plugin_sdk.events.envelope import EVENTS_ROLE
+    from maxitor_plugin_sdk.events.projection import canonical
+    from maxitor_plugin_sdk.events.received_event import ReceivedEvent
+    from maxitor_plugin_sdk.events.subscription import review_subscriptions
+    from pydantic import BaseModel, ConfigDict
+
+    class Change(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        number: int
+
+    writer, identity, path = "org.stock.inventory", "org.orders.summary", "/events/stock"
+    filters = {"channels": ["business"], "levels": ["info"]}
+    rules = [{"from": writer, "events": names, "receiver": path, **filters}
+             for names in (["Added", "Renamed"], ["Reordered"])]
+    doc = {
+        "passport": 6, "sdk": 2, "name": "summary", "id": identity, "title": "Stock", "description": "Stock levels",
+        "version": "1.0.0", "requires": {"maxitor": ">=4.25,<5"}, "backend": {"app": "summary.app:build"},
+        "frontend": {"source": "summary/web", "navigation": "summary/navigation.yaml"},
+        "dependencies": [{"id": writer, "optional": True, "name": "stock", "version": ">=1"},
+                         {"extension": "events", "version": ">=1"}],
+        "events": {"receives": rules},
+    }
+    binding = {
+        "action": "summary.RecordAction", "path": path, "route": "/p/summary/api/{organization}" + path,
+        "roles": [EVENTS_ROLE], "envelope": ReceivedEvent[Change].model_json_schema(),
+        "subscriptions": [{"writer": writer, "event": name, **filters} for rule in rules for name in rule["events"]],
+    }
+    contract = {"version": "1.0.0", "producer": identity, "graph_version": "2.1", "graph_sha256": "a" * 64,
+                "events": {}, "capture": False, "catalog": {}, "receivers": {path: binding}}
+    member = "summary/maxitor-plugin.yaml"
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr(member, yaml.safe_dump(json.loads(canonical(doc))))
+        archive.writestr("summary/event-contract.json", canonical(contract))
+        archive.writestr("summary-1.0.0.dist-info/METADATA",
+                         "Name: summary\nVersion: 1.0.0\nRequires-Dist: maxitor-plugin-sdk>=2.2,<3\n")
+    raw = buffer.getvalue()
+    digest = sha256(raw).hexdigest()
+    verify_digest(raw, digest)
+    with pytest.raises(ValueError, match="digest"):
+        verify_digest(raw + b"drift", digest)
+    with ZipFile(buffer) as archive:
+        wheel = review_wheel(archive, member)
+    assert not passport_problems(wheel.passport)
+    assert wheel.passport["events"]["receives"] == rules and wheel.contract == contract
+    assert wheel.contract is not None
+    result = review_subscriptions(wheel.passport, wheel.contract["receivers"], ())
+    assert [(r.ordinal, r.receiver, r.status) for r in result] == [(0, path, "pending"), (1, path, "pending")]

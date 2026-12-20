@@ -42,8 +42,8 @@ def dependency_problems(document: Mapping[str, Any], number: int) -> list[str]:
 
 
 def _writer_problems(document: Mapping[str, Any]) -> list[str]:
-    """Ordinary event receivers can subscribe to the core and direct prerequisites only."""
-    edges = {edge["id"]: edge for edge in document.get("dependencies", ()) if "id" in edge}
+    """A declared receiver can name the core or an explicit direct edge of either kind."""
+    edges = {edge["id"] for edge in document.get("dependencies", ()) if "id" in edge}
     problems = []
     for rule in document.get("events", {}).get("receives", ()):
         writer = rule["from"]
@@ -51,8 +51,6 @@ def _writer_problems(document: Mapping[str, Any]) -> list[str]:
             continue
         if writer not in edges:
             problems.append(f"events: {writer} must be the core or a direct dependency")
-        elif edges[writer].get("optional"):
-            problems.append(f"events: optional dependency {writer} cannot supply a subscription")
     return problems
 
 

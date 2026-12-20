@@ -46,8 +46,12 @@ ENABLED_PERIODS = """
             ), starts AS (SELECT id, min(valid_from_at) AS since FROM periods GROUP BY id)
             """
 
+_DELIVERABLE = """(s.writer_key='core' OR EXISTS (
+    SELECT 1 FROM plugin_dependency dep
+    WHERE dep.plugin_version_id=s.plugin_version_id AND dep.passport_id=s.writer_key))"""
+
 _SUBSCRIPTION_FIELDS = """
-               s.id, s.writer_key, s.receiver, s.receiver_schema, s.any_event, s.any_channel, s.any_level,
+               s.id, s.ordinal, s.writer_key, s.receiver, s.receiver_schema, s.any_event, s.any_channel, s.any_level,
                ARRAY(SELECT name FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS names,
                ARRAY(SELECT id FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS name_ids,
                ARRAY(SELECT channel_code FROM plugin_event_channels c WHERE c.plugin_event_subscription_id=s.id) AS channels,
@@ -133,18 +137,20 @@ class PluginEventStorage(CoreStorage):
         names = tuple(PluginEventNameCoreEntity.partial(id=key, name=name)
                       for key, name in zip(row["name_ids"], row["names"], strict=True))
         return PluginEventSubscriptionCoreEntity.partial(
-            id=row["id"], writer_key=row["writer_key"], receiver=row["receiver"], receiver_schema=row["receiver_schema"],
+            id=row["id"], ordinal=row["ordinal"], writer_key=row["writer_key"], receiver=row["receiver"], receiver_schema=row["receiver_schema"],
             any_event=row["any_event"], any_channel=row["any_channel"], any_level=row["any_level"],
             names=CompositeMany(ids=tuple(row["name_ids"]), entities=names),
             channels=AssociationMany(ids=tuple(row["channels"])), levels=AssociationMany(ids=tuple(row["levels"])),
         )
 
     async def event_rules(self: PluginEventStorage | PluginRegistryStorage, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
-        """Read rules alone, including during handover under the installer's narrower privileges."""
+        """Read only deliverable rules, including when handover checks every writer."""
         rows = await self._fetch(
             f"""SELECT {_SUBSCRIPTION_FIELDS}
                 FROM plugin_event_subscriptions s
-                WHERE s.plugin_version_id=$1::text::uuid AND ($2::text IS NULL OR s.writer_key=$2)
+                WHERE s.plugin_version_id=$1::text::uuid
+                  AND ($2::text IS NULL OR s.writer_key=$2)
+                  AND {_DELIVERABLE}
                 ORDER BY s.ordinal""",
             (release, writer),
         )
@@ -158,7 +164,7 @@ class PluginEventStorage(CoreStorage):
             FROM plugin_version v
             LEFT JOIN plugin_event_captures c ON c.plugin_version_id=v.id
             LEFT JOIN plugin_event_subscriptions s ON s.plugin_version_id=v.id
-                AND s.writer_key=$2
+                AND s.writer_key=$2 AND {_DELIVERABLE}
             WHERE v.id=$1::text::uuid ORDER BY s.ordinal
             """, (release, writer),
         )
