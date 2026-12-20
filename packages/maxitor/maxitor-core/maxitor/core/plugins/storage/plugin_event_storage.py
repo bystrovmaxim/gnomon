@@ -34,13 +34,13 @@ if TYPE_CHECKING:
 # Follow contiguous enabled versions back to the start of this installation period.
 ENABLED_PERIODS = """
             WITH RECURSIVE periods AS (
-                SELECT op.id, h.valid_from_at
+                SELECT op.id, h.valid_from_at, h.valid_to_at, h.plugin_version_id
                 FROM organization_plugin op
                 JOIN organization_plugin_versions h ON h.id=op.id AND h.organization_id=op.organization_id
                   AND h.plugin_version_id=op.plugin_version_id AND h.valid_to_at IS NULL
                 WHERE op.organization_id=$1 AND op.state='enabled' AND h.state='enabled'
               UNION ALL
-                SELECT t.id, h.valid_from_at FROM periods t
+                SELECT t.id, h.valid_from_at, h.valid_to_at, h.plugin_version_id FROM periods t
                 JOIN organization_plugin_versions h ON h.id=t.id AND h.organization_id=$1
                   AND h.valid_to_at=t.valid_from_at AND h.valid_from_at<t.valid_from_at AND h.state='enabled'
             ), starts AS (SELECT id, min(valid_from_at) AS since FROM periods GROUP BY id)
@@ -89,22 +89,41 @@ class PluginEventStorage(CoreStorage):
         rows = await self._fetch(
             ENABLED_PERIODS + """, eligible AS (
             SELECT op.id, p.id::text AS plugin_id, p.passport_id, v.id::text AS release, h.since,
-                   subs.subscriber, g.id AS grant_id, g.generation, g.started_at
+                   subs.subscriber, subs.optional,
+                   CASE WHEN subs.subscriber AND $2 <> 'core' THEN COALESCE((
+                       SELECT max(pr.valid_to_at) FROM periods pr
+                       WHERE pr.id=op.id AND pr.valid_to_at IS NOT NULL AND NOT EXISTS (
+                           SELECT 1 FROM plugin_dependency d
+                           WHERE d.plugin_version_id=pr.plugin_version_id AND d.passport_id=$2
+                       )
+                   ), h.since) END AS required_since,
+                   g.id AS grant_id, g.generation, g.started_at
             FROM starts h JOIN organization_plugin op ON op.id=h.id AND op.organization_id=$1
             JOIN plugin_version v ON v.id=op.plugin_version_id JOIN plugin p ON p.id=v.plugin_id
             CROSS JOIN LATERAL (
                 SELECT EXISTS (SELECT 1 FROM plugin_event_subscriptions s
                     WHERE s.plugin_version_id=v.id AND s.writer_key=$2
                       AND ($2='core' OR EXISTS (SELECT 1 FROM plugin_dependency dep
-                           WHERE dep.plugin_version_id=v.id AND dep.passport_id=$2))) AS subscriber
+                           WHERE dep.plugin_version_id=v.id AND dep.passport_id=$2))) AS subscriber,
+                       $2 <> 'core' AND EXISTS (
+                           SELECT 1 FROM plugin_optional_dependencies d
+                           JOIN plugin writer ON writer.passport_id=d.passport_id
+                           JOIN organization_plugin source ON source.plugin_id=writer.id
+                             AND source.organization_id=op.organization_id AND source.state='enabled'
+                           JOIN plugin_event_periods ep ON ep.organization_id=op.organization_id
+                             AND ep.subscriber_organization_plugin_id=op.id
+                             AND ep.provider_organization_plugin_id=source.id AND ep.ended_at IS NULL
+                           WHERE d.plugin_version_id=v.id AND d.passport_id=$2
+                       ) AS optional
             ) subs
             LEFT JOIN plugin_event_journals j ON j.plugin_version_id=v.id AND j.scope='organization'
             LEFT JOIN organization_journal_grants g ON g.organization_id=op.organization_id
                 AND g.organization_plugin_id=op.id AND g.plugin_version_id=j.plugin_version_id
                 AND g.wheel_digest=v.sha256 AND g.ended_at IS NULL
-            WHERE ($3::text IS NULL AND (p.passport_id=$2 OR subs.subscriber OR g.id IS NOT NULL)) OR p.passport_id=$3
+            WHERE ($3::text IS NULL AND (p.passport_id=$2 OR subs.subscriber OR subs.optional OR g.id IS NOT NULL)) OR p.passport_id=$3
             )
-            SELECT o.id::text AS organization_id, o.code, e.*
+            SELECT o.id::text AS organization_id, o.code, e.id, e.plugin_id, e.passport_id, e.release, e.since,
+                   e.subscriber, e.optional, e.required_since, e.grant_id, e.generation, e.started_at
             FROM organization o LEFT JOIN eligible e ON true
             WHERE o.id=$1 ORDER BY e.passport_id
             """, (organization, writer, recipient),
@@ -125,6 +144,7 @@ class PluginEventStorage(CoreStorage):
                 grant = AssociationOne[OrganizationJournalGrantCoreEntity](id=approval.id, entity=approval)
             result.append(EventInstallationCoreEntity.partial(
                 id=row["id"], since=row["since"], subscriber=row["subscriber"], grant=grant,
+                optional=row["optional"], required_since=row["required_since"],
                 release=AssociationOne(id=release.id, entity=release),
             ))
         return OrganizationCoreEntity.partial(
@@ -156,7 +176,9 @@ class PluginEventStorage(CoreStorage):
         )
         return [self._subscription(row) for row in rows]
 
-    async def event_receiver(self, release: str, writer: str) -> PluginVersionCoreEntity | None:
+    async def event_receiver(
+        self, release: str, writer: str, ordinals: tuple[int, ...] = ()
+    ) -> PluginVersionCoreEntity | None:
         """Load the capture declaration and the scoped subscriptions of the same exact release."""
         rows = await self._fetch(
             f"""
@@ -164,9 +186,9 @@ class PluginEventStorage(CoreStorage):
             FROM plugin_version v
             LEFT JOIN plugin_event_captures c ON c.plugin_version_id=v.id
             LEFT JOIN plugin_event_subscriptions s ON s.plugin_version_id=v.id
-                AND s.writer_key=$2 AND {_DELIVERABLE}
+                AND s.writer_key=$2 AND ({_DELIVERABLE} OR s.ordinal=ANY($3::integer[]))
             WHERE v.id=$1::text::uuid ORDER BY s.ordinal
-            """, (release, writer),
+            """, (release, writer, ordinals),
         )
         if not rows:
             return None

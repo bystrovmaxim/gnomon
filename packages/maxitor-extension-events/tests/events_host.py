@@ -80,17 +80,18 @@ def database(packaged, request):
             user: f"postgresql://{user}:{password}@{address}/postgres" for user in ("postgres", "ext_events", "app")
         }
         dsns["package"] = packaged
-        asyncio.run(provision(dsns, upgrade=getattr(request, "param", None) == "upgrade"))
+        mode = getattr(request, "param", None)
+        asyncio.run(provision(dsns, upgrade=mode == "upgrade", existing_queues=mode == "existing_queues"))
         yield dsns
     finally:
         subprocess.run(["docker", "rm", "--force", ident], check=True, capture_output=True)
 
 
-async def provision(database, *, upgrade=False):
+async def provision(database, *, upgrade=False, existing_queues=False):
     admin = await asyncpg.connect(database["postgres"])
     try:
         password = database["postgres"].split("@")[0].split(":")[-1]
-        await admin.execute("CREATE ROLE maxitor_installer")
+        await admin.execute("CREATE ROLE maxitor_installer; CREATE EXTENSION btree_gist")
         for name in ("ext_events", "app"):
             await admin.execute(f"CREATE ROLE {name} LOGIN PASSWORD '{password}'")
             owner = "maxitor_installer" if name == "ext_events" else "app"
@@ -101,17 +102,21 @@ async def provision(database, *, upgrade=False):
         await admin.execute(ledger.read_text())
         await admin.execute("GRANT USAGE, CREATE ON SCHEMA ext_events TO ext_events")
         await admin.execute("GRANT SELECT, INSERT ON extension_migrations TO ext_events")
-        await admin.execute("RESET ROLE; SET ROLE app; SET search_path TO app")
+        await admin.execute("RESET ROLE; SET ROLE app; SET search_path TO app, public")
         await admin.execute(
             files("maxitor.core").joinpath("migrations/platform/0004_event_service_keys.sql").read_text()
         )
         await admin.execute("""
             CREATE TABLE organization (id uuid PRIMARY KEY, code text);
-            CREATE TABLE plugin (id uuid PRIMARY KEY, passport_id text, name text DEFAULT 'reader');
+            CREATE TABLE plugin (id uuid PRIMARY KEY, passport_id text, name text, title text DEFAULT 'Plugin');
             CREATE TABLE plugin_process (id uuid,plugin_version_id uuid,kind text,address text);
             CREATE TABLE plugin_version (id uuid PRIMARY KEY, plugin_id uuid, service_key_hash text,
-                version text DEFAULT '1.0.0', sha256 text DEFAULT 'abc');
-            CREATE TABLE plugin_dependency (plugin_version_id uuid, passport_id text);
+                version text DEFAULT '1.0.0', sha256 text DEFAULT 'abc',
+                state text DEFAULT 'active', core_range text DEFAULT '>=4,<5');
+            CREATE TABLE plugin_dependency (plugin_version_id uuid, passport_id text,
+                id uuid DEFAULT gen_random_uuid(), version_range text DEFAULT '>=1,<2');
+            CREATE TABLE plugin_optional_dependencies (id uuid PRIMARY KEY, plugin_version_id uuid,
+                passport_id text, provider_name text, version_range text, created_at timestamptz, updated_at timestamptz);
             CREATE TABLE organization_plugin_versions (id uuid, organization_id uuid, plugin_version_id uuid,
                 state text, valid_from_at timestamptz, valid_to_at timestamptz);
             CREATE TABLE plugin_event_subscriptions (id uuid PRIMARY KEY, plugin_version_id uuid, writer_key text,
@@ -122,27 +127,41 @@ async def provision(database, *, upgrade=False):
             CREATE TABLE plugin_event_journals (id uuid, plugin_version_id uuid, scope text, receiver text, receiver_schema text);
             CREATE TABLE organization_journal_grants (id uuid, organization_id uuid, organization_plugin_id uuid,
                 plugin_version_id uuid, generation uuid, started_at timestamptz, ended_at timestamptz, wheel_digest text);
-            CREATE TABLE organization_plugin (id uuid PRIMARY KEY, organization_id uuid, plugin_version_id uuid, state text);
+            CREATE TABLE organization_plugin (id uuid PRIMARY KEY, organization_id uuid, plugin_version_id uuid,
+                state text, plugin_id uuid, UNIQUE (organization_id, id));
             CREATE TABLE plugin_event_captures (plugin_version_id uuid, id uuid DEFAULT gen_random_uuid());
-            CREATE TABLE plugin_event_types (id uuid, plugin_version_id uuid, name text, payload_schema text);
+            CREATE TABLE plugin_event_types (id uuid, plugin_version_id uuid, name text, payload_schema text,
+                schema_digest text);
             CREATE TABLE plugin_event_offers (id uuid, plugin_event_type_id uuid, channel_code text, level_code text);
+            CREATE TABLE channel_codes (code text PRIMARY KEY);
+            CREATE TABLE level_codes (code text PRIMARY KEY);
+            INSERT INTO channel_codes VALUES ('debug'), ('business'), ('security'), ('compliance'), ('error');
+            INSERT INTO level_codes VALUES ('info'), ('warning'), ('critical');
         """)
+        await admin.execute(
+            files("maxitor.core").joinpath("migrations/plugins/0014_plugin_event_periods.sql").read_text()
+        )
         plugin = uuid4()
         await admin.execute("INSERT INTO organization VALUES ($1,'atlas')", ORG)
-        await admin.execute("INSERT INTO plugin VALUES ($1, 'io.test.notes')", plugin)
+        await admin.execute("INSERT INTO plugin VALUES ($1, 'io.test.notes', 'notes')", plugin)
         await admin.execute(
             "INSERT INTO plugin_version VALUES ($1, $2, $3)",
             VERSION,
             plugin,
             hashlib.sha256(SERVICE.encode()).hexdigest(),
         )
-        await admin.execute("INSERT INTO organization_plugin VALUES ($1, $2, $3, 'enabled')", uuid4(), ORG, VERSION)
         await admin.execute("INSERT INTO organization VALUES ($1,'birch')", BIRCH)
-        await admin.execute("INSERT INTO organization_plugin VALUES ($1, $2, $3, 'enabled')", uuid4(), BIRCH, VERSION)
+        for org in (ORG, BIRCH):
+            await admin.execute(
+                "INSERT INTO organization_plugin VALUES ($1,$2,$3,'enabled',$4)", uuid4(), org, VERSION, plugin
+            )
         await admin.execute("""INSERT INTO organization_plugin_versions
             SELECT id, organization_id, plugin_version_id, state, '2024-01-01', NULL FROM organization_plugin""")
         await admin.execute("INSERT INTO plugin_event_captures VALUES ($1)", VERSION)
-        await admin.execute("INSERT INTO plugin_event_types VALUES ($1, $2, 'ItemAddedEvent', '{}')", uuid4(), VERSION)
+        await admin.execute(
+            "INSERT INTO plugin_event_types VALUES ($1,$2,'ItemAddedEvent','{}',$3)",
+            uuid4(), VERSION, hashlib.sha256(b"{}").hexdigest(),
+        )
     finally:
         await admin.close()
     if upgrade:
@@ -172,6 +191,8 @@ async def provision(database, *, upgrade=False):
             database["staged"] = rows
         finally:
             await db.close()
+    if existing_queues:
+        return
     # Let the host apply the wheel's migrations once and verify the prefix on each restart.
     async with service(database):
         pass

@@ -7,22 +7,18 @@ from uuid import UUID, uuid4
 from weakref import WeakKeyDictionary
 
 from maxitor.core.extension_api.delivery import DEPLOYMENT_LOCK, LIFECYCLE_LOCK
-from maxitor_events.datamodel.events.channel_enum_entity import ChannelEnumEntity
 from maxitor_events.datamodel.events.event_acceptance import EventAcceptanceCoreEntity
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
 from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
 from maxitor_events.datamodel.events.event_queue_head import EventQueueHeadCoreEntity
-from maxitor_events.datamodel.events.event_rate_window import EventRateWindowCoreEntity
 from maxitor_events.datamodel.events.event_refusal import EventRefusalCoreEntity
 from maxitor_events.datamodel.events.event_skip import EventSkipCoreEntity
 from maxitor_events.datamodel.events.event_submission import EventSubmissionCoreEntity
 from maxitor_events.datamodel.events.event_writer_status import EventWriterStatusCoreEntity
-from maxitor_events.datamodel.events.level_enum_entity import LevelEnumEntity
 from maxitor_events.datamodel.events.queue_observation_core_entity import QueueObservationCoreEntity
-from maxitor_events.datamodel.events.reason_enum_entity import ReasonEnumEntity
-from maxitor_events.datamodel.events.resolution_enum_entity import ResolutionEnumEntity
+from maxitor_events.storage.events_storage_wrapper import EVENTS_ENTITIES, EventsStorageWrapper
 
-from aoa.action_machine.domain import AssociationOne
+from aoa.action_machine.domain import AssociationOne, build
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresPool, PostgresStorage
@@ -41,24 +37,13 @@ _DECISION = """
 
 
 @meta(description="PostgreSQL decisions, independent subscriber queues and writer limits")
-@entities(
-    ChannelEnumEntity,
-    LevelEnumEntity,
-    ReasonEnumEntity,
-    ResolutionEnumEntity,
-    EventSubmissionCoreEntity,
-    EventAcceptanceCoreEntity,
-    EventRefusalCoreEntity,
-    EventRateWindowCoreEntity,
-    EventQueueCoreEntity,
-    EventQueueHeadCoreEntity,
-    EventDeliveryCoreEntity,
-    EventSkipCoreEntity,
-    EventWriterStatusCoreEntity,
-    QueueObservationCoreEntity,
-)
+@entities(*EVENTS_ENTITIES)
 class EventsStorage(PostgresStorage):
     """Keep the append lock independent of the worker's acknowledgement lock."""
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[EventsStorageWrapper]:
+        return EventsStorageWrapper
 
     @asynccontextmanager
     async def durable(self, *, prepare: date | None = None) -> AsyncIterator[None]:
@@ -217,13 +202,13 @@ class EventsStorage(PostgresStorage):
                    ORDER BY ordinal
                    ON CONFLICT (subscriber_key,organization_id) DO UPDATE
                      SET next_position=q.next_position+1,updated_at=excluded.created_at
-                   RETURNING id,subscriber_key,organization_id,next_position,created_at
+                   RETURNING id,subscriber_key,organization_id,next_position,created_at,updated_at
                ), opened AS (
                    INSERT INTO event_queue_heads (id,event_queue_id,acknowledged_mark,created_at)
                    SELECT gen_random_uuid(),id,1,created_at FROM assigned WHERE next_position=2
                    ON CONFLICT (event_queue_id) DO NOTHING
                )
-               SELECT id,subscriber_key,organization_id,next_position FROM assigned""",
+               SELECT id,subscriber_key,organization_id,next_position,created_at,updated_at FROM assigned""",
             (
                 [q.id for q in queues],
                 [q.subscriber_key for q in queues],
@@ -231,19 +216,18 @@ class EventsStorage(PostgresStorage):
                 [q.created_at for q in queues],
             ),
         )
-        by_id = {r["id"]: EventQueueCoreEntity.partial(**r) for r in assigned}
+        by_id = {r["id"]: build(dict(r), EventQueueCoreEntity) for r in assigned}
         marks = await self._fetch(
-            "SELECT id,event_queue_id,acknowledged_mark FROM event_queue_heads WHERE event_queue_id=ANY($1::uuid[])",
+            "SELECT id,event_queue_id,acknowledged_mark,created_at,updated_at "
+            "FROM event_queue_heads WHERE event_queue_id=ANY($1::uuid[])",
             (list(by_id),),
         )
         heads = {}
         for row in marks:
-            queue = by_id[row["event_queue_id"]]
-            heads[queue.organization_id, queue.subscriber_key] = EventQueueHeadCoreEntity.partial(
-                id=row["id"],
-                event_queue=AssociationOne(id=queue.id, entity=queue),
-                acknowledged_mark=row["acknowledged_mark"],
-            )
+            values = dict(row)
+            queue = by_id[values.pop("event_queue_id")]
+            values["event_queue"] = AssociationOne(id=queue.id, entity=queue)
+            heads[queue.organization_id, queue.subscriber_key] = build(values, EventQueueHeadCoreEntity)
         if len(heads) != len(queues):
             raise ValueError("missing event queue head")
         return [heads[q.organization_id, q.subscriber_key] for q in queues]
@@ -256,14 +240,14 @@ class EventsStorage(PostgresStorage):
             """INSERT INTO event_deliveries (
                 id,accepted_day,event_acceptance_id,event_queue_id,position,enabled_since,
                 writer_release,event_name,channel_code,level_code,written_at,receiver,envelope_kind,
-                body,grant_generation,attempts,next_attempt_at,created_at
+                body,grant_generation,attempts,next_attempt_at,created_at,optional_period_id
             ) SELECT id,day,acceptance,queue,pos,since,release,name,channel,level,written,receiver,kind,
-                     body,grant_id,attempts,next_attempt,created
+                     body,grant_id,attempts,next_attempt,created,period_id
                 FROM unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::bigint[], $6::timestamptz[],
                             $7::text[], $8::text[], $9::text[], $10::text[], $11::timestamptz[], $12::text[],
-                            $13::text[], $14::text[], $15::uuid[], $16::bigint[], $17::timestamptz[], $18::timestamptz[])
+                            $13::text[], $14::text[], $15::uuid[], $16::bigint[], $17::timestamptz[], $18::timestamptz[], $19::uuid[])
                   AS batch(id,day,acceptance,queue,pos,since,release,name,channel,level,written,receiver,kind,
-                           body,grant_id,attempts,next_attempt,created)""",
+                           body,grant_id,attempts,next_attempt,created,period_id)""",
             (
                 [item.id for item in items],
                 [item.accepted_day for item in items],
@@ -283,6 +267,7 @@ class EventsStorage(PostgresStorage):
                 [item.attempts for item in items],
                 [item.next_attempt_at for item in items],
                 [item.created_at for item in items],
+                [item.optional_period_id for item in items],
             ),
         )
 
@@ -327,7 +312,7 @@ class EventsStorage(PostgresStorage):
         rows = await self._fetch(
             """SELECT d.id,d.accepted_day,d.position,d.enabled_since,d.event_name,d.channel_code,d.level_code,
                       d.written_at,d.envelope_kind,d.body,d.grant_generation,d.attempts,d.next_attempt_at,
-                      d.event_acceptance_id,a.writer_key,d.receiver
+                      d.event_acceptance_id,a.writer_key,d.receiver,d.optional_period_id,d.attempt_id,d.last_failed_delivery_at
                FROM event_deliveries d JOIN event_acceptances a ON a.id=d.event_acceptance_id
                WHERE d.event_queue_id=$1 AND d.resolved_at IS NULL AND ($2::bigint IS NULL OR d.position=$2)
                ORDER BY d.position""",

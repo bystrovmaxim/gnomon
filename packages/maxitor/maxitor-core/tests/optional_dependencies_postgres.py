@@ -97,11 +97,81 @@ def _run(upgrade: bool) -> str:
                         "postgres",
                     )
                 sql(
-                    f"BEGIN; SET LOCAL search_path TO {CoreSchemas(plugins='catalog_142' if path.name.startswith('0013') else 'plugins').search_path(folder)};\n{path.read_text()}\nCOMMIT;"
+                    f"BEGIN; SET LOCAL search_path TO {CoreSchemas(plugins='catalog_142' if folder == 'plugins' and path.name >= '0013' else 'plugins').search_path(folder)};\n{path.read_text()}\nCOMMIT;"
                 )
         assert sql("SELECT count(*) FROM plugin_version;") == str(int(upgrade))
         assert sql(required) == before
         assert sql("SELECT count(*) FROM plugin_optional_dependencies;") == "0"
+        # Seed both endpoints with their actual parents. Roll back the whole failed selection.
+        sql("""
+          BEGIN;
+          SET LOCAL search_path=catalog_142,organization,platform,extensions;
+          SET LOCAL ROLE maxitor_core;
+          DO $test$
+          DECLARE org uuid:=gen_random_uuid(); account_key uuid:=gen_random_uuid(); actor uuid:=gen_random_uuid();
+            consumer uuid:=gen_random_uuid(); writer uuid:=gen_random_uuid(); remote uuid:=gen_random_uuid();
+            other_org uuid:=gen_random_uuid(); installation uuid; owner uuid; release uuid;
+            start_at timestamptz:='2026-01-01T10:00Z'; first_id uuid:=gen_random_uuid();
+          BEGIN
+            INSERT INTO account(id,name,email,policy_version,policy_accepted_at,policy_accepted_ip,created_at)
+              VALUES(account_key,'Test','case@example.org',1,now(),'127.0.0.1',now());
+            INSERT INTO organization(id,name,code,created_by,created_at,who_may_invite)
+              VALUES(org,'First','first',account_key,now(),'administrators'),
+                    (other_org,'Second','second',account_key,now(),'administrators');
+            INSERT INTO "user"(organization_id,id,account_id,name,is_admin,status,created_at)
+              VALUES(org,actor,account_key,'User',true,'active',now()),(other_org,actor,account_key,'User',true,'active',now());
+            FOREACH installation IN ARRAY ARRAY[consumer,writer,remote] LOOP
+              owner:=gen_random_uuid(); release:=gen_random_uuid();
+              INSERT INTO plugin(id,passport_id,name,title,description,state,created_at)
+                VALUES(owner,'org.'||owner,'test'||left(owner::text,8),'Test','Test','listed',now());
+              INSERT INTO plugin_version(id,plugin_id,version,purl,sha256,state,created_at)
+                VALUES(release,owner,'1.0.0','pkg:generic/'||owner,repeat(left(owner::text,1),64),'active',now());
+              INSERT INTO organization_plugin(organization_id,id,plugin_id,plugin_version_id,state,installed_by,created_at)
+                VALUES(CASE WHEN installation=remote THEN other_org ELSE org END,installation,owner,release,'enabled',actor,now());
+            END LOOP;
+            BEGIN
+              INSERT INTO plugin_event_periods VALUES(gen_random_uuid(),org,consumer,remote,'business','info','Changed',false,
+                start_at,NULL,NULL,NULL,start_at,NULL);
+              RAISE EXCEPTION 'foreign organization accepted';
+            EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+            BEGIN
+              INSERT INTO plugin_event_periods VALUES(gen_random_uuid(),org,consumer,consumer,'business','info','Changed',false,
+                start_at,NULL,NULL,NULL,start_at,NULL);
+              RAISE EXCEPTION 'same endpoint accepted';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            INSERT INTO plugin_event_periods VALUES(first_id,org,consumer,writer,'business','info','Changed',false,
+              start_at,start_at+interval '1 us',NULL,NULL,start_at,NULL);
+            BEGIN
+              INSERT INTO plugin_event_periods VALUES(gen_random_uuid(),org,consumer,writer,'business','info','Changed',false,
+                start_at,NULL,NULL,NULL,start_at,NULL);
+              RAISE EXCEPTION 'overlap accepted';
+            EXCEPTION WHEN exclusion_violation THEN NULL; END;
+            INSERT INTO plugin_event_periods VALUES(gen_random_uuid(),org,consumer,writer,'business','info','Changed',false,
+              start_at+interval '1 us',NULL,NULL,NULL,start_at+interval '1 us',NULL);
+          END $test$;
+          SET LOCAL ROLE maxitor_installer;
+          DO $rights$
+          BEGIN
+            UPDATE plugin_event_periods SET ended_at='2026-01-01T10:10Z', updated_at='2026-01-01T10:10Z'
+              WHERE ended_at IS NULL;
+            IF NOT FOUND THEN RAISE EXCEPTION 'installer cannot close an open interval'; END IF;
+            BEGIN
+              UPDATE plugin_event_periods SET ended_at=NULL WHERE ended_at='2026-01-01T10:10Z';
+              RAISE EXCEPTION 'closed coverage was reopened';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            BEGIN
+              UPDATE plugin_event_periods SET revoked_at=ended_at;
+              RAISE EXCEPTION 'installer can mark a period revoked';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+            BEGIN
+              UPDATE plugin_event_periods SET reconciled_at=now();
+              RAISE EXCEPTION 'installer can acknowledge a revocation';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+          END $rights$;
+          ROLLBACK;
+        """, "postgres")
+        assert sql("SELECT count(*) FROM catalog_142.plugin_event_periods") == "0"
+        assert sql("SELECT count(*) FROM organization_plugin") == "0"
         facts = "SELECT approved_at_review, approved_now, same_generation FROM installing_approvals_view;"
         assert not sql(facts, "maxitor_installer")
         assert (
@@ -229,7 +299,7 @@ def _run(upgrade: bool) -> str:
         assert not sql(facts, "maxitor_installer")
         return sql("""SELECT table_name,column_name,data_type,is_nullable FROM information_schema.columns
           WHERE table_schema='catalog_142' AND table_name IN
-            ('plugin_optional_dependencies','plugin_optional_dependency_versions','installing_approvals_view')
+            ('plugin_optional_dependencies','plugin_optional_dependency_versions','installing_approvals_view','plugin_event_periods')
           ORDER BY table_name,ordinal_position""")
     finally:
         subprocess.run(["docker", "rm", "-f", container], check=True, stdout=subprocess.DEVNULL)

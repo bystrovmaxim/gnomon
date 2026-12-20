@@ -117,6 +117,19 @@ def _optional(
     return results
 
 
+def review_optional_rule(
+    ordinal: int, rule: Document, edge: Document, receiver: Document, subscriber_name: str, source: Release
+) -> SubscriptionReview:
+    """Recheck one admitted rule against its selected build without loading unrelated catalogs."""
+    path = rule["receiver"]
+    if not edge.get("optional") or edge["id"] != rule["from"] or source.producer != edge["id"]:
+        raise ValueError("expected a direct optional event provider")
+    branches = local_inputs(inputs(receiver, subscriber_name, path), path)
+    if not any((fields is None) == (rule["events"] == "any") for fields in branches):
+        raise ValueError(f"{path}: incompatible envelope kind")
+    return _optional(ordinal, rule, edge, [source], branches)[0]
+
+
 def _ordinary(
     passport: Mapping[str, Any], rules: list[Document], bindings: Mapping[str, Document], writers: Sequence[Release]
 ) -> tuple[SubscriptionReview, ...]:

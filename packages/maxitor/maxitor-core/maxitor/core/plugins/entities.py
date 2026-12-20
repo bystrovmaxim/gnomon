@@ -12,10 +12,16 @@ from datetime import datetime
 from typing import Annotated
 
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
+from maxitor.core.datamodel.plugins.organization_plugin_core_entity import (
+    OrganizationPluginCoreEntity,
+    OrganizationPluginLifecycle,
+    OrganizationPluginStateEntity,
+)
 from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
@@ -85,47 +91,6 @@ class PluginLifecycle(Lifecycle[PluginStateEntity]):
         .state(PluginStateEntity.WITHDRAWN)
         .to(PluginStateEntity.LISTED)
         .intermediate()
-    )
-
-
-class OrganizationPluginStateEntity(BaseStateEntity):
-    """A plugin in one organization: installing, enabled, disabled, failed, removing or removed."""
-
-    sort_order: int = Field(default=0, description="Display order of the states")
-
-    INSTALLING = value(code="installing", display_name="Installing", sort_order=1)
-    ENABLED = value(code="enabled", display_name="Enabled", sort_order=2)
-    DISABLED = value(code="disabled", display_name="Disabled", sort_order=3)
-    FAILED = value(code="failed", display_name="Failed", sort_order=4)
-    REMOVING = value(code="removing", display_name="Removing", sort_order=5)
-    REMOVED = value(code="removed", display_name="Removed", sort_order=6)
-
-
-class OrganizationPluginLifecycle(Lifecycle[OrganizationPluginStateEntity]):
-    """
-    Installing ends enabled or failed; a failed install is retried or dropped; enabled and disabled go to each other;
-    removing (bystrovmaxim/gnomon#94) takes enabled or disabled to removed, which is final.
-    """
-
-    _template = (
-        Lifecycle()
-        .state(OrganizationPluginStateEntity.INSTALLING)
-        .to(OrganizationPluginStateEntity.ENABLED, OrganizationPluginStateEntity.FAILED)
-        .initial()
-        .state(OrganizationPluginStateEntity.ENABLED)
-        .to(OrganizationPluginStateEntity.DISABLED, OrganizationPluginStateEntity.REMOVING)
-        .intermediate()
-        .state(OrganizationPluginStateEntity.DISABLED)
-        .to(OrganizationPluginStateEntity.ENABLED, OrganizationPluginStateEntity.REMOVING)
-        .intermediate()
-        .state(OrganizationPluginStateEntity.FAILED)
-        .to(OrganizationPluginStateEntity.INSTALLING, OrganizationPluginStateEntity.REMOVED)
-        .intermediate()
-        .state(OrganizationPluginStateEntity.REMOVING)
-        .to(OrganizationPluginStateEntity.REMOVED)
-        .intermediate()
-        .state(OrganizationPluginStateEntity.REMOVED)
-        .final()
     )
 
 
@@ -210,33 +175,6 @@ class PluginNodeCoreEntity(BaseCoreEntity):
     updated_at: datetime | None = Field(default=None, description="When it last changed; empty if never")
 
 
-@entity(description="A plugin in one organization: which version, its state, who installed it", domain=PluginsDomain)
-class OrganizationPluginCoreEntity(BaseCoreEntity):
-    """
-    AI-CORE-BEGIN
-    ROLE: What an organization runs.
-    CONTRACT: Written under the organization's lock. Installing goes through installing to enabled or failed;
-        disabling keeps the data.
-    INVARIANTS: At most one row not removed per organization and plugin; a removed row stays in the history.
-    AI-CORE-END
-    """
-
-    id: str = Field(description="Row id")
-    organization_id: str = Field(description="The organization, from the domain organization")
-    plugin_id: str = Field(description="The plugin installed")
-    plugin_version_id: str = Field(description="The version the organization runs")
-    state: OrganizationPluginLifecycle = Field(
-        description="installing, enabled, disabled, failed, removing or removed"
-    )
-    reason: str | None = Field(default=None, description="Why the install failed; empty otherwise")
-    installed_by: str = Field(description="The administrator's user in the organization who installed it")
-
-    journal_grants: Annotated[CompositeMany[OrganizationJournalGrantCoreEntity], Inverse(field_name="organization_plugin")] = Field(description="Declared journal grants.")
-
-    created_at: datetime = Field(description="When the install was asked for")
-    updated_at: datetime | None = Field(default=None, description="When it last changed; empty if never")
-
-
 @entity(description="A running backend or frontend of a deployed version, kept by the runner", domain=PluginsDomain)
 class PluginProcessCoreEntity(BaseCoreEntity):
     """
@@ -312,6 +250,8 @@ class FrontendGenerationCoreEntity(BaseCoreEntity):
 
 
 # Relations name classes declared later in the module; resolve them now.
+OrganizationPluginCoreEntity.model_rebuild(_types_namespace=globals())
+PluginEventPeriodCoreEntity.model_rebuild(_types_namespace=globals())
 PluginCoreEntity.model_rebuild()
 PluginVersionCoreEntity.model_rebuild(_types_namespace=globals())
 PluginOptionalDependencyCoreEntity.model_rebuild(_types_namespace=globals())

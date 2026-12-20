@@ -7,12 +7,14 @@ from datetime import datetime
 from typing import Any, cast
 
 from maxitor.core.datamodel.plugins.plugin_version_core_entity import PluginVersionCoreEntity
+from maxitor.core.extensions.core_extension_role import CoreExtensionRole
 from maxitor.core.plugins.actions.administrator import fits_core
+from maxitor.core.plugins.event_authority_role import EventAuthorityRole
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.organization_tree import dependency_order
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.tree_builder import Node, PluginFile, TreeRefusedError, build_tree, core_nodes
-from maxitor.core.roles import AccountRole
+from maxitor.core.roles import AccountRole, EventWriterRole
 from maxitor_plugin_sdk.checks import PLACEHOLDER, find_cycle
 from maxitor_plugin_sdk.compat import within
 from pydantic import Field
@@ -125,7 +127,7 @@ class ConnectionDecisionResult(BaseResult):
 
 
 @meta(description="Evaluate direct plugin connections and attachment scopes", domain=PluginsDomain)
-@check_roles(AccountRole, InstallerRole, GuestRole)
+@check_roles(AccountRole, InstallerRole, GuestRole, CoreExtensionRole, EventAuthorityRole, EventWriterRole)
 class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDecisionResult]):
     """Evaluate the proposed graph as a whole. A missing attachment cannot break a dependency cycle."""
 

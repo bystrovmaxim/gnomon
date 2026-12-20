@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
 from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
@@ -15,6 +16,7 @@ from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptu
 from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
@@ -43,6 +45,7 @@ REGISTRY_ENTITIES = (
     UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
     EventInstallationCoreEntity,
+    PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,
     OrganizationCoreEntity,
     PluginEventTypeCoreEntity,
@@ -99,6 +102,22 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     @property
     def _reader(self) -> PluginRegistryStorage | PluginRegistryStorageWrapper:
         return cast("PluginRegistryStorage | PluginRegistryStorageWrapper", self._connection_manager)
+
+    async def event_links(
+        self, organization: UUID, writer: str | None, subscriber: UUID | None,
+    ) -> list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]]:
+        return await self._reader.event_links(organization, writer, subscriber)
+
+    async def event_periods(
+        self, organization: UUID, writer: str | None, subscriber: UUID | None,
+    ) -> list[PluginEventPeriodCoreEntity]:
+        return await self._reader.event_periods(organization, writer, subscriber)
+
+    async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
+        await self._reader.open_event_period(period)
+
+    async def end_event_periods(self, organization: UUID, ids: tuple[UUID, ...], at: datetime) -> None:
+        await self._reader.end_event_periods(organization, ids, at)
 
     async def selections(self, organization: str, at: datetime | None = None) -> list[OrganizationPluginCoreEntity]:
         return await self._reader.selections(organization, at)

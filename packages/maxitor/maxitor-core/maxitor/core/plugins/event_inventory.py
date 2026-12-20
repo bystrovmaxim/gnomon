@@ -1,11 +1,26 @@
 """Read the immutable declaration evidence of each listed or still installed release."""
 
 
-def inventory_sql(namespace: str = "") -> str:
+def inventory_sql(namespace: str = "", *, scoped: bool = False) -> str:
     """Read one consistent snapshot, including legacy versions without any declaration rows."""
     prefix = namespace + "." if namespace else ""
+    selection = ""
+    scope = f"""WHERE v.state = 'active' OR EXISTS (SELECT 1 FROM {prefix}organization_plugin op
+          WHERE op.plugin_version_id = v.id AND op.state IN ('enabled','disabled'))"""
+    if scoped:
+        selection = """op.id::text AS installation, op.organization_id::text, op.state AS installation_state,
+                        v.state AS release_state,"""
+        scope = f"""JOIN {prefix}organization_plugin op ON op.plugin_version_id = v.id AND op.plugin_id = p.id
+          WHERE op.organization_id = $1 AND op.state <> 'removed' AND EXISTS (
+            SELECT 1 FROM {prefix}organization_plugin sub
+            JOIN {prefix}plugin_event_subscriptions rule ON rule.plugin_version_id = sub.plugin_version_id
+            JOIN {prefix}plugin_optional_dependencies dep ON dep.plugin_version_id = rule.plugin_version_id
+                 AND dep.passport_id = rule.writer_key
+            WHERE sub.organization_id = op.organization_id AND sub.state <> 'removed'
+              AND ($2::text IS NULL OR rule.writer_key = $2) AND ($3::uuid IS NULL OR sub.id = $3)
+              AND (sub.id = op.id OR rule.writer_key = p.passport_id))"""
     return f"""
-    SELECT v.id::text AS version_id, p.id::text AS plugin_id, v.sha256, v.version, v.core_range, p.passport_id, p.name,
+    SELECT {selection} v.id::text AS version_id, p.id::text AS plugin_id, v.sha256, v.version, v.core_range, p.passport_id, p.name,
       json_build_object(
         'dependencies', (SELECT json_agg(json_build_object('key', d.id, 'id', d.passport_id,
                          'version', d.version_range) ORDER BY d.passport_id)
@@ -39,7 +54,6 @@ def inventory_sql(namespace: str = "") -> str:
       )::text AS declarations
     FROM {prefix}plugin_version v
     JOIN {prefix}plugin p ON p.id = v.plugin_id
-    WHERE v.state = 'active' OR EXISTS (SELECT 1 FROM {prefix}organization_plugin op
-          WHERE op.plugin_version_id = v.id AND op.state IN ('enabled','disabled'))
+    {scope}
     ORDER BY p.passport_id, v.version
     """

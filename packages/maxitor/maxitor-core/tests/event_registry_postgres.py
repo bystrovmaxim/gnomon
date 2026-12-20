@@ -99,6 +99,15 @@ def _run(upgrade: bool) -> str:
         """)
             == "t"
         )
+        assert sql("""SELECT has_table_privilege('maxitor_installer','plugin_event_periods','SELECT')
+           AND has_column_privilege('maxitor_installer','plugin_event_periods','started_at','INSERT')
+           AND has_column_privilege('maxitor_installer','plugin_event_periods','ended_at','UPDATE')
+           AND NOT has_column_privilege('maxitor_installer','plugin_event_periods','started_at','UPDATE')
+           AND NOT has_column_privilege('maxitor_installer','plugin_event_periods','revoked_at','INSERT,UPDATE')
+           AND NOT has_column_privilege('maxitor_installer','plugin_event_periods','reconciled_at','INSERT,UPDATE')
+           AND NOT has_table_privilege('maxitor_installer','plugin_event_periods','DELETE')
+           AND NOT has_table_privilege('maxitor_plugin','plugin_event_periods','SELECT')""") == "t"
+        assert sql("SELECT count(*) FROM plugin_event_periods") == "0"
         # Exercise the real release query with both roles, including the legacy row.
         projection = f"SELECT count(*) FROM ({inventory_sql('plugins')}) reviewed;"
         assert sql(projection, "maxitor_installer") == sql(projection) == str(int(upgrade))

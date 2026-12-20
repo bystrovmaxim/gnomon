@@ -51,7 +51,10 @@ async def test_twenty_database_calls_for_one_new_core_event_with_both_receivers(
                 sql.clear()
                 result = await client.submit([row])
                 assert result.json()["results"] == [{"id": row["id"], "status": "accepted"}]
-                assert len(await copies(db, row)) == 2
+                deliveries = await copies(db, row)
+                assert len(deliveries) == 2
+                assert all(d["optional_period_id"] is None for d in deliveries)
+                assert {d["envelope_kind"] for d in deliveries} == {"any", "journal"}
                 assert sql.count("BEGIN") == sql.count("COMMIT") == 3
                 assert sql.count("SET LOCAL synchronous_commit = on") == 2
                 assert sum("pg_advisory_xact_lock_shared" in stmt for stmt in sql) == 2

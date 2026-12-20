@@ -10,6 +10,7 @@ from typing import Any, ClassVar, Literal
 from uuid import UUID, uuid4
 
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
@@ -96,6 +97,8 @@ class PluginRegistryStorage(PostgresStorage):
     sections = PluginsStorage.sections
     deployment_guard = PluginsStorage.deployment_guard
     event_inventory = PluginsStorage.event_inventory
+    event_links = PluginsStorage.event_links
+    event_periods = PluginsStorage.event_periods
 
     event_sources = PluginsStorage.event_sources
     public_offers = PluginsStorage.public_offers
@@ -131,6 +134,33 @@ class PluginRegistryStorage(PostgresStorage):
         except BaseException:
             await self.rollback()
             raise
+
+    async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
+        """Insert only the columns available to both lifecycle owners."""
+        await self._execute(
+            """INSERT INTO plugin_event_periods
+               (id,organization_id,subscriber_organization_plugin_id,provider_organization_plugin_id,
+                event_name,channel_code,level_code,full_input,started_at,created_at)
+               VALUES ($1,$2,$3::text::uuid,$4::text::uuid,$5,$6,$7,$8,$9,$9)""",
+            (period.id, period.organization_id, period.subscriber.id, period.provider.id,
+             period.event_name, period.channel.id, period.level.id, period.full_input, period.started_at),
+        )
+
+    async def end_event_periods(self, organization: UUID, ids: tuple[UUID, ...], at: datetime) -> None:
+        """End the lost scopes of the selection on the same transaction."""
+        await self._execute(
+            """UPDATE plugin_event_periods SET ended_at=$3,updated_at=$3
+               WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND ended_at IS NULL""",
+            (organization, ids, at),
+        )
+
+    async def revoke_event_period(self, organization: UUID, period_id: UUID, at: datetime) -> None:
+        """The core records the obligation to reconcile before releasing the lifecycle guard."""
+        await self._execute(
+            """UPDATE plugin_event_periods SET ended_at=$3,revoked_at=$3,updated_at=$3
+               WHERE organization_id=$1 AND id=$2 AND ended_at IS NULL""",
+            (organization, period_id, at),
+        )
 
     async def register_events(
         self, version_id: str, passport: dict[str, Any], contract: dict[str, Any] | None, at: datetime, operation: str

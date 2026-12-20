@@ -325,6 +325,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:ordinals",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.events.VersionResult",
+      "target_id": "maxitor.core.extension_api.events.VersionResult:ordinals",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.events.VersionResult|field|maxitor.core.extension_api.events.VersionResult:owner",
       "is_dag": false,
       "properties": {},
@@ -751,6 +760,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor_events.actions.accept_events_action.AcceptEventsAction|@depends|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Reserve all positions with the locked acceptance",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_events.actions.accept_events_action.AcceptEventsAction",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "type": "@depends"
+    },
+    {
       "id": "maxitor_events.actions.accept_events_action.AcceptEventsAction|@depends|maxitor_events.actions.route_event_action.RouteEventAction",
       "is_dag": true,
       "properties": {
@@ -806,6 +827,108 @@
       "source_id": "maxitor_events.actions.accept_events_action.AcceptEventsAction",
       "target_id": "maxitor.core.extension_api.events.IntakeResult",
       "type": "generic:result"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction|@check_roles|aoa.action_machine.auth.guest_role.GuestRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "target_id": "aoa.action_machine.auth.guest_role.GuestRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction|@connection|maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "Queue allocation on the pending decision",
+        "key": "events"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "target_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction|@summary_aspect|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction:allocate_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction:allocate_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction|domain|maxitor_events.events_domain.EventsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "target_id": "maxitor_events.events_domain.EventsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction|generic:params|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction|generic:result|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams|field|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:created_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:created_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams|field|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams|field|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:subscribers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:subscribers",
+      "type": "field"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult:heads|entity_schema|maxitor_events.datamodel.events.event_queue_head.EventQueueHeadCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult:heads",
+      "target_id": "maxitor_events.datamodel.events.event_queue_head.EventQueueHeadCoreEntity",
+      "type": "entity_schema"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult|field|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult:heads",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult:heads",
+      "type": "field"
     },
     {
       "id": "maxitor_events.actions.deliver_events_action.DeliverEventsAction:due_aspect|@result_checker|maxitor_events.actions.deliver_events_action.DeliverEventsAction:due_aspect:queues",
@@ -1519,6 +1642,24 @@
       "type": "generic:result"
     },
     {
+      "id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect|@result_checker|maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect:candidates",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect",
+      "target_id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect:candidates",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect|@result_checker|maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect:eligible",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect",
+      "target_id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect:eligible",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor_events.actions.route_event_action.RouteEventAction:subscriptions_aspect|@result_checker|maxitor_events.actions.route_event_action.RouteEventAction:subscriptions_aspect:eligible",
       "is_dag": false,
       "properties": {},
@@ -1565,6 +1706,15 @@
       "source_id": "maxitor_events.actions.route_event_action.RouteEventAction",
       "target_id": "maxitor_events.actions.project_journal_event_action.ProjectJournalEventAction",
       "type": "@depends"
+    },
+    {
+      "id": "maxitor_events.actions.route_event_action.RouteEventAction|@regular_aspect|maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor_events.actions.route_event_action.RouteEventAction",
+      "target_id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect",
+      "type": "@regular_aspect"
     },
     {
       "id": "maxitor_events.actions.route_event_action.RouteEventAction|@regular_aspect|maxitor_events.actions.route_event_action.RouteEventAction:subscriptions_aspect",
@@ -1667,6 +1817,18 @@
       "source_id": "maxitor_events.actions.skip_event_action.SkipEventAction",
       "target_id": "maxitor_events.storage.events_storage.EventsStorage",
       "type": "@connection"
+    },
+    {
+      "id": "maxitor_events.actions.skip_event_action.SkipEventAction|@depends|maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Reserve the journal position with the skip",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_events.actions.skip_event_action.SkipEventAction",
+      "target_id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "type": "@depends"
     },
     {
       "id": "maxitor_events.actions.skip_event_action.SkipEventAction|@regular_aspect|maxitor_events.actions.skip_event_action.SkipEventAction:decision_aspect",
@@ -1828,256 +1990,292 @@
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|domain|maxitor_events.events_domain.EventsDomain",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|domain|maxitor_events.events_domain.EventsDomain",
       "is_dag": true,
       "properties": {},
       "relationship": "Aggregation",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "target_id": "maxitor_events.events_domain.EventsDomain",
       "type": "domain"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:accepted_day",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:accepted_day",
       "is_dag": false,
       "properties": {
         "field_name": "accepted_day",
         "ordinal": 1
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:accepted_day",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:accepted_day",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:attempts",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:attempt_id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "attempt_id",
+        "ordinal": 14
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:attempt_id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:attempts",
       "is_dag": false,
       "properties": {
         "field_name": "attempts",
-        "ordinal": 13
+        "ordinal": 16
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:attempts",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:attempts",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:body",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:body",
       "is_dag": false,
       "properties": {
         "field_name": "body",
         "ordinal": 11
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:body",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:body",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:channel",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:channel",
       "is_dag": false,
       "properties": {
         "field_name": "channel",
         "ordinal": 6
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:channel",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:channel",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:created_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:created_at",
       "is_dag": false,
       "properties": {
         "field_name": "created_at",
-        "ordinal": 18
+        "ordinal": 21
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:created_at",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:created_at",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:enabled_since",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:enabled_since",
       "is_dag": false,
       "properties": {
         "field_name": "enabled_since",
         "ordinal": 3
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:enabled_since",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:enabled_since",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:envelope_kind",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:envelope_kind",
       "is_dag": false,
       "properties": {
         "field_name": "envelope_kind",
         "ordinal": 10
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:envelope_kind",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:envelope_kind",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:event_name",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:event_name",
       "is_dag": false,
       "properties": {
         "field_name": "event_name",
         "ordinal": 5
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:event_name",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:event_name",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:grant_generation",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:grant_generation",
       "is_dag": false,
       "properties": {
         "field_name": "grant_generation",
         "ordinal": 12
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:grant_generation",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:grant_generation",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:id",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:id",
       "is_dag": false,
       "properties": {
         "field_name": "id",
         "ordinal": 0
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:id",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:id",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:last_error_code",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:last_error_code",
       "is_dag": false,
       "properties": {
         "field_name": "last_error_code",
-        "ordinal": 15
+        "ordinal": 18
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:last_error_code",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:last_error_code",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:level",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:last_failed_delivery_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "last_failed_delivery_at",
+        "ordinal": 15
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:last_failed_delivery_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:level",
       "is_dag": false,
       "properties": {
         "field_name": "level",
         "ordinal": 7
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:level",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:level",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:next_attempt_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:next_attempt_at",
       "is_dag": false,
       "properties": {
         "field_name": "next_attempt_at",
-        "ordinal": 14
+        "ordinal": 17
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:next_attempt_at",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:next_attempt_at",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:position",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:optional_period_id",
+      "is_dag": false,
+      "properties": {
+        "field_name": "optional_period_id",
+        "ordinal": 13
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:optional_period_id",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:position",
       "is_dag": false,
       "properties": {
         "field_name": "position",
         "ordinal": 2
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:position",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:position",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:receiver",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:receiver",
       "is_dag": false,
       "properties": {
         "field_name": "receiver",
         "ordinal": 9
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:receiver",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:receiver",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:resolution",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:resolution",
       "is_dag": false,
       "properties": {
         "field_name": "resolution",
-        "ordinal": 17
+        "ordinal": 20
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:resolution",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:resolution",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:resolved_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:resolved_at",
       "is_dag": false,
       "properties": {
         "field_name": "resolved_at",
-        "ordinal": 16
-      },
-      "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:resolved_at",
-      "type": "entity_field"
-    },
-    {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:updated_at",
-      "is_dag": false,
-      "properties": {
-        "field_name": "updated_at",
         "ordinal": 19
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:updated_at",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:resolved_at",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:writer_release",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:updated_at",
+      "is_dag": false,
+      "properties": {
+        "field_name": "updated_at",
+        "ordinal": 22
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:updated_at",
+      "type": "entity_field"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:writer_release",
       "is_dag": false,
       "properties": {
         "field_name": "writer_release",
         "ordinal": 4
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:writer_release",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:writer_release",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:written_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_field|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:written_at",
       "is_dag": false,
       "properties": {
         "field_name": "written_at",
         "ordinal": 8
       },
       "relationship": "Composition",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:written_at",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:written_at",
       "type": "entity_field"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_relation|channel",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_relation|channel",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
@@ -2089,12 +2287,12 @@
         "relation_type": "association"
       },
       "relationship": "Association",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "target_id": "maxitor_events.datamodel.events.channel_enum_entity.ChannelEnumEntity",
       "type": "entity_relation"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_relation|event_acceptance",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_relation|event_acceptance",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
@@ -2106,12 +2304,12 @@
         "relation_type": "association"
       },
       "relationship": "Association",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "target_id": "maxitor_events.datamodel.events.event_acceptance.EventAcceptanceCoreEntity",
       "type": "entity_relation"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_relation|event_queue",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_relation|event_queue",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
@@ -2123,12 +2321,12 @@
         "relation_type": "association"
       },
       "relationship": "Association",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "target_id": "maxitor_events.datamodel.events.event_queue.EventQueueCoreEntity",
       "type": "entity_relation"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_relation|level",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_relation|level",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
@@ -2140,12 +2338,12 @@
         "relation_type": "association"
       },
       "relationship": "Association",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "target_id": "maxitor_events.datamodel.events.level_enum_entity.LevelEnumEntity",
       "type": "entity_relation"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity|entity_relation|resolution",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity|entity_relation|resolution",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
@@ -2157,7 +2355,7 @@
         "relation_type": "association"
       },
       "relationship": "Association",
-      "source_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "source_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "target_id": "maxitor_events.datamodel.events.resolution_enum_entity.ResolutionEnumEntity",
       "type": "entity_relation"
     },
@@ -2979,7 +3177,7 @@
       },
       "relationship": "Association",
       "source_id": "maxitor_events.datamodel.events.queue_observation_core_entity.QueueObservationCoreEntity",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "type": "entity_relation"
     },
     {
@@ -3205,12 +3403,12 @@
       "type": "resource_entity"
     },
     {
-      "id": "maxitor_events.storage.events_storage.EventsStorage|resource_entity|maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "id": "maxitor_events.storage.events_storage.EventsStorage|resource_entity|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "is_dag": true,
       "properties": {},
       "relationship": "Aggregation",
       "source_id": "maxitor_events.storage.events_storage.EventsStorage",
-      "target_id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -3309,6 +3507,132 @@
       "properties": {},
       "relationship": "Aggregation",
       "source_id": "maxitor_events.storage.events_storage.EventsStorage",
+      "target_id": "maxitor_events.datamodel.events.resolution_enum_entity.ResolutionEnumEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.channel_enum_entity.ChannelEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.channel_enum_entity.ChannelEnumEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_acceptance.EventAcceptanceCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_acceptance.EventAcceptanceCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_queue.EventQueueCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_queue.EventQueueCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_queue_head.EventQueueHeadCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_queue_head.EventQueueHeadCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_rate_window.EventRateWindowCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_rate_window.EventRateWindowCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_refusal.EventRefusalCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_refusal.EventRefusalCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_skip.EventSkipCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_skip.EventSkipCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_submission.EventSubmissionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_submission.EventSubmissionCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.event_writer_status.EventWriterStatusCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.event_writer_status.EventWriterStatusCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.level_enum_entity.LevelEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.level_enum_entity.LevelEnumEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.queue_observation_core_entity.QueueObservationCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.queue_observation_core_entity.QueueObservationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.reason_enum_entity.ReasonEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "target_id": "maxitor_events.datamodel.events.reason_enum_entity.ReasonEnumEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper|resource_entity|maxitor_events.datamodel.events.resolution_enum_entity.ResolutionEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
       "target_id": "maxitor_events.datamodel.events.resolution_enum_entity.ResolutionEnumEntity",
       "type": "resource_entity"
     }
@@ -3784,6 +4108,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.events.VersionResult:ordinals",
+      "label": "ordinals",
+      "properties": {
+        "description": "Reviewed ordinal of each returned rule, in order",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -4368,6 +4703,78 @@
       "type": "Checker"
     },
     {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction",
+      "label": "AllocateEventPositionsAction",
+      "properties": {
+        "description": "Reserve each authorized position in the caller's transaction"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsAction:allocate_summary",
+      "label": "allocate_summary",
+      "properties": {
+        "description": "Append once per subscriber and return the corresponding receipt marks"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams",
+      "label": "AllocateEventPositionsParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:created_at",
+      "label": "created_at",
+      "properties": {
+        "description": "Time of the owning acceptance decision",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Organization shared by the authorized destinations",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsParams:subscribers",
+      "label": "subscribers",
+      "properties": {
+        "description": "Distinct subscribers in append lock order",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult",
+      "label": "AllocateEventPositionsResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor_events.actions.allocate_event_positions_action.AllocateEventPositionsResult:heads",
+      "label": "heads",
+      "properties": {
+        "description": "Updated queues and marks in destination order",
+        "entity_schema": true,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor_events.actions.deliver_events_action.DeliverEventsAction",
       "label": "DeliverEventsAction",
       "properties": {
@@ -4798,6 +5205,38 @@
       "type": "Action"
     },
     {
+      "id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect",
+      "label": "coverage_aspect",
+      "properties": {
+        "description": "Keep only the exact input grants already open at the original writing time"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect:candidates",
+      "label": "candidates",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor_events.actions.route_event_action.RouteEventAction:coverage_aspect:eligible",
+      "label": "eligible",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor_events.actions.route_event_action.RouteEventAction:destinations_summary",
       "label": "destinations_summary",
       "properties": {
@@ -5050,7 +5489,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity",
       "label": "EventDeliveryCoreEntity",
       "properties": {
         "description": "One immutable projected event in a subscriber queue.",
@@ -5060,7 +5499,7 @@
       "type": "Entity"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:accepted_day",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:accepted_day",
       "label": "accepted_day",
       "properties": {
         "description": "UTC acceptance date and partition key.",
@@ -5071,7 +5510,18 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:attempts",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:attempt_id",
+      "label": "attempt_id",
+      "properties": {
+        "description": "Outstanding dispatch identity. NULL when no attempt awaits settlement.",
+        "field_annotation": "Union[UUID, NoneType]",
+        "field_type": "UUID | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:attempts",
       "label": "attempts",
       "properties": {
         "description": "Number of attempts.",
@@ -5082,7 +5532,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:body",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:body",
       "label": "body",
       "properties": {
         "description": "Sanitized immutable input for this subscriber.",
@@ -5093,7 +5543,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:channel",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:channel",
       "label": "channel",
       "properties": {
         "description": "Original channel.",
@@ -5105,7 +5555,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:created_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:created_at",
       "label": "created_at",
       "properties": {
         "description": "Creation time of this record.",
@@ -5116,7 +5566,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:enabled_since",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:enabled_since",
       "label": "enabled_since",
       "properties": {
         "description": "Inclusive beginning of the eligible installation period.",
@@ -5127,7 +5577,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:envelope_kind",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:envelope_kind",
       "label": "envelope_kind",
       "properties": {
         "description": "Selected input contract.",
@@ -5138,7 +5588,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:event_name",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:event_name",
       "label": "event_name",
       "properties": {
         "description": "Source event type.",
@@ -5149,7 +5599,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:grant_generation",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:grant_generation",
       "label": "grant_generation",
       "properties": {
         "description": "Approval generation. NULL for ordinary delivery.",
@@ -5160,7 +5610,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:id",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:id",
       "label": "id",
       "properties": {
         "description": "Stable identity assigned before insertion.",
@@ -5171,7 +5621,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:last_error_code",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:last_error_code",
       "label": "last_error_code",
       "properties": {
         "description": "Last failed attempt code. NULL before a failure.",
@@ -5182,7 +5632,18 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:level",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:last_failed_delivery_at",
+      "label": "last_failed_delivery_at",
+      "properties": {
+        "description": "Time of a failed send. NULL without evidence of a send failure.",
+        "field_annotation": "Union[datetime, NoneType]",
+        "field_type": "datetime | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:level",
       "label": "level",
       "properties": {
         "description": "Original severity.",
@@ -5194,7 +5655,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:next_attempt_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:next_attempt_at",
       "label": "next_attempt_at",
       "properties": {
         "description": "Earliest next attempt.",
@@ -5205,7 +5666,18 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:position",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:optional_period_id",
+      "label": "optional_period_id",
+      "properties": {
+        "description": "Optional coverage identity. NULL for required, core and journal copies.",
+        "field_annotation": "Union[UUID, NoneType]",
+        "field_type": "UUID | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:position",
       "label": "position",
       "properties": {
         "description": "Immutable position in that queue.",
@@ -5216,7 +5688,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:receiver",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:receiver",
       "label": "receiver",
       "properties": {
         "description": "Reviewed receiver path.",
@@ -5227,7 +5699,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:resolution",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:resolution",
       "label": "resolution",
       "properties": {
         "description": "Disposition. NULL while pending.",
@@ -5239,7 +5711,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:resolved_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:resolved_at",
       "label": "resolved_at",
       "properties": {
         "description": "Resolution time. NULL while pending.",
@@ -5250,7 +5722,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:updated_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:updated_at",
       "label": "updated_at",
       "properties": {
         "description": "Last change time. NULL until the first update.",
@@ -5261,7 +5733,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:writer_release",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:writer_release",
       "label": "writer_release",
       "properties": {
         "description": "Verified source release.",
@@ -5272,7 +5744,7 @@
       "type": "EntityField"
     },
     {
-      "id": "maxitor_events.datamodel.events.event_delivery.EventDeliveryCoreEntity:written_at",
+      "id": "maxitor_events.datamodel.events.event_delivery_core_entity.EventDeliveryCoreEntity:written_at",
       "label": "written_at",
       "properties": {
         "description": "Time at the source.",
@@ -6138,6 +6610,13 @@
             }
           },
           {
+            "code": "revoked",
+            "display_name": "Access revoked",
+            "properties": {
+              "is_obsolete": false
+            }
+          },
+          {
             "code": "ineligible",
             "display_name": "Ineligible",
             "properties": {
@@ -6314,6 +6793,14 @@
       "label": "EventsStorage",
       "properties": {
         "description": "PostgreSQL decisions, independent subscriber queues and writer limits"
+      },
+      "type": "Resource"
+    },
+    {
+      "id": "maxitor_events.storage.events_storage_wrapper.EventsStorageWrapper",
+      "label": "EventsStorageWrapper",
+      "properties": {
+        "description": "Allocate positions on the caller's private event transaction"
       },
       "type": "Resource"
     }

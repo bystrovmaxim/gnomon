@@ -92,3 +92,30 @@ the plugin fits maxitor 4.26.0
 | Broken local route | Wrong receiver route, CLI exit 1 | Rejected |
 
 The reverse-order check also accepts a provider with an incompatible optional consumer. A corrupt saved payload digest still fails. Standalone event declarations and journal approval remain separate. The tests exercise static admission only. No live optional delivery or organization grant is enabled. Real PostgreSQL period checks belong to phase 2. No shared demo or deployment was used.
+
+
+## Phase 2 · Scoped intake on PostgreSQL 16
+
+The two registry scripts passed for a fresh installation and a populated upgrade, including the renamed schema.
+A self-link, a cross-organization pair and an overlap all failed. The installer could end a period once but
+could neither reopen it nor record a revocation or acknowledgement. Rolling the transaction back left no
+selection or period. A disposable migration without the distinct-endpoints check failed on the self-link.
+
+The events wheel preserved the original three migration files. A forced failure during migration 0004, a
+successful retry and a second start left all seven existing queues at position 41, mark 41 and next position 42.
+Only a timeout, invalid receipt or failed send established historical failure evidence. A mutation treating
+an offline lookup as a failed send broke just the upgrade test. The private wrapper borrowed the same connection
+at two depths. The owner rolled back the combined allocation.
+
+With test periods seeded in the isolated registry, the 10:00 start, 10:10 withdrawal, 10:15 delayed write and
+10:20 restoration produced the expected gap. Replays preserved even the decisions with no destinations.
+New full access did not widen an older named projection. A change of dependency kind reset only that source.
+The authorization check ran under the same organization guard through the extension's durable decision.
+Marketplace transitions do not open periods during this phase.
+
+
+The 98 focused cases passed (55 core and 43 extension), plus both PostgreSQL registry scripts.
+The warmed core request with two receivers took 20 driver calls. The private queue used nine calls for one,
+five and five warmed recipients in each of the required and optional runs. A deliberately missing check of
+the expected revoked identity failed just the stale-grant case out of 31 registry tests. Ruff and mypy
+passed on the changed code. The four affected graphs were regenerated.

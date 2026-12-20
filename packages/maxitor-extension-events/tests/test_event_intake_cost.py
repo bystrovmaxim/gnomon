@@ -9,7 +9,7 @@ import asyncpg
 import httpx
 import pytest
 from events_host import fact, service
-from fixtures_events import copies, grant, install, observer, offered, publish, subscribe
+from fixtures_events import copies, grant, install, observer, offered, period, publish, subscribe
 
 
 @pytest.mark.asyncio
@@ -50,11 +50,13 @@ async def test_routing_uses_the_active_catalog_but_reads_the_current_grant(datab
 
 
 @pytest.mark.asyncio
-async def test_queue_writes_take_the_same_trips_for_one_or_many_receivers(database, monkeypatch):
+@pytest.mark.parametrize(("database", "optional"), [("required", False), ("optional", True)], indirect=["database"])
+async def test_queue_writes_take_the_same_trips_for_one_or_many_receivers(database, monkeypatch, optional):
     from maxitor_events.storage.events_storage import EventsStorage
 
     conn = await observer(database)
     calls = []
+    periods = {}
 
     def count(method):
         async def observe(self, query, *args, **kwargs):
@@ -70,8 +72,10 @@ async def test_queue_writes_take_the_same_trips_for_one_or_many_receivers(databa
         await publish(conn, event)
 
         async def receiver(index):
-            _, version = await install(conn, f"io.test.invoice{index}")
+            key = f"io.test.invoice{index}"
+            item, version = await install(conn, key, optional=optional)
             await subscribe(conn, version, event)
+            periods[key] = await period(conn, item, event) if optional else None
 
         await receiver(0)
         async with service(database) as client:
@@ -81,7 +85,9 @@ async def test_queue_writes_take_the_same_trips_for_one_or_many_receivers(databa
                 calls.clear()
                 result = await client.submit([row])
                 assert result.json()["results"] == [{"id": row["id"], "status": "accepted"}]
-                return len(calls), await copies(conn, row)
+                deliveries = await copies(conn, row)
+                assert {d["subscriber_key"]: d["optional_period_id"] for d in deliveries} == periods
+                return len(calls), deliveries
 
             cost, first = await submit()
             assert len(first) == 1 and first[0]["position"] == 1

@@ -22,6 +22,8 @@ from maxitor.core.extensions.event_read_scope import ReadScope, current
 from maxitor.core.extensions.private_action import private_target
 from maxitor.core.extensions.registered_socket import RegisteredSocket, ServiceRight, check_registry
 from maxitor.core.extensions.report_extension_refusal_action import RefusalParams, ReportExtensionRefusalAction
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
+from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY
 from maxitor_plugin_sdk.core_target import CoreTarget
 from maxitor_plugin_sdk.extensions.catalog import Approvals, decide_grants
@@ -124,13 +126,20 @@ class Dispatch:
         scope = current.get()
         if not scope or not scope.active or params.writer != scope.writer:
             await self._deny(identity, name, "permission_denied")
+        if scope.handle is None:
+            scope.handle = handle
+        if scope.handle is not handle:
+            await self._deny(identity, name, "permission_denied")
         right = "enabled-plugins" if isinstance(params, EnabledParams) else "version-events"
         if right not in self._grants[identity][name]:
             await self._deny(identity, name, "permission_denied")
         if isinstance(params, EnabledParams):
             if params.organization != scope.organization:
                 await self._deny(identity, name, "permission_denied")
-        elif (params.owner, params.release) not in scope.allowed:
+        elif (
+            (params.owner, params.release) not in scope.allowed
+            or (params.event, params.channel, params.level) != scope.offer
+        ):
             await self._deny(identity, name, "permission_denied")
         action = self._registry[name].operations[right]
         if isinstance(action, ServiceRight):
@@ -143,6 +152,9 @@ class Dispatch:
             if self._intake is None:
                 await self._deny(identity, name, "read_failed")
             resources[INTAKE] = self._intake
+        else:
+            # Borrow the organization guard and the caller's database role. Never open a second registry session here.
+            resources[REGISTRY] = PluginRegistryStorageWrapper(scope.store)
         result = await self._machine.run(_context(identity), action(), params, resources)
         await self._check_live(identity, handle, name)
         if not scope.active or result.__class__ is not ActionSchemaIntentResolver.resolve_result_type(target):
@@ -154,8 +166,13 @@ class Dispatch:
     ) -> EnabledResult | VersionResult:
         """Only the approved directory can authorize a subsequent version read."""
         if isinstance(result, EnabledResult):
-            scope.allowed = {(item.key, item.release) for item in result.candidates}
-            scope.allowed.add((scope.writer, scope.release))
+            if not isinstance(params, EnabledParams) or result.organization != scope.organization:
+                await self._deny(identity, "core-reads", "invalid_result")
+            scope.allowed = {
+                (item.key, item.release): tuple(sorted({index for match in item.coverage for index in match.ordinals}))
+                for item in result.candidates
+            }
+            scope.allowed[scope.writer, scope.release] = ()
             return result
         if (
             not isinstance(params, VersionParams)

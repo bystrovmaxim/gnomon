@@ -185,3 +185,70 @@ def test_wrong_binding_reply_cannot_confirm_a_different_event(host):
     with intake.connected(mismatched):
         reply = client.post(ACCEPT, headers=credentials(client), json={"records": [request_row()]})
         assert reply.status_code == 503
+
+
+def test_service_credentials_do_not_grant_event_authority_or_select_periods(host):
+    client, _, intake = host
+    calls = []
+
+    async def save(request):
+        calls.append(request)
+        return IntakeResult(id=request.id, reason=request.reason)
+
+    with intake.connected(save):
+        for claim in ({"roles": ["EventAuthorityRole"]}, {"period_id": str(uuid4())}, {"writer": "core"}):
+            response = client.post(TOKEN, json={"aud": "maxitor", "service_key": SERVICE, **claim})
+            assert response.status_code == 422
+        headers = credentials(client)
+        for name in ("optional_period_id", "coverage", "ordinals"):
+            result = client.post(ACCEPT, headers=headers, json={"records": [request_row()], name: [1]})
+            assert result.status_code == 422
+    assert not calls
+
+
+def test_verified_offer_and_lifecycle_guard_span_the_private_commit(host, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from maxitor.core.extension_api import Socket
+    from maxitor.core.extension_api.events import EnabledResult, VersionResult
+    from maxitor.core.extensions.event_read_scope import current
+
+    client, registry, intake = host
+    phases = []
+    seen = []
+
+    @asynccontextmanager
+    async def period(self, organization):
+        assert self is registry and organization == ORG
+        phases.append("locked")
+        yield
+        assert current.get() is None
+        phases.append("released")
+
+    async def enabled(request):
+        scope = current.get()
+        assert scope.active and scope.organization == request.organization
+        assert (scope.writer, scope.release, scope.offer) == (SOURCE, RELEASE, ("NoteEvent", "business", "info"))
+        phases.append("participants")
+        seen.append(scope)
+        return EnabledResult(organization=request.organization, address="atlas", source=None, candidates=(), journal=None)
+
+    async def version_read(request):
+        assert current.get() is seen[0]
+        phases.append("declaration")
+        return VersionResult(owner=request.owner, release=request.release, rules=(), payload="{}", offered=False, capture=True)
+
+    async def accept(request):
+        assert current.get() is seen[0] and seen[0].active
+        assert request.routing.enabled.candidates == ()
+        phases.append("committed")
+        return IntakeResult(id=request.id, reason=None)
+
+    monkeypatch.setattr(RegistryStorage, "event_period", period, raising=False)
+    socket = Socket(read_version=version_read, enabled_plugins=enabled, version_events=version_read)
+    with intake.connected(accept, reads=socket):
+        row = request_row()
+        response = client.post(ACCEPT, headers=credentials(client), json={"records": [row]})
+        assert response.json() == {"results": [{"id": row["id"], "status": "accepted"}]}
+    assert phases == ["locked", "participants", "declaration", "committed", "released"]
+    assert not seen[0].active

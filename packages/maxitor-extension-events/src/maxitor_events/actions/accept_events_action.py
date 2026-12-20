@@ -6,9 +6,12 @@ from typing import cast
 from uuid import UUID, uuid4
 
 from maxitor.core.extension_api.events import IntakeParams, IntakeResult
+from maxitor_events.actions.allocate_event_positions_action import (
+    AllocateEventPositionsAction,
+    AllocateEventPositionsParams,
+)
 from maxitor_events.actions.route_event_action import RouteEventAction
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
-from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
 from maxitor_events.datamodel.events.event_refusal import EventRefusalCoreEntity
 from maxitor_events.datamodel.events.event_submission import EventSubmissionCoreEntity
 from maxitor_events.events_domain import EventsDomain
@@ -33,6 +36,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 @meta(description="Commit one event with all authorized copies or its content-free refusal", domain=EventsDomain)
 @check_roles(GuestRole)
 @depends(RouteEventAction, mode=UseCase.extend, description="Choose the projections for a verified submission")
+@depends(AllocateEventPositionsAction, mode=UseCase.extend, description="Reserve all positions with the locked acceptance")
 @connection(EventsStorage, key="events", description="Private decisions and queues")
 class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
     @result_instance("routes", RoutesResult, required=True)  # type: ignore[untyped-decorator]
@@ -59,7 +63,6 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
         box: ToolsBox,
         connections: Connections,
     ) -> IntakeResult:
-        _ = box
         store = cast(EventsStorage, connections["events"])
         routes = cast(RoutesResult, state["routes"])
         async with store.durable():
@@ -98,16 +101,17 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
             acceptance = await store.accept(decision)
             record = json.loads(cast(str, params.record))
             organization = UUID(record["organization_id"])
-            heads = await store.append_positions(
-                [
-                    EventQueueCoreEntity.partial(
-                        id=uuid4(), subscriber_key=destination.subscriber, organization_id=organization, created_at=now
-                    )
-                    for destination in routes.destinations
-                ]
+            allocation = await box.run(
+                AllocateEventPositionsAction,
+                AllocateEventPositionsParams(
+                    organization=organization,
+                    subscribers=tuple(destination.subscriber for destination in routes.destinations),
+                    created_at=now,
+                ),
+                connections={"events": store},
             )
             deliveries = []
-            for destination, head in zip(routes.destinations, heads, strict=True):
+            for destination, head in zip(routes.destinations, allocation.heads, strict=True):
                 queue = head.event_queue.entity
                 if queue is None:
                     raise ValueError("incomplete queue allocation")
@@ -137,6 +141,7 @@ class AcceptEventsAction(BaseAction[IntakeParams, IntakeResult]):
                         envelope_kind=destination.kind,
                         body=canonical(body).decode(),
                         grant_generation=destination.generation,
+                        optional_period_id=destination.optional_period_id,
                         attempts=0,
                         next_attempt_at=now,
                         created_at=now,

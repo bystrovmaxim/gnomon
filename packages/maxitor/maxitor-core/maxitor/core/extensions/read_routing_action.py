@@ -72,7 +72,12 @@ class ReadRoutingAction(BaseAction[RoutingParams, RoutingResult]):
         releases = []
         if source.offered:
             for item in enabled.candidates:
-                releases.append(
-                    await socket.version_events(request.model_copy(update={"owner": item.key, "release": item.release}))
+                receiver = await socket.version_events(
+                    request.model_copy(update={"owner": item.key, "release": item.release})
                 )
+                if item.coverage:
+                    allowed = {ordinal for match in item.coverage for ordinal in match.ordinals}
+                    if set(receiver.ordinals) != allowed or len(receiver.rules) != len(allowed):
+                        raise ValueError("optional contract changed during the guarded read")
+                releases.append(receiver)
         return RoutingResult(routing=Routing(enabled=enabled, source=source, releases=tuple(releases)))

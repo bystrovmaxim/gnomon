@@ -205,3 +205,53 @@ async def test_failure_does_not_publish_action_details(
             await binding.sockets[SOCKET].read_version()
     assert "sensitive action details" not in repr(logger.lines) + str(refused.value)
     assert "ExtensionRefusedEvent" in logger.events()
+
+
+async def test_version_reads_are_bound_to_one_guarded_event_and_exact_participants(monkeypatch):
+    from importlib.metadata import version
+    from uuid import uuid4
+
+    from maxitor.core.extension_api.events import EnabledParams, EnabledResult, VersionParams
+    from maxitor.core.extensions.dispatch import Dispatch
+    from maxitor.core.extensions.event_read_scope import approved_reads
+    from maxitor.core.extensions.registered_socket import registered_sockets
+    from maxitor_plugin_sdk.core_target import select_core
+    from maxitor_plugin_sdk.events.machine import EventMachine
+    from maxitor_plugin_sdk.extensions.passport import Passport
+
+    rights = {
+        "events-accept": ("accept", "inspect", "skip", "report"),
+        "core-reads": ("version-events", "enabled-plugins"),
+        "worker": ("deliver",),
+    }
+    passport = Passport("events", "1.5.0", ">=4.26,<5", "migrations", {}, rights)
+    executor = EventMachine().machine
+    dispatch = Dispatch(executor, select_core(version("maxitor")), registered_sockets(), [passport], {"events": rights})
+    organization = uuid4()
+    writer, release = "io.test.publisher", str(uuid4())
+    request = VersionParams(owner=writer, writer=writer, release=release, event="Changed", channel="business", level="info")
+    execute = executor.run
+    async def run(context, action, params, *args, **kwargs):
+        if isinstance(params, EnabledParams):
+            return EnabledResult(organization=organization, address="here", source=None, candidates=(), journal=None)
+        if isinstance(params, VersionParams):
+            pytest.fail("a version outside the guarded event reached storage")
+        return await execute(context, action, params, *args, **kwargs)
+
+    monkeypatch.setattr(executor, "run", run)
+    async with dispatch.connect("events") as binding:
+        socket = binding.sockets["core-reads"]
+        with approved_reads(object(), organization, writer, release, offer=("Changed", "business", "info")):
+            with pytest.raises(PermissionError, match="permission_denied"):
+                await socket.enabled_plugins(EnabledParams(organization=uuid4(), writer=writer))
+            await socket.enabled_plugins(EnabledParams(organization=organization, writer=writer))
+            for change in (
+                {"owner": "io.test.foreign"}, {"release": str(uuid4())}, {"event": "Another"},
+                {"level": "warning"}, {"channel": "security"}, {"writer": "core"},
+            ):
+                with pytest.raises(PermissionError, match="permission_denied"):
+                    await socket.version_events(request.model_copy(update=change))
+            from contextvars import copy_context
+            inherited = copy_context()
+        with pytest.raises(PermissionError, match="permission_denied"):
+            await asyncio.create_task(socket.version_events(request), context=inherited)

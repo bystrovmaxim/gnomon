@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 — 2026-12-20 17:54
+
+### Added
+
+An optional subscriber receives only the events covered when they were written. A release that adds full input to a named subscription cannot reveal extra fields from an earlier event. Each pending copy keeps the identity of the permission that authorized it. Upgrading preserves existing queue positions and acknowledgements. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
+
 ## 1.4.0 — 2026-12-17 01:55
 
 ### Changed

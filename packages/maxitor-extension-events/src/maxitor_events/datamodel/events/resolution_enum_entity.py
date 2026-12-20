@@ -13,4 +13,5 @@ class ResolutionEnumEntity(BaseEnumEntity):
 
     DELIVERED = value(code="delivered", display_name="Delivered", is_obsolete=False)
     SKIPPED = value(code="skipped", display_name="Skipped", is_obsolete=False)
+    REVOKED = value(code="revoked", display_name="Access revoked", is_obsolete=False)
     INELIGIBLE = value(code="ineligible", display_name="Ineligible", is_obsolete=False)

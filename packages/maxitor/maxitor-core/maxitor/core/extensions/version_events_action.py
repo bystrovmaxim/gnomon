@@ -5,6 +5,7 @@ from typing import cast
 from maxitor.core.extension_api.events import VersionParams, VersionResult
 from maxitor.core.extensions.core_extension_role import CoreExtensionRole
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
+from maxitor.core.extensions.event_read_scope import current
 from maxitor.core.extensions.private_action import private_action
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
@@ -33,6 +34,7 @@ class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
         _ = state, box
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
         rules = []
+        ordinals = []
         payload = None
         offered = False
         if params.owner == "core":
@@ -49,11 +51,18 @@ class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
                 payload = source.payload_schema
                 offered = bool(len(source.offers))
         else:
-            receiver = await store.event_receiver(params.release, params.writer)
+            scope = current.get()
+            if not scope or not scope.active or (params.owner, params.release) not in scope.allowed:
+                raise ValueError("missing guarded receiver")
+            authorized = scope.allowed[params.owner, params.release]
+            receiver = await store.event_receiver(params.release, params.writer, authorized)
             if receiver is None:
                 raise ValueError("missing verified release")
             capture = bool(receiver.event_captures.entities)
             for rule in receiver.event_subscriptions.entities:
+                if authorized and rule.ordinal not in authorized:
+                    raise ValueError("unapproved receiver rule")
+                ordinals.append(rule.ordinal)
                 rules.append(canonical(rule.declaration()).decode())
             if not rules:
                 raise ValueError("missing verified subscription")
@@ -61,6 +70,7 @@ class VersionEventsAction(BaseAction[VersionParams, VersionResult]):
             owner=params.owner,
             release=params.release,
             rules=tuple(rules),
+            ordinals=tuple(ordinals),
             payload=payload,
             offered=offered,
             capture=capture,

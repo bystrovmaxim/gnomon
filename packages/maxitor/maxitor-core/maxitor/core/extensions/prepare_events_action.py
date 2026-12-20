@@ -98,7 +98,9 @@ class PrepareEventsAction(BaseAction[PrepareParams, PrepareResult]):
                 row = json.loads(cast(str, record.record))
                 org = UUID(row["organization_id"])
                 async with store.event_period(str(org), activating=True):
-                    with approved_reads(store, org, record.writer, record.release):
+                    with approved_reads(
+                        store, org, record.writer, record.release, offer=(row["event"], row["channel"], row["level"])
+                    ):
                         snapshot = await box.run(
                             ReadRoutingAction,
                             RoutingParams(
