@@ -17,6 +17,7 @@ from maxitor.core.plugins.actions.request_install_action import PluginParams
 from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.reference_use_decision import ReferenceUseDecision
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.tree_builder import TreeRefusedError
 from maxitor.core.roles import AccountRole
@@ -46,6 +47,7 @@ class PreviewParams(PluginParams):
 
 
 class PreviewResult(BaseResult):
+    reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
     version_id: str = Field(description="Reviewed release")
     version: str = Field(description="Release version")
     digest: str = Field(description="Exact package digest")
@@ -150,6 +152,7 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 refusal = "pending_events"
         return PreviewResult(
             event_effects=plan.event_effects,
+            reference_uses=plan.reference_uses,
             pending_events=plan.pending_events,
             version_id=row["version_id"],
             version=row["version"],

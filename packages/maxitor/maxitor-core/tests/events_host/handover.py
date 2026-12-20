@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from maxitor.core.migrate import MIGRATIONS
 from tests.events_host.fixtures import BEGIN, BIRCH, ORG, install, publish, subscribe
 
 
@@ -22,6 +23,9 @@ async def prepare(database, db):
         "INSERT INTO organization_plugin_versions VALUES ($1,$2,$3,'enabled',$4,NULL)", pair, BIRCH, source, BEGIN
     )
     password = database["postgres"].split("@")[0].rsplit(":", 1)[1]
+    async with db.transaction():
+        await db.execute("SET LOCAL ROLE app; SET LOCAL search_path TO app, public")
+        await db.execute((MIGRATIONS / "plugins/0015_plugin_references.sql").read_text())
     await db.execute(f"""ALTER ROLE maxitor_installer LOGIN PASSWORD '{password}';
         ALTER ROLE maxitor_installer SET search_path=app;
         ALTER TABLE plugin_optional_dependencies ALTER COLUMN id SET DEFAULT gen_random_uuid(),

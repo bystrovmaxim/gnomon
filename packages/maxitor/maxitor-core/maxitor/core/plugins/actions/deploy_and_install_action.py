@@ -173,9 +173,10 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     raise FrontendNotBuiltError(problem)
                 schema_name = schema_name_of(version.plugin.entity.name, version.version)
                 built = version.deployed_at is None and version.schema_name is None
+                # A reused deployment still needs the original, digest-checked contract for this organization.
+                contents = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).contents(version.sha256)
                 if built:
                     service_key = secrets.token_urlsafe(32)
-                    contents = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).contents(version.sha256)
                     user, password = "", ""
                     if database := contents.passport.get("database"):
                         user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
@@ -207,6 +208,8 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                         installation=params.row_id,
                         version=version.id,
                         mode="install",
+                        wheel_digest=version.sha256,
+                        wheel_references=contents.references,
                     ),
                     {REGISTRY: store},
                 )

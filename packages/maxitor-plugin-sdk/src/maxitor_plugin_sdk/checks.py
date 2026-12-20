@@ -32,7 +32,7 @@ from maxitor_plugin_sdk.plugin_schema import PluginSchemaError, read_plugin_sche
 from maxitor_plugin_sdk.roles import NODE_ROLES
 
 SCHEMAS = Path(__file__).parent / "schemas"
-PASSPORT_FORMATS = (3, 4, 5, 6)
+PASSPORT_FORMATS = (3, 4, 5, 6, 7)
 # A plugin's YAML is read before anything is installed; a larger file is refused unread.
 MAX_YAML_BYTES = 64 * 1024
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
@@ -97,7 +97,7 @@ def read_plugin(
         if keys is not None:
             problems.extend(foreign_key_problems(keys, own_schema=passport["name"]))
     result = {**passport, "formats": _formats(passport, navigation, keys_file, schema_file)}
-    if passport["passport"] == 6 and navigation is not None and not problems:
+    if passport["passport"] in (6, 7) and navigation is not None and not problems:
         result["attachment_owners"] = sorted(_foreign_owners(navigation, passport["name"]))
     return result, problems
 
@@ -248,7 +248,7 @@ def navigation_problems(navigation: Mapping[str, Any], passport: Mapping[str, An
                         problems.append(
                             f"navigation: {node_id!r} uses {{{name}}}, which neither it nor a list node above it defines"
                         )
-    if not problems and passport is not None and passport.get("passport") == 6:
+    if not problems and passport is not None and passport.get("passport") in (6, 7):
         problems.extend(_attachment_problems(navigation, passport))
     return problems
 
@@ -461,7 +461,7 @@ def passport_problems(document: object) -> list[str]:
         return [refusal]
     number = document.get("passport")
     if isinstance(number, bool) or not isinstance(number, int) or number not in PASSPORT_FORMATS:
-        return [f"passport format {number} is not read, expected 3, 4, 5 or 6"]
+        return [f"passport format {number} is not read, expected 3, 4, 5, 6 or 7"]
     schema = json.loads((SCHEMAS / f"plugin-passport-{number}.schema.json").read_bytes())
     problems = []
     for error in Draft202012Validator(schema).iter_errors(document):

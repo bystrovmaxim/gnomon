@@ -71,13 +71,11 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
             if current.plugin_version_id != str(params.source):
                 raise ValueError("source changed")
             await store.handover_version(params.source, current.plugin_id)
-            grant = (
-                await control.approval(params)
-                if target.plugin.entity and target.plugin.entity.passport_id == JOURNAL_ID
-                else None
-            )
+            journal = target.plugin.entity and target.plugin.entity.passport_id == JOURNAL_ID
+            grant = await control.approval(params) if journal else None
             proposal = ReviewHandoverParams(
                 organization=params.organization, installation=current.id, version=target.id, generation=grant,
+                peer_approval=None if journal else await control.peer_approval(params),
             )
             decision = await box.run(
                 ReviewHandoverAction, proposal, {REGISTRY: store, INTAKE: connections[INTAKE]},
@@ -85,7 +83,7 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
             review, pending = decision.review, decision.pending
             return {
                 "done": False, "updated": str(current.updated_at),
-                "review": (proposal, review.effects, pending.evidence), "blocked": pending.blocked,
+                "review": (params, grant, review.effects, pending.evidence), "blocked": pending.blocked,
             }
 
     @summary_aspect("Drain outside the intake locks and keep the pause until commit or rollback")
@@ -121,6 +119,7 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                 grant = await control.approval(params) if plugin == JOURNAL_ID else None
                 proposal = ReviewHandoverParams(
                     organization=params.organization, installation=current.id, version=target.id, generation=grant,
+                    peer_approval=None if plugin == JOURNAL_ID else await control.peer_approval(params),
                 )
                 decision = await box.run(
                     ReviewHandoverAction, proposal, {REGISTRY: store, INTAKE: connections[INTAKE]},
@@ -128,7 +127,7 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                 review, pending = decision.review, decision.pending
                 if pending.blocked:
                     return HandoverResult(switched=False, blocked=pending.blocked)
-                if (proposal, review.effects, pending.evidence) != state["review"]:
+                if (params, grant, review.effects, pending.evidence) != state["review"]:
                     raise ValueError("stale handover effects")
                 await store.copy_organization(params.organization, source, target)
                 control.authorize(params)

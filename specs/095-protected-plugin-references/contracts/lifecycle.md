@@ -65,7 +65,7 @@ Use the existing [`useOpenPanel`](../../../packages/maxitor-panel/src/hooks.ts) 
 
 ## Design review
 
-No mockup has been approved. Only the maintainer may approve each interactive desktop and phone mockup and any subsequent changes **before** implementation. Start each new private fixture with a mockup. Reuse one reviewed layout with the actual content of each variant. Include these states in the review.
+The [review record](../verification.md#design-review) covers the four approved flows on desktop and phone. Only the maintainer may approve each interactive desktop and phone mockup and any subsequent changes **before** implementation. Start each new private fixture with a mockup. Reuse one reviewed layout with the actual content of each variant. Include these states in the review.
 
 - Consumer editing, target selection, two independent attachments, replacement, stale edit, removal, an unavailable provider, pending recovery and restored contact.
 - Notes publication and rollback refused with the draft intact, separate blocker inspection with partial or unavailable details and a successful fresh attempt. Include opening a saved link from Now, focus on the published note and loss of read access.

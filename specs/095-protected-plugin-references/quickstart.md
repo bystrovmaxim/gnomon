@@ -32,9 +32,12 @@ Run each group once during its own phase. Keep separate package invocations. Add
 
 ```bash
 # Phase 1
-uv run --frozen --extra dev pytest "$SDK/tests/test_reference_passport.py" "$SDK/tests/test_passport_6.py" "$SDK/tests/test_optional_event_rules.py"
+uv run --frozen --extra dev pytest "$SDK/tests/test_reference_passport.py" "$SDK/tests/test_passport_6.py" "$SDK/tests/test_optional_event_rules.py" "$SDK/tests/test_event_passports.py"
 uv run --frozen --extra dev pytest "$WEB/tests/test_plugin_check.py"
-uv run --frozen --extra dev pytest "$CORE/tests/test_reference_admission.py" "$CORE/tests/test_optional_connections.py" "$CORE/tests/test_optional_event_admission.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_reference_admission.py" "$CORE/tests/test_optional_connections.py" "$CORE/tests/test_optional_event_admission.py" "$CORE/tests/test_event_processes.py" "$CORE/tests/test_passport.py" "$CORE/tests/test_optional_deploy.py" "$CORE/tests/test_plugins_deploy.py" "$CORE/tests/test_plugins_check.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_reference_preview.py"
+uv run --frozen --extra dev pytest "$CORE/tests/test_migration.py" -k '0015 or migrator_runs_platform'
+uv run --frozen --extra dev pytest "$CORE/tests/test_event_handover.py" -k controlled_renewal
 
 # Phase 2
 uv run --frozen --extra dev pytest "$SDK/tests/test_reference_schema.py" "$SDK/tests/test_reference_owner.py" "$SDK/tests/test_plugin_schema.py" "$SDK/tests/test_handled_events.py"

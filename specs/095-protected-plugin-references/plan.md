@@ -26,7 +26,7 @@ Give plugin authors a shared SDK contract. A plugin declares public targets or a
 
 **Before research.** The [constitution](../../.specify/memory/constitution.md) and [repository rules](../../AGENTS.md) govern the change. Four user stories, five clarified decisions, explicit ownership and eight measurable outcomes establish the scope. No exception, AOA edit or production deployment is needed.
 
-**After design.** The table records design decisions and the checks required during implementation. Runtime results and the maintainer's approval of each visual flow are pending.
+**After design.** The table records design decisions and the checks required during implementation. The [verification record](verification.md#design-review) lists the maintainer's approval for each flow and screen size. Record runtime results as each phase completes.
 
 | Rules | Decision | Verification |
 | --- | --- | --- |

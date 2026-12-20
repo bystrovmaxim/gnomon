@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -23,6 +24,8 @@ from maxitor.core.plugins.entities import (
     PluginDependencyCoreEntity,
     PluginNodeCoreEntity,
     PluginProcessCoreEntity,
+    PluginReferenceTargetCoreEntity,
+    PluginReferenceUseCoreEntity,
     PluginVersionCoreEntity,
     PluginVersionLifecycle,
 )
@@ -38,7 +41,7 @@ from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
 
-from aoa.action_machine.domain import AssociationOne, CompositeMany
+from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresStorage
@@ -54,6 +57,8 @@ class PluginRegistryStorage(PostgresStorage):
     versioned: ClassVar[Mapping[str, tuple[str, tuple[str, ...]]]] = {
         **PLUGIN_VERSIONED,
         "plugin_optional_dependencies": ("plugin_optional_dependency_versions", ("id",)),
+        "plugin_reference_targets": ("plugin_reference_target_versions", ("id",)),
+        "plugin_reference_uses": ("plugin_reference_use_versions", ("id",)),
     }
 
     def __init__(
@@ -216,6 +221,40 @@ class PluginRegistryStorage(PostgresStorage):
                     ("extension_key" if extension else "passport_id"): dependency["extension" if extension else "id"],
                     **({"provider_name": dependency["name"]} if optional else {}),
                     "version_range": dependency["version"],
+                    "created_at": changed,
+                    "updated_at": None,
+                },
+                changed,
+                None,
+                operation,
+            )
+        references = contents.references
+        for target_type in references.targets:
+            await self.insert(
+                "plugin_reference_targets",
+                {
+                    "id": str(uuid4()),
+                    "plugin_version_id": found["id"],
+                    "target_type": target_type,
+                    "contract_version": references.version,
+                    "created_at": changed,
+                    "updated_at": None,
+                },
+                changed,
+                None,
+                operation,
+            )
+        for use in references.uses:
+            await self.insert(
+                "plugin_reference_uses",
+                {
+                    "id": str(uuid4()),
+                    "plugin_version_id": found["id"],
+                    "owner_passport_id": use.owner,
+                    "target_type": use.target,
+                    "source_type": use.source,
+                    "relation": use.relation,
+                    "contract_version": references.version,
                     "created_at": changed,
                     "updated_at": None,
                 },
@@ -539,6 +578,27 @@ class PluginRegistryStorage(PostgresStorage):
         )
         return [OrganizationPluginCoreEntity.partial(**r) for r in rows]
 
+    async def reference_owner_releases(
+        self, organization: str | None, passports: list[str]
+    ) -> list[PluginVersionCoreEntity]:
+        """Read the visible active wheels of just the named owners in the locked publication inventory."""
+        rows = await self._fetch(
+            """SELECT v.id::text AS id, v.plugin_id::text AS plugin_id, p.passport_id, v.version, v.sha256
+               FROM plugin p JOIN plugin_version v ON v.plugin_id = p.id
+               WHERE p.passport_id = ANY($2::text[]) AND p.state = 'listed' AND v.state = 'active'
+                 AND (p.owner_organization_id IS NULL OR p.owner_organization_id = $1::text::uuid)
+               ORDER BY p.passport_id, v.id""",
+            (organization, passports),
+        )
+        result = []
+        for row in rows:
+            plugin = PluginCoreEntity.partial(id=row["plugin_id"], passport_id=row["passport_id"])
+            result.append(PluginVersionCoreEntity.partial(
+                id=row["id"], plugin=AssociationOne(id=plugin.id, entity=plugin),
+                version=row["version"], sha256=row["sha256"],
+            ))
+        return result
+
     async def releases(self, versions: list[str]) -> list[PluginVersionCoreEntity]:
         """Batch-load the linked declarations. Empty collections are loaded, including for older releases."""
         if not versions:
@@ -546,6 +606,15 @@ class PluginRegistryStorage(PostgresStorage):
         rows = await self._fetch(
             """SELECT v.id::text,v.plugin_id::text,p.passport_id,p.name,p.title,v.version,v.sha256,v.state,v.core_range,
                       j.id AS protected,
+                      (SELECT json_agg(json_build_object(
+                           'id',t.id,'target_type',t.target_type,'contract_version',t.contract_version)
+                           ORDER BY t.target_type)
+                       FROM plugin_reference_targets t WHERE t.plugin_version_id=v.id) AS reference_targets,
+                      (SELECT json_agg(json_build_object(
+                           'id',u.id,'owner_passport_id',u.owner_passport_id,'target_type',u.target_type,
+                           'source_type',u.source_type,'relation',u.relation,'contract_version',u.contract_version)
+                           ORDER BY u.owner_passport_id,u.target_type,u.source_type,u.relation)
+                       FROM plugin_reference_uses u WHERE u.plugin_version_id=v.id) AS reference_uses,
                       ARRAY(SELECT s.id FROM plugin_event_subscriptions s
                             WHERE s.plugin_version_id=v.id ORDER BY s.ordinal) AS subscription_ids,
                       ARRAY(SELECT s.writer_key FROM plugin_event_subscriptions s
@@ -564,6 +633,21 @@ class PluginRegistryStorage(PostgresStorage):
                 id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"], title=row["title"]
             )
             key = row["id"]
+            targets = tuple(
+                PluginReferenceTargetCoreEntity.partial(
+                    id=UUID(t["id"]), plugin_version=AssociationOne(id=key),
+                    target_type=t["target_type"], contract_version=t["contract_version"],
+                )
+                for t in json.loads(row.get("reference_targets") or "[]")
+            )
+            uses = tuple(
+                PluginReferenceUseCoreEntity.partial(
+                    id=UUID(u["id"]), plugin_version=AssociationOne(id=key),
+                    owner_passport_id=u["owner_passport_id"], target_type=u["target_type"],
+                    source_type=u["source_type"], relation=u["relation"], contract_version=u["contract_version"],
+                )
+                for u in json.loads(row.get("reference_uses") or "[]")
+            )
             # Selection planning needs only the direct writers. The full receiver contracts stay
             # in event_versions, where the caller has scoped the read to the affected releases.
             subscriptions = tuple(
@@ -584,6 +668,12 @@ class PluginRegistryStorage(PostgresStorage):
                     ),
                     dependencies=required.get(key, CompositeMany(entities_loaded=True)),
                     optional_dependencies=optional.get(key, CompositeMany(entities_loaded=True)),
+                    reference_targets=AssociationMany(
+                        ids=tuple(t.id for t in targets), entities=targets, entities_loaded=True,
+                    ),
+                    reference_uses=AssociationMany(
+                        ids=tuple(u.id for u in uses), entities=uses, entities_loaded=True,
+                    ),
                     nodes=nodes.get(key, CompositeMany(entities_loaded=True)),
                 )
             )

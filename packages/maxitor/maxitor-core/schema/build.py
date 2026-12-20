@@ -19,9 +19,15 @@ from schema.plugins.plugin_extension_requirements import plugin_extension_requir
 from schema.plugins.plugin_optional_dependencies import GRANTS as OPTIONAL_GRANTS
 from schema.plugins.plugin_optional_dependencies import plugin_optional_dependencies
 from schema.plugins.plugin_optional_dependency_versions import plugin_optional_dependency_versions
+from schema.plugins.plugin_reference_target_versions import plugin_reference_target_versions
+from schema.plugins.plugin_reference_targets import GRANTS as TARGET_GRANTS
+from schema.plugins.plugin_reference_targets import plugin_reference_targets
+from schema.plugins.plugin_reference_use_versions import plugin_reference_use_versions
+from schema.plugins.plugin_reference_uses import GRANTS as USE_GRANTS
+from schema.plugins.plugin_reference_uses import plugin_reference_uses
 from sqlalchemy import Table
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.schema import CreateIndex, CreateTable, SetColumnComment, SetTableComment
+from sqlalchemy.schema import AddConstraint, CreateIndex, CreateTable, SetColumnComment, SetTableComment
 
 _DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]  # SQLAlchemy exposes an untyped dialect constructor.
 
@@ -33,7 +39,7 @@ def _compile(statement: Any, namespace: str) -> str:
     return sql.replace(f"{namespace}.", "") + separator + description
 
 
-def _table(table: Table) -> str:
+def _table(table: Table, *, include_indexes: bool = True) -> str:
     namespace = str(table.schema)
     sql = _compile(CreateTable(table), namespace)
     lines = []
@@ -45,10 +51,25 @@ def _table(table: Table) -> str:
         lines.append(row)
     commands = ["\n".join(lines), _compile(SetTableComment(table), namespace)]
     commands.extend(_compile(SetColumnComment(column), namespace) for column in table.columns)
-    for index in sorted(table.indexes, key=lambda item: str(item.name)):
-        commands.append(_compile(CreateIndex(index), namespace))
-        commands.append(f"COMMENT ON INDEX {index.name} IS '{index.info['description']}'")
+    if include_indexes:
+        commands.extend(_indexes(table))
     return ";\n".join(commands) + ";\n"
+
+
+def _indexes(table: Table) -> list[str]:
+    commands = []
+    for index in sorted(table.indexes, key=lambda item: str(item.name)):
+        commands.append(_compile(CreateIndex(index), str(table.schema)))
+        commands.append(f"COMMENT ON INDEX {index.name} IS '{index.info['description']}'")
+    return commands
+
+
+def _plugin_references() -> str:
+    tables = (plugin_reference_targets, plugin_reference_target_versions, plugin_reference_uses, plugin_reference_use_versions)
+    definitions = "\n".join(_table(table, include_indexes=False) for table in tables)
+    keys = [_compile(AddConstraint(key), "plugins") for table in tables for key in table.foreign_key_constraints]
+    indexes = [sql for table in tables for sql in _indexes(table)]
+    return definitions + "\n" + ";\n".join(keys + indexes) + ";\n\n" + TARGET_GRANTS + "\n" + USE_GRANTS + "\n"
 
 
 def compile_schema() -> dict[str, str]:
@@ -60,6 +81,7 @@ def compile_schema() -> dict[str, str]:
     requirements = _table(plugin_extension_requirements) + "\n" + _table(plugin_extension_requirement_versions)
     optional = _table(plugin_optional_dependencies) + "\n" + _table(plugin_optional_dependency_versions)
     return {
+        "plugin_references": _plugin_references(),
         "plugin_optional_dependencies": optional + "\n" + OPTIONAL_GRANTS + "\n\n" + APPROVALS,
         "plugin_event_periods": _table(plugin_event_periods) + "\n" + PERIOD_GRANTS,
         "platform": tables,

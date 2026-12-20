@@ -310,3 +310,116 @@ def test_deferred_subscription_is_a_diagnostic_and_never_a_check_error(plugin, c
     address.write_text(json.dumps(evidence))
     assert main(args) == 1
     assert "EventsRole" in capsys.readouterr().out
+
+
+def _reference_project(plugin, *, required=False, sdk=">=2.4,<3", extra=""):
+    shutil.copy(TEMPLATE / PACKAGE / "maxitor-plugin.yaml", plugin / PACKAGE)
+    edge = {"id": OPTIONAL["id"], "version": ">=1,<2", "source": {"pip": "team-stock"}} if required else OPTIONAL
+    data = _format6(plugin, edge)
+    use = {"owner": edge["id"], "target": "item", "source": "task", "relation": "attachment"}
+    data.update(passport=7, references={"version": 1, "uses": [use]})
+    (plugin / PACKAGE / "maxitor-plugin.yaml").write_text(yaml.safe_dump(data))
+    (plugin / "pyproject.toml").write_text(
+        f'[project]\nname = "digest"\nversion = "{VERSION}"\ndependencies = ["maxitor-plugin-sdk{sdk}"{extra}]'
+    )
+    return data
+
+
+def _reference_owner(plugin, offline, data, *, target_type="item", sdk=">=2.4,<3", storage=True):
+    owner = data | {
+        "id": OPTIONAL["id"], "name": OPTIONAL["name"], "version": "1.0.0", "dependencies": [],
+        "backend": {"app": "stock.app:create_app"}, "database": {"schema": "stock/schema.yaml"},
+        "frontend": {"source": "stock/web", "navigation": "stock/navigation.yaml"},
+        "references": {"version": 1, "targets": [target_type]},
+    }
+    projection = {
+        "graph_version": "2.1", "graph_sha256": "f" * 64, "capture": False, "producer": owner["id"],
+        "version": owner["version"], "events": {}, "catalog": {}, "receivers": {},
+    }
+    files = {
+        "stock/maxitor-plugin.yaml": yaml.safe_dump(owner).encode(),
+        "stock/event-contract.json": json.dumps(projection).encode(),
+        "stock/__init__.py": b"raise AssertionError('owner imported')",
+    }
+    if storage:
+        files["stock/schema.yaml"] = (plugin / PACKAGE / "schema.yaml").read_bytes()
+    metadata = (
+        "Metadata-Version: 2.1\nName: team-stock\nVersion: 1.0.0\n"
+        f"Requires-Dist: maxitor-plugin-sdk{sdk}\n\n"
+    )
+    path = plugin / f"{target_type}.whl"
+    path.write_bytes(offline.wheel("team-stock", "1.0.0", files, {"team_stock-1.0.0.dist-info/METADATA": metadata.encode()}))
+    return path
+
+
+def test_reference_owner_is_unchecked_without_evidence_and_never_granted_by_cli(plugin, offline, capsys):
+    data = _reference_project(plugin)
+    args = [str(plugin), "--core", INSTALLED]
+    assert main(args) == 0
+    message = capsys.readouterr().out
+    assert "unchecked" in message and OPTIONAL["id"] in message and "attachment" in message
+    path = _reference_owner(plugin, offline, data)
+    assert main([*args, "--reference-owner", str(path)]) == 0
+    message = capsys.readouterr().out
+    assert "item: compatible" in message and "granted" not in message
+    assert "stock" not in sys.modules
+
+
+@pytest.mark.parametrize("required", [False, True])
+def test_reference_owner_must_publish_the_requested_type_only_for_required_edges(plugin, offline, capsys, required):
+    data = _reference_project(plugin, required=required)
+    args = [str(plugin), "--core", INSTALLED, "--reference-owner"]
+    wrong = _reference_owner(plugin, offline, data, target_type="product")
+    assert main([*args, str(wrong)]) == int(required)
+    message = capsys.readouterr().out
+    assert "item: incompatible" in message and OPTIONAL["id"] in message
+    assert ("optional use inactive" in message) is not required
+    correct = _reference_owner(plugin, offline, data)
+    assert check(plugin, INSTALLED, reference_owners=[correct]) == []
+
+
+@pytest.mark.parametrize("required", [False, True])
+def test_reference_owner_must_support_the_chosen_core(plugin, offline, capsys, required):
+    data = _reference_project(plugin, required=required)
+    path = _reference_owner(plugin, offline, data | {"requires": {"maxitor": ">=999"}})
+    assert main([str(plugin), "--core", INSTALLED, "--reference-owner", str(path)]) == int(required)
+    message = capsys.readouterr().out
+    assert "item: incompatible" in message and "item: compatible" not in message
+    if required:
+        assert "core_range:" in message and "optional use inactive" not in message
+    else:
+        assert "item: incompatible (optional use inactive)" in message
+
+
+@pytest.mark.parametrize("format_number", [6, 7])
+def test_reference_owner_cannot_satisfy_an_unrelated_required_dependency(plugin, offline, capsys, format_number):
+    data = _reference_project(plugin, required=True)
+    path = _reference_owner(plugin, offline, data)
+    data["passport"] = format_number
+    if format_number == 7:
+        data["references"] = {"version": 1, "targets": ["task"]}
+    else:
+        del data["references"]
+    (plugin / PACKAGE / "maxitor-plugin.yaml").write_text(yaml.safe_dump(data))
+    assert main([str(plugin), "--core", INSTALLED, "--reference-owner", str(path)]) == 1
+    message = capsys.readouterr().out
+    assert "not installed" in message and OPTIONAL["id"] in message
+
+
+def test_reference_evidence_rejects_old_sdk_invalid_storage_and_conflicting_wheels(plugin, offline, capsys):
+    data = _reference_project(plugin, sdk=">=2.3,<3")
+    assert any("2.4" in problem for problem in check(plugin, INSTALLED))
+    data = _reference_project(plugin)
+    args = [str(plugin), "--core", INSTALLED, "--reference-owner"]
+    for path in (plugin / "missing.whl", _reference_owner(plugin, offline, data, sdk=">=2.3,<3")):
+        assert main([*args, str(path)]) == 1
+        assert capsys.readouterr().err
+    empty = _reference_owner(plugin, offline, data, storage=False)
+    assert main([*args, str(empty)]) == 1
+    assert "schema" in capsys.readouterr().err
+    first = _reference_owner(plugin, offline, data)
+    second = _reference_owner(plugin, offline, data, target_type="product")
+    assert main([*args, str(first), "--reference-owner", str(second)]) == 1
+    assert "digest" in capsys.readouterr().err
+    _reference_project(plugin, extra=', "team_stock"')
+    assert any("installed separately" in reason for reason in check(plugin, INSTALLED, reference_owners=[first]))

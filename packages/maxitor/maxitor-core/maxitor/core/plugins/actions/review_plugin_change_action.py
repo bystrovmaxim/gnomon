@@ -19,14 +19,21 @@ from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
     ResolvePluginConnectionsAction,
     Selection,
 )
+from maxitor.core.plugins.actions.resolve_reference_uses_action import (
+    ResolveReferenceUsesAction,
+    ResolveReferenceUsesParams,
+)
 from maxitor.core.plugins.entities import OrganizationPluginCoreEntity
 from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.installer_role import InstallerRole
+from maxitor.core.plugins.peer_approval import PeerApproval
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.reference_use_decision import ReferenceUseDecision
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+from maxitor_plugin_sdk.references import ReferenceDeclarations
 from pydantic import Field
 
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
@@ -48,6 +55,9 @@ class ReviewChangeParams(BaseParams):
         description="Lifecycle proposal"
     )
     generation: str | None = Field(default=None, description="Core-authorized approval for a protected handover")
+    peer_approval: PeerApproval | None = Field(default=None, repr=False, description="Current core approval of a peer")
+    wheel_digest: str | None = Field(default=None, description="Verified digest at deployment")
+    wheel_references: ReferenceDeclarations | None = Field(default=None, description="Declarations in that exact wheel")
 
 
 @dataclass(frozen=True)
@@ -58,9 +68,11 @@ class Effects:
     edges: tuple[Connection, ...]
     pages: tuple[tuple[str, tuple[str, ...]], ...]
     unavailable: tuple[tuple[str, str], ...]
+    reference_uses: tuple[ReferenceUseDecision, ...] = ()
 
 
 class ReviewChangeResult(BaseResult):
+    reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
     proposed: ConnectionDecisionResult = Field(description="Final proposed organization decision")
     effects: tuple[Effects, ...] = Field(description="Reviewed effects before and after substitution")
     selections: tuple[Selection, ...] = Field(description="Exact selections under review, before the change")
@@ -73,6 +85,7 @@ class ReviewChangeResult(BaseResult):
     domain=PluginsDomain,
 )
 @check_roles(AccountRole, InstallerRole)
+@depends(ResolveReferenceUsesAction, mode=UseCase.include, description="Check both directions of the reference contract")
 @depends(PlanEventChangeAction, mode=UseCase.include, description="Compare installation-time and final subscriptions")
 @depends(
     ResolvePluginConnectionsAction,
@@ -148,6 +161,17 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
             if release.event_journals.ids or plugin.passport_id == JOURNAL_ID:
                 protected.add(key)
             templates[key] = Selection.from_release(release, params.organization, key in protected)
+        if params.wheel_digest is not None or params.wheel_references is not None:
+            actual = params.wheel_references
+            candidate = templates[params.version]
+            if (
+                params.wheel_digest != candidate.digest
+                or actual is None
+                or actual.version != candidate.references.version
+                or set(actual.targets) != set(candidate.references.targets)
+                or set(actual.uses) != set(candidate.references.uses)
+            ):
+                raise ValueError("reviewed reference declarations differ from the selected wheel")
         return {
             "snapshots": state["snapshots"],
             "templates": templates,
@@ -170,6 +194,10 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
         protected = cast(set[str], state["protected"])
         candidate = templates[params.version]
         outgoing = {d.passport_id for d in candidate.needs}
+        if params.mode == "switch":
+            for row in snapshots[0]:
+                if row.id == params.installation:
+                    outgoing.update(d.passport_id for d in templates[row.plugin_version_id].needs)
         expected = set()
         for rows in snapshots:
             for row in rows:
@@ -223,6 +251,13 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
         elif protected and params.mode == "switch":
             if params.generation:
                 approved.add((params.installation, params.version))
+            peer = params.peer_approval
+            if (
+                peer and peer.organization == params.organization and peer.installation != params.installation
+                and (peer.installation, peer.version) in expected and templates[peer.version].digest == peer.digest
+            ):
+                approved.add((peer.installation, peer.version))
+                templates = {**templates, peer.version: replace(templates[peer.version], generation=str(peer.generation))}
         elif protected:
             grant = await store.journal_access(params.organization)
             if grant:
@@ -311,6 +346,35 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
         return {"groups": groups, "decisions": decisions, "identity": candidate.passport_id,
                 "candidate": candidate, "authorized": state["authorized"]}
 
+    @result_instance("decisions", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("references", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("groups", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("authorized", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", Selection, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("identity", str, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Recheck required and optional uses at each reviewed installation period")
+    async def references_aspect(
+        self, params: ReviewChangeParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = connections
+        groups = cast(list[tuple[Selection, ...]], state["groups"])
+        identity = cast(str, state["identity"])
+        decisions = []
+        references: list[tuple[ReferenceUseDecision, ...]] = []
+        for group, decision in zip(groups, cast(list[ConnectionDecisionResult], state["decisions"]), strict=True):
+            if not any(item.references.uses for item in group):
+                decisions.append(decision)
+                references.append(())
+                continue
+            resolved = await box.run(ResolveReferenceUsesAction, ResolveReferenceUsesParams(
+                organization=params.organization, selections=group, connections=decision.connections, subject=identity,
+            ))
+            blocked = tuple(sorted(set(decision.blocked).union(resolved.blocked)))
+            decisions.append(decision.model_copy(update={"blocked": blocked}))
+            references.append(resolved.uses)
+        return {"groups": groups, "decisions": decisions, "references": references, "identity": identity,
+                "candidate": state["candidate"], "authorized": state["authorized"]}
+
     @result_instance("authorized", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("candidate", Selection, required=True)  # type: ignore[untyped-decorator]
     @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
@@ -323,7 +387,10 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
         identity = cast(str, state["identity"])
         decisions = cast(list[ConnectionDecisionResult], state["decisions"])
         effects = []
-        for items, decision in zip(cast(list[tuple[Selection, ...]], state["groups"]), decisions, strict=True):
+        for items, decision, uses in zip(
+            cast(list[tuple[Selection, ...]], state["groups"]), decisions,
+            cast(list[tuple[ReferenceUseDecision, ...]], state["references"]), strict=True,
+        ):
             edges = tuple(
                 e for e in decision.connections if identity in (e.consumer, e.provider) and e.reason != "inactive"
             )
@@ -343,6 +410,7 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
                     edges,
                     tuple((n.full_name, n.scope) for n in decision.visible if n.owner in owners),
                     tuple(sorted((k, v) for k, v in decision.unavailable.items() if k.partition(":")[0] in owners)),
+                    uses,
                 )
             )
         return {"decisions": decisions, "effects": effects, "candidate": state["candidate"], "authorized": state["authorized"]}
@@ -382,7 +450,7 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
         if params.mode in ("install", "switch") and (decisions[-1].blocked or decisions[-1].cycle):
             raise ValueError("dependency cycle or missing active dependency")
         return ReviewChangeResult(
-            proposed=decisions[-1], effects=tuple(effects),
+            proposed=decisions[-1], effects=tuple(effects), reference_uses=effects[-1].reference_uses,
             selections=cast(tuple[Selection, ...], state["selections"]), candidate=cast(Selection, state["candidate"]),
             event_effects=cast(list[PlanEventChangeResult], state["events"])[-1].event_effects,
         )

@@ -29,7 +29,7 @@ def test_the_action_answers_the_package_version_to_anyone() -> None:
         "passport": 2,
         "id": "maxitor",
         "version": version("maxitor"),
-        "reads": {"plugin-passport": [3, 4, 5, 6], "plugin-schema": [1], "navigation": [3, 4], "foreign-keys": [1]},
+        "reads": {"plugin-passport": [3, 4, 5, 6, 7], "plugin-schema": [1], "navigation": [3, 4], "foreign-keys": [1]},
         "sdk": 2,
         "plugin_sdk_majors": [1, 2],
         "events": {"sends": [{"event": "InvitationAcceptedEvent", "channels": ["business"], "levels": ["info"], "organization_field": "organization_id"}]},

@@ -36,6 +36,9 @@ from maxitor.core.plugins.storage.plugin_runtime_storage import PluginRuntimeSto
 from maxitor.core.plugins.storage.wheel_storage import WheelStorage
 from maxitor.core.plugins.wheel import read_wheel
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
+from maxitor_plugin_sdk.references import REFERENCE_SDK
+from packaging.specifiers import SpecifierSet
+from packaging.version import InvalidVersion, Version
 
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
@@ -100,6 +103,7 @@ class Plan:
     subscriber: bool = False
     plugin: str = ""
     passport: int = 3
+    references: bool = False
 
 
 @dataclass(frozen=True)
@@ -238,6 +242,7 @@ class PluginProcessesController(BaseController):
             sdk=passport.get("sdk", 1),
             plugin=passport["name"],
             passport=passport["passport"],
+            references="references" in passport,
             capture=bool(wheel.contract and wheel.contract["capture"]),
         )
 
@@ -250,7 +255,7 @@ class PluginProcessesController(BaseController):
         if not await self._has_image(backend):
             await self._build(backend, self._backend_context(schema, sha256, plan))
         if self._backends.get(backend) != (sha256, plan):
-            await self._verify_sdk(backend, plan.sdk, plan.passport)
+            await self._verify_sdk(backend, plan.sdk, plan.passport, references=plan.references)
             if self._writer is not None and not active:
                 logging.getLogger(__name__).warning("events capture unsupported for %s", schema)
             self._backends[backend] = (sha256, plan)
@@ -262,7 +267,7 @@ class PluginProcessesController(BaseController):
     # ── containers ────────────────────────────────────────────────────────────
 
     @staticmethod
-    async def _verify_sdk(image: str, expected: int, passport: int = 3) -> None:
+    async def _verify_sdk(image: str, expected: int, passport: int = 3, *, references: bool = False) -> None:
         """Inspect the isolated interpreter, including a cached build, before giving it credentials."""
         code, installed = await docker(
             "run",
@@ -283,16 +288,22 @@ class PluginProcessesController(BaseController):
                 "from importlib.metadata import version,distributions; "
                 + (
                     "import runpy; runpy.run_path('/maxitor_guard.py')['check_image'](distributions()); "
-                    if passport == 6
+                    if passport in (6, 7)
                     else ""
                 )
-                + "print(version('maxitor-plugin-sdk').split('.')[0])"
+                + "print(version('maxitor-plugin-sdk'))"
             ),
         )
         if code and "exactly one plugin passport" in installed:
-            raise EnvironmentInstallError("a format 6 backend must contain exactly one plugin distribution")
-        if code or expected not in (1, 2) or installed.strip() != str(expected):
+            raise EnvironmentInstallError(f"a format {passport} backend must contain exactly one plugin distribution")
+        try:
+            resolved = Version(installed.strip())
+        except InvalidVersion:
+            raise EnvironmentInstallError("could not verify the installed SDK version") from None
+        if code or expected not in (1, 2) or resolved.major != expected:
             raise EnvironmentInstallError("installed SDK major differs from the plugin passport")
+        if references and not SpecifierSet(REFERENCE_SDK).contains(resolved, prereleases=False):
+            raise EnvironmentInstallError(f"references require maxitor-plugin-sdk{REFERENCE_SDK}")
 
     def backend_events(self, version_id: str, image: str) -> list[str]:
         """Enable capture for this verified backend without provisioning storage or credentials."""

@@ -15,6 +15,7 @@ from maxitor.core.plugins.actions.review_plugin_change_action import (
     ReviewPluginChangeAction,
 )
 from maxitor.core.plugins.installer_role import InstallerRole
+from maxitor.core.plugins.peer_approval import PeerApproval
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
@@ -36,6 +37,7 @@ class ReviewHandoverParams(BaseParams):
     installation: str = Field(description="Continuous plugin installation")
     version: str = Field(description="Reviewed replacement release")
     generation: UUID | None = Field(default=None, description="Renewed journal approval when applicable")
+    peer_approval: PeerApproval | None = Field(default=None, repr=False, description="Current core approval of a peer")
 
 
 class ReviewHandoverResult(BaseResult):
@@ -58,7 +60,7 @@ class ReviewHandoverAction(BaseAction[ReviewHandoverParams, ReviewHandoverResult
         _ = state
         proposal = ReviewChangeParams(
             organization=str(params.organization), installation=params.installation, version=params.version,
-            mode="switch", generation=str(params.generation) if params.generation else None,
+            mode="switch", peer_approval=params.peer_approval, generation=str(params.generation) if params.generation else None,
         )
         review = await box.run(ReviewPluginChangeAction, proposal, {REGISTRY: connections[REGISTRY]})
         return {"review": review}

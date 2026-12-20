@@ -109,3 +109,27 @@ def test_core_records_only_the_declared_invitation_scope():
     assert accepted["organization_id"] == accepted["fields"]["organization_id"]
     assert accepted["fields"]["invitation_id"] == invitation["invitation"]["id"]
     assert not any("@" in str(row) for row in rows)
+
+
+@pytest.mark.asyncio
+async def test_cached_image_checks_the_resolved_reference_sdk_before_provisioning(monkeypatch):
+    installed = "2.3.9"
+
+    async def docker(*args):
+        if args[0] == "run":
+            assert "--network" in args and "none" in args
+            assert "check_image" in args[-1] and ".split(" not in args[-1]
+            return 0, installed
+        return 0, "cached"
+
+    monkeypatch.setattr(processes, "docker", docker)
+    controller = PluginProcessesController(None, None, gateway_url="https://core.invalid")
+    current = Plan("stock:app", None, sdk=2, passport=7, references=True)
+    await controller.ensure_images("legacy", "0" * 64, Plan("old:app", None, sdk=2, passport=6))
+    await controller.ensure_images("plain", "1" * 64, Plan("plain:app", None, sdk=2, passport=7))
+    for release in ("2.3.9", "2.4.0rc1", "3.0.0", "invalid"):
+        installed = release
+        with pytest.raises(EnvironmentInstallError):
+            await controller.ensure_images("stock", "a" * 64, current)
+    installed = "2.4.0"
+    await controller.ensure_images("stock", "a" * 64, current)

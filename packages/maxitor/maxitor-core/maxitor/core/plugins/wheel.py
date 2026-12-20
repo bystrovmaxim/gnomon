@@ -15,8 +15,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from maxitor_plugin_sdk.events.catalog import plugin_evidence, verify_digest
+from maxitor_plugin_sdk.events.catalog import review_wheel, verify_digest
 from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema, with_receipts
+from maxitor_plugin_sdk.references import ReferenceDeclarations, reference_declarations
 
 #: A wheel may expand to at most this many bytes.
 MAX_EXPANDED_BYTES = 200 * 1024 * 1024
@@ -49,6 +50,8 @@ class WheelContents:
     sources: frozenset[str] = frozenset()
 
     contract: dict[str, Any] | None = None
+    references: ReferenceDeclarations = field(default_factory=ReferenceDeclarations)
+    packages: frozenset[str] = frozenset()
 
     def plugin_schema(self, *, include_receipts: bool = False) -> PluginSchema:
         """Read the declared schema, optionally including SDK tables for database-backed receivers."""
@@ -133,15 +136,18 @@ def _read(data: bytes, max_expanded: int) -> WheelContents:
         passports = _top_level(names, "/" + PASSPORT_FILE)
         if len(passports) != 1:
             raise WheelRefusedError("passport", f"{len(passports)} passports in the wheel; one is needed")
-        name, version, passport, contract = plugin_evidence(archive, passports[0])
+        reviewed = review_wheel(archive, passports[0])
+        passport = reviewed.passport
         files = {path: _text(archive, path) for path in _named_files(passport) if path in names}
         return WheelContents(
-            name, version,
+            reviewed.dist, reviewed.version,
             passport,
             files,
             _actions(names, passports[0]),
             _sources(names, passport),
-            contract,
+            reviewed.contract,
+            reference_declarations(passport),
+            reviewed.packages,
         )
 
 

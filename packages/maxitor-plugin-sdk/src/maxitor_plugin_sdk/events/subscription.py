@@ -44,7 +44,7 @@ def select_input(
 
 @cache
 def _rule_validator() -> Draft202012Validator:
-    document = json.loads((Path(__file__).parents[1] / "schemas/plugin-passport-6.schema.json").read_bytes())
+    document = json.loads((Path(__file__).parents[1] / "schemas/plugin-passport-7.schema.json").read_bytes())
     return Draft202012Validator(document["$defs"]["eventReceive"])
 
 
@@ -140,7 +140,7 @@ def _declared_edges(passport: Mapping[str, Any], rules: list[Document]) -> dict[
             raise ValueError(f"receives[{ordinal}] {'/'.join(map(str, error.absolute_path))}: {error.message}")
         writer = rule["from"]
         edge = edges.get(writer)
-        if not edge or writer == passport["id"] or (edge.get("optional") and passport.get("passport") != 6):
+        if not edge or writer == passport["id"] or (edge.get("optional") and passport.get("passport") not in (6, 7)):
             raise ValueError(f"from: {writer} must be the core or a direct dependency")
     for first, second in combinations(rules, 2):
         if first["receiver"] != second["receiver"] and _overlap(first, second):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from hmac import compare_digest
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -25,9 +25,14 @@ from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
     ResolvePluginConnectionsAction,
     Selection,
 )
+from maxitor.core.plugins.actions.resolve_reference_uses_action import (
+    ResolveReferenceUsesAction,
+    ResolveReferenceUsesParams,
+)
 from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.reference_use_decision import ReferenceUseDecision
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.roles import AccountRole
@@ -88,6 +93,7 @@ class InspectParams(BaseParams):
 
 
 class InspectResult(BaseResult):
+    reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
     proposed: ConnectionDecisionResult = Field(description="Resolved candidate graph")
     releases: tuple[Selection, ...] = Field(description="Internal catalog and selection facts")
     optional: dict[str, tuple[OptionalDependencySchema, ...]] = Field(description="Relationships by release")
@@ -104,6 +110,7 @@ class InspectResult(BaseResult):
     description="Explain and bind optional connections on both sides of a marketplace operation", domain=PluginsDomain
 )
 @check_roles(AccountRole)
+@depends(ResolveReferenceUsesAction, mode=UseCase.include, description="Check effective uses for the administrator")
 @connection(EventIntakeController, key=INTAKE, description="Inspect affected positions in private subscriber queues")
 @depends(CheckPendingEventsAction, mode=UseCase.extend, description="Check coverage and pending positions in both directions")
 @connection(PluginRegistryStorageWrapper, key=REGISTRY, description="Read the caller's guarded registry")
@@ -277,6 +284,39 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
     @result_instance("candidate", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("references", tuple, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Compare affected reference uses before and after the requested change")
+    async def references_aspect(
+        self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = connections
+        plans = list(cast(list[ConnectionDecisionResult], state["plans"]))
+        candidates = cast(list[Selection], state["candidate"])
+        selected = cast(tuple[Selection, ...], state["selections"])
+        references: list[tuple[ReferenceUseDecision, ...]] = []
+        if candidates and params.operation != "catalog":
+            candidate = candidates[0]
+            proposed = (*[item for item in selected if item.passport_id != candidate.passport_id], candidate)
+            if any(item.references.uses for item in (*selected, candidate)):
+                for group, plan in zip((selected, proposed), plans, strict=True):
+                    resolved = await box.run(ResolveReferenceUsesAction, ResolveReferenceUsesParams(
+                        organization=params.organization, selections=group, connections=plan.connections,
+                        subject=candidate.passport_id,
+                    ))
+                    references.append(resolved.uses)
+                    if group is proposed:
+                        blocked = tuple(sorted(set(plan.blocked).union(resolved.blocked)))
+                        plans[-1] = plan.model_copy(update={"blocked": blocked})
+        return {"versions": state["versions"], "plans": plans, "rows": state["rows"], "effects": state["effects"],
+                "selections": selected, "candidate": candidates, "references": tuple(references)}
+
+    @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("plans", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("rows", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("references", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("events", CheckPendingEventsResult, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Check the affected subscriptions before signing or accepting any administrator proof")
     async def events_aspect(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
@@ -299,7 +339,7 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                 raise ConflictError("pending_events", affected=events.pending_events)
         return {"versions": state["versions"], "plans": state["plans"], "rows": state["rows"],
                 "effects": state["effects"], "candidate": candidates,
-                "selections": state["selections"], "events": events}
+                "selections": state["selections"], "events": events, "references": state["references"]}
 
     @summary_aspect("Seal relevant periods, releases, grants and ordered effects for this administrator and tab")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab")
@@ -310,11 +350,16 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
         effects = cast(list[ChangeEffectSchema], state["effects"])
         events = cast(CheckPendingEventsResult, state["events"])
         candidates = cast(list[Selection], state["candidate"])
+        references = cast(tuple[tuple[ReferenceUseDecision, ...], ...], state["references"])
+        uses = references[-1] if references else ()
         proof = ""
         if params.target:
             involved = {versions[params.target].passport_id}
             for effect in effects:
                 involved.update((effect.before.consumer, effect.before.provider))
+            for group in references:
+                for use in group:
+                    involved.update((use.consumer, use.owner))
             tab = str(ctx.get("user.review_tab"))
             unsafe = bool(plans[-1].blocked or plans[-1].cycle or events.pending_events or events.unavailable)
             if tab and not unsafe:
@@ -334,9 +379,10 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                         facts,
                         [effect.model_dump(mode="json") for effect in effects],
                         events.evidence,
+                        *([[asdict(item) for item in group] for group in references] if any(references) else []),
                     ]
                 )
-            needs_proof = bool(effects or events.event_effects or params.confirmation)
+            needs_proof = bool(effects or events.event_effects or any(references) or params.confirmation)
             if (
                 params.confirmation is not None
                 and needs_proof
@@ -346,6 +392,7 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                 raise ConflictError("stale_review")
         return InspectResult(
             releases=tuple(versions.values()),
+            reference_uses=uses,
             proposed=plans[-1],
             optional=cast(dict[str, tuple[OptionalDependencySchema, ...]], state["rows"]),
             effects=tuple(effects),

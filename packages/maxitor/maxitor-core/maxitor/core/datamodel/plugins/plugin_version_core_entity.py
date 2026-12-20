@@ -12,10 +12,13 @@ from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEvent
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
+from maxitor.core.datamodel.plugins.plugin_reference_target_core_entity import PluginReferenceTargetCoreEntity
+from maxitor.core.datamodel.plugins.plugin_reference_use_core_entity import PluginReferenceUseCoreEntity
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from pydantic import Field
 
 from aoa.action_machine.domain import (
+    AssociationMany,
     AssociationOne,
     BaseCoreEntity,
     BaseStateEntity,
@@ -112,6 +115,13 @@ class PluginVersionCoreEntity(BaseCoreEntity):
         CompositeMany[PluginOptionalDependencyCoreEntity],
         Inverse(field_name="plugin_version"),
     ] = Field(description="Providers this release can use when selected and eligible")
+
+    reference_targets: Annotated[
+        AssociationMany[PluginReferenceTargetCoreEntity], Inverse(field_name="plugin_version")
+    ] = Field(description="Public target types this release protects")
+    reference_uses: Annotated[
+        AssociationMany[PluginReferenceUseCoreEntity], Inverse(field_name="plugin_version")
+    ] = Field(description="Direct uses of other plugins' public target types")
 
     event_types: Annotated[CompositeMany[PluginEventTypeCoreEntity], Inverse(field_name="plugin_version")] = Field(
         description="Declared event types."

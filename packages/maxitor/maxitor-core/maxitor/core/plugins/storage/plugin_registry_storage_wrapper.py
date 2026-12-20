@@ -21,6 +21,8 @@ from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEvent
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
+from maxitor.core.datamodel.plugins.plugin_reference_target_core_entity import PluginReferenceTargetCoreEntity
+from maxitor.core.datamodel.plugins.plugin_reference_use_core_entity import PluginReferenceUseCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.plugins.entities import (
     FrontendGenerationCoreEntity,
@@ -46,6 +48,8 @@ if TYPE_CHECKING:
 REGISTRY_ENTITIES = (
     UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
+    PluginReferenceTargetCoreEntity,
+    PluginReferenceUseCoreEntity,
     EventInstallationCoreEntity,
     PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,

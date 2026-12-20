@@ -1,0 +1,137 @@
+/* The host, its navigation, buttons and the Notes panel use the production stylesheets. */
+[hidden], .mx-dialog:not([open]) { display: none !important; }
+body { overflow: hidden; }
+:focus-visible { outline: 2px solid var(--mx-palette-blue); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+.mx-path-sep { display: inline-flex; transform: rotate(-90deg); }
+.ref-scroll {
+  position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; align-items: center; padding: clamp(24px, 5vw, 64px) 24px;
+  font: var(--mx-text-lg)/1.5 var(--mx-font);
+}
+/* Production isolates panel cards from the host's floating time card in an iframe. */
+.ref-scroll .mx-card { position: static; inset: auto; z-index: auto; max-width: none; max-height: none; overflow: visible; }
+.ref-scroll .nt-card, .ref-scroll .ref-empty { width: auto; }
+.ref-editor, .ref-notes { width: min(100%, 692px); flex: none; min-width: 0; overflow-wrap: anywhere; }
+.ref-editor { padding: 24px 28px; border-radius: var(--mx-radius-lg); box-shadow: var(--mx-shadow-card); }
+.ref-head, .ref-footer, .ref-heading, .ref-buttons, .ref-author {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--mx-space-4);
+}
+.ref-head, .ref-footer, .ref-author, .ref-caption, .ref-muted { color: var(--mx-muted); font-size: var(--mx-text-md); }
+.ref-head { font-variant-numeric: tabular-nums; }
+.ref-head > :first-child { color: var(--mx-palette-blue); font-weight: var(--mx-weight-bold); }
+.ref-editor h1 { font-size: 23px; line-height: 1.3; letter-spacing: -0.02em; margin: 8px 0 12px; }
+.ref-author { justify-content: flex-start; }
+.ref-disk { display: inline-grid; width: 24px; height: 24px; flex: none; }
+.ref-disk svg { width: 100%; height: 100%; }
+.ref-field { display: grid; gap: 6px; margin: 22px 0; font-weight: var(--mx-weight-bold); }
+.ref-field textarea {
+  width: 100%; font: 400 var(--mx-text-lg)/1.5 var(--mx-font); resize: vertical; padding: 10px 12px;
+  color: var(--mx-ink-2); border: 1px solid var(--mx-line-3); border-radius: var(--mx-radius-md);
+}
+.ref-heading { flex-wrap: nowrap; }
+.ref-heading h2, .mx-administration .ref-heading h2 { margin: 0; font-size: 17px; line-height: 1.35; }
+.ref-editor .ref-heading h2 { font-size: 15px; }
+.ref-editor .ref-heading { margin-bottom: var(--mx-space-4); }
+.ref-buttons { justify-content: flex-end; }
+.ref-slot {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  border-top: 1px solid var(--mx-line); padding: 15px 0;
+}
+.ref-symbol {
+  width: 34px; height: 34px; display: grid; place-items: center; flex: none;
+  border-radius: var(--mx-radius-md); color: var(--mx-palette-blue); background: var(--mx-band);
+}
+.ref-symbol svg, .ref-option > svg, .ref-find > svg, .plugin-path svg { width: 17px; height: 17px; flex: none; }
+.ref-value { display: flex; min-width: 0; align-items: flex-start; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.ref-label { color: var(--mx-muted); font-size: var(--mx-text-md); }
+.ref-value .mx-button[data-variant="link"] {
+  white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: left;
+  font-size: var(--mx-text-lg); font-weight: var(--mx-weight-bold); line-height: 1.45;
+}
+.ref-footer { border-top: 1px solid var(--mx-line); padding-top: 18px; }
+.ref-alert { margin: 12px 0; }
+.ref-alert > svg { flex: none; width: 17px; height: 17px; }
+.ref-alert p { margin: 2px 0 0; color: inherit; }
+.ref-alert .mx-button { margin-top: 6px; }
+.ref-empty { padding: 26px 16px; text-align: center; font-size: var(--mx-text-lg); color: var(--mx-muted); }
+
+.mx-dialog::backdrop { background: var(--mx-scrim); }
+.mx-dialog {
+  gap: 14px; padding: 22px; overscroll-behavior: contain; font: var(--mx-text-lg)/1.5 var(--mx-font);
+  color: var(--mx-ink); overflow-wrap: anywhere;
+}
+.mx-dialog > * { flex: none; }
+.mx-dialog > p, .mx-dialog > .ref-alert, #refusal .ref-alert { margin: 0; }
+.mx-dialog .ref-heading + :is(.ref-caption,.ref-muted) { margin: -8px 0 0; }
+.mx-dialog > label, .mx-dialog .plugin-access label { color: var(--mx-ink-3); font-size: var(--mx-text-md); font-weight: var(--mx-weight-bold); }
+.mx-dialog :is(textarea,input) { font: 400 var(--mx-text-lg)/1.45 var(--mx-font); padding: 9px 12px; }
+.mx-dialog .ref-find {
+  display: flex; align-items: center; flex-direction: row; gap: 8px; border: 1px solid var(--mx-line-3);
+  border-radius: var(--mx-radius-md); padding: 0 12px; color: var(--mx-muted);
+}
+.mx-dialog .ref-find:focus-within { border-color: var(--mx-palette-blue); }
+.mx-dialog .ref-find input { min-width: 0; border: none; padding-inline: 0; outline: none; }
+.ref-option, .ref-details li {
+  width: 100%; display: flex; align-items: center; gap: 12px; font: inherit; text-align: left;
+  color: var(--mx-ink-2); padding: 13px 8px; background: transparent; border: none; border-bottom: 1px solid var(--mx-line);
+}
+.ref-option { cursor: pointer; }
+.ref-option:disabled { color: var(--mx-muted); cursor: default; }
+.ref-option:not(:disabled):hover { background: var(--mx-hover); }
+.ref-option > svg:first-child { color: var(--mx-palette-blue); }
+.ref-option > svg:last-child { transform: rotate(180deg); color: var(--mx-muted); }
+.ref-option .ref-value { flex: 1; }
+.ref-details { list-style: none; margin: 0; padding: 0; }
+.ref-details li { padding-inline: 0; }
+.ref-box, .ref-evidence { background: var(--mx-workspace); padding: 0 14px; border-radius: var(--mx-radius-md); }
+.ref-change { display: grid; gap: 2px; padding: 12px 0; }
+.ref-change + .ref-change { border-top: 1px solid var(--mx-line); }
+.ref-notes { width: min(100%, 872px); display: grid; gap: 16px; }
+.ref-notes .nt-grid { position: static; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); }
+.ref-notes .nt-revision { position: static; width: 100%; }
+.ref-notes .nt-head { flex-wrap: wrap; }
+.ref-notes .nt-head .mx-button { margin-left: auto; }
+.ref-notes .nt-card { min-width: 0; }
+.ref-notes .nt-card strong { display: block; margin: 12px 0 6px; }
+.ref-notes .ref-buttons { justify-content: flex-start; }
+.ref-notes .ref-alert { margin: 0; }
+
+.ref-admin .ref-scroll { padding: 76px 22px 28px; }
+.ref-admin .marketplace-page { width: min(100%,1080px); flex: none; }
+.ref-admin > .mx-layer-pill { position: absolute; z-index: 3; }
+.mx-dialog:has(.admin-dialog-content) { padding: 0; }
+.mx-dialog .admin-dialog-content { height: auto; }
+.mx-dialog .admin-dialog-content .dlg {
+  position: static; width: 100%; transform: none; margin: 0; padding: 22px; box-shadow: none; max-height: none; overflow: visible; border: 0;
+}
+.mx-dialog .plugin-access .ref-caption { margin: 4px 0 16px; }
+.mx-dialog .plugin-access .ref-buttons { margin-top: 18px; }
+.ref-evidence { padding: 14px; margin-top: 14px; margin-bottom: 14px; }
+.ref-evidence .plugin-fields, .plugin-access > .plugin-fields {
+  display: grid; grid-template-columns: minmax(88px, 24%) minmax(0,1fr); gap: 8px 14px;
+  font-size: var(--mx-text-md); margin: 0; line-height: 1.45;
+}
+.ref-evidence .plugin-fields dd, .plugin-access > .plugin-fields dd { margin: 0; overflow-wrap: anywhere; }
+.ref-evidence code { font-size: 12px; font-family: var(--mx-mono); }
+@media (max-width: 520px) {
+  .ref-scroll { padding: 14px 10px; }
+  .ref-editor { padding: 18px 16px; }
+  .ref-editor h1 { font-size: 21px; }
+  .ref-field { margin: 18px 0; }
+  .ref-field textarea, .mx-dialog :is(textarea,input) { font-size: 16px; }
+  .ref-slot { grid-template-columns: 34px minmax(0,1fr); gap: 10px; }
+  .ref-slot .ref-buttons { grid-column: 2; justify-content: flex-start; }
+  .ref-footer, .ref-footer .mx-button { justify-content: center; }
+  .ref-footer .mx-button { width: 100%; }
+  .mx-dialog { width: 100%; padding: 18px 16px; }
+  .mx-dialog .admin-dialog-content .dlg { padding: 18px 16px; }
+  .mx-dialog > .ref-buttons { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+  .ref-admin .ref-scroll { padding-inline: 10px; }
+  .ref-notes .nt-head .mx-button { margin-left: 0; }
+  .ref-notes .nt-head > span:last-of-type { width: 100%; }
+  .ref-notes .nt-head .mx-button { width: 100%; justify-content: center; }
+}
+@media (max-width: 420px) {
+  .mx-top .mx-follow-status { display: none; }
+}

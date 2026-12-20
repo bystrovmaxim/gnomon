@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
+from maxitor.core.plugins.peer_approval import PeerApproval
 from maxitor_plugin_sdk.events.writer_handover import WriterHandover
 
 from aoa.action_machine.intents.meta import meta
@@ -27,6 +28,8 @@ class HandoverController(BaseController):
         control: WriterHandover,
         timeout: float,
         renewal: Callable[[HandoverParams], Awaitable[OrganizationJournalGrantCoreEntity | None]] | None = None,
+        *,
+        current_approval: Callable[[str], Awaitable[OrganizationJournalGrantCoreEntity | None]] | None = None,
     ) -> None:
         if control.sender.owner != owner or timeout <= 0:
             raise ValueError("invalid sender control")
@@ -36,6 +39,7 @@ class HandoverController(BaseController):
         self.generation = control.sender.generation
         self.timeout = timeout
         self.renewal = renewal
+        self.current_approval = current_approval
         self.committed = False
 
     @classmethod
@@ -56,6 +60,20 @@ class HandoverController(BaseController):
         ):
             return row.generation
         return None
+
+    async def peer_approval(self, params: HandoverParams) -> PeerApproval | None:
+        """Read the current grant through the core without giving the installer grant access."""
+        self.authorize(params)
+        row = await self.current_approval(str(params.organization)) if self.current_approval else None
+        if (
+            not row or row.ended_at is not None or row.organization_id != params.organization
+            or str(row.organization_plugin.id) == str(params.installation)
+        ):
+            return None
+        return PeerApproval(
+            organization=str(row.organization_id), installation=str(row.organization_plugin.id),
+            version=str(row.plugin_version.id), digest=row.wheel_digest, generation=row.generation,
+        )
 
     def authorize(self, params: HandoverParams) -> None:
         if (
