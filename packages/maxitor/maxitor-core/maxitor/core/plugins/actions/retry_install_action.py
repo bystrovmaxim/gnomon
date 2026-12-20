@@ -10,6 +10,7 @@ RetryInstallAction — an administrator retries a failed install; the installer 
 from __future__ import annotations
 
 from maxitor.core.errors import ConflictError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
@@ -39,6 +40,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Retry a failed install of a plugin", domain=PluginsDomain)
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
     InspectPluginChangeAction,
@@ -73,7 +75,7 @@ class RetryInstallAction(BaseAction[ChangeParams, PluginStateResult]):
             if await admit(registry(connections), row):
                 await box.run(
                     CheckEventInventoryAction,
-                    EventInventoryParams(version_id=row["version_id"], digest=row.get("sha256", "")),
+                    EventInventoryParams(activation=True, version_id=row["version_id"], digest=row.get("sha256", "")),
                     {REGISTRY: registry(connections)},
                 )
             try:
@@ -87,7 +89,7 @@ class RetryInstallAction(BaseAction[ChangeParams, PluginStateResult]):
                     ),
                     {
                         REGISTRY: registry(connections),
-                        PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                        INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
                     },
                 )
             except TreeRefusedError as error:

@@ -17,6 +17,7 @@ from importlib.metadata import version
 from typing import Any, cast
 
 from maxitor.core.errors import OrganizationNotFoundError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import display_requirements
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
@@ -111,6 +112,7 @@ class DetailsResult(BaseResult):
     domain=PluginsDomain,
 )
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
 @depends(
     InspectPluginChangeAction, mode=UseCase.include, description="Project optional connections for visible releases"
 )
@@ -141,6 +143,7 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
         _ = state
         store = registry(connections)
         async with store.transaction():
+            await store.deployment_guard()
             identity = await administered(connections, params.code, str(ctx.get(Ctx.User.user_id)))
             await store.lifecycle_guard(identity["id"], exclusive=False)
             organization = await administered(connections, params.code, str(ctx.get(Ctx.User.user_id)))
@@ -165,11 +168,11 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
                 InspectPluginChangeAction,
                 InspectParams(
                     organization=organization["id"],
-                    target=found["version_id"] if journal else "",
+                    target=found["version_id"],
                     offers=(found["version_id"],),
                     operation="grant" if journal else "catalog",
                 ),
-                {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+                {REGISTRY: store, INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
             )
             access = None
             if extension:
@@ -186,12 +189,13 @@ class PluginDetailsAction(BaseAction[PluginParams, DetailsResult]):
                     extension.installed_version,
                     review=inspection.review,
                     effects=inspection.effects,
+                    event_effects=inspection.event_effects,
                 )
             if access and access.generation and inspection.effects:
                 removal = await box.run(
                     InspectPluginChangeAction,
                     InspectParams(organization=organization["id"], target=found["version_id"], operation="revoke"),
-                    {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+                    {REGISTRY: store, INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
                 )
                 access = access.model_copy(update={"withdrawal": removal.effects})
             catalog = {

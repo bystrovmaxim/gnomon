@@ -6,6 +6,28 @@ import { requirementText, requirementRefusal } from "../lib/pluginRequirements.t
 
 const base = { extension: "probe", version: ">=1.0,<2" };
 
+test("a blocked change explains the original permission and counts each in-flight position only once", async () => {
+  const {permissionChange, effectCount, blockedChange} = await import("../lib/eventAccess.ts");
+  const effect = {writer:"org.stock",subscriber:"org.orders",before_kind:"required",after_kind:"optional",
+    before:[],after:[],affected:3,in_flight:1,reason:"kind_changed"};
+  assert.equal(permissionChange(effect),"Required → Optional");
+  assert.equal(permissionChange({...effect,before_kind:"optional",after_kind:"required"}),"Optional → Required");
+  assert.match(effectCount(effect),/^3 pending deliveries.*1 in flight/);
+  assert.doesNotMatch(effectCount(effect),/4/);
+  const plan = {blocked:[],cycle:[],refusal:null,event_effects:[effect],pending_events:3};
+  assert.equal(blockedChange(plan),true);
+  assert.equal(blockedChange({...plan,pending_events:0}),true);
+  assert.equal(blockedChange({...plan,pending_events:0,event_effects:[]}),false);
+  const page = readFileSync(new URL("../components/PluginsPage.tsx",import.meta.url),"utf8");
+  const dialog = page.slice(page.indexOf("function ChangeDialog("),page.indexOf("function PrivateDialog("));
+  assert.match(dialog,/plan\.event_effects/);
+  assert.match(dialog,/Review again/);
+  assert.match(dialog,/onClick=\{onClose\}[^>]*>Cancel/);
+  assert.match(dialog,/blocked \|\| pending \|\| following \|\| !plan.review/);
+  assert.match(page,/pending_events/);
+  assert.match(dialog,/<EventStatus/);
+});
+
 test("each active version and missing release is named", () => {
   assert.equal(requirementText({...base, installed_version: null,status:"extension_missing"}),"Requires probe >=1.0,<2, missing");
   assert.equal(requirementText({...base, installed_version:"2.0.0",status:"extension_range"}),"Requires probe >=1.0,<2, installed 2.0.0");

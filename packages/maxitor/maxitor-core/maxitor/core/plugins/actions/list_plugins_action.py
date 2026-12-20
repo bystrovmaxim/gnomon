@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from maxitor.core.errors import OrganizationNotFoundError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import display_requirements
 from maxitor.core.plugins.actions.extension_requirement_schema import ExtensionRequirementSchema
@@ -142,6 +143,7 @@ class Catalog:
     domain=PluginsDomain,
 )
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Review proposals for this release")
 @depends(
     InspectPluginChangeAction, mode=UseCase.include, description="Project optional connections for visible releases"
@@ -186,7 +188,7 @@ class ListPluginsAction(BaseAction[ListParams, ListResult]):
                 InspectParams(
                     organization=organization["id"], offers=tuple(c["version_id"] for c in offered), operation="catalog"
                 ),
-                {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+                {REGISTRY: store, INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
             )
             requirements = await display_requirements(store, version_ids)
             for dependency in await store.dependencies(version_ids):

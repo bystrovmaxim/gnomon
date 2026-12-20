@@ -57,6 +57,7 @@ class Selection:
     nodes: tuple[Node, ...] = ()
     generation: str | None = None
     title: str = ""
+    event_writers: tuple[str, ...] = ()
 
     @classmethod
     def from_release(cls, release: PluginVersionCoreEntity, organization: str, protected: bool) -> Selection:
@@ -95,6 +96,7 @@ class Selection:
             state="enabled",
             digest=release.sha256,
             needs=required + optional,
+            event_writers=tuple(s.writer_key for s in release.event_subscriptions.entities),
             nodes=nodes,
             compatible=release.state.current_state == "active" and fits_core(release.core_range),
         )

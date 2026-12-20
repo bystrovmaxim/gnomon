@@ -6,6 +6,9 @@ from maxitor.core.plugins.entities import OrganizationJournalGrantCoreEntity
 class MemoryEventReadings:
     """Resolve event access against the same tables the organization actions update."""
 
+    async def unsettled_event_losses(self, organization=None, subscriber=None):
+        return []
+
     async def event_sources(self, organization):
         from maxitor.core.plugins.entities import PluginCoreEntity, PluginVersionCoreEntity
 
@@ -66,3 +69,55 @@ class MemoryEventReadings:
                 if grant and not grant.ended_at and grant.wheel_digest == digest:
                     return str(grant.generation)
         return None
+
+    async def event_versions(self, versions):
+        return [self.contracts[key] for key in versions if key in self.contracts]
+
+    async def event_inventory(self, *, writing=False):
+        return list(self.contracts.values())
+
+    async def visible_event_writers(self, organization, writers):
+        from maxitor.core.plugins.entities import PluginCoreEntity
+
+        return [
+            PluginCoreEntity.partial(passport_id=p["passport_id"])
+            for p in self.tables["plugin"]
+            if p["passport_id"] in writers and p["state"] == "listed" and self._visible(p, str(organization))
+        ]
+
+    async def event_rules(self, release, writer):
+        contract = self.contracts[release]
+        optional = {d.passport_id for d in contract.optional_dependencies.entities}
+        return [
+            r
+            for r in contract.event_subscriptions.entities
+            if r.writer_key not in optional and (writer is None or r.writer_key == writer)
+        ]
+
+    async def event_periods(self, organization, writer, subscriber, *, endpoint=None, at=None):
+        return [
+            p
+            for p in self.intervals
+            if p.organization_id == organization
+            and str(endpoint) in (p.subscriber.id, p.provider.id)
+            and p.ended_at is None
+        ]
+
+    async def active_period(self, organization, installation):
+        from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
+
+        (row,) = [
+            r
+            for r in self.tables["organization_plugin"]
+            if r["id"] == str(installation) and r["organization_id"] == str(organization)
+        ]
+        return EventInstallationCoreEntity.partial(id=installation, since=row["created_at"])
+
+    async def open_event_period(self, period):
+        self.intervals.append(period)
+
+    async def end_event_periods(self, organization, ids, at):
+        self.intervals[:] = [
+            p.model_copy(update={"ended_at": at}) if p.id in ids and p.organization_id == organization else p
+            for p in self.intervals
+        ]

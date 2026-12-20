@@ -18,3 +18,7 @@ class TargetParams(BaseModel):
     level: str
     kind: Literal["named", "any", "journal"]
     written_at: AwareDatetime
+    optional_period_id: UUID | None = None
+    receiver: str | None = None
+    writer_release: str | None = None
+    settlement: bool = False

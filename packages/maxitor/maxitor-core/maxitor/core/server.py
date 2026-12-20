@@ -8,8 +8,11 @@ tokens as they were built from the settings. A refusal of the core becomes its H
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, cast
@@ -90,12 +93,14 @@ from maxitor.core.plugins.actions.pass_request_action import PassRequestAction
 from maxitor.core.plugins.actions.plugin_availability_action import PluginAvailabilityAction
 from maxitor.core.plugins.actions.plugin_details_action import PluginDetailsAction
 from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewPluginChangeAction
+from maxitor.core.plugins.actions.reconcile_event_periods_action import ReconcileEventPeriodsAction, ReconcileParams
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
 from maxitor.core.plugins.actions.revoke_journal_action import RevokeJournalAction
 from maxitor.core.plugins.actions.service_token_action import ServiceTokenAction
 from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryAction
 from maxitor.core.plugins.actions.upload_private_plugin_action import UploadPrivatePluginAction
+from maxitor.core.plugins.event_authority_role import EventAuthorityRole
 from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.gateway_auth import GatewayAuthCoordinator, PrivateGatewayResponses
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
@@ -302,6 +307,50 @@ def register_http(adapter: FastApiAdapter, settings: CoreSettings, shared: Mappi
     )
 
 
+async def _reconcile_losses(machine: ActionProductMachine, shared: Mapping[str, Any], *, activating: bool) -> bool:
+    async with connection_scope({REGISTRY: shared[REGISTRY]}) as opened:
+        assert opened is not None
+        caller = Context(user=UserInfo(user_id="core", roles=(EventAuthorityRole,)))
+        result = await machine.run(
+            caller, ReconcileEventPeriodsAction(), ReconcileParams(activating=activating),
+            {**opened, INTAKE: shared[INTAKE]},
+        )
+        return result.retry
+
+
+async def _recover_losses(machine: ActionProductMachine, shared: Mapping[str, Any]) -> None:
+    delay = 1
+    while True:
+        await asyncio.sleep(delay)
+        try:
+            retry = await _reconcile_losses(machine, shared, activating=False)
+        except Exception:
+            logging.getLogger(__name__).warning("Event closure acknowledgement deferred")
+            retry = True
+        delay = min(30, delay * 2) if retry else 1
+
+
+@asynccontextmanager
+async def _recovery_task(machine: ActionProductMachine, shared: Mapping[str, Any]) -> AsyncIterator[None]:
+    """Finish retry shutdown before releasing either the writer or its private binding."""
+    task = asyncio.create_task(_recover_losses(machine, shared)) if shared[INTAKE].delivery_active else None
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+async def _prepare_events(machine: ActionProductMachine, shared: Mapping[str, Any]) -> None:
+    if shared[INTAKE].delivery_active:
+        await _reconcile_losses(machine, shared, activating=True)
+    async with connection_scope({PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY]}) as opened:
+        assert opened is not None
+        caller = Context(user=UserInfo(user_id="core", roles=(EventWriterRole,)))
+        await machine.run(caller, PrepareEventsAction(), PrepareParams(), {**opened, INTAKE: shared[INTAKE]})
+
+
 def create_app(
     settings: CoreSettings | None = None,
     resources: Mapping[str, Any] | None = None,
@@ -336,14 +385,15 @@ def create_app(
             runtime = extensions
             if runtime is None and settings.dsn is not None:
                 runtime = ExtensionRuntime(settings.dsn, CoreSchemas.from_environment())
-            async with startup(settings.selection, runtime, machines=writer, intake=shared[INTAKE], prepare=prepare_events), writer:
+            async with (
+                startup(
+                    settings.selection, runtime, machines=writer, intake=shared[INTAKE],
+                    prepare=partial(_prepare_events, writer.machine, shared),
+                ),
+                writer,
+                _recovery_task(writer.machine, shared),
+            ):
                 yield
-
-    async def prepare_events() -> None:
-        async with connection_scope({PLUGINS_CONNECTION_KEY: shared[PLUGINS_CONNECTION_KEY]}) as opened:
-            assert opened is not None
-            caller = Context(user=UserInfo(user_id="core", roles=(EventWriterRole,)))
-            await writer.machine.run(caller, PrepareEventsAction(), PrepareParams(), {**opened, INTAKE: shared[INTAKE]})
 
     def open_storage() -> BaseResource:
         return CoreStorage(pool=pools["core"])

@@ -50,6 +50,9 @@ class EventSubscriptionsParams(BaseParams):
     organization: UUID = Field(description="Organization protected by the caller's lifecycle guard")
     writer: str | None = Field(default=None, description="Authenticated writer passport for a scoped intake read")
     subscriber: UUID | None = Field(default=None, description="Restrict to one subscriber installation")
+    selections: tuple[Selection, ...] = Field(default=(), description="Authorized #142 snapshot for a lifecycle proposal")
+    focus: str = Field(default="", description="Only edges touching this changed package in a proposal")
+    at: datetime | None = Field(default=None, description="Installation review instant for historical coverage")
     attempt: UUID | None = Field(default=None, description="Installation attempt for the installer approval view")
     started: datetime | None = Field(default=None, description="Opening instant of that installation attempt")
 
@@ -73,6 +76,10 @@ class ResolveEventSubscriptionsAction(BaseAction[EventSubscriptionsParams, Event
     async def approvals_aspect(self, params: EventSubscriptionsParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         _ = state, box
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+        if params.focus:
+            if not {AccountRole, InstallerRole}.intersection(ctx.get(Ctx.User.roles)):
+                raise ValueError("only a guarded lifecycle review can propose releases")
+            return {"links": [], "approved": set()}
         links = await store.event_links(params.organization, params.writer, params.subscriber)
         protected = set()
         approved = set()
@@ -98,6 +105,31 @@ class ResolveEventSubscriptionsAction(BaseAction[EventSubscriptionsParams, Event
                     approved.add(key)
         return {"links": links, "approved": approved}
 
+    @result_instance("links", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("approved", set, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Pin the reviewed releases of the proposed direct endpoints, including an uninstalled candidate")
+    async def proposal_aspect(self, params: EventSubscriptionsParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        _ = box
+        versions = {}
+        if params.focus:
+            store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+            expected = {s.version_id: s for s in params.selections}
+            if len(expected) != len(params.selections) or any(s.organization != str(params.organization) for s in params.selections):
+                raise ValueError("invalid event proposal")
+            for release in await store.event_versions(sorted(expected)):
+                plugin = release.plugin.entity
+                member = expected.get(release.id)
+                if not plugin or not member or (
+                    (plugin.passport_id, plugin.name, release.version, release.sha256)
+                    != (member.passport_id, member.name, member.version, member.digest)
+                ):
+                    raise ValueError("event proposal release changed")
+                versions[member.passport_id] = release
+            if len(versions) != len(expected):
+                raise ValueError("missing event proposal release")
+        return {"links": state["links"], "approved": state["approved"], "versions": versions}
+
     @result_instance("releases", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selected", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("edges", dict, required=True)  # type: ignore[untyped-decorator]
@@ -106,8 +138,8 @@ class ResolveEventSubscriptionsAction(BaseAction[EventSubscriptionsParams, Event
         _ = connections
         links = cast(list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]], state["links"])
         approved = cast(set[tuple[str, str]], state["approved"])
-        releases = {}
-        selected = {}
+        releases = cast(dict[str, PluginVersionCoreEntity], state["versions"])
+        selected = {s.passport_id: replace(s, nodes=()) for s in params.selections} if params.focus else {}
         for row, release in links:
             plugin = release.plugin.entity
             if not plugin or plugin.passport_id in selected:
@@ -171,13 +203,17 @@ class ResolveEventSubscriptionsAction(BaseAction[EventSubscriptionsParams, Event
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         current: list[EventMatch] = []
         revoked: list[EventMatch] = []
-        for period in await store.event_periods(params.organization, params.writer, params.subscriber):
+        endpoint = None
+        if params.focus:
+            selected = cast(dict[str, Selection], state["selected"])
+            endpoint = UUID(selected[params.focus].installation)
+        for period in await store.event_periods(params.organization, params.writer, params.subscriber, endpoint=endpoint, at=params.at):
             scope = EventScope.from_period(period)
             if period.organization_id != params.organization or (params.subscriber and scope.subscriber != params.subscriber):
                 raise ValueError("foreign event period")
             match = EventMatch(scope.subscriber, scope.provider, scope.event_name, scope.channel,
                                scope.level, scope.full_input, period.id, period.started_at)
-            if period.ended_at is None:
+            if period.ended_at is None or (params.at is not None and period.ended_at > params.at):
                 current.append(match)
             elif period.revoked_at is not None:
                 revoked.append(match)
@@ -202,6 +238,8 @@ class ResolveEventSubscriptionsAction(BaseAction[EventSubscriptionsParams, Event
             optional = {d.passport_id: d for d in version.optional_dependencies.entities}
             for rule in version.event_subscriptions.entities:
                 writer = rule.writer_key
+                if params.focus and params.focus not in (writer, key):
+                    continue
                 if writer not in optional or (params.writer is not None and params.writer != writer):
                     continue
                 provider = selected.get(writer)
@@ -224,7 +262,7 @@ class ResolveEventSubscriptionsAction(BaseAction[EventSubscriptionsParams, Event
                 rules.append(EventRuleDecision(
                     subscriber, version.id, writer, rule.ordinal, rule.receiver,
                     provider.version_id if provider else "", provider.digest if provider else "",
-                    reason, detail, tuple(matches), (),
+                    reason, detail, tuple(matches), (), key, json.dumps(rule.declaration(), sort_keys=True),
                 ))
         return {"rules": tuple(rules), "current": state["current"], "revoked": state["revoked"]}
 

@@ -10,13 +10,20 @@ from typing import Any, cast
 
 from maxitor.core.extension_api import Bind
 from maxitor.core.extension_api.delivery import OPERATIONS
-from maxitor.core.extension_api.events import InspectParams, InspectResult, IntakeParams, IntakeResult
+from maxitor.core.extension_api.events import (
+    OPTIONAL_EVENTS_RANGE,
+    InspectParams,
+    InspectResult,
+    IntakeParams,
+    IntakeResult,
+)
 from maxitor.core.extensions.dispatch import Dispatch
 from maxitor.core.extensions.event_intake import EventIntakeController
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.extensions.migrate import apply_pending
 from maxitor.core.extensions.preflight import Plan, Prepared, preflight
 from maxitor.core.extensions.selection import Selection
+from maxitor_plugin_sdk.compat import within
 from maxitor_plugin_sdk.events.machine import EventMachine
 from pydantic import SecretStr
 
@@ -127,9 +134,21 @@ def _operation(
     return run
 
 
+def verify_event_ledger(item: Prepared, *, worker: bool) -> None:
+    """Match the approved generation to the migration prefix verified by preflight."""
+    scripts = item.candidate.scripts
+    supports_periods = within(item.entry.version, OPTIONAL_EVENTS_RANGE)
+    has_periods = len(scripts) >= 4 and scripts[3].name == "0004_optional_event_periods.sql"
+    if supports_periods != has_periods:
+        raise ValueError("events release does not match the optional period migration")
+    if not scripts or item.completed + len(item.changes) != len(scripts) or (worker and item.changes):
+        raise ValueError("events ledger must match the selected wheel before dispatch")
+
+
 def _verify_events(plan: Plan, inspectors: list[Callable[[Any], Awaitable[Any]] | None]) -> None:
     for item, inspector in zip(plan.items, inspectors, strict=True):
         if item.entry.id == "events":
+            verify_event_ledger(item, worker=False)
             required = {k: v.contract.rights for k, v in plan.registry.items() if "events" in v.contract.consumers}
             requested = {k: frozenset(v) for k, v in item.candidate.passport.sockets.items()}
             if inspector is None or required != requested:

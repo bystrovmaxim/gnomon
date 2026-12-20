@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plugins · Atlas · Maxitor</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #dce3ed; height: 100dvh; display: flex; flex-direction: column; font: 13px system-ui, sans-serif }
+    #lab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 7px 14px; background: #172338; color: white }
+    #lab select, #lab button { color-scheme: dark; border: 1px solid #ffffff45; padding: 6px 12px; background: #ffffff0e; color: white; border-radius: 6px; min-width: 0; font: inherit; cursor: pointer }
+    #lab button[aria-pressed=true] { color: #172338; background: white }
+    #scenario { flex: 1; max-width: 520px; margin-right: auto }
+    #stage { flex: 1; min-height: 0; display: grid; place-items: center }
+    #screen { width: 100%; height: 100%; border: 0; background: white }
+    #screen.phone { width: min(390px, 100%); height: min(844px, 100%); box-shadow: 0 4px 24px #18294420 }
+    @media(max-width: 680px){ #lab { padding: 6px; gap: 5px } #lab label { display: none } #lab button, #lab select { padding: 6px } }
+  /* Shared disk frame: white separation, then the production outer contour. */
+.avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
+img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
+</style>
+  <template id="production">
+  <link rel="stylesheet" href="../../../packages/maxitor-tokens/tokens.css">
+  <link rel="stylesheet" href="../../../packages/maxitor/maxitor-core/web/app/globals.css">
+  <link rel="stylesheet" href="../../../packages/maxitor-panel/src/panel.css">
+  <link rel="stylesheet" href="../../../packages/maxitor-panel/src/content/button.css">
+  <link rel="stylesheet" href="../../../packages/maxitor-panel/src/content/pills.css">
+  <link rel="stylesheet" href="../../../packages/maxitor-panel/src/shell/shell.css">
+  <link rel="stylesheet" href="../../../packages/maxitor/maxitor-core/web/components/frame/frame.css">
+  <link rel="stylesheet" href="../../../packages/maxitor/maxitor-core/web/components/scale/scale.css">
+  <link rel="stylesheet" href="../../../packages/maxitor/maxitor-core/web/components/administration/administration.css">
+  <link rel="stylesheet" href="../../../packages/maxitor/maxitor-core/web/components/plugin-review.css">
+  <style>
+    body { margin: 0; font-family: var(--mx-font); }
+    .mx-panel { overflow: auto; min-height: 0; }
+    .mx-panel .mx-administration { height: auto; padding: 16px 24px 36px; }
+    .mx-panel .mx-layer-pill { display: flex; position: relative; top: auto; left: auto; transform: none; margin: 0 auto 22px; width: max-content; }
+    .mx-frame .mx-avatar { margin-left: auto; }
+    .mx-path-sep .ico { display: block; transform: rotate(-90deg); }
+    .mx-tree-head { padding-left: var(--mx-space-4); }
+    .mx-administration .marketplace-page .search { max-width: 460px; margin: 0 0 16px; height: 38px; }
+    .plugin-access h5 { margin: 12px 0 6px; font-size: 14px; }
+    .plugin-rule + .plugin-rule { border-top: 1px solid var(--mx-line); padding-top: 12px; }
+    .plugin-access .plugin-fields { margin-bottom: 8px; }
+    .plugin-access .plugin-fields dd { overflow-wrap: anywhere; }
+    .plugin-access .plugin-fields time { color: var(--mx-muted); }
+    .plugin-access .plugin-fact span { flex-shrink: 1; }
+    .mx-dialog .dlg { overflow-wrap: anywhere; }
+    .mx-dialog .dlg .ft { flex-wrap: wrap; }
+    .mx-dialog .mx-button { white-space: normal; }
+    .mx-dialog :is(button, input):focus-visible { outline: 2px solid var(--mx-palette-blue); outline-offset: 2px; }
+    #heading:focus { outline: none; }
+    .mx-dialog .plugin-overview .plugin-main > section { padding-bottom: 0; }
+    .mx-dialog .plugin-access .alert { margin: 10px 0; }
+    @media(max-width: 520px) {
+      .mx-panel .mx-administration { padding: 12px; }
+      .mx-dialog .plugin-fields { grid-template-columns: minmax(0,1fr); }
+      .mx-dialog .plugin-access .ft { display: flex; gap: 8px; }
+    }
+  /* Shared disk frame: white separation, then the production outer contour. */
+.avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
+img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
+</style>
+  </template>
+</head>
+<body>
+  <div id="lab" role="group" aria-label="Review controls">
+    <label for="scenario">Preview</label>
+    <select id="scenario" aria-label="Scenario"></select>
+    <button type="button" id="desktop">Desktop</button>
+    <button type="button" id="phone">Phone</button>
+    <button type="button" id="reset">Reset</button>
+  </div>
+  <div id="stage"><iframe id="screen" title="Settings · Plugins"></iframe></div>
+<script>
+  // Reuse the production components exported by the #142 mockup's refresh.mjs.
+  // begin shared markup
+const I = {
+  panel: '<svg class="mx-pict" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.38" stroke-linecap="round" stroke-linejoin="round"><path d="M4.75 5.75h14.5c.55 0 1 .45 1 1v10.5c0 .55-.45 1-1 1H4.75c-.55 0-1-.45-1-1V6.75c0-.55.45-1 1-1z"/><path d="M9.25 6.25v11.5"/></svg>',
+  back: '<svg class="mx-pict" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>',
+  note: '<svg class="mx-pict" viewBox="0 0 24 24" fill="currentColor"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></svg>',
+  gear: '<svg class="mx-pict" viewBox="0 0 24 24" fill="currentColor"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.09-.16-.26-.25-.44-.25-.06 0-.12.01-.17.03l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1q-.09-.03-.18-.03c-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.09.16.26.25.44.25.06 0 .12-.01.17-.03l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1q.09.03.18.03c.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64zm-1.98-1.71c.04.31.05.52.05.73s-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4m0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2"/></svg>',
+  plugins: '<svg class="mx-pict" viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 4.5c.28 0 .5.22.5.5v2h6v6h2c.28 0 .5.22.5.5s-.22.5-.5.5h-2v6h-2.12c-.68-1.75-2.39-3-4.38-3s-3.7 1.25-4.38 3H4v-2.12c1.75-.68 3-2.39 3-4.38S5.76 9.8 4.01 9.12L4 7h6V5c0-.28.22-.5.5-.5m0-2C9.12 2.5 8 3.62 8 5H4c-1.1 0-1.99.9-1.99 2v3.8h.29c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-.3c0-1.49 1.21-2.7 2.7-2.7s2.7 1.21 2.7 2.7v.3H17c1.1 0 2-.9 2-2v-4c1.38 0 2.5-1.12 2.5-2.5S20.38 11 19 11V7c0-1.1-.9-2-2-2h-4c0-1.38-1.12-2.5-2.5-2.5"/></svg>',
+  chev: '<svg class="mx-pict" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>',
+};
+const UI = {
+  "grantScope": "Event Log receives all new events from Maxitor and enabled plugins, including future plugins. This covers every level and channel, including security and debug. The journal stores all fields sent by plugins, including names and identifiers when supplied.",
+  "journalId": "io.github.bystrovmaxim.event-log",
+  "search": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"M20 20l-4-4\"></path></svg>",
+  "menu": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\"></path></svg>",
+  "alert": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"></circle><path d=\"M12 7v6M12 16.5v.5\"></path></svg>",
+  "info": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"></circle><path d=\"M12 11v5M12 7.5v.5\"></path></svg>",
+  "check": "<svg class=\"ico sm\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12l5 5 9-10\"></path></svg>",
+  "x": "<svg class=\"ico sm\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg>",
+  "lock": "<svg class=\"ico sm\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 018 0v3\"></path></svg>",
+  "chevron": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"></path></svg>",
+  "down": "<svg class=\"ico sm\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"></path></svg>",
+  "button": "<button type=\"button\" data-variant=\"secondary\" class=\"mx-button\">@content</button>",
+  "installed": "<div class=\"mx-pills mx-layer-pill with-labels\" role=\"radiogroup\" aria-label=\"Plugin views\" data-shell=\"layers\"><button type=\"button\" role=\"radio\" aria-checked=\"true\" aria-label=\"Installed\" tabindex=\"0\" class=\"on\"><span class=\"mx-pills-label\">Installed</span><span class=\"mx-count\">@installed</span></button><button type=\"button\" role=\"radio\" aria-checked=\"false\" aria-label=\"Marketplace\" tabindex=\"-1\" class=\"\"><span class=\"mx-pills-label\">Marketplace</span><span class=\"mx-count\">@market</span></button></div>",
+  "market": "<div class=\"mx-pills mx-layer-pill with-labels\" role=\"radiogroup\" aria-label=\"Plugin views\" data-shell=\"layers\"><button type=\"button\" role=\"radio\" aria-checked=\"false\" aria-label=\"Installed\" tabindex=\"-1\" class=\"\"><span class=\"mx-pills-label\">Installed</span><span class=\"mx-count\">@installed</span></button><button type=\"button\" role=\"radio\" aria-checked=\"true\" aria-label=\"Marketplace\" tabindex=\"0\" class=\"on\"><span class=\"mx-pills-label\">Marketplace</span><span class=\"mx-count\">@market</span></button></div>",
+  "now": "<span class=\"mx-pill\" role=\"group\" aria-label=\"The moment\"><button type=\"button\" class=\"mx-pill-arrow\" aria-label=\"The previous change\" title=\"The previous change · Shift + ←\" aria-keyshortcuts=\"Shift+ArrowLeft\"><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M14.5 6.5 9 12l5.5 5.5\"></path></svg></button><span class=\"mx-pill-hairline\" aria-hidden=\"true\"></span><button type=\"button\" class=\"mx-pill-main\" aria-haspopup=\"dialog\" aria-expanded=\"false\"><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.75 12a8.25 8.25 0 1 0 2.42-5.83\"></path><path d=\"M3.75 4.5v3.75H7.5\"></path><path d=\"M12 7.75V12l2.75 1.75\"></path></g></svg><span class=\"mx-pill-live\" aria-hidden=\"true\"></span><b class=\"mx-pill-name\">Now</b><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z\"></path></svg></button><span class=\"mx-pill-hairline\" aria-hidden=\"true\"></span><button type=\"button\" class=\"mx-pill-arrow\" aria-label=\"The next change\" title=\"The next change · Shift + →\" aria-keyshortcuts=\"Shift+ArrowRight\" disabled=\"\"><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9.5 6.5 15 12l-5.5 5.5\"></path></svg></button></span>",
+  "past": "<span class=\"mx-pill\" role=\"group\" aria-label=\"The moment\"><button type=\"button\" class=\"mx-pill-arrow\" aria-label=\"The previous change\" title=\"The previous change · Shift + ←\" aria-keyshortcuts=\"Shift+ArrowLeft\" disabled=\"\"><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M14.5 6.5 9 12l5.5 5.5\"></path></svg></button><span class=\"mx-pill-hairline\" aria-hidden=\"true\"></span><button type=\"button\" class=\"mx-pill-main\" aria-haspopup=\"dialog\" aria-expanded=\"false\"><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.75 12a8.25 8.25 0 1 0 2.42-5.83\"></path><path d=\"M3.75 4.5v3.75H7.5\"></path><path d=\"M12 7.75V12l2.75 1.75\"></path></g></svg><span class=\"mx-pill-past\" aria-hidden=\"true\"></span><b class=\"mx-pill-name\">17 Dec, 14:00</b><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z\"></path></svg></button><span class=\"mx-pill-hairline\" aria-hidden=\"true\"></span><button type=\"button\" class=\"mx-pill-arrow\" aria-label=\"The next change\" title=\"The next change · Shift + →\" aria-keyshortcuts=\"Shift+ArrowRight\"><svg class=\"mx-pill-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9.5 6.5 15 12l-5.5 5.5\"></path></svg></button><span class=\"mx-pill-hairline mx-pill-now-hairline\" aria-hidden=\"true\"></span><button type=\"button\" class=\"mx-pill-now\">Now</button></span>"
+};
+  // end shared markup
+function colorOf(code) {
+  const palette = ["teal", "violet", "blue", "pink", "amber", "green", "red", "grey"];
+  let h = 0;
+  for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return "var(--mx-palette-" + palette[h % palette.length] + ")";
+}
+function button(label, action, variant = "secondary", disabled = false) {
+  return UI.button.replace('type="button"', `type="button" data-act="${action}"${disabled ? " disabled" : ""}`)
+    .replace('data-variant="secondary"', `data-variant="${variant}"`).replace("@content", () => label);
+}
+
+const cases = {
+  "Access": {
+    access: "Observer · Active subscriptions", partial: "Observer · One of two rules active",
+    grouped: "Observer · One rule with two events", missing: "Observer · Verification pending",
+    absent: "Observer · Provider not installed", disabled: "Observer · Provider disabled",
+    approval: "Observer · Approval required", version: "Observer · Unsupported version",
+    wildcard: "Observer · Future and sensitive events", provider: "Notes · Subscribers",
+    journal: "Event Log · Separate consent",
+  },
+  "Review": {
+    install: "Install without Notes", enable: "Enable Notes", disable: "Disable Notes",
+    blocked: "Disable blocked · 3 pending, 1 in flight", behind: "Blocked · Another source first",
+    incompatible: "Blocked · Receiver changed", optional: "Required → Optional",
+    required: "Optional → Required", repair: "Compatible repair", stale: "Stale confirmation",
+  },
+  "Delivery": {
+    failed: "Failed send · Retry scheduled", skip: "Skip · Confirmation", skipped: "Skip · Next event",
+    waiting: "First attempt · Reply pending", offline: "Receiver offline · No failed send",
+    drained: "Empty queue · Ready for review", revoked: "Access revoked · 3 closed",
+    ended: "Revocation then disablement", unavailable: "Status unavailable", readonly: "Read-only tab",
+  },
+};
+const picker = document.querySelector("#scenario"), frame = document.querySelector("#screen");
+const params = new URLSearchParams(location.search);
+picker.innerHTML = Object.entries(cases).map(([group, entries]) =>
+  `<optgroup label="${group}">${Object.entries(entries).map(([value,label]) =>
+     `<option value="${value}">${label}</option>`).join("")}</optgroup>`).join("");
+const first = [...picker.options].find(item => item.value === params.get("scenario"))?.value || "access";
+let scene = first, size = params.get("size") === "phone" ? "phone" : "desktop";
+let returned = "failed";
+const plugins = {
+  observer: { title:"Optional Observer", code:"io.test.optional-observer", version:"1.0.0",
+    description:"Counts item additions and renames when Notes is available. Its own overview works independently." },
+  notes: { title:"Notes", code:"io.github.bystrovmaxim.notes", version:"0.21.0",
+    description:"Create and organize notes, then share published items with your organization." },
+  journal: { title:"Event Log", code:UI.journalId, version:"1.0.0",
+    description:"Review organization events from Maxitor and enabled plugins." },
+};
+const tile = (p, large=false) => `<span class="ptile${large ? " lg" : ""}" style="background:${colorOf(p.code)}">${p.title[0]}</span>`;
+const field = (label, value) => `<dt>${label}</dt><dd>${value}</dd>`;
+const group = (...fields) => `<dl class="plugin-fields">${fields.join("")}</dl>`;
+const note = (message, error=false) => `<div class="alert ${error ? "bad" : "info"}" role="${error ? "alert" : "status"}">${error ? UI.alert : UI.info}<span>${message}</span></div>`;
+const fact = (label, state, ok=false) => `<div class="plugin-fact"><strong>${label}</strong>
+  <span class="${ok ? "plugin-sending" : "plugin-gap"}">${ok ? UI.check : UI.info}${state}</span></div>`;
+const close = button(UI.x,"close","icon").replace('type="button"', 'type="button" aria-label="Close dialog"');
+const skipLabel = "Skip further delivery attempts";
+function backdrop() {
+  const rows = Object.entries(plugins).map(([key,p]) => `<div class="prow">${tile(p)}
+    <div class="pmain"><div class="ptitle">${button(p.title,key,"link")}<span class="ver">${p.version}</span>
+      <span class="stt enabled">enabled</span></div><div class="desc">${p.description}</div></div>
+    <div class="pacts">${button("Details",key)}${button("Disable","disable")}</div></div>`).join("");
+  return `<div id="app" class="mx-frame">
+    <div class="mx-top"><button class="mx-burger" aria-label="Navigation">${UI.menu}</button>
+      <span class="mx-logo"><span class="mx-logo-mark">M</span><span class="mx-logo-name">Maxitor</span></span>
+      <span class="mx-org"><span class="mx-org-name"><span class="mx-org-kind">org</span> Atlas</span></span>
+      <div class="mx-path"><span class="mx-path-step">Settings</span><span class="mx-path-sep">${UI.chevron}</span>
+      <span class="mx-path-step">Plugins</span></div><div class="mx-slot-moment">${UI.now}</div>
+      <span class="mx-avatar" style="background:${colorOf("atlas")}">AM</span></div>
+    <div class="mx-body"><aside class="mx-tree">
+      <div class="mx-tree-head"><span class="mx-tree-button">${I.panel}</span><span class="mx-tree-button">${I.back}</span></div>
+      <div class="mx-level-head"><span class="mx-level-icon">${I.gear}</span><span class="mx-level-title">Settings</span></div>
+      <div class="mx-tree-scroll"><div class="mx-node on"><span class="mx-node-fold"></span>
+        <span class="mx-node-icon">${I.plugins}</span><span class="mx-node-title">Plugins</span></div></div></aside>
+      <main class="mx-panel"><div class="mx-administration"><section class="page marketplace-page"><div class="inner">
+        ${UI.installed.replace("@installed","3").replace("@market","4")}
+        <label class="search">${UI.search}<input id="search" placeholder="Search plugins by name, id or description"></label>
+        <div id="results" class="grid">${rows}</div></div></section></div></main></div></div>
+      <div id="shade" class="mx-dialog-scrim"></div>
+      <div class="mx-dialog" id="dialog" role="dialog" aria-labelledby="heading" aria-modal="true"></div>`;
+}
+function rule(events, path, reason="", start="10:00", wide=false) {
+  const kind = reason ? "Inactive" : "Active";
+  return `<div class="plugin-rule">${fact(events,kind,!reason)}${reason ? `<p>${reason}</p>` : ""}
+    ${group(field("Channels",wide ? "Any" : "Business"), field("Levels",wide ? "Any" : "Info"),
+      field("Receiver",`<code>/events/${path}</code>`), field("Matches",reason ? "No current matches" :
+        (wide ? "ItemAddedEvent, ItemRenamedEvent" : events) + " · business / info" +
+        `<br><time>Since 20 Dec 2026, ${start} UTC</time>`))}
+    ${wide ? note("Includes future events and all their public fields, including security and debug channels.") : ""}</div>`;
+}
+function access() {
+  const reason = {
+    missing:"Waiting for verification. Notes has no listed release.",
+    absent:"Notes is available in the marketplace. Install it to start receiving events.",
+    disabled:"Notes is disabled. Enable it to start receiving events.",
+    version:"Notes 0.19.0 is outside the required range of ≥0.21, &lt;1.",
+    ended:"The subscriber is disabled. Earlier deliveries will not resume.",
+    approval:"The provider needs administrator approval.", revoked:"Access revoked. Restoring access starts a new period.",
+  }[scene] || "";
+  const mismatch = "Notes does not offer ItemRenamedEvent. Both events are required by this rule.";
+  const body = scene === "grouped" ? rule("ItemAddedEvent, ItemRenamedEvent","items",mismatch) :
+    scene === "wildcard" ? rule("Any event","all","","10:00",true) :
+    rule("ItemAddedEvent","item-added",reason) +
+    (!reason || scene === "access" ? rule("ItemRenamedEvent","item-renamed",
+       scene === "partial" ? "Notes does not offer ItemRenamedEvent." : "", "10:20") : "");
+  return `<h4>Incoming events</h4><h5>Notes · Optional</h5><code>${plugins.notes.code}</code>${body}`;
+}
+function journal() {
+  return `<h4>Journal access</h4><p>${UI.grantScope}</p><p>Only administrators of <strong>Atlas</strong> can read the journal. Earlier events are not imported.</p>
+    <h4>Event sources</h4><ul class="plugin-sources">${["Maxitor","Notes","Optional Observer"].map(title =>
+      `<li><strong>${title}</strong><span class="plugin-sending">${UI.check}Sends events</span></li>`).join("")}</ul>
+    <label class="plugin-consent"><input id="consent" type="checkbox"><span>Allow <strong>Event Log 1.0.0</strong> to receive all events in <strong>Atlas</strong>.</span></label>
+    <div class="ft">${button("Cancel","close")}${button("Grant journal access","grant","primary",true)}</div>`;
+}
+function delivery() {
+  const empty = ["revoked","ended","drained","access","partial","provider"].includes(scene);
+  const retained = {revoked:[2,0,3,0], ended:[0,0,1,2], drained:[3,0,0,0], skipped:[2,1,0,0]}[scene];
+  const waiting = ["blocked","waiting"].includes(scene), ahead = scene === "behind" || (scene === "skip" && returned === "behind"), offline = scene === "offline";
+  const retry = ["failed","skip","incompatible","optional","required","readonly","behind"].includes(scene);
+  const total = scene === "blocked" || ahead ? 3 : scene === "skipped" ? (returned === "behind" ? 2 : 1) : ["waiting","offline"].includes(scene) ? 1 : 2;
+  const heading = `<div class="plugin-fact"><strong>Event delivery</strong>${button("Refresh status","refresh","link")}</div>`;
+  if (scene === "unavailable") return heading + note("Delivery unavailable. Try again when the service recovers.",true);
+  const attempts = retry ? 2 : 0;
+  const issue = waiting ? "Awaiting reply" : offline ? "Receiver offline" : retry ? "Receiver timed out" : "Waiting";
+  const first = ahead ? "Maxitor" : "Notes";
+  const current = empty ? "" : `${ahead ? note("Notes deliveries are waiting behind an event from Maxitor. Resolve that first event before continuing.") : ""}
+    ${group(field("First event", (ahead ? "PluginEnabledEvent" : "ItemAddedEvent") + " · " + first),
+      field("Position",scene === "skipped" ? "42" : "41"), field("Event ID",scene === "skipped" ? "<code>019b1200-a235-7a52-86f8-f6055738fb30</code>" : "<code>019b1200-8024-71c3-804d-7806410a74b0</code>"),
+      field("Oldest pending","3 min 12 s"), field("Attempts",attempts),field("Status",issue),
+      waiting ? "" : field("Next retry","20 Dec 2026, 10:24 UTC"))}
+      ${waiting ? "<p>The last request may have completed. The queue waits for confirmation.</p>" : ""}
+      ${offline ? "<p>No request has reached the receiver. Delivery resumes when it is available.</p>" : ""}
+      ${retry && scene !== "readonly" ? scene === "skip" ?
+        `<div role="group" aria-label="${skipLabel}"><p>The queue will continue. An attempt already sent may still finish. Changes already made will remain.</p>
+        <div class="ft">${button("Cancel","cancel-skip")}${button(skipLabel,"confirm-skip","danger")}</div></div>` :
+        button(skipLabel,"skip") : ""}`;
+  return `${heading}${scene === "skipped" ? note("Further delivery attempts have stopped for this event.") : ""}
+    <p>Optional Observer · ${empty ? "No pending deliveries" : total + " pending"}</p>
+    ${scene === "readonly" ? note("Following Anna. This tab is read-only.") : ""}${current}
+    ${retained ? `<h5>Recent outcomes · Notes</h5>${group(...["Delivered","Skipped","Access revoked","Access period ended"].map((name,i)=>field(name,retained[i])))}
+      ${retained[2] ? "<p>These deliveries will not restart if access returns. Earlier attempts may have already saved changes.</p>" : ""}` : ""}`;
+}
+
+
+function profile() {
+  const provider = scene === "provider", journalAccess = scene === "journal", readonly = scene === "readonly";
+  const p = provider ? plugins.notes : journalAccess ? plugins.journal : plugins.observer;
+  const enabled = scene !== "ended", active = scene === "access" || scene === "partial" || provider;
+  const isDelivery = Object.hasOwn(cases.Delivery,scene);
+  const connection = {absent:"Not installed", disabled:"Disabled", missing:"Missing", version:"Incompatible", approval:"Approval required"}[scene];
+  const requirements = `<section class="plugin-requirements"><h4>Requirements</h4>
+      ${fact("Maxitor <small>≥4.26, &lt;5</small>","Compatible · 4.26.0",true)}
+      <h5>Required extensions</h5>${fact("Events <small>≥1.5, &lt;2</small>","Available · 1.5.0",true)}
+      ${journalAccess ? "" : `<h5>${provider ? "Optional for" : "Optional plugins"}</h5>
+        <div class="plugin-peer">${tile(provider ? plugins.observer : plugins.notes)}<div>
+        ${fact(provider ? "Optional Observer" : "Notes <small>≥0.21, &lt;1</small>",connection || (!enabled ? "Disabled" : "Connected"),!connection && enabled)}
+        <p>No attached pages.</p></div></div>`}</section>`;
+  const incoming = provider ? `<h4>Event subscribers</h4>
+    <h5>Optional Observer · Optional</h5><code>${plugins.observer.code}</code>
+    ${rule("ItemAddedEvent","item-added")}${rule("ItemRenamedEvent","item-renamed","","10:20")}` : journalAccess ? journal() : access();
+  return `<div class="panel plugin-profile"><header>${tile(p,true)}
+    <div><h3 id="heading" tabindex="-1">${p.title}</h3><div class="plugin-release">Version ${p.version}
+    <span class="stt ${enabled ? "enabled" : "disabled"}">${enabled ? "enabled" : "disabled"}</span>
+    ${provider || journalAccess ? "Maxitor marketplace" : "Private to Atlas"}</div></div>${close}</header>
+    <div class="plugin-overview"><div class="plugin-main"><p class="desc">${p.description}</p>
+      <section><h4>Pages</h4><div class="plugin-path">${I.note}${provider ? "Notes" : journalAccess ? "Event Log" : "Overview"}</div>
+        <p>${journalAccess ? "Administrators" : "Members"} · ${enabled ? "Available in the sidebar" : "Appears when enabled"}</p></section>
+      ${requirements}<section class="plugin-access" id="access">${incoming}</section>
+      ${active || isDelivery ? `<section class="plugin-access" id="delivery">${delivery()}</section>` : ""}</div>
+    <aside class="plugin-meta" aria-label="Installation and package">
+      <section><h4>Installation</h4>${group(field("Organization","Atlas"),field("Installed by","Anna Morozova"),field("Installed on","20 Dec 2026, 09:15"))}</section>
+      <section><h4>Package</h4><dl class="plugin-fields plugin-package">
+        ${field("Plugin ID",`<code>${p.code}</code>`)}
+        ${field("Package URL",`<code>pkg:generic/${p.code.split(".").at(-1)}@${p.version}</code>`)}
+        ${field("SHA-256",`<code class="plugin-digest">8c2cd531b5fa48216edcf06ab086fbc644a39d925061ef3a489fd483ec59a874</code>`)}</dl></section>
+      <section><h4>Database</h4>${group(field("Deployment","Deployed"))}</section>
+    </aside></div><div class="pf">${button("Close","close")}
+      ${button(enabled ? "Disable" : "Enable",provider ? "blocked":"disable","secondary",readonly)}</div></div>`;
+}
+function review() {
+  const adding = scene === "enable" || scene === "install", install = scene === "install";
+  const disable = ["disable","blocked","behind","stale"].includes(scene);
+  const blocked = ["blocked","behind","optional","required","incompatible"].includes(scene);
+  const p = disable || scene === "enable" ? plugins.notes : plugins.observer;
+  const verb = install ? "Install" : adding ? "Enable" : disable ? "Disable" : "Review";
+  const transition = scene === "required" || scene === "optional";
+  const kind = scene === "required" ? "Required" : "Optional";
+  const previousKind = scene === "optional" ? "Required" : "Optional";
+  const pending = scene === "blocked" ? "3 pending deliveries, including 1 in flight." :
+    scene === "behind" ? "2 pending deliveries from Notes." : "2 pending deliveries.";
+  const reason = transition ? "A change of permission cannot transfer pending deliveries." :
+    scene === "incompatible" ? "The new receiver cannot accept the original fields." :
+    "The observer still needs access to Notes to finish these deliveries.";
+  const heading = `<div class="plugin-install-heading">${tile(p,true)}<div><h3 id="heading" tabindex="-1">
+    ${verb} ${p.title} <span class="ver">${p.version}</span></h3><div class="by">For Atlas · ${p === plugins.notes ? "Maxitor marketplace" : "Private plugin"}</div></div></div>`;
+  const row = (label,before,after) => `<tr><th scope="row">${label}</th><td>${before}</td><td>${after}</td></tr>`;
+  const actions = `<div class="ft">${button("Cancel","close")}
+    ${blocked || scene === "stale" ? button("Review again","review-again","primary") :
+      button(verb === "Review" ? "Confirm change" : verb,"confirm",disable ? "danger":"primary")}</div>`;
+  if (scene === "stale") return `<div class="dlg sheet">${heading}
+    ${note("The queue or access changed since this review. Check the latest effects before confirming.",true)}${actions}</div>`;
+  return `<div class="dlg sheet plugin-access">${heading}
+    ${blocked ? note(`<strong>${pending}</strong> ${reason} The current selection stays in place.`,true) :
+      install ? "<p>Optional Observer works independently. Add Notes later to start receiving events.</p>" :
+      disable ? "<p>Notes pages will leave the tree. Saved data stays available after reactivation.</p>" :
+      scene === "repair" ? "<p>The replacement accepts all queued events. Pending deliveries keep their positions.</p>" :
+      "<p>Only newly eligible events will be delivered.</p>"}
+    <section class="plugin-effects"><h4>Event access</h4>
+    <table><caption>Notes → Optional Observer</caption>
+      <thead><tr><th scope="col">Effect</th><th scope="col">Current</th><th scope="col">After ${install ? "activation" : "confirmation"}</th></tr></thead>
+      <tbody>${row("Permission",install ? "None" : previousKind,kind)}
+      ${row("Item added",adding ? install ? "None" : "Inactive" : "Active",disable || install ? "Inactive" : scene === "incompatible" ? "Incompatible" : "Active")}
+      ${row("Item renamed",adding ? install ? "None" : "Inactive" : "Active", disable || install ? "Inactive" : "Active")}</tbody></table>
+      <p>${install ? "Verification pending until Notes is listed." : disable ? "Disabling Notes stops new deliveries to Optional Observer." :
+        transition ? previousKind + " → " + kind + ". A new permission starts at confirmation." : "Business channel · Info level"}</p>
+      ${group(field("Events","ItemAddedEvent, ItemRenamedEvent"),field("Receivers","<code>/events/item-added</code><br><code>/events/item-renamed</code>"))}
+    </section>
+    ${blocked ? `<section id="delivery">${delivery()}</section>
+      <p>Wait for delivery or repair the receiver. Review again after the queue clears. No change will run automatically.</p>` : ""}
+    ${actions}</div>`;
+}
+function display(target = scene) {
+  scene = target;
+  picker.value = scene;
+  const doc = frame.contentDocument;
+  const dialog = doc.querySelector("#dialog");
+  const details = !Object.hasOwn(cases.Review, scene);
+  doc.querySelector("#app").inert = true;
+  doc.querySelector("#shade").hidden = false;
+  dialog.style.display = "";
+  dialog.dataset.scene = scene;
+  dialog.innerHTML = `<div class="mx-administration admin-dialog-content">${details ? profile() : review()}</div>`;
+  dialog.scrollTop = 0;
+  doc.querySelector("#heading").focus({ preventScroll:true });
+  const scroll = doc.querySelector(".plugin-overview");
+  if (scroll) {
+    const focus = Object.hasOwn(cases.Delivery,scene) ? "#delivery" : "#access";
+    const section = doc.querySelector(focus);
+    scroll.scrollTop = section.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 16;
+    if (scene === "skip") {
+      const cancel = doc.querySelector('[data-act="cancel-skip"]');
+      cancel.focus({ preventScroll:true });
+      scroll.scrollTop += Math.max(0, cancel.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom + 10);
+    }
+  }
+  const url = new URL(location.href);
+  url.searchParams.set("scenario",scene);
+  url.searchParams.set("size",size);
+  history.replaceState(null,"",url);
+}
+function closeDialog() {
+  const doc = frame.contentDocument;
+  doc.querySelector("#dialog").style.display = "none";
+  doc.querySelector("#shade").hidden = true;
+  doc.querySelector("#app").inert = false;
+  doc.querySelector("#search").focus();
+}
+function resize(width) {
+  size = width;
+  frame.classList.toggle("phone",size==="phone");
+  for (const id of ["desktop","phone"]) document.querySelector("#"+id).setAttribute("aria-pressed", String(size===id));
+  requestAnimationFrame(()=>display());
+}
+frame.onload = () => {
+  const doc = frame.contentDocument;
+  doc.addEventListener("click",e=>{
+    const key = e.target.closest("[data-act]")?.dataset.act;
+    if (!key) return;
+    if (key === "close") return closeDialog();
+    if (key === "skip") { returned=scene; return display("skip"); }
+    if (key === "cancel-skip") return display(returned);
+    if (key === "confirm-skip") return display("skipped");
+    if (key === "review-again") return display(scene === "stale" ? "blocked" : "disable");
+    if (key === "refresh") return display(scene === "blocked" ? "failed" : "drained");
+    if (key === "grant" || key === "confirm") return closeDialog();
+    display(({observer:"access",notes:"provider"})[key] || key);
+  });
+  doc.addEventListener("change",e=>{
+    if (e.target.id === "consent") doc.querySelector('[data-act="grant"]').disabled = !e.target.checked;
+  });
+  doc.querySelector("#search").addEventListener("input",e=>{
+    for (const row of doc.querySelectorAll(".prow")) row.hidden = !row.textContent.toLowerCase().includes(e.target.value.toLowerCase());
+  });
+  doc.addEventListener("keydown",e=>{
+    if (e.key === "Escape") return scene === "skip" ? display(returned) : closeDialog();
+    if (e.key !== "Tab" || !doc.querySelector("#app").inert) return;
+    const buttons = [...doc.querySelectorAll("#dialog button:enabled,#dialog input:enabled")];
+    if (e.shiftKey && doc.activeElement === buttons[0]) { buttons.at(-1).focus(); e.preventDefault(); }
+    if (!e.shiftKey && doc.activeElement === buttons.at(-1)) { buttons[0].focus(); e.preventDefault(); }
+  });
+  resize(size);
+};
+picker.onchange = () => { returned = "failed"; display(picker.value); };
+document.querySelector("#phone").onclick = () => resize("phone");
+document.querySelector("#desktop").onclick = () => resize("desktop");
+document.querySelector("#reset").onclick = () => display(first);
+frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8">${document.querySelector("#production").innerHTML}</head><body>${backdrop()}</body></html>`;
+</script>
+</body>
+</html>

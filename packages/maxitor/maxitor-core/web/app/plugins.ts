@@ -24,6 +24,7 @@ export type PluginOperation = "install" | "retry" | "enable" | "disable" | "revo
 export type PluginPreview = {
   version_id: string; version: string; digest: string; blocked: string[]; cycle: string[];
   refusal: string | null; approval: boolean; effects: PluginEffect[]; review: string;
+  event_effects: EventEffect[]; pending_events: number;
 };
 
 export type Installed = {
@@ -69,17 +70,32 @@ export type Listing = {
 };
 
 export type EventSource = { writer: string; version: string; capture: boolean };
+export type EventSubscription = {
+  writer: string; events: string[]; channels: string[]; levels: string[];
+  future: boolean; sensitive: boolean; matches: string[]; receiver: string;
+  ordinal: number; optional: boolean; status: string; reason: string; starts: Record<string, string>;
+};
+export type EventEffect = {
+  writer: string; subscriber: string; before_kind: string; after_kind: string;
+  before: EventSubscription[]; after: EventSubscription[]; reason: string;
+  affected: number; in_flight: number;
+};
 export type EventPreview = {
   withdrawal: PluginEffect[];
   effects: PluginEffect[];
-  subscriptions: { writer: string; events: string[]; channels: string[]; levels: string[];
-    future: boolean; sensitive: boolean; matches: string[]; receiver: string }[];
+  subscriptions: EventSubscription[];
+  event_effects: EventEffect[];
   journal: boolean; sources: EventSource[]; installation: string; version_id: string;
   generation: string | null; review: string;
 };
 export type QueueStatus = {
   organization: string; subscriber: string; depth: number; age: number; position: number;
   event_id: string; event: string; attempts: number; next_retry: string; error: string | null; alarms: string[];
+  writer: string; in_flight: boolean; can_skip: boolean;
+};
+export type ResolutionStatus = {
+  organization: string; subscriber: string; writer: string;
+  delivered: number; skipped: number; revoked: number; ineligible: number;
 };
 export type WriterStatus = {
   writer: string; process: string; pending_bytes: number; oldest_pending_at: string | null;
@@ -87,7 +103,9 @@ export type WriterStatus = {
   error: string | null; alarms: string[];
 };
 type Delivery = { available: boolean; queues: QueueStatus[]; thresholds: Record<string, number> };
-export type OrganizationDelivery = Delivery & { sources: EventSource[]; journal: boolean };
+export type OrganizationDelivery = Delivery & {
+  sources: EventSource[]; journal: boolean; resolutions: ResolutionStatus[];
+};
 export type OperatorDelivery = Delivery & {
   writers: WriterStatus[];
   refusals: { writer: string; event_id: string; refused_at: string; reason: string }[];

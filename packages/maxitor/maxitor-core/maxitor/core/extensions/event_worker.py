@@ -5,7 +5,7 @@ from contextlib import AsyncExitStack
 from urllib.parse import urlsplit
 
 from maxitor.core.extension_api.delivery import TargetParams, TargetResult
-from maxitor.core.extensions.activate import _load
+from maxitor.core.extensions.activate import _load, verify_event_ledger
 from maxitor.core.extensions.extension_runtime import ExtensionRuntime
 from maxitor.core.extensions.preflight import Plan, _history, _review
 from maxitor.core.extensions.registered_socket import check_registry
@@ -34,8 +34,7 @@ async def run_worker(selection: Selection) -> None:
     decide_grants(target, (candidate.passport,), {entry.id: entry.sockets})
     async with AsyncExitStack() as stack, IntakeClient(settings.base_url, settings.service_key) as client:
         item = await _history(candidate, None, host, stack)
-        if item.changes or not item.completed or item.completed != len(candidate.scripts):
-            raise ValueError("events ledger must already match the selected wheel")
+        verify_event_ledger(item, worker=True)
 
         async def resolve(request: TargetParams | None) -> TargetResult:
             selection.recheck()

@@ -19,9 +19,11 @@ from __future__ import annotations
 import hashlib
 import secrets
 from typing import Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError
 from maxitor.core.plugins.actions.admit_requirements import admit
+from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
@@ -91,6 +93,7 @@ class DeployResult(BaseResult):
 
 
 @meta(description="Deploy an install's version if it is not deployed yet, and enable the plugin", domain=PluginsDomain)
+@depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
 @check_roles(InstallerRole)
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
@@ -146,7 +149,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     if await admit(store, {**version, "version_id": version["id"]}, journal_transition=True):
                         await box.run(
                             CheckEventInventoryAction,
-                            EventInventoryParams(version_id=version["id"], digest=version.get("sha256", "")),
+                            EventInventoryParams(activation=True, version_id=version["id"], digest=version.get("sha256", "")),
                             {REGISTRY: store},
                         )
                 except ConflictError as conflict:
@@ -193,7 +196,7 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                         operation,
                     )
                 changed = await store.organization_lock(params.organization_id)
-                await box.run(
+                review = await box.run(
                     ReviewPluginChangeAction,
                     ReviewChangeParams(
                         organization=params.organization_id,
@@ -211,6 +214,11 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     None,
                     operation,
                 )
+                if review.event_effects:
+                    await box.run(ApplyEventPeriodsAction, ApplyEventPeriodsParams(
+                        organization=UUID(params.organization_id), changed_at=changed,
+                        selections=review.selections, candidate=review.candidate,
+                    ), {REGISTRY: store})
             return {"attempt": {"outcome": "built" if built else "skipped", "row": row, "schema": schema_name}}
         except DEPLOY_FAILURES as error:
             if wrote_env:

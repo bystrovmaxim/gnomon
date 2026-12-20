@@ -5523,6 +5523,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:periods",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:periods",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
       "is_dag": false,
       "properties": {},
@@ -5538,6 +5547,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
       "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult|field|maxitor.core.extension_api.end_period_result.EndPeriodResult:periods",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_result.EndPeriodResult",
+      "target_id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:periods",
       "type": "field"
     },
     {
@@ -5937,6 +5955,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:resolutions",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "target_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:resolutions",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
       "is_dag": false,
       "properties": {},
@@ -5973,12 +6000,30 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:optional_writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:optional_writers",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:organization",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
       "target_id": "maxitor.core.extension_api.pending_params.PendingParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:periods",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:periods",
       "type": "field"
     },
     {
@@ -6009,12 +6054,66 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:writers",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:blocked",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
       "target_id": "maxitor.core.extension_api.pending_result.PendingResult:blocked",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:boundary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:boundary",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:by_writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:by_writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:digest",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:digest",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:in_flight",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:in_flight",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:reasons",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:reasons",
       "type": "field"
     },
     {
@@ -6045,6 +6144,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:expected_period",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:expected_period",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:journal",
       "is_dag": false,
       "properties": {},
@@ -6069,6 +6177,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
       "target_id": "maxitor.core.extension_api.skip_params.SkipParams:position",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:repeat_only",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:repeat_only",
       "type": "field"
     },
     {
@@ -8467,6 +8584,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.datamodel.plugins.plugin_event_offer.PluginEventOfferCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_period_core_entity.PluginEventPeriodCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_period_core_entity.PluginEventPeriodCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -14129,13 +14255,24 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:periods",
+      "label": "periods",
+      "properties": {
+        "description": "Exact optional coverage identities revoked by the core",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
       "label": "since",
       "properties": {
-        "description": "Beginning of the retired period",
+        "description": "Beginning of the retired installation period",
         "entity_schema": false,
         "json_schema_value": false,
-        "required": true
+        "required": false
       },
       "type": "Field"
     },
@@ -14143,7 +14280,7 @@
       "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
       "label": "subscriber",
       "properties": {
-        "description": "Installation that ended",
+        "description": "Subscriber whose authority changed",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
@@ -14157,10 +14294,21 @@
       "type": "Result"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:periods",
+      "label": "periods",
+      "properties": {
+        "description": "Revoked scopes durably reconciled, including repeats",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:resolved",
       "label": "resolved",
       "properties": {
-        "description": "Number of positions closed",
+        "description": "Number of newly closed positions",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
@@ -14707,6 +14855,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:resolutions",
+      "label": "resolutions",
+      "properties": {
+        "description": "Retained outcomes by source, including drained queues",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
       "label": "thresholds",
       "properties": {
@@ -14757,6 +14916,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:optional_writers",
+      "label": "optional_writers",
+      "properties": {
+        "description": "Writers declared optional in the proposed release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_params.PendingParams:organization",
       "label": "organization",
       "properties": {
@@ -14764,6 +14934,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:periods",
+      "label": "periods",
+      "properties": {
+        "description": "Original optional identities retained by the proposal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -14801,6 +14982,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:writers",
+      "label": "writers",
+      "properties": {
+        "description": "Restrict inspection to these sources, or all on replacement",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_result.PendingResult",
       "label": "PendingResult",
       "properties": {},
@@ -14814,6 +15006,61 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:boundary",
+      "label": "boundary",
+      "properties": {
+        "description": "Append boundary bound to this inspection",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:by_writer",
+      "label": "by_writer",
+      "properties": {
+        "description": "Distinct affected positions by source",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:digest",
+      "label": "digest",
+      "properties": {
+        "description": "Private comparison of affected positions and original periods",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:in_flight",
+      "label": "in_flight",
+      "properties": {
+        "description": "Outstanding subset of the affected positions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:reasons",
+      "label": "reasons",
+      "properties": {
+        "description": "Safe blocking reason by source",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -14857,6 +15104,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:expected_period",
+      "label": "expected_period",
+      "properties": {
+        "description": "Exact optional period verified under the core guard",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.skip_params.SkipParams:journal",
       "label": "journal",
       "properties": {
@@ -14886,6 +15144,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:repeat_only",
+      "label": "repeat_only",
+      "properties": {
+        "description": "Look up a prior decision without resolving any position",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },

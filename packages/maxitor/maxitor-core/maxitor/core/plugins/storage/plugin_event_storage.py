@@ -13,6 +13,7 @@ from maxitor.core.datamodel.plugins.organization_journal_grant import Organizati
 from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity
@@ -68,6 +69,7 @@ _SUBSCRIPTION_FIELDS = """
     PluginVersionCoreEntity,
     PluginProcessCoreEntity,
     EventInstallationCoreEntity,
+    PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,
     PluginEventCaptureCoreEntity,
     PluginEventSubscriptionCoreEntity,
@@ -77,6 +79,57 @@ _SUBSCRIPTION_FIELDS = """
 )
 class PluginEventStorage(CoreStorage):
     """Resolve delivery targets and contracts within the caller's transaction and lifecycle locks."""
+
+    async def event_period_evidence(
+        self, organization: UUID, subscriber: str, writer: str, identity: UUID,
+    ) -> PluginEventPeriodCoreEntity | None:
+        """Identify the immutable authorization, including an older, superseded revocation."""
+        row = await self._fetchrow(
+            """SELECT ep.id, ep.event_name, ep.channel_code, ep.level_code, ep.full_input,
+                      ep.started_at, ep.ended_at, ep.revoked_at, ep.subscriber_organization_plugin_id,
+                      ep.provider_organization_plugin_id
+                 FROM plugin_event_periods ep
+                 JOIN organization_plugin sub ON sub.organization_id=ep.organization_id
+                     AND sub.id=ep.subscriber_organization_plugin_id
+                 JOIN plugin reader ON reader.id=sub.plugin_id AND reader.passport_id=$2
+                 JOIN organization_plugin src ON src.organization_id=ep.organization_id
+                     AND src.id=ep.provider_organization_plugin_id
+                 JOIN plugin owner ON owner.id=src.plugin_id AND owner.passport_id=$3
+                WHERE ep.organization_id=$1 AND ep.id=$4""",
+            (organization, subscriber, writer, identity),
+        )
+        if not row:
+            return None
+        return PluginEventPeriodCoreEntity.partial(
+            id=row["id"], organization_id=organization, event_name=row["event_name"], full_input=row["full_input"],
+            started_at=row["started_at"], ended_at=row["ended_at"], revoked_at=row["revoked_at"],
+            subscriber=AssociationOne(id=str(row["subscriber_organization_plugin_id"])),
+            provider=AssociationOne(id=str(row["provider_organization_plugin_id"])),
+            channel=AssociationOne(id=row["channel_code"]), level=AssociationOne(id=row["level_code"]),
+        )
+
+    async def unsettled_event_losses(
+        self: PluginEventStorage | PluginRegistryStorage, organization: UUID | None = None, subscriber: str | None = None,
+    ) -> list[tuple[PluginEventPeriodCoreEntity, PluginCoreEntity]]:
+        """Read a bounded batch of durable closure obligations in commit order."""
+        rows = await self._fetch(
+            """SELECT ep.id,ep.organization_id,ep.revoked_at,p.id::text AS plugin_id,p.passport_id
+                 FROM plugin_event_periods ep
+                 JOIN organization_plugin sub ON sub.organization_id=ep.organization_id
+                     AND sub.id=ep.subscriber_organization_plugin_id
+                 JOIN plugin p ON p.id=sub.plugin_id
+                WHERE ep.revoked_at IS NOT NULL AND ep.reconciled_at IS NULL
+                  AND ($1::uuid IS NULL OR ep.organization_id=$1)
+                  AND ($2::text IS NULL OR p.passport_id=$2)
+                ORDER BY ep.revoked_at,ep.id LIMIT 100""",
+            (organization, subscriber),
+        )
+        return [
+            (PluginEventPeriodCoreEntity.partial(id=row["id"], organization_id=row["organization_id"],
+                                                 revoked_at=row["revoked_at"]),
+             PluginCoreEntity.partial(id=row["plugin_id"], passport_id=row["passport_id"]))
+            for row in rows
+        ]
 
     async def event_installations(self: PluginEventStorage | PluginRegistryStorage, organization: UUID, writer: str, *, recipient: str | None = None) -> list[EventInstallationCoreEntity]:
         directory = await self.event_directory(organization, writer, recipient=recipient)

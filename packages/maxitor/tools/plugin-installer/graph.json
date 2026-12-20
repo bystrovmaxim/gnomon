@@ -5523,6 +5523,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:periods",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
+      "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:periods",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams|field|maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
       "is_dag": false,
       "properties": {},
@@ -5538,6 +5547,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams",
       "target_id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult|field|maxitor.core.extension_api.end_period_result.EndPeriodResult:periods",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.end_period_result.EndPeriodResult",
+      "target_id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:periods",
       "type": "field"
     },
     {
@@ -5937,6 +5955,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:resolutions",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult",
+      "target_id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:resolutions",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult|field|maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
       "is_dag": false,
       "properties": {},
@@ -5973,12 +6000,30 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:optional_writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:optional_writers",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:organization",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
       "target_id": "maxitor.core.extension_api.pending_params.PendingParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:periods",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:periods",
       "type": "field"
     },
     {
@@ -6009,12 +6054,66 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams|field|maxitor.core.extension_api.pending_params.PendingParams:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_params.PendingParams",
+      "target_id": "maxitor.core.extension_api.pending_params.PendingParams:writers",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:blocked",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
       "target_id": "maxitor.core.extension_api.pending_result.PendingResult:blocked",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:boundary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:boundary",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:by_writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:by_writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:digest",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:digest",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:in_flight",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:in_flight",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult|field|maxitor.core.extension_api.pending_result.PendingResult:reasons",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.pending_result.PendingResult",
+      "target_id": "maxitor.core.extension_api.pending_result.PendingResult:reasons",
       "type": "field"
     },
     {
@@ -6045,6 +6144,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:expected_period",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:expected_period",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:journal",
       "is_dag": false,
       "properties": {},
@@ -6069,6 +6177,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
       "target_id": "maxitor.core.extension_api.skip_params.SkipParams:position",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams|field|maxitor.core.extension_api.skip_params.SkipParams:repeat_only",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.extension_api.skip_params.SkipParams",
+      "target_id": "maxitor.core.extension_api.skip_params.SkipParams:repeat_only",
       "type": "field"
     },
     {
@@ -6318,6 +6435,195 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect|@result_checker|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect:closed",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect:closed",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect|@result_checker|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect:opened",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect:opened",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "Current selection transaction",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@depends|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Restrict the delta to the reviewed replacement",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@depends|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Recheck inbound and outbound coverage",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@regular_aspect|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|@summary_aspect|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:apply_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:apply_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|generic:params|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction|generic:result|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:attempt",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:attempt",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:candidate",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:changed_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:changed_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:selections",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:selections",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:started",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:started",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult:closed",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult:closed",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult|field|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult:opened",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult:opened",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.build_frontend_action.BuildFrontendAction:build_summary|@emits|maxitor.core.plugins.events.BuilderImageBuiltEvent",
       "is_dag": false,
       "properties": {},
@@ -6444,6 +6750,33 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:affected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:affected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:checks",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:checks",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:writers",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect|@result_checker|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect:releases",
       "is_dag": false,
       "properties": {},
@@ -6537,6 +6870,15 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@regular_aspect|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect",
+      "type": "@regular_aspect"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction|@regular_aspect|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect",
       "is_dag": false,
       "properties": {},
@@ -6598,6 +6940,15 @@
       "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
       "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult",
       "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:activation",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:activation",
+      "type": "field"
     },
     {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:candidate",
@@ -6663,6 +7014,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:proposed_events",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams",
+      "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:proposed_events",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams|field|maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:version_id",
       "is_dag": false,
       "properties": {},
@@ -6678,6 +7038,267 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult",
       "target_id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryResult:diagnostics",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:answers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:answers",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:plan",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:plan",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:unavailable",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:unavailable",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect:plan",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect:plan",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect:requests",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect:requests",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect:plan",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect:plan",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect:targets",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect:targets",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@connection|maxitor.core.extensions.event_intake.EventIntakeController",
+      "is_dag": true,
+      "properties": {
+        "description": "Read-only private inspection",
+        "key": "event_intake"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.extensions.event_intake.EventIntakeController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "Caller-owned registry review transaction",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@depends|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Compare the original and proposed effective coverage",
+        "mode": "include"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@regular_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@regular_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@regular_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@summary_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:pending_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:pending_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|generic:params|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|generic:result|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:candidate",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:operation",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:operation",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:selections",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:selections",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:blocked",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:blocked",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:event_effects",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:event_effects",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:evidence",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:evidence",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:pending_events",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:pending_events",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult|field|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:unavailable",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:unavailable",
       "type": "field"
     },
     {
@@ -6873,6 +7494,15 @@
       "type": "generic:result"
     },
     {
+      "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect|@result_checker|maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect:blocked",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect",
+      "target_id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect:blocked",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect|@result_checker|maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect:done",
       "is_dag": false,
       "properties": {},
@@ -6945,15 +7575,27 @@
       "type": "@connection"
     },
     {
-      "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction|@depends|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
+      "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction|@depends|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
       "is_dag": true,
       "properties": {
-        "description": "Check the complete proposed selection before publishing it",
+        "description": "Commit the coverage delta with the selection",
         "mode": "extend"
       },
       "relationship": "Association",
       "source_id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction",
-      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction|@depends|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Check the replacement before the pause and under the final lock",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
       "type": "@depends"
     },
     {
@@ -7164,6 +7806,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@depends|maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Publish coverage on the same selection transaction",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
+      "target_id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "type": "@depends"
+    },
+    {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@depends|maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction",
       "is_dag": true,
       "properties": {
@@ -7362,6 +8016,273 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect:groups",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect:groups",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect:pairs",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect:pairs",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:groups",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:groups",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:pairs",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:pairs",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:snapshots",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:snapshots",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:visible",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:visible",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:groups",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:groups",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:pairs",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:pairs",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:snapshots",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:snapshots",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect|@result_checker|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:views",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:views",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "Contracts and periods on the caller's snapshot",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@depends|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Compare old and proposed effective rules",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@regular_aspect|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@regular_aspect|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@regular_aspect|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|@summary_aspect|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:effects_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:effects_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|generic:params|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction|generic:result|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:candidate",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:catalog",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:catalog",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:selections",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:selections",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:after",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:after",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:before",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:before",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult|field|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:event_effects",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:event_effects",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.report_connection_refused_action.RefusedParams|field|maxitor.core.plugins.actions.report_connection_refused_action.RefusedParams:reason",
       "is_dag": false,
       "properties": {},
@@ -7431,6 +8352,455 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.actions.report_connection_refused_action.ReportConnectionRefusedAction",
       "target_id": "maxitor.core.plugins.actions.report_connection_refused_action.RefusedResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:attempt",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:attempt",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:focus",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:focus",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:selections",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:selections",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:started",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:started",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:subscriber",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:subscriber",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:writer",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:writer",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult:current",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult:current",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult|field|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult:rules",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult:rules",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect|@required_context|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:reqctx:user.roles",
+      "is_dag": false,
+      "properties": {
+        "key": "user.roles"
+      },
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:reqctx:user.roles",
+      "type": "@required_context"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:approved",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:approved",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:links",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:links",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:edges",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:edges",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:releases",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:releases",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:selected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:selected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:edges",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:edges",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:releases",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:releases",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:selected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:selected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:writers",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:current",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:current",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:edges",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:edges",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:releases",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:releases",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:revoked",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:revoked",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:selected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:selected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:writers",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:writers",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:approved",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:approved",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:links",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:links",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:versions",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:versions",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:current",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:current",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:revoked",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:revoked",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect|@result_checker|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:rules",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:rules",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@check_roles|maxitor.core.extensions.core_extension_role.CoreExtensionRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.extensions.core_extension_role.CoreExtensionRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@check_roles|maxitor.core.plugins.event_authority_role.EventAuthorityRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.event_authority_role.EventAuthorityRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@check_roles|maxitor.core.roles.AccountRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.roles.AccountRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@check_roles|maxitor.core.roles.EventWriterRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.roles.EventWriterRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "Selected versions and effective period history",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@depends|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Check direct connections independently of pages",
+        "mode": "include"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|@summary_aspect|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:decisions_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:decisions_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|generic:params|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction|generic:result|maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult",
       "type": "generic:result"
     },
     {
@@ -7812,6 +9182,171 @@
       "type": "generic:result"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect|@result_checker|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect:review",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect:review",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@check_roles|maxitor.core.plugins.installer_role.InstallerRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.installer_role.InstallerRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@connection|maxitor.core.extensions.event_intake.EventIntakeController",
+      "is_dag": true,
+      "properties": {
+        "description": "Private read-only pending inspection",
+        "key": "event_intake"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.extensions.event_intake.EventIntakeController",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "is_dag": true,
+      "properties": {
+        "description": "Caller-owned registry transaction",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage_wrapper.PluginRegistryStorageWrapper",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@depends|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Protect the changing reader and every affected subscriber",
+        "mode": "include"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@depends|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Review the exact replacement",
+        "mode": "include"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@regular_aspect|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|@summary_aspect|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:queues_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:queues_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|generic:params|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction|generic:result|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams|field|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:generation",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:generation",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams|field|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:installation",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:installation",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams|field|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams|field|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:version",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:version",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult|field|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult:pending",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult:pending",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult|field|maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult:review",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult",
+      "target_id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult:review",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeParams|field|maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeParams:generation",
       "is_dag": false,
       "properties": {},
@@ -7857,6 +9392,15 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult|field|maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:candidate",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult|field|maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:effects",
       "is_dag": false,
       "properties": {},
@@ -7866,12 +9410,30 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult|field|maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:event_effects",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:event_effects",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult|field|maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:proposed",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult",
       "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:proposed",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult|field|maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:selections",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:selections",
       "type": "field"
     },
     {
@@ -7929,6 +9491,24 @@
       "type": "@result_checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:authorized",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:authorized",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:candidate",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:decisions",
       "is_dag": false,
       "properties": {},
@@ -7947,6 +9527,51 @@
       "type": "@result_checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:candidate",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:decisions",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:decisions",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:effects",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:effects",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:events",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:events",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:selections",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:selections",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:periods_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:periods_aspect:snapshots",
       "is_dag": false,
       "properties": {},
@@ -7962,6 +9587,24 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:periods_aspect",
       "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:periods_aspect:started",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:authorized",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:authorized",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect|@result_checker|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:candidate",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:candidate",
       "type": "@result_checker"
     },
     {
@@ -8103,6 +9746,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction|@depends|maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Compare installation-time and final subscriptions",
+        "mode": "include"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
+      "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "type": "@depends"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction|@depends|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction",
       "is_dag": true,
       "properties": {
@@ -8139,6 +9794,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
       "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction|@regular_aspect|maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction",
+      "target_id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
       "type": "@regular_aspect"
     },
     {
@@ -10327,6 +11991,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.datamodel.plugins.plugin_event_offer.PluginEventOfferCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_period_core_entity.PluginEventPeriodCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_period_core_entity.PluginEventPeriodCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -16550,13 +18223,24 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:periods",
+      "label": "periods",
+      "properties": {
+        "description": "Exact optional coverage identities revoked by the core",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:since",
       "label": "since",
       "properties": {
-        "description": "Beginning of the retired period",
+        "description": "Beginning of the retired installation period",
         "entity_schema": false,
         "json_schema_value": false,
-        "required": true
+        "required": false
       },
       "type": "Field"
     },
@@ -16564,7 +18248,7 @@
       "id": "maxitor.core.extension_api.end_period_params.EndPeriodParams:subscriber",
       "label": "subscriber",
       "properties": {
-        "description": "Installation that ended",
+        "description": "Subscriber whose authority changed",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
@@ -16578,10 +18262,21 @@
       "type": "Result"
     },
     {
+      "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:periods",
+      "label": "periods",
+      "properties": {
+        "description": "Revoked scopes durably reconciled, including repeats",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.end_period_result.EndPeriodResult:resolved",
       "label": "resolved",
       "properties": {
-        "description": "Number of positions closed",
+        "description": "Number of newly closed positions",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
@@ -17128,6 +18823,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:resolutions",
+      "label": "resolutions",
+      "properties": {
+        "description": "Retained outcomes by source, including drained queues",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.inspect_status_result.InspectStatusResult:thresholds",
       "label": "thresholds",
       "properties": {
@@ -17178,6 +18884,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:optional_writers",
+      "label": "optional_writers",
+      "properties": {
+        "description": "Writers declared optional in the proposed release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_params.PendingParams:organization",
       "label": "organization",
       "properties": {
@@ -17185,6 +18902,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:periods",
+      "label": "periods",
+      "properties": {
+        "description": "Original optional identities retained by the proposal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -17222,6 +18950,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.pending_params.PendingParams:writers",
+      "label": "writers",
+      "properties": {
+        "description": "Restrict inspection to these sources, or all on replacement",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.pending_result.PendingResult",
       "label": "PendingResult",
       "properties": {},
@@ -17235,6 +18974,61 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:boundary",
+      "label": "boundary",
+      "properties": {
+        "description": "Append boundary bound to this inspection",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:by_writer",
+      "label": "by_writer",
+      "properties": {
+        "description": "Distinct affected positions by source",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:digest",
+      "label": "digest",
+      "properties": {
+        "description": "Private comparison of affected positions and original periods",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:in_flight",
+      "label": "in_flight",
+      "properties": {
+        "description": "Outstanding subset of the affected positions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.pending_result.PendingResult:reasons",
+      "label": "reasons",
+      "properties": {
+        "description": "Safe blocking reason by source",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -17278,6 +19072,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:expected_period",
+      "label": "expected_period",
+      "properties": {
+        "description": "Exact optional period verified under the core guard",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.extension_api.skip_params.SkipParams:journal",
       "label": "journal",
       "properties": {
@@ -17307,6 +19112,17 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.extension_api.skip_params.SkipParams:repeat_only",
+      "label": "repeat_only",
+      "properties": {
+        "description": "Look up a prior decision without resolving any position",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -17589,6 +19405,154 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction",
+      "label": "ApplyEventPeriodsAction",
+      "properties": {
+        "description": "Update coverage with a validated organization selection"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:apply_summary",
+      "label": "apply_summary",
+      "properties": {
+        "description": "End lost matches and give returning or newly eligible inputs fresh identities"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect",
+      "label": "delta_aspect",
+      "properties": {
+        "description": "Collapse equivalent declarations and retain continuous intervals by concrete scope"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect:closed",
+      "label": "closed",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsAction:delta_aspect:opened",
+      "label": "opened",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams",
+      "label": "ApplyEventPeriodsParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:attempt",
+      "label": "attempt",
+      "properties": {
+        "description": "Installer's review identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:candidate",
+      "label": "candidate",
+      "properties": {
+        "description": "Exact authorized replacement of one endpoint",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:changed_at",
+      "label": "changed_at",
+      "properties": {
+        "description": "Same organization clock instant as the approved selection",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Organization under the exclusive lifecycle guard",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:selections",
+      "label": "selections",
+      "properties": {
+        "description": "Selection immediately before the authorized change",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsParams:started",
+      "label": "started",
+      "properties": {
+        "description": "Instant the installer review opened",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult",
+      "label": "ApplyEventPeriodsResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult:closed",
+      "label": "closed",
+      "properties": {
+        "description": "Planned endings after successful preflight",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.apply_event_periods_action.ApplyEventPeriodsResult:opened",
+      "label": "opened",
+      "properties": {
+        "description": "New interval identities",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.build_frontend_action.BuildFrontendAction",
       "label": "BuildFrontendAction",
       "properties": {
@@ -17645,6 +19609,50 @@
         "description": "Review event declarations against individual immutable releases"
       },
       "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect",
+      "label": "binding_aspect",
+      "properties": {
+        "description": "Require supporting active and selected bindings only for a release with optional event rules"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:affected",
+      "label": "affected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:checks",
+      "label": "checks",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:binding_aspect:writers",
+      "label": "writers",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.CheckEventInventoryAction:inventory_aspect",
@@ -17769,6 +19777,17 @@
       "type": "Params"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:activation",
+      "label": "activation",
+      "properties": {
+        "description": "Verify live and selected bindings for an organization change",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:candidate",
       "label": "candidate",
       "properties": {
@@ -17846,6 +19865,17 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:proposed_events",
+      "label": "proposed_events",
+      "properties": {
+        "description": "Events release proposed by deployment setup",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_event_inventory_action.EventInventoryParams:version_id",
       "label": "version_id",
       "properties": {
@@ -17870,6 +19900,241 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "label": "CheckPendingEventsAction",
+      "properties": {
+        "description": "Check unresolved positions before changing either side of a subscription"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
+      "label": "inspect_aspect",
+      "properties": {
+        "description": "Inspect each queue once without moving a head or granting a fallback"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:answers",
+      "label": "answers",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:plan",
+      "label": "plan",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:unavailable",
+      "label": "unavailable",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:pending_summary",
+      "label": "pending_summary",
+      "properties": {
+        "description": "Bind append boundaries and private digests while exposing only grouped impact"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect",
+      "label": "requests_aspect",
+      "properties": {
+        "description": "Bind original enabled lifetimes, surviving permission IDs and exact receiver branches"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect:plan",
+      "label": "plan",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:requests_aspect:requests",
+      "label": "requests",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect",
+      "label": "targets_aspect",
+      "properties": {
+        "description": "Select affected queues and retain an enabled subscriber's independent sources"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect:plan",
+      "label": "plan",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:targets_aspect:targets",
+      "label": "targets",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams",
+      "label": "CheckPendingEventsParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:candidate",
+      "label": "candidate",
+      "properties": {
+        "description": "Exact proposed release and approval",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:operation",
+      "label": "operation",
+      "properties": {
+        "description": "Inspect the changing subscriber's whole queue only during a release switch",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Guarded organization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsParams:selections",
+      "label": "selections",
+      "properties": {
+        "description": "Original selection under the caller's role",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult",
+      "label": "CheckPendingEventsResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:blocked",
+      "label": "blocked",
+      "properties": {
+        "description": "Incompatible inputs by event name",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:event_effects",
+      "label": "event_effects",
+      "properties": {
+        "description": "Impacts grouped by subscriber and source",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:evidence",
+      "label": "evidence",
+      "properties": {
+        "description": "Private proof of relevant releases, periods and queues",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:pending_events",
+      "label": "pending_events",
+      "properties": {
+        "description": "Total distinct positions that cannot continue",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsResult:unavailable",
+      "label": "unavailable",
+      "properties": {
+        "description": "A required inspection could not complete",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },
@@ -17998,6 +20263,18 @@
         "description": "Resolve both releases before closing admission on the old installation"
       },
       "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect:blocked",
+      "label": "blocked",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.controlled_handover_action.ControlledHandoverAction:prepare_aspect:done",
@@ -18295,6 +20572,266 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
+      "label": "PlanEventChangeAction",
+      "properties": {
+        "description": "Compare coverage on both sides of one organization change"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:effects_summary",
+      "label": "effects_summary",
+      "properties": {
+        "description": "Keep dependency kind distinct from receiver compatibility in both directions"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect",
+      "label": "endpoints_aspect",
+      "properties": {
+        "description": "Restrict both snapshots to optional event edges involving the changed package"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect:groups",
+      "label": "groups",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:endpoints_aspect:pairs",
+      "label": "pairs",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect",
+      "label": "snapshots_aspect",
+      "properties": {
+        "description": "Recompute both snapshots with the same release and permission checks"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:groups",
+      "label": "groups",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:pairs",
+      "label": "pairs",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:snapshots",
+      "label": "snapshots",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:snapshots_aspect:visible",
+      "label": "visible",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect",
+      "label": "views_aspect",
+      "properties": {
+        "description": "Describe actual and prospective matches without exporting internal period identities"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:groups",
+      "label": "groups",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:pairs",
+      "label": "pairs",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:snapshots",
+      "label": "snapshots",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction:views_aspect:views",
+      "label": "views",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams",
+      "label": "PlanEventChangeParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:at",
+      "label": "at",
+      "properties": {
+        "description": "Original queued review instant, otherwise current",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:candidate",
+      "label": "candidate",
+      "properties": {
+        "description": "One exact replacement or state change with approval evidence",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:catalog",
+      "label": "catalog",
+      "properties": {
+        "description": "Explain missing sources using only visible catalog entries",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Organization guarded by the calling action",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeParams:selections",
+      "label": "selections",
+      "properties": {
+        "description": "Reviewed selection before substitution",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult",
+      "label": "PlanEventChangeResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:after",
+      "label": "after",
+      "properties": {
+        "description": "Proposed grants and rule outcomes",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:before",
+      "label": "before",
+      "properties": {
+        "description": "Original grants and rule outcomes",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeResult:event_effects",
+      "label": "event_effects",
+      "properties": {
+        "description": "Current and proposed scopes by direct pair",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.report_connection_refused_action.RefusedParams",
       "label": "RefusedParams",
       "properties": {},
@@ -18343,6 +20880,452 @@
         "description": "Write the critical event"
       },
       "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams",
+      "label": "EventSubscriptionsParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:at",
+      "label": "at",
+      "properties": {
+        "description": "Installation review instant for historical coverage",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:attempt",
+      "label": "attempt",
+      "properties": {
+        "description": "Installation attempt for the installer approval view",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:focus",
+      "label": "focus",
+      "properties": {
+        "description": "Only edges touching this changed package in a proposal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Organization protected by the caller's lifecycle guard",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:selections",
+      "label": "selections",
+      "properties": {
+        "description": "Authorized #142 snapshot for a lifecycle proposal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:started",
+      "label": "started",
+      "properties": {
+        "description": "Opening instant of that installation attempt",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:subscriber",
+      "label": "subscriber",
+      "properties": {
+        "description": "Restrict to one subscriber installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsParams:writer",
+      "label": "writer",
+      "properties": {
+        "description": "Authenticated writer passport for a scoped intake read",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult",
+      "label": "EventSubscriptionsResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult:current",
+      "label": "current",
+      "properties": {
+        "description": "Open periods, including matches lost by a planned change",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.EventSubscriptionsResult:rules",
+      "label": "rules",
+      "properties": {
+        "description": "One decision for each optional subscription in scope",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "label": "ResolveEventSubscriptionsAction",
+      "properties": {
+        "description": "Resolve direct optional event subscriptions in one organization"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect",
+      "label": "approvals_aspect",
+      "properties": {
+        "description": "Bind protected installations to the exact selected release and current approval"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:approved",
+      "label": "approved",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:links",
+      "label": "links",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:approvals_aspect:reqctx:user.roles",
+      "label": "user.roles",
+      "properties": {
+        "key": "user.roles"
+      },
+      "type": "RequiredContext"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect",
+      "label": "connections_aspect",
+      "properties": {
+        "description": "Resolve direct identities and both enablements without consulting navigation or processes"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:edges",
+      "label": "edges",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:releases",
+      "label": "releases",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:connections_aspect:selected",
+      "label": "selected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect",
+      "label": "contracts_aspect",
+      "properties": {
+        "description": "Verify payload digests and enumerate only real public offers of each selected writer"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:edges",
+      "label": "edges",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:releases",
+      "label": "releases",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:selected",
+      "label": "selected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:contracts_aspect:writers",
+      "label": "writers",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:decisions_summary",
+      "label": "decisions_summary",
+      "properties": {
+        "description": "Retain uninterrupted starts while excluding every scope awaiting fresh authorization"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect",
+      "label": "periods_aspect",
+      "properties": {
+        "description": "Keep only current periods and the latest unsuperseded losses"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:current",
+      "label": "current",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:edges",
+      "label": "edges",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:releases",
+      "label": "releases",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:revoked",
+      "label": "revoked",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:selected",
+      "label": "selected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:periods_aspect:writers",
+      "label": "writers",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect",
+      "label": "proposal_aspect",
+      "properties": {
+        "description": "Pin the reviewed releases of the proposed direct endpoints, including an uninstalled candidate"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:approved",
+      "label": "approved",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:links",
+      "label": "links",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:proposal_aspect:versions",
+      "label": "versions",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect",
+      "label": "rules_aspect",
+      "properties": {
+        "description": "Compare each whole rule against its selected release before enumerating matches"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:current",
+      "label": "current",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:revoked",
+      "label": "revoked",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction:rules_aspect:rules",
+      "label": "rules",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ConnectionDecisionResult",
@@ -18727,6 +21710,120 @@
       "type": "Checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction",
+      "label": "ReviewHandoverAction",
+      "properties": {
+        "description": "Check the same selection, approval and queue positions at each handover boundary"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:queues_summary",
+      "label": "queues_summary",
+      "properties": {
+        "description": "Reject uncertainty before any data copy or authorization change"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect",
+      "label": "selection_aspect",
+      "properties": {
+        "description": "Calculate the proposed selection and its effects"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverAction:selection_aspect:review",
+      "label": "review",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams",
+      "label": "ReviewHandoverParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:generation",
+      "label": "generation",
+      "properties": {
+        "description": "Renewed journal approval when applicable",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:installation",
+      "label": "installation",
+      "properties": {
+        "description": "Continuous plugin installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Guarded organization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverParams:version",
+      "label": "version",
+      "properties": {
+        "description": "Reviewed replacement release",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult",
+      "label": "ReviewHandoverResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult:pending",
+      "label": "pending",
+      "properties": {
+        "description": "Exact pending inputs and private comparison evidence",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_handover_action.ReviewHandoverResult:review",
+      "label": "review",
+      "properties": {
+        "description": "Confirmed selection and its prospective effects",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeParams",
       "label": "ReviewChangeParams",
       "properties": {},
@@ -18794,6 +21891,17 @@
       "type": "Result"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:candidate",
+      "label": "candidate",
+      "properties": {
+        "description": "Replacement carrying the approved generation and installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:effects",
       "label": "effects",
       "properties": {
@@ -18805,10 +21913,32 @@
       "type": "Field"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:event_effects",
+      "label": "event_effects",
+      "properties": {
+        "description": "Reviewed event changes in both directions",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:proposed",
       "label": "proposed",
       "properties": {
         "description": "Final proposed organization decision",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewChangeResult:selections",
+      "label": "selections",
+      "properties": {
+        "description": "Exact selections under review, before the change",
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
@@ -18920,6 +22050,30 @@
       "type": "RegularAspect"
     },
     {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:authorized",
+      "label": "authorized",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:candidate",
+      "label": "candidate",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:decisions",
       "label": "decisions",
       "properties": {
@@ -18934,6 +22088,74 @@
     {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:effects_aspect:effects",
       "label": "effects",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect",
+      "label": "events_aspect",
+      "properties": {
+        "description": "Reject stale event authorization between the queued attempt and its activation"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:candidate",
+      "label": "candidate",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:decisions",
+      "label": "decisions",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:effects",
+      "label": "effects",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:events",
+      "label": "events",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:events_aspect:selections",
+      "label": "selections",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -18982,6 +22204,30 @@
         "description": "Resolve the proposed and previous selections using the same decision"
       },
       "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:authorized",
+      "label": "authorized",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:candidate",
+      "label": "candidate",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.review_plugin_change_action.ReviewPluginChangeAction:proposals_aspect:decisions",

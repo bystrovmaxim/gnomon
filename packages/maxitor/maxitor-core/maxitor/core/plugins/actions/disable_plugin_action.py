@@ -17,6 +17,7 @@ from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
+from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
@@ -46,6 +47,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 
 @meta(description="Disable an enabled plugin of the organization", domain=PluginsDomain)
+@depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
 @check_roles(AccountRole)
 @connection(EventIntakeController, key=INTAKE, description="Resolve the ended delivery period after commit")
 @depends(
@@ -92,7 +94,7 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                 ),
                 {
                     REGISTRY: registry(connections),
-                    PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                    INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
                 },
             )
             dependents = (
@@ -132,8 +134,13 @@ class DisablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
             await move(
                 connections, organization["id"], row["row_id"], "disabled", account_id, type(self).__name__, changed
             )
+            if review.event_effects:
+                await box.run(ApplyEventPeriodsAction, ApplyEventPeriodsParams(
+                    organization=UUID(organization["id"]), changed_at=changed,
+                    selections=review.selections, candidate=review.candidate,
+                ), {REGISTRY: registry(connections)})
         cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
-        if ended:
+        if ended and (ended[1] == JOURNAL_ID or not await registry(connections).unsettled_event_losses(ended[0], ended[1])):
             try:
                 await intake.ended(*ended)
             except IntakeUnavailableError:

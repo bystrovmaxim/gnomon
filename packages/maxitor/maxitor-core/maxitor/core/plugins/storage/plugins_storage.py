@@ -397,6 +397,7 @@ class PluginsStorage(PluginEventStorage):
 
     async def event_periods(
         self: PluginsStorage | PluginRegistryStorage, organization: UUID, writer: str | None, subscriber: UUID | None,
+        *, endpoint: UUID | None = None, at: datetime | None = None,
     ) -> list[PluginEventPeriodCoreEntity]:
         """The latest interval per concrete scope, including a loss until superseded."""
         rows = await self._fetch(
@@ -410,9 +411,11 @@ class PluginsStorage(PluginEventStorage):
                JOIN plugin p ON p.id=op.plugin_id
                WHERE e.organization_id=$1 AND ($2::text IS NULL OR p.passport_id=$2)
                    AND ($3::uuid IS NULL OR e.subscriber_organization_plugin_id=$3)
+                   AND ($4::uuid IS NULL OR $4 IN (e.provider_organization_plugin_id,e.subscriber_organization_plugin_id))
+                   AND ($5::timestamptz IS NULL OR e.started_at <= $5)
                ORDER BY e.subscriber_organization_plugin_id, e.provider_organization_plugin_id,
                    e.event_name, e.channel_code, e.level_code, e.full_input, e.started_at DESC""",
-            (organization, writer, subscriber),
+            (organization, writer, subscriber, endpoint, at),
         )
         periods = []
         for row in rows:
@@ -931,8 +934,27 @@ class EventRegistryStorageWrapper(SqlStorageWrapper):
     async def event_capture(self, release: str) -> PluginEventCaptureCoreEntity | None:
         return await cast(PluginsStorage, self._connection_manager).event_capture(release)
 
-    async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
-        return await cast(PluginsStorage, self._connection_manager).event_installations(organization, writer)
+    async def event_installations(
+        self, organization: UUID, writer: str, *, recipient: str | None = None
+    ) -> list[EventInstallationCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_installations(
+            organization, writer, recipient=recipient
+        )
+
+    async def event_period_evidence(
+        self, organization: UUID, subscriber: str, writer: str, identity: UUID,
+    ) -> PluginEventPeriodCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_period_evidence(
+            organization, subscriber, writer, identity
+        )
+
+    async def unsettled_event_losses(
+        self, organization: UUID, subscriber: str
+    ) -> list[tuple[PluginEventPeriodCoreEntity, PluginCoreEntity]]:
+        return await cast(PluginsStorage, self._connection_manager).unsettled_event_losses(organization, subscriber)
+
+    async def journal_access(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).journal_access(organization)
 
     async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
         return await cast(PluginsStorage, self._connection_manager).event_rules(release, writer)

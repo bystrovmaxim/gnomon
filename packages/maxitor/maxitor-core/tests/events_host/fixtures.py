@@ -9,7 +9,7 @@ try:
     from event_package import packaged as packaged
     from events_host import BIRCH, ORG, SERVICE, VERSION, WRITER, service
     from events_host import database as database
-    from fixtures_events import BEGIN, Message, grant, install, observer, offered, publish, subscribe
+    from fixtures_events import BEGIN, Message, grant, install, observer, offered, period, publish, subscribe
     from worker_fixture import Worker, queued
 finally:
     sys.path.remove(str(test_root))
@@ -29,6 +29,7 @@ __all__ = [
     "observer",
     "offered",
     "packaged",
+    "period",
     "publish",
     "queued",
     "service",

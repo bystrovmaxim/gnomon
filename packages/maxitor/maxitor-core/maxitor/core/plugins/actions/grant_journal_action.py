@@ -9,6 +9,7 @@ from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, display_requirements, lifecycle
+from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.change_plugin_state import move
 from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
@@ -63,6 +64,8 @@ class GrantParams(BaseParams):
             or row["name"] != "event_log"
         ):
             raise ConflictError("stale_review")
+        if row["row_id"] and row["row_state"] not in ("enabled", "disabled", "failed"):
+            raise ConflictError("stale_review")
         if row["plugin_state"] != "listed" or row["version_state"] != "active" or not fits_core(row["core_range"]):
             raise ConflictError("not_installable")
         return row
@@ -74,6 +77,7 @@ class GrantResult(BaseResult):
 
 
 @meta(description="Authorize the organization journal for this reviewed release", domain=PluginsDomain)
+@depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
 @check_roles(AccountRole)
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
@@ -125,7 +129,7 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
                     InspectParams(organization=org["id"], target=row["version_id"], operation="grant"),
                     {
                         REGISTRY: registry(connections),
-                        PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                        INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
                     },
                 )
             except TreeRefusedError as error:
@@ -144,13 +148,14 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
                 str(params.installation),
                 review=review.review,
                 effects=review.effects,
+                event_effects=review.event_effects,
             )
             if plan.installation != str(params.installation) or not hmac.compare_digest(params.review, plan.review):
                 raise ConflictError("stale_review")
             if await admit(store, row, journal_transition=True):
                 await box.run(
                     CheckEventInventoryAction,
-                    EventInventoryParams(version_id=row["version_id"], digest=row.get("sha256", "")),
+                    EventInventoryParams(activation=True, version_id=row["version_id"], digest=row.get("sha256", "")),
                     {REGISTRY: store},
                 )
             destination = "installing" if row["row_state"] in (None, "failed") else "enabled"
@@ -172,8 +177,6 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
                     actor,
                     type(self).__name__,
                 )
-            elif row["row_state"] not in ("enabled", "disabled", "failed"):
-                raise ConflictError("stale_review")
             grant = OrganizationJournalGrantCoreEntity(
                 id=uuid4(),
                 organization_id=UUID(org["id"]),
@@ -204,5 +207,10 @@ class GrantJournalAction(BaseAction[GrantParams, GrantResult]):
             await store.save_journal_grant(grant, actor)
             if row["row_state"] in ("disabled", "failed"):
                 await move(connections, org["id"], plan.installation, destination, actor, type(self).__name__, when)
+            if destination == "enabled" and review.event_effects:
+                await box.run(ApplyEventPeriodsAction, ApplyEventPeriodsParams(
+                    organization=UUID(org["id"]), changed_at=when,
+                    selections=review.selections, candidate=review.candidate,
+                ), {REGISTRY: store})
         cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(org["id"])
         return GrantResult(generation=generation, state=destination)

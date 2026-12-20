@@ -175,20 +175,6 @@ class EventIntakeController(BaseController):
     async def report(self, request: WriterReportParams) -> WriterReportResult:
         return await self._call("report", request, WriterReportResult)
 
-    async def incompatible(
-        self,
-        organization: UUID,
-        subscriber: str,
-        rules: tuple[str, ...],
-        journal: bool,
-        grant: UUID | None,
-        since: datetime,
-    ) -> dict[str, int]:
-        request = PendingParams(
-            organization=organization, subscriber=subscriber, rules=rules, journal=journal, grant=grant, since=since
-        )
-        return (await self.pending(request)).blocked
-
     async def ended(self, organization: UUID, subscriber: str, since: datetime, grant: UUID | None) -> None:
         await self.reconcile(
             EndPeriodParams(organization=organization, subscriber=subscriber, since=since, grant=grant)
@@ -201,7 +187,8 @@ class EventIntakeController(BaseController):
         return await self._call("reconcile", params, EndPeriodResult)
 
     async def skip_failed(
-        self, store: PluginsStorage, *, organization: UUID, subscriber: str, actor: UUID, event_id: UUID, position: int
+        self, store: PluginsStorage, *, organization: UUID, subscriber: str, actor: UUID, event_id: UUID, position: int,
+        expected_period: UUID | None = None, repeat_only: bool = False,
     ) -> SkipResult:
         """Build the private request from the administrator's reviewed position."""
         target = SkipParams(
@@ -210,7 +197,9 @@ class EventIntakeController(BaseController):
             actor=actor,
             event_id=event_id,
             position=position,
-            allow_repeat=False,
+            expected_period=expected_period,
+            allow_repeat=repeat_only,
+            repeat_only=repeat_only,
         )
         return await self.skip(target, store)
 

@@ -42,9 +42,7 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
     @result_instance("decision", SkipResult, required=True)  # type: ignore[untyped-decorator]
     @result_instance("created", bool, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Check the exact failed position and commit its compliance evidence with head advancement")
-    async def decision_aspect(
-        self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, object]:
+    async def decision_aspect(self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, object]:
         _ = state
         store = cast(EventsStorage, connections["events"])
         refused = {"decision": SkipResult(skipped=False), "created": False}
@@ -61,10 +59,15 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                 and previous.actor_id == params.actor
             ):
                 return {"decision": SkipResult(skipped=True, fact_id=previous.id), "created": False}
-            if not head or head.acknowledged_mark != params.position:
+            if params.repeat_only or not head or head.acknowledged_mark != params.position:
                 return refused
             rows = await store.unresolved(queue, params.position)
-            if not rows or rows[0].event_acceptance.id != params.event_id or rows[0].attempts < 1:
+            if (
+                not rows
+                or rows[0].event_acceptance.id != params.event_id
+                or rows[0].last_failed_delivery_at is None
+                or rows[0].optional_period_id != params.expected_period
+            ):
                 return refused
             now = datetime.now(UTC)
             fact = EventSkipCoreEntity.partial(
@@ -94,7 +97,9 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                 )
                 allocation = await box.run(
                     AllocateEventPositionsAction,
-                    AllocateEventPositionsParams(organization=params.organization, subscribers=(JOURNAL_ID,), created_at=now),
+                    AllocateEventPositionsParams(
+                        organization=params.organization, subscribers=(JOURNAL_ID,), created_at=now
+                    ),
                     connections={"events": store},
                 )
                 (cursor,) = allocation.heads
@@ -140,9 +145,7 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
 
     @summary_aspect("Publish only the identity of the committed compliance fact")
     @emits(EventDeliverySkippedEvent)
-    async def report_summary(
-        self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> SkipResult:
+    async def report_summary(self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections) -> SkipResult:
         _ = connections
         result = cast(SkipResult, state["decision"])
         if state["created"] and result.fact_id:

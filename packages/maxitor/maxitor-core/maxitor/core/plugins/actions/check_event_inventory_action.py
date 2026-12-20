@@ -8,6 +8,7 @@ from importlib.metadata import version
 from typing import Any, cast
 
 from maxitor.core.errors import ConflictError
+from maxitor.core.extension_api.events import OPTIONAL_EVENTS_CORE_RANGE, OPTIONAL_EVENTS_RANGE
 from maxitor.core.plugins.entities import PluginVersionCoreEntity
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -38,8 +39,10 @@ class EventInventoryParams(BaseParams):
     contract: str = Field(default="", description="Verified contract of that same draft")
     distribution: str = Field(default="", description="Checked wheel distribution for a reserved journal")
     digest: str = Field(default="", description="Expected wheel SHA-256")
+    activation: bool = Field(default=False, description="Verify live and selected bindings for an organization change")
     version_id: str = Field(default="", description="Exact listed release at final admission")
     installed_ids: tuple[str, ...] = Field(default=(), description="Installed releases covered by the setup guard")
+    proposed_events: str | None = Field(default=None, description="Events release proposed by deployment setup")
     core_version: str = Field(default="", description="Proposed core version, otherwise the running core")
     core_writer: Release | None = Field(default=None, description="Event evidence of the proposed core")
 
@@ -174,6 +177,43 @@ class CheckEventInventoryAction(BaseAction[EventInventoryParams, EventInventoryR
             return {"writers": writers, "affected": affected, "checks": checks}
         except (ValueError, LookupError) as error:
             raise ConflictError("event_contract", detail=str(error)) from None
+
+    @result_instance("writers", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("affected", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("checks", tuple, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Require supporting active and selected bindings only for a release with optional event rules")
+    async def binding_aspect(self, params: EventInventoryParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        _ = box
+        affected = cast(list[PluginVersionCoreEntity], state["affected"])
+        optional = any(
+            {d.passport_id for d in release.optional_dependencies.entities}
+            & {s.writer_key for s in release.event_subscriptions.entities}
+            for release in affected
+        )
+        if optional and params.installed_ids:
+            if not within(params.core_version, OPTIONAL_EVENTS_CORE_RANGE):
+                raise ConflictError("core_range", range=OPTIONAL_EVENTS_CORE_RANGE, detail="Optional event delivery requires a supporting core")
+            if not params.proposed_events or not within(params.proposed_events, OPTIONAL_EVENTS_RANGE):
+                raise ConflictError(
+                    "extension_range", extension="events", range=OPTIONAL_EVENTS_RANGE,
+                    installed_version=params.proposed_events, inventory="proposed",
+                    detail=f"proposed: optional subscriptions require events {OPTIONAL_EVENTS_RANGE}",
+                )
+        if params.activation and optional:
+            if not within(version("maxitor"), OPTIONAL_EVENTS_CORE_RANGE):
+                raise ConflictError("core_range", range=OPTIONAL_EVENTS_CORE_RANGE, detail="Optional event delivery requires a supporting core")
+            store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+            active = {e.extension_key: e.version for e in await store.active_extensions()}
+            selected = {e.id: e.version for e in store.selected_extensions() or ()}
+            for name, versions in (("active", active), ("selected", selected)):
+                actual = versions.get("events")
+                if not actual or not within(actual, OPTIONAL_EVENTS_RANGE):
+                    raise ConflictError(
+                        "extension_range" if actual else "extension_missing", extension="events",
+                        range=OPTIONAL_EVENTS_RANGE, installed_version=actual, inventory=name, retryable=name == "selected",
+                        detail=f"{name}: optional subscriptions require events {OPTIONAL_EVENTS_RANGE}",
+                    )
+        return {"writers": state["writers"], "affected": affected, "checks": state["checks"]}
 
     @summary_aspect("Recheck each saved receiver against the same catalog while preserving optional diagnostics")
     async def subscriptions_summary(

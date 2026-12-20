@@ -88,9 +88,13 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
             for key in params[0]:
                 release = self._version_of(key)
                 owner = self._plugin_by("id", release["plugin_id"])
+                contract = getattr(self, "contracts", {}).get(key)
+                rules = contract.event_subscriptions.entities if contract else ()
                 result.append(
                     dict(
                         release,
+                        subscription_ids=[r.id for r in rules],
+                        subscription_writers=[r.writer_key for r in rules],
                         name=owner["name"],
                         title=owner["title"],
                         passport_id=owner["passport_id"],

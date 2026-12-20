@@ -21,3 +21,5 @@ class EventRuleDecision:
     detail: str
     matches: tuple[EventMatch, ...]
     revoked: tuple[EventMatch, ...]
+    subscriber_key: str
+    declaration: str

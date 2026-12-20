@@ -32,6 +32,7 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
+from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
@@ -103,6 +104,12 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     def _reader(self) -> PluginRegistryStorage | PluginRegistryStorageWrapper:
         return cast("PluginRegistryStorage | PluginRegistryStorageWrapper", self._connection_manager)
 
+    async def active_extensions(self) -> tuple[EnabledExtension, ...]:
+        return await self._reader.active_extensions()
+
+    def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
+        return self._reader.selected_extensions()
+
     async def event_links(
         self, organization: UUID, writer: str | None, subscriber: UUID | None,
     ) -> list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]]:
@@ -110,8 +117,23 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
 
     async def event_periods(
         self, organization: UUID, writer: str | None, subscriber: UUID | None,
+        *, endpoint: UUID | None = None, at: datetime | None = None,
     ) -> list[PluginEventPeriodCoreEntity]:
-        return await self._reader.event_periods(organization, writer, subscriber)
+        if endpoint is None and at is None:
+            return await self._reader.event_periods(organization, writer, subscriber)
+        return await self._reader.event_periods(organization, writer, subscriber, endpoint=endpoint, at=at)
+
+    async def event_versions(self, versions: list[str]) -> list[PluginVersionCoreEntity]:
+        return await self._reader.event_versions(versions)
+
+    async def visible_event_writers(self, organization: UUID, writers: list[str]) -> list[PluginCoreEntity]:
+        return await self._reader.visible_event_writers(organization, writers)
+
+    async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
+        return await self._reader.event_rules(release, writer)
+
+    async def active_period(self, organization: UUID, installation: UUID) -> EventInstallationCoreEntity:
+        return await self._reader.active_period(organization, installation)
 
     async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
         await self._reader.open_event_period(period)

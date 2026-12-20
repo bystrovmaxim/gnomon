@@ -6,8 +6,8 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
-from maxitor.core.plugins.actions.admit_requirements import check_pending
-from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
+from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
+from maxitor.core.plugins.actions.review_handover_action import ReviewHandoverAction, ReviewHandoverParams
 from maxitor.core.plugins.handover_controller import HandoverController
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -41,15 +41,13 @@ class HandoverResult(BaseResult):
 
 @meta(description="Switch a prepared compatible fixture after confirming all outgoing facts", domain=PluginsDomain)
 @check_roles(InstallerRole)
-@depends(
-    ReviewPluginChangeAction,
-    mode=UseCase.extend,
-    description="Check the complete proposed selection before publishing it",
-)
+@depends(ReviewHandoverAction, mode=UseCase.extend, description="Check the replacement before the pause and under the final lock")
+@depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Commit the coverage delta with the selection")
 @connection(PluginRegistryStorage, key=REGISTRY, description="Installer-owned version data and selection")
 @connection(EventIntakeController, key=INTAKE, description="Inspect pending inputs in the live events binding")
 @connection(HandoverController, key="handover", description="Private control scoped to this version change")
 class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
+    @result_instance("blocked", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("updated", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("review", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("done", bool, required=True)  # type: ignore[untyped-decorator]
@@ -69,7 +67,7 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
             if target.sha256 != params.digest:
                 raise ValueError("target changed")
             if current.plugin_version_id == str(params.target) and control.committed:
-                return {"done": True, "updated": "", "review": ()}
+                return {"done": True, "updated": "", "review": (), "blocked": {}}
             if current.plugin_version_id != str(params.source):
                 raise ValueError("source changed")
             await store.handover_version(params.source, current.plugin_id)
@@ -78,15 +76,17 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                 if target.plugin.entity and target.plugin.entity.passport_id == JOURNAL_ID
                 else None
             )
-            proposal = ReviewChangeParams(
-                organization=str(params.organization),
-                installation=current.id,
-                version=target.id,
-                mode="switch",
-                generation=str(grant) if grant else None,
+            proposal = ReviewHandoverParams(
+                organization=params.organization, installation=current.id, version=target.id, generation=grant,
             )
-            review = await box.run(ReviewPluginChangeAction, proposal, {REGISTRY: store})
-            return {"done": False, "updated": str(current.updated_at), "review": (proposal, review.effects)}
+            decision = await box.run(
+                ReviewHandoverAction, proposal, {REGISTRY: store, INTAKE: connections[INTAKE]},
+            )
+            review, pending = decision.review, decision.pending
+            return {
+                "done": False, "updated": str(current.updated_at),
+                "review": (proposal, review.effects, pending.evidence), "blocked": pending.blocked,
+            }
 
     @summary_aspect("Drain outside the intake locks and keep the pause until commit or rollback")
     async def switch_summary(
@@ -94,8 +94,9 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
     ) -> HandoverResult:
         if state["done"]:
             return HandoverResult(switched=True)
+        if state["blocked"]:
+            return HandoverResult(switched=False, blocked=cast(dict[str, int], state["blocked"]))
         store = cast(PluginRegistryStorage, connections[REGISTRY])
-        intake = cast(EventIntakeController, connections[INTAKE])
         control = cast(HandoverController, connections["handover"])
         sender = control.control
         proof = await sender.pause(str(params.organization), str(uuid4()), control.timeout)
@@ -117,23 +118,18 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                 if target.sha256 != params.digest or not target.plugin.entity:
                     raise ValueError("stale target")
                 plugin = target.plugin.entity.passport_id
-                period = await store.active_period(params.organization, params.installation)
                 grant = await control.approval(params) if plugin == JOURNAL_ID else None
-                proposal = ReviewChangeParams(
-                    organization=key,
-                    installation=current.id,
-                    version=target.id,
-                    mode="switch",
-                    generation=str(grant) if grant else None,
+                proposal = ReviewHandoverParams(
+                    organization=params.organization, installation=current.id, version=target.id, generation=grant,
                 )
-                review = await box.run(ReviewPluginChangeAction, proposal, {REGISTRY: store})
-                if (proposal, review.effects) != state["review"]:
+                decision = await box.run(
+                    ReviewHandoverAction, proposal, {REGISTRY: store, INTAKE: connections[INTAKE]},
+                )
+                review, pending = decision.review, decision.pending
+                if pending.blocked:
+                    return HandoverResult(switched=False, blocked=pending.blocked)
+                if (proposal, review.effects, pending.evidence) != state["review"]:
                     raise ValueError("stale handover effects")
-                pending = await check_pending(
-                    store, intake, params.organization, plugin, period.since, target.id, grant
-                )
-                if pending:
-                    return HandoverResult(switched=False, blocked=pending)
                 await store.copy_organization(params.organization, source, target)
                 control.authorize(params)
                 if not await sender.valid(proof):
@@ -145,6 +141,14 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                     changed,
                     None,
                     type(self).__name__,
+                )
+                await box.run(
+                    ApplyEventPeriodsAction,
+                    ApplyEventPeriodsParams(
+                        organization=params.organization, changed_at=changed,
+                        selections=review.selections, candidate=review.candidate,
+                    ),
+                    {REGISTRY: store},
                 )
             control.committed = True
             sender.switched(proof)

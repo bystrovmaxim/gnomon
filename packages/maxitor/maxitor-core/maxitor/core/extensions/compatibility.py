@@ -53,6 +53,7 @@ async def installed_conflicts(session: Any, schemas: CoreSchemas, entries: tuple
                 CheckEventInventoryAction(),
                 EventInventoryParams(
                     installed_ids=tuple(sorted({row["version_id"] for row in rows if row["extension_key"] == "events"})),
+                    proposed_events=next((item.version for item in entries if item.id == "events"), None),
                     core_version=selected.passport.version,
                     core_writer=selected.writer,
                 ),

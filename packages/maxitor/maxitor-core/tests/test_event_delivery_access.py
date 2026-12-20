@@ -59,6 +59,11 @@ def test_receiver_requires_exact_scope_and_only_events():
         {"exp": claims["iat"] + 61},
         {"iat": claims["iat"] - 100, "exp": claims["iat"] - 10},
         {"iss": "other"},
+        {"optional_period_id": str(uuid4())},
+        {"attempt_id": str(uuid4())},
+        {"can_skip": True},
+        {"review": "administrator"},
+        {"grant": str(uuid4())},
     ):
         bad = jwt.encode({**claims, **fields}, private, algorithm="EdDSA", headers={"kid": issuer.kid})
         with pytest.raises(ValueError):

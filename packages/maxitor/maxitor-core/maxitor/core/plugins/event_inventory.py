@@ -1,13 +1,15 @@
 """Read the immutable declaration evidence of each listed or still installed release."""
 
 
-def inventory_sql(namespace: str = "", *, scoped: bool = False) -> str:
+def inventory_sql(namespace: str = "", *, scoped: bool = False, selected: bool = False) -> str:
     """Read one consistent snapshot, including legacy versions without any declaration rows."""
     prefix = namespace + "." if namespace else ""
     selection = ""
     scope = f"""WHERE v.state = 'active' OR EXISTS (SELECT 1 FROM {prefix}organization_plugin op
           WHERE op.plugin_version_id = v.id AND op.state IN ('enabled','disabled'))"""
-    if scoped:
+    if selected:
+        scope = "WHERE v.id = ANY($1::text[]::uuid[])"
+    elif scoped:
         selection = """op.id::text AS installation, op.organization_id::text, op.state AS installation_state,
                         v.state AS release_state,"""
         scope = f"""JOIN {prefix}organization_plugin op ON op.plugin_version_id = v.id AND op.plugin_id = p.id

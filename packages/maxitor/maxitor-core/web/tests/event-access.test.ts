@@ -4,6 +4,33 @@ import {readFileSync} from "node:fs";
 import {TabPresence, type Presence} from "../lib/presence.ts";
 import {canApprove, grantScope, coverageLabel} from "../lib/eventAccess.ts";
 
+test("each writer keeps its own rules, grouped names and exact coverage starts", async () => {
+  const { groupSubscriptions, ruleStatus } = await import("../lib/eventAccess.ts");
+  const base = {
+    writer:"org.stock", ordinal:1, optional:true, status:"active", reason:"", receiver:"/events",
+    events:["Created"], channels:["business"], levels:["info"], future:false, sensitive:false,
+    matches:["Created/business/info"], starts:{"Created/business/info":"2026-01-01T10:00:00Z"},
+  };
+  const together = {...base, ordinal:0, status:"incompatible", events:["Created","Cancelled"], matches:[], starts:{},
+    reason:"events: no public offer for Cancelled"};
+  const core = {...base, writer:"core", ordinal:2, optional:false};
+  const groups = groupSubscriptions([together, core, base]);
+  assert.deepEqual(groups.get("org.stock"), [together, base]);
+  assert.deepEqual(groups.get("core"), [core]);
+  assert.match(ruleStatus(together), /Cancelled/);
+  assert.equal(ruleStatus(base), "Active");
+  assert.doesNotMatch(ruleStatus({...together,reason:"http://token@private"}), /private|token/);
+  assert.match(ruleStatus({...base,status:"pending",reason:"missing"}), /verif/i);
+  const states = ["disabled","missing","approval","version","unavailable"].map(reason =>
+    ruleStatus({...base,status:"inactive",reason}));
+  assert.equal(new Set(states).size, states.length);
+  const access = readFileSync(new URL("../components/JournalAccess.tsx", import.meta.url), "utf8");
+  assert.match(access, /groupSubscriptions/);
+  assert.match(access, /rule\.starts/);
+  assert.match(access, /rule\.sensitive/);
+  assert.match(access, /rule\.future/);
+});
+
 test("approval starts unchecked, requires the reviewed digest and covers all future writers",()=>{
   assert.equal(canApprove(false, "a", "a"),false);
   assert.equal(canApprove(true, "a", "b"),false);

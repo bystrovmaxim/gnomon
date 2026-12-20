@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from maxitor.core.extension_api.delivery import TargetResult
 from maxitor_plugin_sdk.events.handled_events import receive
 from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
@@ -24,6 +25,7 @@ from tests.events_host.fixtures import (
     install,
     observer,
     offered,
+    period,
     publish,
     service,
     subscribe,
@@ -155,5 +157,50 @@ async def test_four_queues_commit_once_across_restarts(database, tmp_path):
                     (2,),
                     (3,),
                 ]
+    finally:
+        await db.close()
+
+
+@pytest.mark.parametrize("database", ["crash-recovery"], indirect=True)
+async def test_selective_loss_retires_only_its_original_positions_after_two_crashes(database, monkeypatch):
+    from maxitor.core.extensions.event_intake import EventIntakeController, IntakeUnavailableError
+
+    db = await observer(database)
+    try:
+        await publish(db, "Changed")
+        subscriber, release = await install(db, "io.test.subscriber", optional=True)
+        await subscribe(db, release, "Changed")
+        await subscribe(db, release, "any", ordinal=1, writer="core")
+        loss = await period(db, subscriber, "Changed")
+        async with service(database) as publisher:
+            assert (await publisher.submit([offered("Changed") for _ in range(3)])).status_code == 200
+        web = secrets.token_hex(24)
+        async with service(database, credentials={"web": hashlib.sha256(web.encode()).hexdigest()}, service_key=web) as core:
+            records = [offered("InvitationAcceptedEvent", fields=dict(
+                organization_id=ORG, invitation_id=str(uuid4()), user_id=str(uuid4()), account_id=str(uuid4()), is_admin=False
+            )) for _ in range(2)]
+            assert (await core.submit(records)).status_code == 200
+        assert await db.fetchval("SELECT count(*) FROM event_deliveries") == 5
+        await db.execute("UPDATE plugin_event_periods SET revoked_at=now(),ended_at=now() WHERE id=$1", loss)
+
+        real = EventIntakeController.reconcile
+        committed = asyncio.Event()
+        async def lose_reply(self, request):
+            assert request.periods == (loss,)
+            await real(self, request)
+            committed.set()
+            raise IntakeUnavailableError("events_unavailable")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(EventIntakeController, "reconcile", lose_reply)
+            async with service(database):
+                await asyncio.wait_for(committed.wait(), 4)
+                assert not await db.fetchval("SELECT reconciled_at FROM plugin_event_periods WHERE id=$1", loss)
+                assert await db.fetchval("SELECT acknowledged_mark FROM event_queue_heads") == 4
+        async with service(database):
+            assert await db.fetchval("SELECT reconciled_at FROM plugin_event_periods WHERE id=$1", loss)
+            codes = await db.fetch("SELECT resolution_code FROM event_deliveries ORDER BY position")
+            assert [row[0] for row in codes] == ["revoked"] * 3 + [None, None]
+            assert await db.fetchval("SELECT count(*) FROM event_skips") == 0
     finally:
         await db.close()

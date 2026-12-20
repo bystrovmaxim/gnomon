@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
@@ -76,6 +77,16 @@ class PluginRegistryStorage(PostgresStorage):
     in_transaction = CoreStorage.in_transaction
     organization_for = CoreStorage.organization_for
     event_installations = PluginEventStorage.event_installations
+    unsettled_event_losses = PluginEventStorage.unsettled_event_losses
+
+    async def acknowledge_event_losses(self, organization: UUID, periods: tuple[UUID, ...], at: datetime) -> None:
+        """Only the validated extension acknowledgement may retire an outstanding obligation."""
+        await self._execute(
+            """UPDATE plugin_event_periods SET reconciled_at=greatest($3,revoked_at),updated_at=greatest($3,revoked_at)
+               WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND revoked_at IS NOT NULL AND reconciled_at IS NULL""",
+            (organization, periods, at),
+        )
+
     event_directory = PluginEventStorage.event_directory
     event_rules = PluginEventStorage.event_rules
     plugin_lock = PluginsStorage.plugin_lock
@@ -134,6 +145,24 @@ class PluginRegistryStorage(PostgresStorage):
         except BaseException:
             await self.rollback()
             raise
+
+    async def event_versions(self, versions: list[str]) -> list[PluginVersionCoreEntity]:
+        """Bind the exact contract of each affected installed or explicitly reviewed release."""
+        if not versions:
+            return []
+        rows = await self._fetch(inventory_sql(selected=True), (versions,))
+        return [PluginsStorage._inventory_release(row) for row in rows]
+
+    async def visible_event_writers(self, organization: UUID, writers: list[str]) -> list[PluginCoreEntity]:
+        """Separate an uninstalled public offer from pending verification without revealing a private catalog."""
+        rows = await self._fetch(
+            """SELECT p.id::text, p.passport_id FROM plugin p
+               WHERE p.passport_id=ANY($2::text[]) AND p.state='listed'
+               AND (p.owner_organization_id IS NULL OR p.owner_organization_id=$1)
+               AND EXISTS (SELECT 1 FROM plugin_version v WHERE v.plugin_id=p.id AND v.state='active')""",
+            (organization, writers),
+        )
+        return [PluginCoreEntity.partial(**row) for row in rows]
 
     async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
         """Insert only the columns available to both lifecycle owners."""
@@ -536,7 +565,11 @@ class PluginRegistryStorage(PostgresStorage):
             return []
         rows = await self._fetch(
             """SELECT v.id::text,v.plugin_id::text,p.passport_id,p.name,p.title,v.version,v.sha256,v.state,v.core_range,
-                      j.id AS protected
+                      j.id AS protected,
+                      ARRAY(SELECT s.id FROM plugin_event_subscriptions s
+                            WHERE s.plugin_version_id=v.id ORDER BY s.ordinal) AS subscription_ids,
+                      ARRAY(SELECT s.writer_key FROM plugin_event_subscriptions s
+                            WHERE s.plugin_version_id=v.id ORDER BY s.ordinal) AS subscription_writers
                FROM plugin_version v JOIN plugin p ON p.id=v.plugin_id
                LEFT JOIN plugin_event_journals j ON j.plugin_version_id=v.id AND j.scope='organization'
                WHERE v.id=ANY($1::text[]::uuid[]) ORDER BY p.passport_id""",
@@ -551,6 +584,10 @@ class PluginRegistryStorage(PostgresStorage):
                 id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"], title=row["title"]
             )
             key = row["id"]
+            subscriptions = tuple(
+                PluginEventSubscriptionCoreEntity.partial(id=identity, writer_key=writer)
+                for identity, writer in zip(row.get("subscription_ids", ()), row.get("subscription_writers", ()), strict=True)
+            )
             result.append(
                 PluginVersionCoreEntity.partial(
                     id=key,
@@ -560,6 +597,9 @@ class PluginRegistryStorage(PostgresStorage):
                     state=PluginVersionLifecycle(row["state"]),
                     core_range=row["core_range"],
                     event_journals=CompositeMany(ids=(row["protected"],) if row["protected"] else ()),
+                    event_subscriptions=CompositeMany(
+                        ids=tuple(s.id for s in subscriptions), entities=subscriptions, entities_loaded=True,
+                    ),
                     dependencies=required.get(key, CompositeMany(entities_loaded=True)),
                     optional_dependencies=optional.get(key, CompositeMany(entities_loaded=True)),
                     nodes=nodes.get(key, CompositeMany(entities_loaded=True)),

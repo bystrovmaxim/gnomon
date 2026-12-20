@@ -8,6 +8,9 @@ from pydantic import UUID7, BaseModel, ConfigDict, Field
 
 from aoa.action_machine.model import BaseParams, BaseResult
 
+OPTIONAL_EVENTS_RANGE = ">=1.5,<2"
+OPTIONAL_EVENTS_CORE_RANGE = ">=4.26,<5"
+
 
 class EventCoverage(BaseModel):
     """The active basis for one concrete input within this installation pair."""

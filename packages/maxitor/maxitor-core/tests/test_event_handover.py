@@ -1,7 +1,9 @@
 """Pause only the affected organization and keep the live sender until confirmation."""
 
 import asyncio
+import hashlib
 import json
+import secrets
 from uuid import UUID, uuid4
 
 import httpx
@@ -17,7 +19,7 @@ from maxitor_plugin_sdk.events.writer_handover import WriterHandover
 
 from aoa.action_machine.context import Context, UserInfo
 from aoa.action_machine.domain import AssociationOne
-from tests.events_host.fixtures import BIRCH, ORG, VERSION, Worker, observer, offered, service, subscribe
+from tests.events_host.fixtures import BIRCH, ORG, VERSION, Worker, observer, offered, period, service, subscribe
 from tests.events_host.fixtures import database as database
 from tests.events_host.fixtures import packaged as packaged
 from tests.events_host.handover import prepare
@@ -94,7 +96,14 @@ async def test_compatible_switch_checks_every_backlogged_input_and_preserves_his
             await db.execute("INSERT INTO reader_1_0_0.handled_events VALUES ($1,$2,2)", ORG, events[1]["id"])
             machine = EventMachine().machine
             sender = Sender("io.test.reader/1", client)
-            control = HandoverController(params, sender.owner, WriterHandover(sender), 1)
+            pauses = []
+
+            class Pauses(WriterHandover):
+                async def pause(self, *args):
+                    pauses.append(args[0])
+                    return await super().pause(*args)
+
+            control = HandoverController(params, sender.owner, Pauses(sender), 1)
 
             async def switch():
                 return await machine.run(
@@ -107,6 +116,8 @@ async def test_compatible_switch_checks_every_backlogged_input_and_preserves_his
             with pytest.raises(ValueError, match="stale"):
                 control.authorize(params.model_copy(update={"organization": UUID(BIRCH)}))
             assert (await switch()).blocked == {"Renamed": 2}
+            assert not pauses
+            assert not await db.fetchval("SELECT 1 FROM event_deliveries WHERE resolved_at IS NOT NULL")
             worker = Worker(database, receiver)
             assert (await worker.step()).status == "delivered"
             assert (await switch()).blocked == {"Renamed": 1}
@@ -153,6 +164,8 @@ async def test_writer_requires_a_core_confirmation_but_no_live_subscriber(databa
     resources = {}
     try:
         _, _, foreign = await prepare(database, db)
+        # This test changes the source major version while the required reader stays compatible.
+        await db.execute("UPDATE plugin_dependency SET version_range='>=1,<3' WHERE passport_id='io.test.notes'")
         await store.open()
         plugin = await db.fetchval("SELECT plugin_id FROM plugin_version WHERE id=$1", VERSION)
         current = await db.fetchval(
@@ -256,4 +269,66 @@ async def test_stateless_replacements_and_returns_verify_both_sides(database):
     try:
         await exercise_stateless(database, db)
     finally:
+        await db.close()
+
+
+
+@pytest.mark.parametrize("database,into_optional", [("to-optional", True), ("to-required", False)], indirect=["database"])
+async def test_kind_change_cannot_inherit_pending_inputs_at_the_same_path(database, into_optional):
+    db = await observer(database)
+    store = PluginRegistryStorage(connection_params=database["postgres"].replace("://postgres:", "://maxitor_installer:"))
+    resources = {}
+
+    async def receiver(request):
+        return httpx.Response(200, json={"id": json.loads(request.content)["id"], "received": True})
+
+    try:
+        installation, source, target = await prepare(database, db)
+        optional = target if into_optional else source
+        await db.execute("DELETE FROM plugin_dependency WHERE plugin_version_id=$1", optional)
+        await db.execute(
+            """INSERT INTO plugin_optional_dependencies(plugin_version_id,passport_id,provider_name,version_range)
+               VALUES ($1,'io.test.notes','notes','>=1,<2')""", optional,
+        )
+        if not into_optional:
+            await period(db, installation, "Added")
+            await period(db, installation, "Renamed")
+        await subscribe(db, source, "any", ordinal=2, writer="core")
+        await subscribe(db, target, "any", ordinal=1, writer="core")
+        web = secrets.token_hex(24)
+        async with service(database, credentials={"web": hashlib.sha256(web.encode()).hexdigest()}, service_key=web) as core:
+            earlier = offered("InvitationAcceptedEvent", fields=dict(
+                organization_id=ORG, invitation_id=str(uuid4()), user_id=str(uuid4()), account_id=str(uuid4()), is_admin=False
+            ))
+            assert (await core.submit([earlier])).status_code == 200
+        await store.open()
+        params = HandoverParams(organization=ORG, installation=installation, source=source, target=target, digest="b"*64)
+        async with service(database, resources=resources) as client:
+            assert (await client.submit([offered("Added")])).status_code == 200
+            sender = Sender("io.test.reader/1", client)
+            control = HandoverController(params, sender.owner, WriterHandover(sender), 1)
+            machine = EventMachine().machine
+
+            async def switch():
+                return await machine.run(
+                    Context(user=UserInfo(user_id="installer", roles=(InstallerRole,))),
+                    ControlledHandoverAction(), params,
+                    {REGISTRY: store, "event_intake": resources["intake"], "handover": control},
+                )
+
+            assert await db.fetchval("SELECT count(*) FROM event_deliveries") == 2
+            assert (await switch()).blocked == {"Added": 1}
+            assert not await db.fetchval("SELECT 1 FROM event_deliveries WHERE resolved_at IS NOT NULL")
+            worker = Worker(database, receiver)
+            assert (await worker.step()).status == "delivered"
+            assert (await switch()).blocked == {"Added": 1}
+            assert (await worker.step()).status == "delivered"
+            assert (await switch()).switched
+            assert await db.fetchval("SELECT count(*) FROM plugin_event_periods WHERE ended_at IS NULL") == int(into_optional)
+            assert (await client.submit([offered("Added")])).status_code == 200
+            assert await db.fetchval(
+                "SELECT optional_period_id IS NOT NULL FROM event_deliveries WHERE position=3"
+            ) is into_optional
+    finally:
+        await store.close()
         await db.close()

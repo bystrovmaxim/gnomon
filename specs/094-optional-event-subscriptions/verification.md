@@ -119,3 +119,34 @@ The warmed core request with two receivers took 20 driver calls. The private que
 five and five warmed recipients in each of the required and optional runs. A deliberately missing check of
 the expected revoked identity failed just the stale-grant case out of 31 registry tests. Ruff and mypy
 passed on the changed code. The four affected graphs were regenerated.
+
+
+
+## Phase 3 · Selection, dispatch and administrator recovery
+
+The maintainer reviewed and approved the three [mockup groups](mockup/index.html) in both sizes
+before implementation. The 31 scenarios were opened on desktop and phone. The UI uses open plugin
+details and the existing confirmation flow. The live browser journey remains a separate phase 5 check.
+
+| Focus | Passed | Observed result |
+| --- | ---: | --- |
+| Marketplace, deployment and event preview | 83 | Both installation orders, separate and grouped offers, inactive explanations, reverse effects and confirmation scoped to the queue boundary. Three positions with one in flight withheld confirmation. |
+| Handover | 7 | Both changes of dependency kind blocked exactly one pending position behind an unrelated core head. Both succeeded after drain. Failed copies and activation rolled back. Incompatible changes did not pause the writer. |
+| Extension binding | 6 | A required-only release accepted events 1.4. The optional rule required 1.5 even under a broad range. A worker with a pending ledger could not start. |
+| Delivery and application lifetime | 16 | Four queues recovered independent receipts. A lost reply after selective settlement left exactly three revoked and two unresolved positions with no skip. Reconciliation retried while idle and stopped on shutdown. |
+| Delivery tokens | 3 | Checked original authority and expiry at the worker boundary, including a missed disablement. |
+| Worker, skip and SDK receipts | 20 | Terminated a PostgreSQL backend during dispatch, reclaimed the head, preserved the 41–43 ordering, and obtained 1/2 and 0/3 for the two closure orders. A compatible new path survived review. |
+| Administrator operations and receiver access | 9 | Repeated resolution stayed idempotent. A different actor, stale period or regrant could not authorize the original position. |
+| Client access, status and requirements | 18 | Checked the typed presentation of grouped effects, server skip permission and unavailable status. |
+
+Removing the queue append boundary from the review proof failed only the intervening-arrival test.
+Before the binding check, the optional activation test alone accepted 1.4 unexpectedly. A receipt mutation
+produced effects at 41, 42 and 43 instead of 41 and 43. The other two SDK receipt cases remained green.
+The skip-authorization mutations failed just the revoked-authority case (eight other Python cases passed)
+and just the client permission case (17 other cases passed). The real rules were restored. The 162 focused
+cases include 144 Python cases and 18 client tests. The separate graph-ownership case, web type check,
+mockup icon and disk checks, Ruff and mypy passed. Targeted Pylint still reports deployment complexity
+and a local import in the registry wrapper. These remain in the phase 5 closing checks.
+
+All database checks used disposable databases. The extension graph test also checks the shared selection and
+queue review in both the core and installer. The extension keeps its own queue resources and settlement actions.
