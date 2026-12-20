@@ -10,8 +10,8 @@ from maxitor.core.plugins.gateways.reference_read_gateway import ReferenceReadGa
 from maxitor.core.storage.reference_operator_storage import ReferenceOperatorStorage
 
 from tests.optional_fixture import BASE, advance, issued, selected
+from tests.reference_gateway_fixture import attachment, exchange, receiver, reference_access, request, service
 from tests.test_plugins_marketplace import _bound
-from tests.test_reference_gateway import service
 from tests.test_reference_preview import _references
 
 ROOT = "/api/v1/plugins/references/"
@@ -56,6 +56,64 @@ def test_operator_policy_is_scoped_and_default_deny():
             ReferenceOperatorStorage(invalid)
 
 
+def read_review(w, case, select, calls, operation, generation):
+    """Return a reviewed row only when the caller may inspect the current evidence."""
+    if case in {"service", "installer"}:
+        bearer = service(w) if case == "service" else "installer"
+        w.client.cookies.clear()
+        assert w.client.get(ROOT + "operations", params=select, headers={"Authorization": "Bearer " + bearer}).status_code in (401, 403)
+        assert not calls
+        return
+    response = w.client.get(ROOT + "operations", params=select)
+    if case == "different_org":
+        assert response.status_code == 403 and not calls
+        return
+    assert response.status_code == 200, response.text
+    row = response.json()["operations"][0]
+    assert row["decision"] == "unknown" and row["consumer"] == "board"
+    assert response.json()["can_repair"] == (case != "inspection_only")
+    if case != "retry":
+        response = w.client.get(ROOT + "operations", params={**select, "operation_id": operation, "generation": generation})
+        if case in {"moved", "unavailable"}:
+            assert response.status_code == (409 if case == "moved" else 503), response.text
+            return
+        assert response.is_success, response.text
+        row = response.json()["operations"][0]
+        assert row["decision"] == (case if case in ("missing", "live") else "cancelled")
+    return row
+
+
+def assert_audit(caplog, case, body, route, operation, owner, tenant):
+    """Match each attempt to its account and check the private evidence stays out of the log."""
+    records = [json.loads(entry.getMessage()) for entry in caplog.records if entry.name == "maxitor.references.interventions"]
+    expected = {
+        "allowed": ["repaired"], "retry": ["scheduled"], "lost_reply": ["unavailable", "repaired"],
+    }.get(case, ["refused"])
+    assert [record["outcome"] for record in records] == expected
+    for record in records:
+        assert record["attempt_id"] == body["attempt_id"] and record["command"] == route
+        assert record["generation"] == body["generation"] and record["operation_id"] == operation
+        assert record["installation"] == owner["id"] and record["organization"] == str(tenant)
+        assert UUID(record["account"]) and datetime.fromisoformat(record["recorded_at"]).tzinfo
+        assert record["reason"] and "Cancelled edit" not in json.dumps(record) and body["review"] not in json.dumps(record)
+
+
+def assert_outcome(case, response, calls):
+    """Only a repair with fresh proof may ask the consumer to redeliver a cancellation."""
+    if case in ("inspection_only", "no_tab"):
+        assert response.status_code == 403 and "redeliver" not in calls
+    elif case == "retry":
+        assert response.json()["outcome"] == "scheduled" and "reschedule" in calls
+    elif case in ("allowed", "lost_reply"):
+        assert response.status_code == 200, response.text
+        assert response.json()["outcome"] == "repaired"
+        assert response.json()["audit"]["reason"] == "Cancelled edit"
+        assert "redeliver" in calls
+    else:
+        assert response.status_code == 409, response.text
+        assert "redeliver" not in calls
+
+
 @pytest.mark.parametrize("case", ["allowed", "inspection_only", "service", "installer", "different_org", "no_tab",
                                   "missing", "live", "moved", "stale", "unavailable", "retry", "altered", "lost_reply"])
 def test_a_review_never_unlocks_by_itself(monkeypatch, case, caplog):
@@ -67,6 +125,7 @@ def test_a_review_never_unlocks_by_itself(monkeypatch, case, caplog):
     tab = _bound(w)
     operation, generation = str(uuid4()), str(uuid4())
     time = datetime.now(UTC).isoformat()
+    # Record every hop so a refusal also proves where dispatch stopped.
     calls = []
 
     def allowed(self, organization, account, permission):
@@ -101,28 +160,9 @@ def test_a_review_never_unlocks_by_itself(monkeypatch, case, caplog):
     monkeypatch.setattr(ReferenceOperatorStorage, "allows", allowed)
     monkeypatch.setattr(ReferenceReadGateway, "query", query)
     select = dict(organization="atlas", installation=owner["id"])
-    if case in {"service", "installer"}:
-        bearer = service(w) if case == "service" else "installer"
-        w.client.cookies.clear()
-        assert w.client.get(ROOT + "operations", params=select, headers={"Authorization": "Bearer " + bearer}).status_code in (401, 403)
-        assert not calls
+    row = read_review(w, case, select, calls, operation, generation)
+    if row is None:
         return
-    response = w.client.get(ROOT + "operations", params=select)
-    if case == "different_org":
-        assert response.status_code == 403 and not calls
-        return
-    assert response.status_code == 200, response.text
-    row = response.json()["operations"][0]
-    assert row["decision"] == "unknown" and row["consumer"] == "board"
-    assert response.json()["can_repair"] == (case != "inspection_only")
-    if case != "retry":
-        response = w.client.get(ROOT + "operations", params={**select, "operation_id": operation, "generation": generation})
-        if case in {"moved", "unavailable"}:
-            assert response.status_code == (409 if case == "moved" else 503), response.text
-            return
-        assert response.is_success, response.text
-        row = response.json()["operations"][0]
-        assert row["decision"] == (case if case in ("missing", "live") else "cancelled")
     body = {field: row[field] for field in ("generation", "operation_id", "attempt_id", "observed", "review")}
     body.update(code="atlas", installation=owner["id"])
     route = "retry" if case == "retry" else "repair"
@@ -135,47 +175,18 @@ def test_a_review_never_unlocks_by_itself(monkeypatch, case, caplog):
     if case == "no_tab":
         w.client.event_hooks["request"].remove(w._bind_organization_write)
     response = w.client.post(ROOT + route, json=body, headers=tab if case != "no_tab" else {})
+    # Replay the same reviewed command after a response is lost in transit.
     if case == "lost_reply":
         assert response.status_code == 503
         response = w.client.post(ROOT + route, json=body, headers=tab)
     if case != "no_tab":
-        records = [json.loads(entry.getMessage()) for entry in caplog.records if entry.name == "maxitor.references.interventions"]
-        expected = {
-            "allowed": ["repaired"], "retry": ["scheduled"], "lost_reply": ["unavailable", "repaired"],
-        }.get(case, ["refused"])
-        assert [record["outcome"] for record in records] == expected
-        for record in records:
-            assert record["attempt_id"] == body["attempt_id"] and record["command"] == route
-            assert record["generation"] == body["generation"] and record["operation_id"] == operation
-            assert record["installation"] == owner["id"] and record["organization"] == str(tenant)
-            assert UUID(record["account"]) and datetime.fromisoformat(record["recorded_at"]).tzinfo
-            assert record["reason"] and "Cancelled edit" not in json.dumps(record) and body["review"] not in json.dumps(record)
-    if case in ("inspection_only", "no_tab"):
-        assert response.status_code == 403 and "redeliver" not in calls
-    elif case == "retry":
-        assert response.json()["outcome"] == "scheduled" and "reschedule" in calls
-    elif case in ("allowed", "lost_reply"):
-        assert response.status_code == 200, response.text
-        assert response.json()["outcome"] == "repaired"
-        assert response.json()["audit"]["reason"] == "Cancelled edit"
-        assert "redeliver" in calls
-    else:
-        assert response.status_code == 409, response.text
-        assert "redeliver" not in calls
+        assert_audit(caplog, case, body, route, operation, owner, tenant)
+    assert_outcome(case, response, calls)
 
 
 async def test_internal_operator_reads_and_service_repair_require_distinct_credentials(monkeypatch):
-    from maxitor.core.plugins.actions.read_plugin_access_action import AccessParams, ReadPluginAccessAction
     from maxitor.core.plugins.delegation_guard import DelegationGuard
     from maxitor.core.plugins.plugin_tokens import PluginTokensController
-    from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
-    from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
-
-    from aoa.action_machine.auth import GuestRole
-    from aoa.action_machine.context import Context, UserInfo
-    from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
-    from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
-    from tests.test_reference_gateway import attachment, exchange, receiver, request
 
     world = _references(True)
 
@@ -188,11 +199,7 @@ async def test_internal_operator_reads_and_service_repair_require_distinct_crede
     tokens = PluginTokensController(world.gateway_key)
     claims = tokens.read(original)
     actor = world.storage.tables['"user"'][0]
-    access = await ActionProductMachine(graph_coordinator=create_node_graph_coordinator()).run(
-        Context(user=UserInfo(user_id="guest", roles=(GuestRole,))), ReadPluginAccessAction(),
-        AccessParams(organization=actor["organization_id"], account=actor["account_id"]),
-        {REGISTRY: PluginRegistryStorageWrapper(world.plugins)},
-    )
+    access = await reference_access(world, actor)
     owner, consumer = access.named("catalog"), access.named("board")
     item = attachment()
     item["relation"] = "attachment"
@@ -222,6 +229,7 @@ async def test_internal_operator_reads_and_service_repair_require_distinct_crede
             assert answer.status_code == 200, (action, answer.text)
             assert not request(client, token, action, raw + b" ", name=name).is_success
             assert not request(client, backend, action, raw, name=name).is_success
+    # Internal read credentials must never authorize mutation at the owner.
     proof = {**item, **intent, "outcome": "cancelled", "resulting_slot_version": None, "originating_operation_id": item["operation_id"]}
     raw = json.dumps(proof).encode()
     assert not exchange(world, original, "repair", raw).is_success

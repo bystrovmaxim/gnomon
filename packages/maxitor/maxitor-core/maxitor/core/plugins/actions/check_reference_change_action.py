@@ -1,14 +1,15 @@
 """Check release continuity and the refusal-only preflight for a destructive change."""
 
+from collections.abc import Callable
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from maxitor.core.plugins.actions.resolve_plugin_connections_action import Selection
+from maxitor.core.plugins.actions.resolve_plugin_connections_action import Dependency, Selection
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.compat import within
-from maxitor_plugin_sdk.references import target_compatible
+from maxitor_plugin_sdk.references import ReferenceUse, target_compatible
 from maxitor_plugin_sdk.references.reference_inventory import ReferenceInventory
 from pydantic import Field
 
@@ -40,18 +41,23 @@ class CheckReferenceChangeResult(BaseResult):
 @meta(description="Preserve reference obligations across administrative changes", domain=PluginsDomain)
 @check_roles(AccountRole, InstallerRole)
 class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckReferenceChangeResult]):
+    @cast(Callable[[Any], Any], result_instance("members", dict))
+    @regular_aspect("Identify the unique live installation of every selected release in this organization")
+    async def members_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        rows = tuple(s for s in params.selections if s.state in ("enabled", "disabled"))
+        members = {s.passport_id: s for s in rows}
+        if (params.candidate is None) != (params.operation == "remove_organization") or len(members) != len(rows) or any(
+            row.organization != str(params.organization) for row in rows
+        ):
+            raise ValueError("ambiguous reference selection")
+        return {"members": members}
+
     @result_instance("members", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Verify the installation, release authority and declarations independently of enabled state")
-    async def declarations_aspect(
-        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
-        members = {s.passport_id: s for s in params.selections if s.state in ("enabled", "disabled")}
+    async def declarations_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        members = cast(dict[str, Selection], state["members"])
         candidate = params.candidate
-        if (candidate is None) != (params.operation == "remove_organization") or any(
-            row.organization != str(params.organization) for row in members.values()
-        ) or len(members) != sum(s.state in ("enabled", "disabled") for s in params.selections):
-            raise ValueError("ambiguous reference selection")
         reason = ""
         if candidate:
             current = members.get(candidate.passport_id)
@@ -73,42 +79,50 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
 
     @result_instance("affected", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Keep optional outages reversible and reject a release that strands either end of a reviewed use")
-    async def peers_aspect(
-        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    @cast(Callable[[Any], Any], result_instance("links", list))
+    @regular_aspect("Collect all direct uses touching the proposed installation in declaration order")
+    async def peers_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         members = cast(dict[str, Selection], state["members"])
         candidate = params.candidate
-        reason = cast(str, state["reason"])
         selected = members.copy()
         if candidate:
             selected[candidate.passport_id] = candidate
         identity = candidate.passport_id if candidate else None
         participants = {identity} if identity else set(selected)
+        links = []
         for consumer in selected.values():
             needs = {need.passport_id: need for need in consumer.needs}
             for use in consumer.references.uses:
                 if identity and identity not in (consumer.passport_id, use.owner):
                     continue
                 participants.update((consumer.passport_id, use.owner))
-                owner, need = selected.get(use.owner), needs.get(use.owner)
-                if not need:
-                    reason = "reference_contract_lost"
-                    continue
-                compatible = bool(
-                    owner and owner.compatible and consumer.compatible
-                    and (not need.provider_name or need.provider_name == owner.name)
-                    and within(owner.version, need.version_range)
-                    and target_compatible(consumer.references, use, owner.references)
-                )
-                if params.operation == "switch" and owner and not compatible:
-                    reason = "reference_incompatible"
-                required = consumer.state == "enabled" and not need.provider_name
-                available = compatible and owner and owner.state == "enabled" and owner.approved and consumer.approved
-                if params.operation in ("disable", "enable", "switch") and required and not available:
-                    reason = "dependency_disabled"
+                links.append((consumer, selected.get(use.owner), needs.get(use.owner), use))
         affected = {s.installation: s for key, s in selected.items() if key in participants and s.references.version}
-        return {"affected": affected, "reason": reason}
+        return {"affected": affected, "reason": state["reason"], "links": links}
+
+    @cast(Callable[[Any], Any], result_instance("affected", dict))
+    @cast(Callable[[Any], Any], result_instance("reason", str))
+    @regular_aspect("Keep optional outages reversible and reject a release that strands either end of a reviewed use")
+    async def compatibility_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        reason = cast(str, state["reason"])
+        links = cast(list[tuple[Selection, Selection | None, Dependency | None, ReferenceUse]], state["links"])
+        for consumer, owner, need, use in links:
+            if not need:
+                reason = "reference_contract_lost"
+                continue
+            compatible = bool(
+                owner and owner.compatible and consumer.compatible
+                and (not need.provider_name or need.provider_name == owner.name)
+                and within(owner.version, need.version_range)
+                and target_compatible(consumer.references, use, owner.references)
+            )
+            if params.operation == "switch" and owner and not compatible:
+                reason = "reference_incompatible"
+            required = consumer.state == "enabled" and not need.provider_name
+            available = compatible and owner and owner.state == "enabled" and owner.approved and consumer.approved
+            if params.operation in ("disable", "enable", "switch") and required and not available:
+                reason = "dependency_disabled"
+        return {"affected": state["affected"], "reason": reason}
 
     @summary_aspect("Refuse destructive preflight on stale, missing, live or unfinished evidence")
     async def preflight_summary(

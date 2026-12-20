@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hmac
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from urllib.parse import unquote
@@ -111,13 +112,10 @@ class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
         )
         return {"caller": caller}
 
-    @result_instance("caller", CallerResult, required=True)  # type: ignore[untyped-decorator]
-    @result_instance("reference", dict, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Bind the original principal and one declared use to this exact reference request")
-    async def reference_aspect(
-        self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
-        _ = box, connections
+    @cast(Callable[[Any], Any], result_instance("caller", CallerResult))
+    @cast(Callable[[Any], Any], result_instance("request", ReferenceRequest, required=False, opaque=True))
+    @regular_aspect("Recognize reference routes and confine settlement requests to service principals")
+    async def request_aspect(self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         caller = cast(CallerResult, state["caller"])
         root = f"/p/{params.plugin}/api/{params.organization}"
         prefix = root + "/references/v1"
@@ -125,7 +123,7 @@ class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
         if params.kind != "backend" or not (path == prefix or path.startswith(prefix + "/")):
             if params.body:
                 raise ReferenceRequestError("invalid_reference_request")
-            return {"caller": caller, "reference": {}}
+            return {"caller": caller}
         try:
             request = ReferenceRequest.parse(
                 params.method, params.scope, base64.b64decode(params.body, validate=True), root=root,
@@ -135,6 +133,17 @@ class AuthorizeDelegationAction(BaseAction[DirectParams, DirectResult]):
         service = caller.access.roles == ("service",)
         if request.purpose in INTERNAL or service != (request.purpose in SETTLEMENT):
             raise SignInRefusedError("unauthorized")
+        return {"caller": caller, "request": request}
+
+    @result_instance("caller", CallerResult, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reference", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Bind the original principal and one declared use to this exact reference request")
+    async def reference_aspect(self, params: DirectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        caller = cast(CallerResult, state["caller"])
+        if "request" not in state:
+            return {"caller": caller, "reference": {}}
+        request = cast(ReferenceRequest, state["request"])
+        service = caller.access.roles == ("service",)
         target = caller.access.named(params.plugin)
         origin = caller.origin
         uses = [

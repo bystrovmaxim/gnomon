@@ -6,10 +6,10 @@ from uuid import uuid4
 import pytest
 from maxitor_plugin_sdk import references as sdk
 
+from tests.reference_consumer_fixture import contract as contract
+from tests.reference_consumer_fixture import reference_database as reference_database
+from tests.reference_owner_fixture import Owner
 from tests.test_handled_events import dsn as dsn
-from tests.test_reference_operations import contract as contract
-from tests.test_reference_operations import reference_database as reference_database
-from tests.test_reference_owner import Owner
 
 pytestmark = pytest.mark.asyncio
 

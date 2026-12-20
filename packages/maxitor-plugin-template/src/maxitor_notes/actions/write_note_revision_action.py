@@ -142,7 +142,7 @@ class WriteNoteRevisionAction(BaseAction[WriteNoteRevisionParams, WriteNoteRevis
                 if (change.state == "deleted" and not live) or (change.state == "changed" and live and live.body == change.body):
                     continue
                 if not live or live.body != change.base_body:
-                    other = live or previous.get(change.note_id)
+                    other = current.get(change.note_id, previous.get(change.note_id))
                     conflicts.append(NoteConflictCoreEntity(
                         note_id=change.note_id, state=change.state, body=change.body, base_body=change.base_body,
                         published_body=live.body if live else None, published_by_name=other.changed_by if other else "",

@@ -66,6 +66,7 @@ def test_closed_core_document(field, wrong):
 
 def incoming():
     data = yaml.safe_load(NOTES.read_bytes())
+    data.pop("references")
     data.update(
         passport=5,
         sdk=2,

@@ -1,5 +1,6 @@
 """Read-only preview on the same writable organization tab as the eventual command."""
 
+from collections.abc import Callable
 from typing import Any, Literal, cast
 from uuid import UUID
 
@@ -135,17 +136,9 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 )
             except TreeRefusedError as error:
                 raise ConflictError("navigation", detail=error.reason) from None
-            eligible = not (refusal or approval or plan.proposed.blocked or plan.proposed.cycle)
-            if eligible and params.operation in ("enable", "disable") and plan.candidate and (
-                plan.candidate.references.version or any(s.references.version for s in plan.selections)
-            ):
-                protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
-                    organization=UUID(org), operation=params.operation, selections=plan.selections, candidate=plan.candidate,
-                ))
-                if not protection.allowed:
-                    refusal = protection.reason
         return {
             "release": {
+                "organization": org,
                 "version_id": row["version_id"],
                 "version": row["version"],
                 "sha256": row["sha256"],
@@ -154,6 +147,25 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
             },
             "plan": plan,
         }
+
+    @cast(Callable[[Any], Any], result_instance("release", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("plan", InspectResult, required=True))
+    @regular_aspect("Check reference continuity against the captured selections without further registry reads")
+    async def continuity_aspect(self, params: PreviewParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        _ = connections
+        release = cast(dict[str, Any], state["release"])
+        plan = cast(InspectResult, state["plan"])
+        eligible = not any((release["refusal"], release["approval"], plan.proposed.blocked, plan.proposed.cycle))
+        if eligible and params.operation in ("enable", "disable") and plan.candidate and (
+            plan.candidate.references.version or any(s.references.version for s in plan.selections)
+        ):
+            protection = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
+                organization=UUID(release["organization"]), operation=params.operation, selections=plan.selections,
+                candidate=plan.candidate,
+            ))
+            if not protection.allowed:
+                release = {**release, "refusal": protection.reason}
+        return {"release": release, "plan": plan}
 
     @summary_aspect("Return the public release facts and withhold ordinary confirmation for a separate consent")
     async def preview_summary(self, params: PreviewParams, state: BaseState, box: ToolsBox, connections: Connections) -> PreviewResult:

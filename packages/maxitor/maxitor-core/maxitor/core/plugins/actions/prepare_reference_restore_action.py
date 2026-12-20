@@ -1,9 +1,14 @@
 """Quarantine inactive backups and rotate authority before inspecting a restored installation."""
 
-from typing import Any, Literal, cast
+from dataclasses import replace
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 from maxitor.core.plugins.actions.resolve_plugin_connections_action import Selection
+from maxitor.core.plugins.actions.select_restore_participants_action import (
+    SelectRestoreParticipantsAction,
+    SelectRestoreParticipantsParams,
+)
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.reference_restore import ReferenceRestore
@@ -15,6 +20,7 @@ from pydantic import Field
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -32,6 +38,7 @@ class PrepareReferenceRestoreResult(BaseResult):
 @meta(description="Fence stale reference copies and hold the exact participants of a restore", domain=PluginsDomain)
 @check_roles(InstallerRole)
 @connection(PluginRegistryStorage, key=REGISTRY, description="Deployment selection and admission gates only")
+@depends(SelectRestoreParticipantsAction, mode=UseCase.extend, description="Compute the direct peers before taking ordered locks")
 class PrepareReferenceRestoreAction(BaseAction[PrepareReferenceRestoreParams, PrepareReferenceRestoreResult]):
     @regular_aspect("Close restored open copies of inactive releases without touching active organizations")
     async def copies_aspect(
@@ -71,17 +78,20 @@ class PrepareReferenceRestoreAction(BaseAction[PrepareReferenceRestoreParams, Pr
             await store.deployment_guard(organization=key)
             rows = [s for s in await store.selections(key) if s.state.current_state in ("enabled", "disabled")]
             releases = {v.id: v for v in await store.releases([s.plugin_version_id for s in rows])}
-            selected = {s.id: Selection.from_release(releases[s.plugin_version_id], key, False) for s in rows}
-            local = selected.get(str(restore.installation))
-            if not local or not local.references.version:
-                raise ValueError("missing reference selection")
-            owners = {use.owner for use in local.references.uses}
-            affected = sorted((
-                s for s in rows if selected[s.id].references.version and (
-                    s.id == str(restore.installation) or selected[s.id].passport_id in owners
-                    or any(use.owner == local.passport_id for use in selected[s.id].references.uses)
-                )
-            ), key=lambda s: s.id)
+            participants = await box.run(
+                SelectRestoreParticipantsAction,
+                SelectRestoreParticipantsParams(
+                    organization=restore.organization,
+                    installation=restore.installation,
+                    selections=tuple(
+                        replace(Selection.from_release(releases[row.plugin_version_id], key, False),
+                                installation=row.id, state=row.state.current_state)
+                        for row in rows
+                    ),
+                ),
+            )
+            indexed = {row.id: row for row in rows}
+            affected = [indexed[key] for key in participants.roles]
             for row in affected:
                 await store.lock_reference_gate(restore.organization, UUID(row.id))
             changed = await store.organization_lock(key)
@@ -105,12 +115,9 @@ class PrepareReferenceRestoreAction(BaseAction[PrepareReferenceRestoreParams, Pr
                 elif gate.state.current_state != "open" and gate.maintenance_operation_id != restore.operation:
                     raise ValueError("peer already held by another operation")
                 await store.close_reference_gate(release.schema_name, gate, restore.operation, minimum_epoch=minimum)
-                roles: tuple[Literal["owner", "consumer"], ...] = ()
-                if selected[row.id].references.targets:
-                    roles += ("owner",)
-                if selected[row.id].references.uses:
-                    roles += ("consumer",)
-                party = ReferenceParticipant(restore.organization, UUID(row.id), UUID(release.id), release.sha256, period, roles)
+                party = ReferenceParticipant(
+                    restore.organization, UUID(row.id), UUID(release.id), release.sha256, period, participants.roles[row.id],
+                )
                 scopes.append((release.schema_name, ReferenceDomainInventoryParams(
                     participant=party, operation_id=restore.operation, epoch=max(gate.admission_epoch, minimum) + 1,
                 )))

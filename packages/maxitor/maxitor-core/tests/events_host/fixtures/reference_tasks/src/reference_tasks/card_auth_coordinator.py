@@ -1,4 +1,4 @@
-"""Verify the browser request or a one-hop delegated card listing."""
+"""Verify the browser, the host's Follow probe or a one-hop delegated card listing."""
 
 import jwt
 from pydantic import SecretStr
@@ -7,6 +7,7 @@ from aoa.action_machine.context import Context
 from aoa.action_machine.runtime.base_coordinator import BaseCoordinator
 
 from .card_member import CardMember
+from .passport import PREFIX
 
 
 class CardAuthCoordinator(BaseCoordinator):
@@ -21,8 +22,13 @@ class CardAuthCoordinator(BaseCoordinator):
         bearer = request_data.headers["authorization"].partition(" ")[2]
         # Only inspect the same bearer verified by the standard coordinator.
         payload = jwt.decode(bearer, options={"verify_signature": False})
-        delegated = payload.get("purpose") == "delegated"
-        if payload.get("org") != organization or payload.get("purpose") not in ("original", "delegated"):
+        purpose = payload.get("purpose")
+        delegated = purpose == "delegated"
+        if payload.get("org") != organization or purpose not in ("original", "delegated", "host"):
+            return None
+        if purpose == "host" and (
+            request_data.method != "GET" or request_data.url.path != PREFIX.format(organization=organization) + "/follow-contract"
+        ):
             return None
         if delegated and (request_data.method != "GET" or not request_data.url.path.endswith("/items") or "reference" in payload):
             return None

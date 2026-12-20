@@ -42,6 +42,12 @@ async function evidence(org, page, name) {
   await page.screenshot({ path: join(org.evidence, org.size + "-" + name + ".png") });
 }
 
+// Installation notices stay on the shell until the user dismisses them. On a phone they cover the next dialog.
+async function dismissNotices(page) {
+  const dismiss = page.getByRole("button", { name: /^Dismiss notification:/ });
+  for (const notice of (await dismiss.all()).reverse()) await notice.press("Enter");
+}
+
 async function ready(org, plugin) {
   await Promise.all([
     waitForRunner(org.owner, api(org, plugin) + (plugin === notes ? "/lists/list_items" : "/items")),
@@ -50,12 +56,14 @@ async function ready(org, plugin) {
 }
 
 async function addPrivate(org, release) {
+  await dismissNotices(org.admin);
   await upload(org, release, true);
   await install(org, release);
   await ready(org, release);
 }
 
 async function activate(org, plugin, enabled) {
+  await dismissNotices(org.admin);
   const row = installed(org.panel, plugin.title);
   const verb = enabled ? "Enable" : "Disable";
   await button(row, verb).click();
@@ -67,7 +75,7 @@ async function activate(org, plugin, enabled) {
 async function editor(org, page, plugin) {
   await page.goto(editorURL(org, plugin));
   await frame(page).locator(".ref-editor h1").waitFor();
-  await frame(page).getByLabel("Description", { exact: true }).waitFor();
+  await frame(page).getByRole("textbox", { name: "Description", exact: true }).waitFor();
 }
 
 async function addNote(org, title, body) {
@@ -124,7 +132,7 @@ async function publication(page, title, comment) {
   const panel = frame(page);
   await button(panel, "Publish").click();
   await panel.getByLabel("Title", { exact: true }).fill(title);
-  await panel.getByLabel("Comment", { exact: true }).fill(comment);
+  await panel.getByRole("textbox", { name: "Comment", exact: true }).fill(comment);
 }
 
 async function revise(org, page, note) {
@@ -210,7 +218,7 @@ async function protectedPublication(org, ownerPage, reader, note) {
   await inspection(org, reader, second, false);
   await activate(org, projects, false);
   await refused(org, reader, "Try again");
-  assert.equal(await frame(reader).getByLabel("Comment", { exact: true }).inputValue(), reason);
+  assert.equal(await frame(reader).getByRole("textbox", { name: "Comment", exact: true }).inputValue(), reason);
   const before = await read(org.owner, api(org) + "/items/" + note.item + "/published");
   assert.equal(before.notes[0].body, note.body);
   assert.equal(before.revision.number, 2);
@@ -260,6 +268,10 @@ async function calendar(org, page) {
 async function follow(org, leader, reader) {
   await editor(org, leader, org.releases.tasks);
   await editor(org, reader, org.releases.tasks);
+  // The administrator also has Settings open. Select this tab as the active one before following it.
+  await leader.bringToFront();
+  await frame(leader).locator(".ref-editor h1").click();
+  await reader.bringToFront();
   const person = button(reader, "View Anna Morozova");
   if (org.phone) {
     const more = button(reader, "More people on this page");
@@ -275,7 +287,7 @@ async function follow(org, leader, reader) {
   await panel.getByText("Read only", { exact: true }).waitFor();
   assert(await button(panel, "Save description").isDisabled());
   assert(await button(panel, "Link note · " + support).isDisabled());
-  assert(!await panel.getByLabel("Description").isEditable());
+  assert(!await panel.getByRole("textbox", { name: "Description", exact: true }).isEditable());
   await evidence(org, reader, "following");
   await button(reader, org.phone ? "Following Anna Morozova · actions" : "Stop").click();
   if (org.phone) await button(reader.getByRole("dialog", { name: "Following Anna Morozova" }), "Stop following").click();
@@ -292,18 +304,18 @@ async function staleEditor(org, ownerPage, reader) {
   await editor(org, reader, org.releases.tasks);
   await button(section(reader, support), one.title).waitFor();
   const draft = "Check this plan with Leo before the review.";
-  await frame(reader).getByLabel("Description").fill(draft);
+  await frame(reader).getByRole("textbox", { name: "Description", exact: true }).fill(draft);
   await select(ownerPage, support, two.title, { replace: true });
   await select(reader, support, replacement.title, { replace: true, stale: true });
   await button(frame(reader), "Review current link").waitFor();
-  assert.equal(await frame(reader).getByLabel("Description").inputValue(), draft);
+  assert.equal(await frame(reader).getByRole("textbox", { name: "Description", exact: true }).inputValue(), draft);
   await button(section(reader, support), two.title).waitFor();
   await evidence(org, reader, "stale");
   await button(frame(reader), "Review current link").click();
   await button(frame(reader), "Save description").click();
   await frame(reader).getByText("Description saved").waitFor();
   await editor(org, ownerPage, org.releases.tasks);
-  assert.equal(await frame(ownerPage).getByLabel("Description").inputValue(), draft);
+  assert.equal(await frame(ownerPage).getByRole("textbox", { name: "Description", exact: true }).inputValue(), draft);
   await remove(ownerPage, support);
 }
 
@@ -325,12 +337,12 @@ async function rollback(org, page, operator) {
   }
   await button(frame(page), "Roll back to v1").click();
   const reason = "Restore the original runbook.";
-  await frame(page).getByLabel("Comment", { exact: true }).fill(reason);
+  await frame(page).getByRole("textbox", { name: "Comment", exact: true }).fill(reason);
   const target = await refused(org, page, "Roll back to v1", true);
   await evidence(org, page, "rollback");
   await remove(operator, brief);
   await until("Rollback link not released", async () => !(await read(org.owner, blockerURL(target))).visible.length);
-  assert.equal(await frame(page).getByLabel("Comment", { exact: true }).inputValue(), reason);
+  assert.equal(await frame(page).getByRole("textbox", { name: "Comment", exact: true }).inputValue(), reason);
   await button(frame(page), "Try again").press("Enter");
   await page.waitForURL(url => !url.searchParams.has("at"));
   await frame(page).getByText(first.body, { exact: true }).waitFor();
@@ -342,6 +354,7 @@ async function intervention(org, page) {
   await interruptReservation(org, async waitForExhaustion => {
     const operation = await select(page, brief, target.title, { lost: true });
     await waitForExhaustion(operation);
+    await dismissNotices(org.admin);
     const panel = org.panel;
     await button(installed(panel, "Notes"), "Details").press("Enter");
     await button(panel, "Inspect operations").press("Enter");
@@ -421,6 +434,7 @@ async function journey(org) {
   await button(section(owner, brief), "Link note · " + brief).press("Enter");
   await frame(owner).getByText("No matching notes.").waitFor();
   await owner.keyboard.press("Escape");
+  await dismissNotices(org.admin);
   await install(org, notes);
   await ready(org, notes);
   await addPrivate(org, projects);

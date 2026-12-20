@@ -1,5 +1,6 @@
 /* The panel supplies the document, dialog, buttons and author disk. */
 .mx-shell-content.document:has(.ref-editor) { align-items: center; padding: clamp(24px, 5vw, 64px) 24px; }
+.ref-editor, .ref-editor *, .ref-picker, .ref-picker * { box-sizing: border-box; }
 .ref-editor, .ref-picker { font: var(--mx-text-lg)/1.5 var(--mx-font); }
 .ref-editor .ico, .ref-picker .ico { width: 17px; height: 17px; flex: none; }
 .ref-editor :focus-visible, .ref-picker :focus-visible { outline: 2px solid var(--mx-palette-blue); outline-offset: 2px; }

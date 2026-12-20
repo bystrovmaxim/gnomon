@@ -114,14 +114,13 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
             if len(matches) != 1:
                 raise OrganizationNotFoundError("not_found")
             owner = access.by_id(matches[0].passport_id)
-            if (
-                oid != str(binding.organization_id) or access.membership.partition("/")[0] != str(binding.user_id)
-                or list(access.roles) != claims["roles"] or receiver.passport_id != claims["aud"]
-            ):
+            reader = (oid, access.membership.partition("/")[0], list(access.roles), receiver.passport_id)
+            if reader != (str(binding.organization_id), str(binding.user_id), claims["roles"], claims["aud"]):
                 raise SignInRefusedError("unauthorized")
+            releases = (receiver.version_id, owner.version_id, owner.period)
             if (
-                params.release != receiver.version_id or owner.version_id != str(binding.owner_release_id)
-                or owner.period != binding.owner_period or not owner.references.targets
+                releases != (params.release, str(binding.owner_release_id), binding.owner_period)
+                or not owner.references.targets
                 or tokens.review_proof([access.identity(owner), access.identity(receiver)]) != claims.get("binding")
             ):
                 raise SignInRefusedError("unauthorized")
@@ -129,11 +128,9 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
             if binding.purpose in OPERATOR and "administrator" not in access.roles:
                 raise SignInRefusedError("unauthorized")
             if isinstance(value, ReferenceSourcesRequest) or binding.purpose in {"evidence", "reschedule", "redeliver"}:
-                if (
-                    receiver.installation != str(binding.consumer_organization_plugin_id)
-                    or receiver.version_id != str(binding.consumer_release_id) or receiver.period != binding.consumer_period
-                    or owner.passport_id not in access.providers(receiver.passport_id)
-                ):
+                consumer = (str(binding.consumer_organization_plugin_id), str(binding.consumer_release_id), binding.consumer_period)
+                selected = (receiver.installation, receiver.version_id, receiver.period)
+                if selected != consumer or owner.passport_id not in access.providers(receiver.passport_id):
                     raise SignInRefusedError("unauthorized")
                 if not isinstance(value, ReferenceSourcesRequest):
                     return {"internal": True}

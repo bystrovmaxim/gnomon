@@ -1,5 +1,6 @@
 """Import only the identities proved by the current held domain inventories."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid5
@@ -36,6 +37,7 @@ from maxitor_plugin_sdk.references.model.reference_target_core_entity import Ref
 from maxitor_plugin_sdk.references.reference_domain_inventory import ReferenceDomainInventoryResult
 from maxitor_plugin_sdk.references.reference_inventory import ReferenceInventory
 from maxitor_plugin_sdk.references.reference_maintenance_role import ReferenceMaintenanceRole
+from maxitor_plugin_sdk.references.reference_slot_import import ReferenceSlotImport
 from maxitor_plugin_sdk.references.references_domain import ReferencesDomain
 from maxitor_plugin_sdk.references.storage.reference_maintenance_storage import MAINTENANCE
 from maxitor_plugin_sdk.references.storage.reference_maintenance_storage_wrapper import (
@@ -138,39 +140,54 @@ class ApplyReferenceBackfillAction(BaseAction[ApplyReferenceBackfillParams, Appl
                 ))
         return {"records": records}
 
-    @summary_aspect("Persist each verified existing slot only after matching its owner's protection")
-    async def slots_summary(
+    @cast(Callable[[Any], Any], result_instance("records", tuple, required=True))
+    @cast(Callable[[Any], Any], result_instance("active", dict, required=True))
+    @regular_aspect("Require coverage of all active generations and the exact protection from every owner")
+    async def coverage_aspect(
         self, params: ApplyReferenceBackfillParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> ApplyReferenceBackfillResult:
-        store = cast(ReferenceMaintenanceStorageWrapper, connections[MAINTENANCE])
+    ) -> dict[str, Any]:
         party = params.domain.scope.participant
         records = cast(tuple[BaseCoreEntity, ...], state["records"])
-        sources = {s.id: s for s in records if isinstance(s, ReferenceSourceCoreEntity)}
-        slots = {s.id: s for s in records if isinstance(s, ReferenceSlotCoreEntity)}
-        operations = {s.id: s for s in records if isinstance(s, ReferenceOperationCoreEntity)}
         active = {a.id: a for a in records if isinstance(a, ReferenceAttachmentCoreEntity) and a.state.current_state == "current"}
         if not active.keys() <= {r.body.generation for r in params.domain.slots}:
             raise ValueError("reference slot inventory mismatch")
         for link in params.domain.slots:
-            b = link.body
             if link.consumer != party.installation_id or not any(
                 owner.participant.installation_id == link.owner and link.evidence() in owner.protections for owner in params.owners
             ):
                 raise ValueError("missing owner protection")
+        return {"records": records, "active": active}
+
+    @cast(Callable[[Any], Any], result_instance("imports", tuple, required=True))
+    @regular_aspect("Reconcile saved slots with their original writes and prepare the missing generations")
+    async def slots_aspect(
+        self, params: ApplyReferenceBackfillParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        party = params.domain.scope.participant
+        records = cast(tuple[BaseCoreEntity, ...], state["records"])
+        active = cast(dict[UUID, ReferenceAttachmentCoreEntity], state["active"])
+        sources = {s.id: s for s in records if isinstance(s, ReferenceSourceCoreEntity)}
+        slots = {s.id: s for s in records if isinstance(s, ReferenceSlotCoreEntity)}
+        operations = {s.id: s for s in records if isinstance(s, ReferenceOperationCoreEntity)}
+        imports = []
+        for link in params.domain.slots:
+            b = link.body
             saved = active.get(b.generation)
             source = sources.get(b.source.lifetime)
-            if source and (source.source_key != b.source.key or source.source_type != b.source.type or source.closed_at is not None):
+            if source and (source.source_key, source.source_type, source.closed_at) != (b.source.key, b.source.type, None):
                 raise ValueError("conflicting reference source")
             if saved:
                 slot = slots.get(b.slot.id)
                 origin = operations.get(b.operation_id)
-                if not source or not slot or not origin or saved.reference_slot.id != slot.id or slot.reference_source.id != source.id:
+                if not source or not slot or not origin:
+                    raise ValueError("incomplete reference slot")
+                if (saved.reference_slot.id, slot.reference_source.id) != (slot.id, source.id):
                     raise ValueError("incomplete reference slot")
                 expected_slot = (b.slot.version + 1, b.relation, b.slot.key)
                 expected_owner = (b.target.lifetime, link.owner, link.owner_passport_id, b.target.key, b.target.type)
                 if (
                     (slot.slot_version, slot.relation, slot.slot_key) != expected_slot
-                    or origin.request_fingerprint != b.fingerprint() or origin.subject_reference_attachment.id != b.generation
+                    or (origin.request_fingerprint, origin.subject_reference_attachment.id) != (b.fingerprint(), b.generation)
                     or (saved.reference_target_id, saved.owner_organization_plugin_id, saved.owner_passport_id,
                         saved.target_key, saved.target_type) != expected_owner
                 ):
@@ -183,6 +200,18 @@ class ApplyReferenceBackfillAction(BaseAction[ApplyReferenceBackfillParams, Appl
                     source_key=b.source.key, source_type=b.source.type, closed_at=None, created_at=now,
                 )
                 sources[source.id] = source
+            imports.append((link, source, now))
+        return {"imports": tuple(imports)}
+
+    @summary_aspect("Persist only the missing verified slots in the held transaction")
+    async def slots_summary(
+        self, params: ApplyReferenceBackfillParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> ApplyReferenceBackfillResult:
+        store = cast(ReferenceMaintenanceStorageWrapper, connections[MAINTENANCE])
+        party = params.domain.scope.participant
+        imports = cast(tuple[tuple[ReferenceSlotImport, ReferenceSourceCoreEntity, datetime], ...], state["imports"])
+        for link, source, now in imports:
+            b = link.body
             await store.import_slot(
                 source,
                 ReferenceSlotCoreEntity.partial(

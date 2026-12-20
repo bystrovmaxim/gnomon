@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from typing import Any, cast
 from uuid import UUID
 
@@ -101,22 +102,18 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
             "targets": tuple(targets.values()), "protections": tuple(protections), "pending": pending, "terminal": terminal,
         }}
 
-    @summary_aspect("Match each visible generation to its save and report pending removals independently")
-    async def inventory_summary(
+    @cast(Callable[[Any], Any], result_instance("records", tuple, required=True))
+    @cast(Callable[[Any], Any], result_instance("ownership", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("operations", dict, required=True))
+    @regular_aspect("Fingerprint the held records and index the saved operations and unfinished steps")
+    async def operations_aspect(
         self, params: InspectReferenceInventoryParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> InspectReferenceInventoryResult:
+    ) -> dict[str, Any]:
         rows = cast(tuple[BaseCoreEntity, ...], state["records"])
         owned = cast(dict[str, Any], state["ownership"])
-        party = params.participant
-        sources = {v.id: v for v in rows if isinstance(v, ReferenceSourceCoreEntity)}
-        slots = {v.id: v for v in rows if isinstance(v, ReferenceSlotCoreEntity)}
-        if any(s.consumer_organization_plugin_id != party.installation_id for s in sources.values()):
-            raise ValueError("foreign reference consumer")
-        pending, terminal = owned["pending"], owned["terminal"]
+        pending, terminal = list(owned["pending"]), list(owned["terminal"])
         steps: set[UUID] = set()
         releases: list[UUID] = []
-        attachments: list[ReferenceLinkEvidence] = []
-        attempts: list[ReferenceLinkEvidence] = []
         origins = {}
         history = hashlib.sha256()
         for row in rows:
@@ -131,18 +128,38 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
                 (pending if row.state.current_state == "prepared" else terminal).append(row.id)
                 if row.reference_action.id != "detach":
                     origins[row.subject_reference_attachment.id] = row
+        return {"records": rows, "ownership": owned, "operations": {
+            "steps": steps, "releases": tuple(releases), "origins": origins, "history": history.hexdigest(),
+            "pending": tuple(pending), "terminal": tuple(terminal),
+        }}
+
+    @summary_aspect("Match each visible generation to its save and report pending removals independently")
+    async def inventory_summary(
+        self, params: InspectReferenceInventoryParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> InspectReferenceInventoryResult:
+        rows = cast(tuple[BaseCoreEntity, ...], state["records"])
+        owned = cast(dict[str, Any], state["ownership"])
+        operations = cast(dict[str, Any], state["operations"])
+        party = params.participant
+        sources = {v.id: v for v in rows if isinstance(v, ReferenceSourceCoreEntity)}
+        slots = {v.id: v for v in rows if isinstance(v, ReferenceSlotCoreEntity)}
+        if any(s.consumer_organization_plugin_id != party.installation_id for s in sources.values()):
+            raise ValueError("foreign reference consumer")
+        terminal = list(operations["terminal"])
+        attachments: list[ReferenceLinkEvidence] = []
+        attempts: list[ReferenceLinkEvidence] = []
         for row in rows:
             if not isinstance(row, ReferenceAttachmentCoreEntity):
                 continue
             current = row.state.current_state == "current"
-            if not current and row.id not in steps:
+            if not current and row.id not in operations["steps"]:
                 if row.state.current_state == "proposed":
                     raise ValueError("missing reference settlement evidence")
                 terminal.append(row.id)
                 continue
             slot = slots[row.reference_slot.id]
             source = sources[slot.reference_source.id]
-            origin = origins.get(row.id)
+            origin = operations["origins"].get(row.id)
             if not origin or (current and (origin.state.current_state != "saved" or source.closed_at is not None)):
                 raise ValueError("missing reference save evidence")
             (attachments if current else attempts).append(ReferenceLinkEvidence(
@@ -152,8 +169,8 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
                 relation=slot.relation, slot_id=slot.id, slot_key=slot.slot_key, generation=row.id, operation=origin.id,
             ))
         return InspectReferenceInventoryResult(inventory=ReferenceInventory(
-            participant=party, operation_id=params.operation_id, epoch=params.epoch, history=history.hexdigest(),
+            participant=party, operation_id=params.operation_id, epoch=params.epoch, history=operations["history"],
             targets=owned["targets"], protections=owned["protections"], attachments=tuple(attachments),
             pending_links=tuple(attempts), live=tuple(link.generation for link in (*owned["protections"], *attachments)),
-            pending=tuple(pending), terminal=tuple(terminal), releases=tuple(releases),
+            pending=operations["pending"], terminal=tuple(terminal), releases=operations["releases"],
         ))

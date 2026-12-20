@@ -24,6 +24,7 @@ from .card_target_action import CardTargetAction
 from .choice_gateway import ChoiceGateway
 from .edit_card_action import EditCardAction
 from .fixture_transport import FixtureTransport
+from .follow_contract_action import FollowContractAction
 from .list_cards_action import ListCardsAction
 from .passport import DECLARED, PASSPORT, PREFIX, SOURCE_TYPE
 from .selection_action import SelectionAction
@@ -70,6 +71,7 @@ def create_app(dsn=None, jwks_url=None, *, machine=None, gateway_origin=None, se
     )
     adapter = FastApiAdapter(machine=runtime, auth_coordinator=CardAuthCoordinator(tokens), title=PASSPORT["title"], version=PASSPORT["version"])
     local = {ref.CONSUMER: storage, ref.REFERENCE_GATEWAY: gateway}
+    adapter.get(PREFIX + "/follow-contract", FollowContractAction)
     adapter.get(PREFIX + "/items", ListCardsAction, connections=local | {"choices": choices})
     adapter.post(PREFIX + "/items", AddCardAction, connections=local)
     adapter.patch(PREFIX + "/items", EditCardAction, connections=local)

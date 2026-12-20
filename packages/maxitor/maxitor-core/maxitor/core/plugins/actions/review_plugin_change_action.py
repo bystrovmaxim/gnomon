@@ -164,12 +164,11 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
         if params.wheel_digest is not None or params.wheel_references is not None:
             actual = params.wheel_references
             candidate = templates[params.version]
-            if (
-                params.wheel_digest != candidate.digest
-                or actual is None
-                or actual.version != candidate.references.version
-                or set(actual.targets) != set(candidate.references.targets)
-                or set(actual.uses) != set(candidate.references.uses)
+            if actual is None or params.wheel_digest != candidate.digest:
+                raise ValueError("reviewed reference declarations differ from the selected wheel")
+            expected = candidate.references
+            if (actual.version, set(actual.targets), set(actual.uses)) != (
+                expected.version, set(expected.targets), set(expected.uses)
             ):
                 raise ValueError("reviewed reference declarations differ from the selected wheel")
         return {

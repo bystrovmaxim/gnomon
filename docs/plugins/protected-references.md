@@ -311,6 +311,8 @@ Read the slot again before opening it. For a published note, `OpenSavedReference
 - A member deletes a protected note in a draft. Publishing yields HTTP 409 `reference_in_use` with a `target_locator`. Offer the [authorized blocker lookup](core-api.md#protected-reference-requests). An empty visible list still leaves the refusal in force. Detach in the consumer, allow recovery to deliver the release and retry publication.
 - A second use still exists, for example in Projects. The same publication remains blocked. Removing one slot leaves every other slot and generation intact.
 
+Keep the editor's input private while the host rechecks access. In Notes, the publication and rollback forms use `usePrivateDraft` to retain the comment and the opaque target locator for the same tab. After access is confirmed, request the visible sources again. Never restore a saved list of source names or pass the private comment to someone following the editor. A follower can read the public panel and cannot change the attachment.
+
 ## Adopt an existing installation
 
 Before switching on protection, identify the published targets and every live use in the affected organization. Supply a private domain inventory action under the held admission epoch. [InventoryPublishedNotesAction](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/inventory_published_notes_action.py) enumerates published notes. A consumer adopting existing links supplies `ReferenceSlotImport` records reconstructed from its own authoritative data. Preserve identities and verify each target with the corresponding owner.

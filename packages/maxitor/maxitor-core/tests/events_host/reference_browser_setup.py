@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import asyncpg
 from fastapi.testclient import TestClient
+from maxitor.core.extensions.selection import Selection
 from maxitor.core.server import create_app
 from maxitor.core.tokens import SESSION_COOKIE
 
@@ -103,6 +104,14 @@ def prepare(container, port):
 
 
 if __name__ == "__main__":
+    # TestClient runs the real extension lifespan. Start it in the stand's pinned runtime like maxitor-core serve.
+    selection = Selection.pin(Path(os.environ["MAXITOR_EXTENSIONS_DIR"]))
+    if not sys.flags.isolated:
+        executable = str(selection.runtime / "bin/python")
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("PYTHON", "MAXITOR_INSTALLER_"))}
+        env["VIRTUAL_ENV"] = str(selection.runtime)
+        os.execve(executable, [executable, "-I", "-B", str(Path(__file__).resolve()), *sys.argv[1:]], env)
+    selection.check_process()
     with redirect_stdout(sys.stderr):
         permissions = prepare(*sys.argv[1:])
     print(permissions)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from hmac import compare_digest
 from typing import Any, Literal, cast
@@ -352,17 +353,26 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                 "effects": state["effects"], "candidate": candidates,
                 "selections": state["selections"], "events": events, "references": state["references"]}
 
-    @summary_aspect("Seal relevant periods, releases, grants and ordered effects for this administrator and tab")
+    @cast(Callable[[Any], Any], result_instance("versions", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("plans", list, required=True))
+    @cast(Callable[[Any], Any], result_instance("rows", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("effects", list, required=True))
+    @cast(Callable[[Any], Any], result_instance("candidate", list, required=True))
+    @cast(Callable[[Any], Any], result_instance("selections", tuple, required=True))
+    @cast(Callable[[Any], Any], result_instance("events", CheckPendingEventsResult, required=True))
+    @cast(Callable[[Any], Any], result_instance("references", tuple, required=True))
+    @cast(Callable[[Any], Any], result_instance("proof", str, required=True))
+    @cast(Callable[[Any], Any], result_instance("unsafe", bool, required=True))
+    @regular_aspect("Seal relevant periods, releases, grants and ordered effects for this administrator and tab")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab")
-    async def inspection_summary(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> InspectResult:
+    async def proof_aspect(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         _ = box
         versions = cast(dict[str, Selection], state["versions"])
         plans = cast(list[ConnectionDecisionResult], state["plans"])
         effects = cast(list[ChangeEffectSchema], state["effects"])
         events = cast(CheckPendingEventsResult, state["events"])
-        candidates = cast(list[Selection], state["candidate"])
         references = cast(tuple[tuple[ReferenceUseDecision, ...], ...], state["references"])
-        uses = references[-1] if references else ()
+        unsafe = False
         proof = ""
         if params.target:
             involved = {versions[params.target].passport_id}
@@ -393,6 +403,23 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                         *([[asdict(item) for item in group] for group in references] if any(references) else []),
                     ]
                 )
+        return {"versions": versions, "plans": plans, "rows": state["rows"], "effects": effects,
+                "candidate": state["candidate"], "selections": state["selections"], "events": events,
+                "references": references, "proof": proof, "unsafe": unsafe}
+
+    @summary_aspect("Reject a stale confirmation before returning the inspected proposal")
+    async def inspection_summary(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections) -> InspectResult:
+        _ = box, connections
+        versions = cast(dict[str, Selection], state["versions"])
+        plans = cast(list[ConnectionDecisionResult], state["plans"])
+        effects = cast(list[ChangeEffectSchema], state["effects"])
+        events = cast(CheckPendingEventsResult, state["events"])
+        candidates = cast(list[Selection], state["candidate"])
+        references = cast(tuple[tuple[ReferenceUseDecision, ...], ...], state["references"])
+        uses = references[-1] if references else ()
+        proof = cast(str, state["proof"])
+        if params.target:
+            unsafe = cast(bool, state["unsafe"])
             needs_proof = bool(effects or events.event_effects or any(references) or params.confirmation)
             if (
                 params.confirmation is not None

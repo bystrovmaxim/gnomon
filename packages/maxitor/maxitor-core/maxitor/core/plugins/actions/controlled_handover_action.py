@@ -7,8 +7,13 @@ from uuid import UUID, uuid4
 
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
+from maxitor.core.plugins.actions.recheck_handover_action import RecheckHandoverAction, RecheckHandoverParams
 from maxitor.core.plugins.actions.resolve_plugin_connections_action import Selection
 from maxitor.core.plugins.actions.review_handover_action import ReviewHandoverAction, ReviewHandoverParams
+from maxitor.core.plugins.actions.stage_reference_transfer_action import (
+    StageReferenceTransferAction,
+    StageReferenceTransferParams,
+)
 from maxitor.core.plugins.handover_controller import HandoverController
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -44,7 +49,9 @@ class HandoverResult(BaseResult):
 
 @meta(description="Switch a prepared compatible fixture after confirming all outgoing facts", domain=PluginsDomain)
 @check_roles(InstallerRole)
-@depends(ReviewHandoverAction, mode=UseCase.extend, description="Check the replacement before the pause and under the final lock")
+@depends(ReviewHandoverAction, mode=UseCase.extend, description="Check the replacement before pausing the sender")
+@depends(StageReferenceTransferAction, mode=UseCase.extend, description="Fence or restore the protected source in the caller's transaction")
+@depends(RecheckHandoverAction, mode=UseCase.extend, description="Recheck the reviewed change and copy under the final lock")
 @depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Commit the coverage delta with the selection")
 @connection(PluginRegistryStorage, key=REGISTRY, description="Installer-owned version data and selection")
 @connection(EventIntakeController, key=INTAKE, description="Inspect pending inputs in the live events binding")
@@ -95,17 +102,16 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                 "transition": transition,
             }
 
-    @result_instance("parties", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("plan", StageReferenceTransferParams, required=False)  # type: ignore[untyped-decorator]
     @result_instance("blocked", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("updated", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("review", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("done", bool, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Capture the exact release, wheel and period required of each isolated backend")
-    async def participants_aspect(
-        self, params: HandoverParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
-        parties = []
+    async def participants_aspect(self, params: HandoverParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        plan = None
         if state["transition"]:
+            parties = []
             before, after = cast(tuple[Selection, Selection], state["transition"])
             if not before.period:
                 raise ValueError("missing source authority period")
@@ -118,17 +124,18 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                 parties.append(ReferenceParticipant(
                     params.organization, params.installation, UUID(row.version_id), row.digest, before.period, roles,
                 ) if roles else None)
+            selected = parties[1]
+            if not selected:
+                raise ValueError("missing reference maintenance binding")
+            plan = StageReferenceTransferParams(previous=parties[0], selected=selected, updated=cast(str, state["updated"]))
         return {
-            "parties": tuple(parties), "updated": state["updated"], "review": state["review"],
+            "plan": plan, "updated": state["updated"], "review": state["review"],
             "done": state["done"], "blocked": state["blocked"],
         }
 
-    # The sender must stay paused through both transactions, the isolated verification and all rollback paths.
-    @summary_aspect("Drain outside the intake locks and keep the pause until commit or rollback")
-    # pylint: disable-next=too-many-statements,too-many-branches
-    async def switch_summary(
-        self, params: HandoverParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> HandoverResult:
+    # The pause encloses both transactions and the inventory check between them.
+    @summary_aspect("Keep the writer paused through staging, final activation and any required rollback")
+    async def switch_summary(self, params: HandoverParams, state: BaseState, box: ToolsBox, connections: Connections) -> HandoverResult:
         if state["done"]:
             return HandoverResult(switched=True)
         if state["blocked"]:
@@ -136,100 +143,56 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         control = cast(HandoverController, connections["handover"])
         sender = control.control
-        transfer = control.references if state["parties"] else None
+        transfer = control.references if state["plan"] else None
         key = str(params.organization)
-        before_roles: tuple[Literal["owner", "consumer"], ...] = ()
-        after_roles: tuple[Literal["owner", "consumer"], ...] = ()
-        old_gate = new_gate = None
-        staged = False
-        proof = await sender.pause(str(params.organization), str(uuid4()), control.timeout)
+        staged = None
+        resources: Connections = {REGISTRY: store, "handover": control}
+        proof = await sender.pause(key, str(uuid4()), control.timeout)
         try:
             if transfer:
-                previous, selected = cast(tuple[ReferenceParticipant | None, ReferenceParticipant], state["parties"])
-                before_roles, after_roles = previous.roles if previous else (), selected.roles
-                if not before_roles and (
+                plan = cast(StageReferenceTransferParams, state["plan"])
+                if not plan.previous and (
                     not transfer.drain_legacy or not transfer.still_drained or not transfer.finish or not await transfer.drain_legacy()
                 ):
                     raise ValueError("legacy reference writers not drained")
                 async with store.transaction():
                     await store.deployment_guard(organization=key)
                     await store.lock_reference_gate(params.organization, params.installation)
-                    current = await store.handover_installation(params.organization, params.installation)
-                    if current.plugin_version_id != str(params.source) or str(current.updated_at) != state["updated"]:
-                        raise ValueError("stale installation before staging")
-                    source = await store.handover_version(params.source, current.plugin_id, lock=True)
-                    target = await store.handover_version(params.target, current.plugin_id, lock=True)
-                    if not source.schema_name or not target.schema_name or target.sha256 != params.digest or (
-                        previous and source.sha256 != previous.digest
-                    ):
-                        raise ValueError("unverified reference transfer")
-                    if before_roles:
-                        gates = await store.reference_gates(source.schema_name, params.organization)
-                        if len(gates) != 1 or gates[0].organization_plugin_id != params.installation or gates[0].state.current_state != "open":
-                            raise ValueError("stale reference admission")
-                        await store.close_reference_gate(source.schema_name, gates[0], transfer.operation_id)
-                        (old_gate,) = await store.reference_gates(source.schema_name, params.organization)
-                    await store.transfer_references(
-                        params.organization, params.installation, transfer.operation_id, source, target, before_roles, after_roles,
-                    )
-                    (new_gate,) = await store.reference_gates(target.schema_name, params.organization)
-                staged = True
-                old_scope = ReferenceDomainInventoryParams(
-                    participant=previous, operation_id=transfer.operation_id, epoch=old_gate.admission_epoch,
-                ) if old_gate and previous else None
-                new_scope = ReferenceDomainInventoryParams(
-                    participant=selected, operation_id=transfer.operation_id, epoch=new_gate.admission_epoch,
+                    copy = await box.run(StageReferenceTransferAction, plan, resources)
+                staged = copy
+                await control.verify_stage(
+                    params,
+                    ReferenceDomainInventoryParams(
+                        participant=cast(ReferenceParticipant, plan.previous), operation_id=transfer.operation_id,
+                        epoch=staged.previous.admission_epoch,
+                    ) if staged.previous else None,
+                    ReferenceDomainInventoryParams(
+                        participant=plan.selected, operation_id=transfer.operation_id, epoch=staged.selected.admission_epoch,
+                    ),
                 )
-                await control.verify_stage(params, old_scope, new_scope)
             async with store.transaction():
                 await store.deployment_guard(organization=key)
                 if transfer:
                     await store.lock_reference_gate(params.organization, params.installation)
                 changed = await store.organization_lock(key)
                 control.authorize(params)
-                current = await store.handover_installation(params.organization, params.installation)
-                if (
-                    current.plugin_version_id != str(params.source)
-                    or str(current.updated_at) != state["updated"]
-                    or not await sender.valid(proof)
-                ):
-                    raise ValueError("stale installation or writer confirmation")
-                source = await store.handover_version(params.source, current.plugin_id, lock=True)
-                target = await store.handover_version(params.target, current.plugin_id, lock=True)
-                if target.sha256 != params.digest or not target.plugin.entity:
-                    raise ValueError("stale target")
-                plugin = target.plugin.entity.passport_id
-                grant = await control.approval(params) if plugin == JOURNAL_ID else None
-                proposal = ReviewHandoverParams(
-                    organization=params.organization, installation=current.id, version=target.id, generation=grant,
-                    peer_approval=None if plugin == JOURNAL_ID else await control.peer_approval(params),
+                confirmed = await box.run(
+                    RecheckHandoverAction,
+                    RecheckHandoverParams(
+                        updated=cast(str, state["updated"]), proof=proof, expected=cast(tuple[Any, ...], state["review"]), staged=staged,
+                    ),
+                    {**resources, INTAKE: connections[INTAKE]},
                 )
-                decision = await box.run(
-                    ReviewHandoverAction, proposal, {REGISTRY: store, INTAKE: connections[INTAKE]},
-                )
-                review, pending = decision.review, decision.pending
+                review, pending = confirmed.decision.review, confirmed.decision.pending
                 if pending.blocked:
                     return HandoverResult(switched=False, blocked=pending.blocked)
-                if (params, grant, review.effects, pending.evidence) != state["review"]:
-                    raise ValueError("stale handover effects")
-                if transfer:
-                    if not new_gate or not target.schema_name or not source.schema_name:
-                        raise ValueError("missing reference gate")
-                    if old_gate and await store.reference_gates(source.schema_name, params.organization) != (old_gate,):
-                        raise ValueError("stale reference source gate")
-                    await store.transfer_references(
-                        params.organization, params.installation, transfer.operation_id, source, target,
-                        before_roles, after_roles, verify_only=True,
-                    )
-                else:
-                    await store.copy_organization(params.organization, source, target)
                 control.authorize(params)
                 if not await sender.valid(proof):
                     raise ValueError("writer restarted during copy")
                 await store.update(
                     "organization_plugin",
-                    {"organization_id": key, "id": current.id},
-                    {"plugin_version_id": target.id, "updated_at": changed},
+                    {"organization_id": key, "id": str(params.installation)},
+                    {"plugin_version_id": str(params.target), "updated_at": changed},
                     changed,
                     None,
                     type(self).__name__,
@@ -242,27 +205,18 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
                     ),
                     {REGISTRY: store},
                 )
-                if transfer and new_gate and target.schema_name:
-                    await store.open_reference_gate(target.schema_name, new_gate)
+                if staged:
+                    await store.open_reference_gate(cast(str, confirmed.schema_name), staged.selected)
             control.committed = True
             sender.switched(proof)
             return HandoverResult(switched=True)
         finally:
             if not control.committed:
-                if staged and transfer and old_gate and new_gate:
+                if staged and staged.previous:
                     async with store.transaction():
                         await store.deployment_guard(organization=key)
                         await store.lock_reference_gate(params.organization, params.installation)
-                        current = await store.handover_installation(params.organization, params.installation)
-                        source = await store.handover_version(params.source, current.plugin_id, lock=True)
-                        target = await store.handover_version(params.target, current.plugin_id, lock=True)
-                        if (
-                            current.plugin_version_id != str(params.source) or str(current.updated_at) != state["updated"]
-                            or not target.schema_name or not source.schema_name
-                            or await store.reference_gates(target.schema_name, params.organization) != (new_gate,)
-                        ):
-                            raise ValueError("unverified rollback isolation")
-                        await store.open_reference_gate(source.schema_name, old_gate)
+                        await box.run(StageReferenceTransferAction, plan.model_copy(update={"rollback": staged}), resources)
                 sender.resume(proof)
             if transfer and transfer.finish:
                 await transfer.finish(control.committed)

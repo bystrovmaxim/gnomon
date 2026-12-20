@@ -13,9 +13,9 @@ from maxitor_plugin_sdk.references.verified_reference_scope import VerifiedRefer
 from maxitor_plugin_sdk.roles import ServiceRole
 
 from aoa.action_machine.context import Context
-from tests.test_reference_owner import database as database
-from tests.test_reference_owner import dsn as dsn
-from tests.test_reference_owner import owner as owner
+from tests.reference_owner_fixture import database as database
+from tests.reference_owner_fixture import owner as owner
+from tests.test_handled_events import dsn as dsn
 
 pytestmark = pytest.mark.asyncio
 

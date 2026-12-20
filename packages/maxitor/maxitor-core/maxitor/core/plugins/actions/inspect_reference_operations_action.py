@@ -105,10 +105,6 @@ class InspectReferenceOperationsAction(BaseAction[InspectReferenceOperationsPara
         except (ValueError, KeyError, TypeError):
             logging.warning("Reference inventory unavailable for %s in %s", owner.installation, oid)
             raise ReferenceUnavailableError("reference_unavailable") from None
-        if params.operation_id:
-            records = tuple(r for r in records if (r.operation_id, r.generation) == (params.operation_id, params.generation))
-            if len(records) != 1:
-                raise ConflictError("reference_review_stale")
         return {"access": current, "owner": owner, "records": records}
 
     @result_instance("decision", str, required=True)  # type: ignore[untyped-decorator]
@@ -123,10 +119,12 @@ class InspectReferenceOperationsAction(BaseAction[InspectReferenceOperationsPara
         current = cast(LiveAccessResult, state["access"])
         owner = cast(Selection, state["owner"])
         records = cast(tuple[PendingReference, ...], state["records"])
-        result = {"access": current, "owner": owner, "records": records, "decision": "unknown"}
         if not params.operation_id:
-            return result
-        record = records[0]
+            return {"access": current, "owner": owner, "records": records, "decision": "unknown"}
+        matches = tuple(r for r in records if (r.operation_id, r.generation) == (params.operation_id, params.generation))
+        if len(matches) != 1:
+            raise ConflictError("reference_review_stale")
+        (record,) = matches
         actor = str(ctx.get(Ctx.User.user_id))
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         signer = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
@@ -159,8 +157,7 @@ class InspectReferenceOperationsAction(BaseAction[InspectReferenceOperationsPara
         except ValueError:
             logging.warning("Reference decision unavailable for %s in %s", record.operation_id, oid)
             raise ReferenceUnavailableError("reference_unavailable") from None
-        result["decision"] = statement.outcome
-        return result
+        return {"access": current, "owner": owner, "records": matches, "decision": statement.outcome}
 
     @summary_aspect("Issue a distinct review for each generation only while both selections still match")
     @context_requires(Ctx.User.user_id)

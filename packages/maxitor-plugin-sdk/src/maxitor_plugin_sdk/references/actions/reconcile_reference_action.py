@@ -71,16 +71,18 @@ class ReconcileReferenceAction(BaseAction[ReconcileReferenceParams, ReconcileRef
             source = await store.reference_source(org, consumer, source_id, lock=True)
             slots = await store.reference_slots(org, source_id, slot_id, lock=True)
             attempts = await store.reference_operations(org, params.operation_id, slot_id, lock=True)
-            if not source or not slots or not attempts:
+            if not all((source, slots, attempts)):
                 raise ReferenceRefusalError("evidence_missing", 409)
             operation = attempts[0]
-            if (operation.next_retry_at is None and not params.retry) or (operation.next_retry_at and operation.next_retry_at > now):
+            due = params.retry if operation.next_retry_at is None else operation.next_retry_at <= now
+            if not due:
                 raise ReferenceRefusalError("not_due", 409)
             steps = await store.reference_steps(org, operation.id, lock=True)
-            chosen = next((row for row in steps if row.id == params.step_id and row.reference_attachment.id == params.generation), None)
+            requested = (params.step_id, params.generation)
+            chosen = next((row for row in steps if (row.id, row.reference_attachment.id) == requested), None)
             if not chosen or chosen.acknowledged_at:
                 raise ReferenceRefusalError("not_due", 409)
-            if chosen.reference_step.code == "release" and operation.reference_action.code == "replace":
+            if (chosen.reference_step.code, operation.reference_action.code) == ("release", "replace"):
                 if not any(
                     row.reference_step.code == "confirm" and row.reference_attachment.id == operation.subject_reference_attachment.id
                     and row.acknowledged_at for row in steps

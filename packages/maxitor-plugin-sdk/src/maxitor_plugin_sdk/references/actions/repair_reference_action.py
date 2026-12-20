@@ -80,9 +80,8 @@ class RepairReferenceAction(BaseAction[RepairReferenceParams, RepairReferenceRes
             previous = await store.reference_attempt(org, owner, consumer, params.attempt_id)
             if previous:
                 matches = (
-                    previous.actor_id == params.actor_id and previous.reference_operation_id == params.operation_id
-                    and previous.reference_attachment_id == params.generation and previous.reason == params.reason
-                )
+                    previous.actor_id, previous.reference_operation_id, previous.reference_attachment_id, previous.reason
+                ) == (params.actor_id, params.operation_id, params.generation, params.reason)
                 result = RepairReferenceResult(
                     outcome="repaired" if matches and previous.reference_outcome.code == "cancelled" else "refused",
                     recorded_at=previous.created_at,

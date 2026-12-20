@@ -246,9 +246,10 @@ export function DraftView({
     return !!text.trim() && await write();
   }, () => { closeEditing(); close(); setWriting(false); setText(""); });
   usePrivateDraft(`notes-draft:${itemId}`, !!editing || writing || publishing,
-    {editing, writing, text, publishing, form, conflicts, choices}, saved => {
+    {editing, writing, text, publishing, form, conflicts, choices, locator}, saved => {
       setEditing(saved.editing); setWriting(saved.writing); setText(saved.text);
       setPublishing(saved.publishing); setForm(saved.form); setConflicts(saved.conflicts); setChoices(saved.choices);
+      setLocator(saved.locator);
     });
   const plain = draftOrder(changes).filter((change) => !conflicts?.some((conflict) => conflict.note_id === change.note_id));
 

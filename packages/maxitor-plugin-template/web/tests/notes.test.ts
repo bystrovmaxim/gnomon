@@ -1,7 +1,9 @@
 // web/tests/notes.test.ts — what the template's pages decide without a browser (spec 083, FR-001, FR-007 – FR-011):
 // a colleague's note marked new after reading again, the note written first, and every refusal said in words.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 
 import { cardsBounds, inspectReferences, latestFirst, newSince, publicationBody, publishedAnchor, referenceLocator, refusalText, revisionLine, singleDeletion, when } from "../app/[org]/notes/notes.ts";
 
@@ -83,6 +85,36 @@ test("a link focuses the exact visible published note at Now only", () => {
   assert.equal(publishedAnchor("note-c", notes, true), null);
   assert.equal(publishedAnchor(["note-a", "note-b"], notes, true), null);
 });
+
+for (const view of ["DraftView", "published/PublishedView"]) {
+  test(view + " restores the refused review in the same tab without caching inspected links", () => {
+    const source = readFileSync(new URL(`../app/[org]/items/[item_id]/${view}.tsx`, import.meta.url), "utf8");
+    const hook = source.match(/usePrivateDraft\([\s\S]*?\);(?=\n  const )/)?.[0];
+    assert.ok(hook);
+    const form = { title: "Review", comment: "Keep this explanation", release: "" };
+    const fields = {
+      itemId: "item", editing: null, writing: false, text: "", publishing: true, form, choices: {}, conflicts: null,
+      rolling: { ...form, to: 1, current: null }, locator: "opaque",
+    };
+    const restored: Record<string, unknown> = {};
+    const setters = Object.fromEntries(Object.keys(fields).map(name => [
+      "set" + name[0].toUpperCase() + name.slice(1), (value: unknown) => { restored[name] = value; },
+    ]));
+    runInNewContext(hook, {
+      ...fields, ...setters,
+      usePrivateDraft: (key: string, dirty: boolean, snapshot: unknown, restore: (value: unknown) => void) => {
+        assert.ok(key.endsWith(":item") && dirty);
+        assert.doesNotMatch(JSON.stringify(snapshot), /visible|links|proof|authorization/i);
+        restore(structuredClone(snapshot));
+      },
+    });
+    assert.equal(restored.locator, "opaque");
+    if (view === "DraftView") {
+      assert.equal(restored.publishing, true);
+      assert.deepEqual(restored.form, form);
+    } else assert.deepEqual(restored.rolling, fields.rolling);
+  });
+}
 
 test("a refusal leaves the draft and form editable and a corrected attempt uses only the new decision", () => {
   const draft = [{ note_id: "a", state: "deleted" }, { note_id: "b", state: "changed" }];

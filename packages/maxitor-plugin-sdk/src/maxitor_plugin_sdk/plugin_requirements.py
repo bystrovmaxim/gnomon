@@ -44,10 +44,11 @@ def dependency_problems(document: Mapping[str, Any], number: int) -> list[str]:
         # JSON Schema treats 1.0 as an integer. The wire version requires an integer token.
         if not isinstance(references["version"], int):
             problems.append("references/version: expected the integer 1")
-        for index, use in enumerate(references.get("uses", ())):
-            owner = use["owner"]
-            if owner == document["id"] or ("id", owner) not in seen:
-                problems.append(f"references/uses/{index}/owner: {owner} for {use['target']} must be a direct dependency")
+        problems.extend(
+            f"references/uses/{index}/owner: {use['owner']} for {use['target']} must be a direct dependency"
+            for index, use in enumerate(references.get("uses", ()))
+            if use["owner"] == document["id"] or ("id", use["owner"]) not in seen
+        )
     return problems
 
 

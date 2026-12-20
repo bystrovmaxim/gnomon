@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from maxitor_plugin_sdk import plugin_schema as schemas
 
+from tests.reference_schema_checks import assert_models, assert_seeds
+
 DOCUMENT = """schema: 1
 tables:
   entries:
@@ -75,42 +77,7 @@ def test_the_read_only_and_append_only_grants_have_no_write_backdoor():
         schemas.reference_statements(("foreign",))
 
 
-def assert_model(table, entity, aliases, inverse=()):
-    from typing import get_args
-    from uuid import UUID, uuid4
-
-    from aoa.action_machine.domain.exceptions import FieldNotLoadedError
-
-    fields = {aliases.get(name, name): value for name, value in entity.model_fields.items() if name not in inverse}
-    assert set(fields) == set(table.c.keys()), table.name
-    assert table.primary_key.columns.keys() == ["organization_id", "id"]
-    assert list(table.c.keys())[:2] == ["id", "organization_id"]
-    assert list(table.c.keys())[-2:] == ["created_at", "updated_at"]
-    partially_loaded = entity.partial(id=uuid4())
-    with pytest.raises(FieldNotLoadedError):
-        _ = partially_loaded.organization_id
-    for column in table.c:
-        field = fields[column.name]
-        label = table.name + "." + column.name
-        assert field.description and column.comment, label
-        types = get_args(field.annotation)
-        assert column.nullable == (type(None) in types), label
-        actual = next((arg for arg in types if arg is not type(None)), field.annotation) if column.nullable else field.annotation
-        if column.name in aliases.values():
-            assert column.foreign_keys, label
-            actual = UUID if column.name.endswith("_id") else str
-        assert column.type.python_type is actual, label
-    for index in table.indexes:
-        assert index.columns.keys()[0] == "organization_id" and index.info["description"]
-    for constraint in table.foreign_key_constraints:
-        assert constraint.ondelete == constraint.onupdate == "NO ACTION"
-        if constraint.elements[0].target_fullname.endswith((".id", ".organization_id")):
-            assert constraint.columns.keys()[0] == "organization_id"
-
-
 def test_owner_models_have_one_storage_mapping_and_real_inverse_links():
-    from importlib import import_module
-
     from maxitor_plugin_sdk.references.storage.reference_owner_storage_wrapper import OWNER_ENTITIES
 
     mappings = {
@@ -126,31 +93,23 @@ def test_owner_models_have_one_storage_mapping_and_real_inverse_links():
             "reference_reason": "reference_reason_code", "reference_outcome": "reference_outcome_code",
         }, ()),
     }
-    actual = {entity.__name__: entity for entity in OWNER_ENTITIES if entity.__name__.endswith("CoreEntity")}
-    assert actual.keys() == mappings.keys()
-    for name, (table, columns, inverse) in mappings.items():
-        snapshot = import_module(f"maxitor_plugin_sdk.schema.references.{table}")
-        assert_model(getattr(snapshot, table), actual[name], columns, inverse)
+    assert_models(OWNER_ENTITIES, mappings)
 
 
 def test_owner_dictionary_codes_match_current_lifecycles_and_seeds():
-    import re
-
     from maxitor_plugin_sdk.references.model.protected_reference_core_entity import ProtectedReferenceStateEntity
     from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionStateEntity
     from maxitor_plugin_sdk.references.model.reference_outcome_enum_entity import ReferenceOutcomeEnumEntity
     from maxitor_plugin_sdk.references.model.reference_reason_enum_entity import ReferenceReasonEnumEntity
     from maxitor_plugin_sdk.references.model.reference_step_enum_entity import ReferenceStepEnumEntity
 
-    tables = {row["name"]: row for row in schemas._reference_manifest()}
-    for table, entity in (
-        ("reference_admission_states", ReferenceAdmissionStateEntity),
-        ("protected_reference_states", ProtectedReferenceStateEntity),
-        ("reference_outcome_codes", ReferenceOutcomeEnumEntity),
-        ("reference_reason_codes", ReferenceReasonEnumEntity),
-        ("reference_step_codes", ReferenceStepEnumEntity),
-    ):
-        assert set(re.findall(r"\('([a-z-]+)', false,", tables[table]["seed"])) == set(entity.codes()), table
+    assert_seeds({
+        "reference_admission_states": ReferenceAdmissionStateEntity,
+        "protected_reference_states": ProtectedReferenceStateEntity,
+        "reference_outcome_codes": ReferenceOutcomeEnumEntity,
+        "reference_reason_codes": ReferenceReasonEnumEntity,
+        "reference_step_codes": ReferenceStepEnumEntity,
+    })
 
 
 def test_public_owner_actions_have_local_contracts_and_class_named_modules():
@@ -218,11 +177,8 @@ class TestConsumerSchema:
         assert any("WHERE acknowledged_at IS NULL" in item for item in tables["reference_steps"]["keys"])
 
     def test_consumers_bind_storage_columns_and_inverse_relationships(self):
-        from importlib import import_module
-
         from maxitor_plugin_sdk.references.storage.reference_consumer_storage_wrapper import CONSUMER_ENTITIES
 
-        actual = {e.__name__: e for e in CONSUMER_ENTITIES if e.__name__.endswith("CoreEntity")}
         mapping = {
             "ReferenceAdmissionCoreEntity": ("reference_admissions", {"state": "reference_admission_state"}, ()),
             "ReferenceSourceCoreEntity": ("reference_sources", {}, ("slots",)),
@@ -241,25 +197,17 @@ class TestConsumerSchema:
                 "reference_step": "reference_step_code",
             }, ()),
         }
-        assert actual.keys() == mapping.keys()
-        for entity, (name, aliases, inverse) in mapping.items():
-            module = import_module(f"maxitor_plugin_sdk.schema.references.{name}")
-            assert_model(getattr(module, name), actual[entity], aliases, inverse)
+        assert_models(CONSUMER_ENTITIES, mapping)
 
     def test_consumer_seed_values_match_runtime_codes(self):
-        import re
-
         from maxitor_plugin_sdk.references.model.reference_action_enum_entity import ReferenceActionEnumEntity
         from maxitor_plugin_sdk.references.model.reference_attachment_core_entity import ReferenceAttachmentStateEntity
         from maxitor_plugin_sdk.references.model.reference_error_enum_entity import ReferenceErrorEnumEntity
         from maxitor_plugin_sdk.references.model.reference_operation_core_entity import ReferenceOperationStateEntity
 
-        definitions = {row["name"]: row for row in schemas._reference_manifest()}
-        for name, kind in (
-            ("reference_action_codes", ReferenceActionEnumEntity),
-            ("reference_attachment_states", ReferenceAttachmentStateEntity),
-            ("reference_operation_states", ReferenceOperationStateEntity),
-            ("reference_error_codes", ReferenceErrorEnumEntity),
-        ):
-            actual = set(re.findall(r"\('([a-z_]+)', false,", definitions[name]["seed"]))
-            assert actual == set(kind.codes()), name
+        assert_seeds({
+            "reference_action_codes": ReferenceActionEnumEntity,
+            "reference_attachment_states": ReferenceAttachmentStateEntity,
+            "reference_operation_states": ReferenceOperationStateEntity,
+            "reference_error_codes": ReferenceErrorEnumEntity,
+        })

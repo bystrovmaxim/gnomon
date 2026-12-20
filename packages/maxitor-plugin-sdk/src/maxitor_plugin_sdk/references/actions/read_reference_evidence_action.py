@@ -94,7 +94,7 @@ class ReadReferenceEvidenceAction(BaseAction[ReadReferenceEvidenceParams, ReadRe
             raise ReferenceRefusalError("evidence_missing", 409)
         origin = origins[0]
         if params.step == "cancel":
-            if origin.id != operation.id or origin.state.current_state != "cancelled" or attachment.state.current_state != "abandoned":
+            if (origin.id, origin.state.current_state, attachment.state.current_state) != (operation.id, "cancelled", "abandoned"):
                 raise ReferenceRefusalError("evidence_missing", 409)
             return {**state, "origin": origin.id, "removed": False}
         if origin.state.current_state != "saved" or attachment.state.current_state not in ("current", "removed"):

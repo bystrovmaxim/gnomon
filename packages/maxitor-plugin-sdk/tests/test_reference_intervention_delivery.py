@@ -23,9 +23,9 @@ from maxitor_plugin_sdk.references.verified_reference_scope import VerifiedRefer
 from maxitor_plugin_sdk.roles import AdministratorRole, ServiceRole
 
 from aoa.action_machine.context import Context
-from tests.test_reference_operations import contract as contract
-from tests.test_reference_operations import dsn as dsn
-from tests.test_reference_operations import reference_database as reference_database
+from tests.reference_consumer_fixture import contract as contract
+from tests.reference_consumer_fixture import reference_database as reference_database
+from tests.test_handled_events import dsn as dsn
 
 
 @pytest.mark.asyncio
@@ -69,7 +69,7 @@ async def test_repair_consumes_fresh_evidence_without_replaying_a_business_write
             await store.close()
         return httpx.Response(200, json=receipt.model_dump(mode="json"))
 
-    gateway = ReferenceGateway("https://gateway.test", "test", service_key="key", transport=httpx.MockTransport(backend))
+    gateway = ReferenceGateway("https://gateway.test", "test", service_key=contract.service_key, transport=httpx.MockTransport(backend))
     for action, expected in (("evidence", "cancelled"), ("reschedule", "scheduled"), ("redeliver", "repaired")):
         data = dict(
             action=action, owner_organization_plugin_id=owner.owner, consumer_organization_plugin_id=owner.consumer,

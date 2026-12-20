@@ -39,10 +39,8 @@ class ReferenceAuthCoordinator(BaseCoordinator):
         import jwt  # pylint: disable=import-outside-toplevel
 
         request = request_data
-        if (
-            not self.release or request.scope.get("state", {}).get("maxitor_reference_verified") is not True
-            or len(request.headers.getlist("authorization")) != 1 or "cookie" in request.headers
-        ):
+        verified = request.scope.get("state", {}).get("maxitor_reference_verified") is True
+        if not all((self.release, verified, len(request.headers.getlist("authorization")) == 1, "cookie" not in request.headers)):
             return None
         context = await self.tokens.process(request)
         if context is None:
@@ -55,27 +53,19 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             binding = VerifiedReferenceScope.model_validate(claims["reference"])
             internal = binding.purpose in INTERNAL
             recipient = binding.consumer_release_id if binding.purpose in {"sources", "evidence", "reschedule", "redeliver"} else binding.owner_release_id
-            service = binding.purpose in SETTLEMENT
-            if (
-                claims["iss"] != "maxitor" or claims["aud"] != self.recipient or claims["org"] != code
-                or claims["purpose"] != ("reference-read" if internal else "delegated")
-            ):
+            audience = ("maxitor", self.recipient, code, "reference-read" if internal else "delegated")
+            if (claims["iss"], claims["aud"], claims["org"], claims["purpose"]) != audience:
                 raise ValueError
-            if (
-                str(recipient) != self.release or claims["sub"] != context.user.user_id
-                or claims["sid"] != context.user.session_id
-            ):
+            principal = (self.release, context.user.user_id, context.user.session_id)
+            if (str(recipient), claims["sub"], claims["sid"]) != principal:
                 raise ValueError
-            if (
-                any(not isinstance(claims[k], int) or isinstance(claims[k], bool) for k in ("iat", "exp"))
-                or not 0 < claims["exp"] - claims["iat"] <= 60
-                or {"receiver", "journal"} & claims.keys()
-            ):
+            # Require two integer JSON timestamps. Booleans can pass isinstance(value, int).
+            if {type(claims["iat"]), type(claims["exp"])} != {int} or not 0 < claims["exp"] - claims["iat"] <= 60:
                 raise ValueError
-            if internal != ("source" not in claims):
+            if {"receiver", "journal"} & claims.keys() or internal != ("source" not in claims):
                 raise ValueError
-            if service:
-                if claims["roles"] != ["service"] or claims["sub"] != "plugin:" + claims["source"]:
+            if binding.purpose in SETTLEMENT:
+                if (claims["roles"], claims["sub"]) != (["service"], "plugin:" + claims["source"]):
                     raise ValueError
             elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(("core:", "plugin:")):
                 raise ValueError
@@ -86,7 +76,7 @@ class ReferenceAuthCoordinator(BaseCoordinator):
                 request.method, raw + ("?" + query if query else ""), await request.body(),
                 root=f"/p/{plugin}/api/{code}",
             )
-            if parsed.purpose != binding.purpose or parsed.digest != binding.request_digest:
+            if (parsed.purpose, parsed.digest) != (binding.purpose, binding.request_digest):
                 raise ValueError
             if internal and parsed.inspection_pair(binding.organization_id) != (
                 binding.owner_organization_plugin_id, binding.consumer_organization_plugin_id,

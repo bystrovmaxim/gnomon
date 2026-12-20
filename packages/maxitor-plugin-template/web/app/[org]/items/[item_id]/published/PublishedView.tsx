@@ -98,7 +98,10 @@ export function PublishedView({
   };
   useFollowEditor(!!rolling, async () => !!rolling && !locator && !busy && !!rolling.title.trim() && !!rolling.comment.trim() && await rollBack(), closeRollback);
 
-  usePrivateDraft(`notes-rollback:${itemId}`, !!rolling, rolling, setRolling);
+  usePrivateDraft(`notes-rollback:${itemId}`, !!rolling, {rolling, locator}, saved => {
+    setRolling(saved.rolling);
+    setLocator(saved.locator);
+  });
   const marks = marksInDraft(changes);
   const authors = [...new Map(notes.map((note) => [note.writer_id, note.writer_name])).entries()];
   const chosen = author ? new Set(author.split(",").filter(Boolean)) : null;

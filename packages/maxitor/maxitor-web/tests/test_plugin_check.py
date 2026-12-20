@@ -3,14 +3,9 @@
 
 from __future__ import annotations
 
-import importlib
 import json
 import re
-import shutil
-import socket
 import sys
-from hashlib import sha256
-from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -18,84 +13,35 @@ import yaml
 from maxitor.web import launch
 from maxitor.web.plugin_check import check, main
 
-INSTALLED = version("maxitor")
-
-TEMPLATE = Path(__file__).resolve().parents[3] / "maxitor-plugin-template"
-#: The template's version, as its passport says it: the refusals name it.
-VERSION = yaml.safe_load((TEMPLATE / "src" / "maxitor_notes" / "maxitor-plugin.yaml").read_text(encoding="utf-8"))[
-    "version"
-]
-PACKAGE = Path("src/maxitor_notes")
-
-
-@pytest.fixture(autouse=True)
-def offline(monkeypatch):
-    monkeypatch.syspath_prepend(str(TEMPLATE.parent / "maxitor-plugin-sdk/tests"))
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_: pytest.fail("network"))
-    return importlib.import_module("extension_wheels")
-
-
-def target(folder, number, passport=None):
-    wheels = importlib.import_module("extension_wheels")
-    path = folder / f"maxitor-{number}-py3-none-any.whl"
-    path.write_bytes(wheels.core(number, passport=passport or wheels.CORE_V2, catalog=None))
-    return path
-
-
-@pytest.fixture
-def plugin(tmp_path: Path) -> Path:
-    """A copy of the plugin template's package and pyproject.toml."""
-    root = tmp_path / "plugin"
-    shutil.copytree(TEMPLATE / PACKAGE, root / PACKAGE, ignore=shutil.ignore_patterns("_web", "__pycache__"))
-    for name in ("pyproject.toml", "graph.json"):
-        shutil.copy(TEMPLATE / name, root / name)
-    return root
-
-
-def edit(plugin: Path, name: str, key: str, value: object) -> None:
-    path = plugin / PACKAGE / name
-    document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    document[key] = value
-    path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
-
-
-def check_notes(plugin: Path, core: str, wheel: Path | None = None) -> list[str]:
-    return check(plugin, core, core_wheel=wheel, extensions=["events=1.4.0"])
-
-
-def legacy_passport(plugin: Path) -> None:
-    """Use a format 4 project without the format 5 event declaration."""
-    path = plugin / PACKAGE / "maxitor-plugin.yaml"
-    document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    document.update(passport=4, sdk=1, dependencies=[])
-    del document["events"]
-    path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+from tests.plugin_check_fixtures import (
+    INSTALLED,
+    OPTIONAL,
+    PACKAGE,
+    VERSION,
+    check_notes,
+    dependent,
+    edit,
+    format6,
+    format6_catalog,
+    legacy_passport,
+    reference_owner,
+    reference_project,
+    target,
+)
+from tests.plugin_check_fixtures import offline as offline
+from tests.plugin_check_fixtures import plugin as plugin
 
 
 def test_the_template_fits_maxitor_4(plugin: Path) -> None:
-    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == []
+    assert check_notes(plugin, "4.27.0", target(plugin, "4.27.0")) == []
 
 
-OPTIONAL = {"id": "org.team.inventory", "name": "catalog", "version": ">=1,<2", "optional": True}
-
-
-def _format6(plugin, edge):
-    legacy_passport(plugin)
-    path = plugin / PACKAGE / "maxitor-plugin.yaml"
-    data = yaml.safe_load(path.read_bytes())
-    data.update(passport=6, sdk=2, id="org.team.digest", name="summary", dependencies=[edge])
-    path.write_text(yaml.safe_dump(data))
-    graph = {"schema_version": "2.1", "event_source": {"writer": data["id"], "capture": False}, "edges": [], "nodes": []}
-    (plugin / "graph.json").write_text(json.dumps(graph))
-    return data
-
-
-def test_format6_cli_offline_without_a_provider(plugin, capsys):
+def test_format6_cli_offline_without_a_provider(plugin, offline, capsys):
     source = {"pip": "team-stock", "index": "https://example.invalid/simple"}
-    _format6(plugin, OPTIONAL | {"source": source})
+    format6(plugin, OPTIONAL | {"source": source})
     assert main([str(plugin), "--core", INSTALLED]) == 0
     assert f"the plugin fits maxitor {INSTALLED}" in capsys.readouterr().out
-    [reason] = check(plugin, "4.24.0", core_wheel=target(plugin, "4.24.0"))
+    [reason] = check(plugin, "4.24.0", core_wheel=target(plugin, "4.24.0", offline.CORE_V2))
     assert reason.startswith("format:") and "format 6" in reason
     required = {"id": OPTIONAL["id"], "version": ">=1", "source": source, "optional": False}
     edit(plugin, "maxitor-plugin.yaml", "dependencies", [required])
@@ -104,7 +50,7 @@ def test_format6_cli_offline_without_a_provider(plugin, capsys):
 
 
 def test_format6_source_can_be_checked_before_exporting_a_graph(plugin):
-    _format6(plugin, OPTIONAL)
+    format6(plugin, OPTIONAL)
     (plugin / "graph.json").unlink()
     assert check(plugin, INSTALLED) == []
     (plugin / "graph.json").write_text("{}")
@@ -112,18 +58,7 @@ def test_format6_source_can_be_checked_before_exporting_a_graph(plugin):
 
 
 def test_format6_catalog_identifies_distribution_without_selecting_it(plugin, offline):
-    data = _format6(plugin, OPTIONAL)
-    provider = data | {
-        "passport": 4, "sdk": 1, "id": OPTIONAL["id"], "name": "catalog", "version": "1.0.0",
-        "dependencies": [{"extension": "unavailable", "version": ">=1"}],
-    }
-    metadata = b"Metadata-Version: 2.1\nName: Store.Tools\nVersion: 1.0.0\nRequires-Dist: maxitor-plugin-sdk<2\n"
-    raw = offline.wheel("Store.Tools", "1.0.0", {"provider/maxitor-plugin.yaml": yaml.safe_dump(provider).encode()},
-                        {"store_tools-1.0.0.dist-info/METADATA": metadata})
-    (plugin / "provider.whl").write_bytes(raw)
-    item = {"id": provider["id"], "version": provider["version"], "wheel": "provider.whl", "sha256": sha256(raw).hexdigest()}
-    catalog = plugin / "catalog.json"
-    catalog.write_text(json.dumps({"releases": [item]}))
+    provider, catalog = format6_catalog(plugin, offline)
     assert check(plugin, INSTALLED, event_catalogs=[catalog]) == []
     (plugin / "pyproject.toml").write_text(
         f'[project]\nname = "digest"\nversion = "{VERSION}"\ndependencies = ["maxitor-plugin-sdk>=2.2,<3", "store_tools"]'
@@ -144,26 +79,26 @@ def test_format6_catalog_identifies_distribution_without_selecting_it(plugin, of
     assert any("different" in problem for problem in check(plugin, INSTALLED, event_catalogs=[catalog]))
 
 
-@pytest.mark.parametrize("core", ["3.29.0", "4.12.0", "4.22.99", "5.0.0"])
+@pytest.mark.parametrize("core", ["3.29.0", "4.12.0", "4.22.99", "4.26.99", "5.0.0"])
 def test_a_core_outside_the_range_is_refused(plugin: Path, core: str) -> None:
     assert check_notes(plugin, core, target(plugin, core)) == [
-        f"core_range: io.github.bystrovmaxim.notes {VERSION} needs maxitor >=4.23,<5; this core is maxitor {core}",
-        f"event_contract: io.github.bystrovmaxim.notes {VERSION} events: from: missing core in range <5,>=4.23",
+        f"core_range: io.github.bystrovmaxim.notes {VERSION} needs maxitor >=4.27,<5; this core is maxitor {core}",
+        f"event_contract: io.github.bystrovmaxim.notes {VERSION} events: from: missing core in range <5,>=4.27",
     ]
 
 
 def test_a_format_the_core_does_not_read_is_refused(plugin: Path) -> None:
     edit(plugin, "navigation.yaml", "navigation", 5)
-    problems = check_notes(plugin, "4.23.0", target(plugin, "4.23.0"))
+    problems = check_notes(plugin, "4.27.0", target(plugin, "4.27.0"))
     assert problems == [
         "navigation.yaml: navigation format 5 is not read; write format 4, the tree with the way each node opens"
     ]
 
 
-def test_a_foreign_sdk_major_is_refused(plugin: Path) -> None:
+def test_a_foreign_sdk_major_is_refused(plugin: Path, offline) -> None:
     legacy_passport(plugin)
     edit(plugin, "maxitor-plugin.yaml", "sdk", 3)
-    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == [
+    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0", offline.CORE_V2)) == [
         f"sdk_major: io.github.bystrovmaxim.notes {VERSION} is built with SDK 3; maxitor 4.23.0 is built with SDK 2"
     ]
 
@@ -174,7 +109,7 @@ def test_a_domain_without_events_is_refused(plugin: Path) -> None:
     without = re.sub(r"\n    events = \(.*?\n    \)\n", "\n", text, flags=re.S)
     assert without != text, "the template's domain lists its events"
     domain.write_text(without, encoding="utf-8")
-    assert check_notes(plugin, "4.23.0", target(plugin, "4.23.0")) == [
+    assert check_notes(plugin, "4.27.0", target(plugin, "4.27.0")) == [
         "maxitor_notes/notes_domain.py: the domain NotesDomain declares no events"
     ]
 
@@ -185,11 +120,11 @@ def test_the_command_exits_with_the_check(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["maxitor", "plugin", "check", str(plugin), "--extension", "events=1.4.0", "--core", "4.23.0", "--core-wheel", str(target(plugin, "4.23.0"))],
+        ["maxitor", "plugin", "check", str(plugin), "--extension", "events=1.4.0", "--core", "4.27.0", "--core-wheel", str(target(plugin, "4.27.0"))],
     )
     with pytest.raises(SystemExit) as fits:
         launch.main()
-    assert fits.value.code == 0 and "the plugin fits maxitor 4.23.0" in capsys.readouterr().out
+    assert fits.value.code == 0 and "the plugin fits maxitor 4.27.0" in capsys.readouterr().out
     monkeypatch.setattr(
         sys,
         "argv",
@@ -198,19 +133,6 @@ def test_the_command_exits_with_the_check(
     with pytest.raises(SystemExit) as refused:
         launch.main()
     assert refused.value.code == 1 and "core_range:" in capsys.readouterr().out
-
-
-def dependent(plugin):
-    legacy_passport(plugin)
-    edit(
-        plugin,
-        "maxitor-plugin.yaml",
-        "dependencies",
-        [
-            {"extension": "probe", "version": ">=1.0,<2"},
-            {"extension": "probe_aux", "version": ">=2.0,<3"},
-        ],
-    )
 
 
 @pytest.mark.parametrize(
@@ -285,7 +207,7 @@ def test_deferred_subscription_is_a_diagnostic_and_never_a_check_error(plugin, c
     from maxitor_plugin_sdk.events.envelope import EVENTS_ROLE
     from maxitor_plugin_sdk.events.received_any_event import ReceivedAnyEvent
 
-    data = _format6(plugin, OPTIONAL)
+    data = format6(plugin, OPTIONAL)
     receiver = "/events/inventory"
     rule = {"from": OPTIONAL["id"], "receiver": receiver, "events": "any", "channels": "any", "levels": "any"}
     edit(plugin, "maxitor-plugin.yaml", "events", {"receives": [rule]})
@@ -312,53 +234,13 @@ def test_deferred_subscription_is_a_diagnostic_and_never_a_check_error(plugin, c
     assert "EventsRole" in capsys.readouterr().out
 
 
-def _reference_project(plugin, *, required=False, sdk=">=2.4,<3", extra=""):
-    shutil.copy(TEMPLATE / PACKAGE / "maxitor-plugin.yaml", plugin / PACKAGE)
-    edge = {"id": OPTIONAL["id"], "version": ">=1,<2", "source": {"pip": "team-stock"}} if required else OPTIONAL
-    data = _format6(plugin, edge)
-    use = {"owner": edge["id"], "target": "item", "source": "task", "relation": "attachment"}
-    data.update(passport=7, references={"version": 1, "uses": [use]})
-    (plugin / PACKAGE / "maxitor-plugin.yaml").write_text(yaml.safe_dump(data))
-    (plugin / "pyproject.toml").write_text(
-        f'[project]\nname = "digest"\nversion = "{VERSION}"\ndependencies = ["maxitor-plugin-sdk{sdk}"{extra}]'
-    )
-    return data
-
-
-def _reference_owner(plugin, offline, data, *, target_type="item", sdk=">=2.4,<3", storage=True):
-    owner = data | {
-        "id": OPTIONAL["id"], "name": OPTIONAL["name"], "version": "1.0.0", "dependencies": [],
-        "backend": {"app": "stock.app:create_app"}, "database": {"schema": "stock/schema.yaml"},
-        "frontend": {"source": "stock/web", "navigation": "stock/navigation.yaml"},
-        "references": {"version": 1, "targets": [target_type]},
-    }
-    projection = {
-        "graph_version": "2.1", "graph_sha256": "f" * 64, "capture": False, "producer": owner["id"],
-        "version": owner["version"], "events": {}, "catalog": {}, "receivers": {},
-    }
-    files = {
-        "stock/maxitor-plugin.yaml": yaml.safe_dump(owner).encode(),
-        "stock/event-contract.json": json.dumps(projection).encode(),
-        "stock/__init__.py": b"raise AssertionError('owner imported')",
-    }
-    if storage:
-        files["stock/schema.yaml"] = (plugin / PACKAGE / "schema.yaml").read_bytes()
-    metadata = (
-        "Metadata-Version: 2.1\nName: team-stock\nVersion: 1.0.0\n"
-        f"Requires-Dist: maxitor-plugin-sdk{sdk}\n\n"
-    )
-    path = plugin / f"{target_type}.whl"
-    path.write_bytes(offline.wheel("team-stock", "1.0.0", files, {"team_stock-1.0.0.dist-info/METADATA": metadata.encode()}))
-    return path
-
-
 def test_reference_owner_is_unchecked_without_evidence_and_never_granted_by_cli(plugin, offline, capsys):
-    data = _reference_project(plugin)
+    data = reference_project(plugin)
     args = [str(plugin), "--core", INSTALLED]
     assert main(args) == 0
     message = capsys.readouterr().out
     assert "unchecked" in message and OPTIONAL["id"] in message and "attachment" in message
-    path = _reference_owner(plugin, offline, data)
+    path = reference_owner(plugin, offline, data)
     assert main([*args, "--reference-owner", str(path)]) == 0
     message = capsys.readouterr().out
     assert "item: compatible" in message and "granted" not in message
@@ -367,21 +249,21 @@ def test_reference_owner_is_unchecked_without_evidence_and_never_granted_by_cli(
 
 @pytest.mark.parametrize("required", [False, True])
 def test_reference_owner_must_publish_the_requested_type_only_for_required_edges(plugin, offline, capsys, required):
-    data = _reference_project(plugin, required=required)
+    data = reference_project(plugin, required=required)
     args = [str(plugin), "--core", INSTALLED, "--reference-owner"]
-    wrong = _reference_owner(plugin, offline, data, target_type="product")
+    wrong = reference_owner(plugin, offline, data, target_type="product")
     assert main([*args, str(wrong)]) == int(required)
     message = capsys.readouterr().out
     assert "item: incompatible" in message and OPTIONAL["id"] in message
     assert ("optional use inactive" in message) is not required
-    correct = _reference_owner(plugin, offline, data)
+    correct = reference_owner(plugin, offline, data)
     assert check(plugin, INSTALLED, reference_owners=[correct]) == []
 
 
 @pytest.mark.parametrize("required", [False, True])
 def test_reference_owner_must_support_the_chosen_core(plugin, offline, capsys, required):
-    data = _reference_project(plugin, required=required)
-    path = _reference_owner(plugin, offline, data | {"requires": {"maxitor": ">=999"}})
+    data = reference_project(plugin, required=required)
+    path = reference_owner(plugin, offline, data | {"requires": {"maxitor": ">=999"}})
     assert main([str(plugin), "--core", INSTALLED, "--reference-owner", str(path)]) == int(required)
     message = capsys.readouterr().out
     assert "item: incompatible" in message and "item: compatible" not in message
@@ -393,8 +275,8 @@ def test_reference_owner_must_support_the_chosen_core(plugin, offline, capsys, r
 
 @pytest.mark.parametrize("format_number", [6, 7])
 def test_reference_owner_cannot_satisfy_an_unrelated_required_dependency(plugin, offline, capsys, format_number):
-    data = _reference_project(plugin, required=True)
-    path = _reference_owner(plugin, offline, data)
+    data = reference_project(plugin, required=True)
+    path = reference_owner(plugin, offline, data)
     data["passport"] = format_number
     if format_number == 7:
         data["references"] = {"version": 1, "targets": ["task"]}
@@ -407,19 +289,19 @@ def test_reference_owner_cannot_satisfy_an_unrelated_required_dependency(plugin,
 
 
 def test_reference_evidence_rejects_old_sdk_invalid_storage_and_conflicting_wheels(plugin, offline, capsys):
-    data = _reference_project(plugin, sdk=">=2.3,<3")
+    data = reference_project(plugin, sdk=">=2.3,<3")
     assert any("2.4" in problem for problem in check(plugin, INSTALLED))
-    data = _reference_project(plugin)
+    data = reference_project(plugin)
     args = [str(plugin), "--core", INSTALLED, "--reference-owner"]
-    for path in (plugin / "missing.whl", _reference_owner(plugin, offline, data, sdk=">=2.3,<3")):
+    for path in (plugin / "missing.whl", reference_owner(plugin, offline, data, sdk=">=2.3,<3")):
         assert main([*args, str(path)]) == 1
         assert capsys.readouterr().err
-    empty = _reference_owner(plugin, offline, data, storage=False)
+    empty = reference_owner(plugin, offline, data, storage=False)
     assert main([*args, str(empty)]) == 1
     assert "schema" in capsys.readouterr().err
-    first = _reference_owner(plugin, offline, data)
-    second = _reference_owner(plugin, offline, data, target_type="product")
+    first = reference_owner(plugin, offline, data)
+    second = reference_owner(plugin, offline, data, target_type="product")
     assert main([*args, str(first), "--reference-owner", str(second)]) == 1
     assert "digest" in capsys.readouterr().err
-    _reference_project(plugin, extra=', "team_stock"')
+    reference_project(plugin, extra=', "team_stock"')
     assert any("installed separately" in reason for reason in check(plugin, INSTALLED, reference_owners=[first]))

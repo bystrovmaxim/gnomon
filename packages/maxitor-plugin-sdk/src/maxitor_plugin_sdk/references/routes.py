@@ -49,7 +49,7 @@ def register_reference_routes(
 ) -> None:
     """Require a typed access action for each declared use before admitting any request."""
     declared = reference_declarations(passport)
-    if set(targets) != set(declared.targets) or bool(consumer) != bool(declared.uses):
+    if (set(targets), bool(consumer)) != (set(declared.targets), bool(declared.uses)):
         raise ValueError("reference access bindings differ from declared types")
     if consumer and (consumer.storage != storage or consumer.controller.uses != frozenset(declared.uses)):
         raise ValueError("consumer bindings must share this passport and resource")

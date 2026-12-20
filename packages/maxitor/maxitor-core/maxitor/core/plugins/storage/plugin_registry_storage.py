@@ -31,6 +31,7 @@ from maxitor.core.plugins.entities import (
 )
 from maxitor.core.plugins.event_registry import declaration_rows
 from maxitor.core.plugins.schema_name import schema_name_of
+from maxitor.core.plugins.storage import registry_handover
 from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
 from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS, PluginEventStorage
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
@@ -39,11 +40,7 @@ from maxitor.core.plugins.tree_builder import Node
 from maxitor.core.plugins.wheel import WheelContents
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
-from maxitor_plugin_sdk.plugin_schema import PluginSchema, reference_layout, reference_statements
-from maxitor_plugin_sdk.references.model.reference_admission_core_entity import (
-    ReferenceAdmissionCoreEntity,
-    ReferenceAdmissionLifecycle,
-)
+from maxitor_plugin_sdk.plugin_schema import PluginSchema
 
 from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
 from aoa.action_machine.intents.entities import entities
@@ -77,6 +74,14 @@ class PluginRegistryStorage(PostgresStorage):
         return PluginRegistryStorageWrapper
 
     # Share the existing statements, never a storage instance, transaction or connection.
+    activate_references = registry_handover.activate_references
+    reference_versions = registry_handover.reference_versions
+    reference_gates = registry_handover.reference_gates
+    lock_reference_gate = registry_handover.lock_reference_gate
+    close_reference_gate = registry_handover.close_reference_gate
+    open_reference_gate = registry_handover.open_reference_gate
+    copy_organization = registry_handover.copy_organization
+    transfer_references = registry_handover.transfer_references
     _subscription = staticmethod(PluginEventStorage._subscription)
     lock = CoreStorage.lock
     insert = CoreStorage.insert
@@ -364,115 +369,6 @@ class PluginRegistryStorage(PostgresStorage):
             (),
         )
 
-    async def activate_references(
-        self, namespace: str, roles: tuple[str, ...], organization: str, installation: str, changed: datetime
-    ) -> None:
-        """Admit one new installation atomically with selection. Never reopen a maintenance hold."""
-        expected = reference_layout(roles)
-        if not expected:
-            raise ValueError("missing reference roles")
-        layout = await self._fetch(
-            """SELECT c.relname, array_agg(a.attname ORDER BY a.attnum) AS columns
-               FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
-               JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-               WHERE n.nspname=$1 AND c.relname=ANY($2::text[]) AND c.relkind='r'
-                 AND n.nspowner='maxitor_installer'::regrole AND c.relowner=n.nspowner
-               GROUP BY c.relname""", (namespace, sorted(expected)),
-        )
-        if {row["relname"]: tuple(row["columns"]) for row in layout} != expected:
-            raise ValueError("incomplete reference layout")
-        table = f"{identifier(namespace)}.reference_admissions"
-        await self._execute(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",
-            (f"admission:{organization}:{installation}",),
-        )
-        await self._execute(
-            f"""INSERT INTO {table}
-                (id,organization_id,organization_plugin_id,reference_admission_state,admission_epoch,created_at)
-                VALUES ($1,$2::text::uuid,$3::text::uuid,'held',0,$4)""",
-            (uuid4(), organization, installation, changed),
-        )
-        await self._execute(
-            f"""UPDATE {table} SET reference_admission_state='open',admission_epoch=1,updated_at=$3
-                WHERE organization_id=$1::text::uuid AND organization_plugin_id=$2::text::uuid
-                  AND reference_admission_state='held' AND maintenance_operation_id IS NULL AND admission_epoch=0""",
-            (organization, installation, changed),
-        )
-
-    async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
-        row = await self._fetchrow(
-            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at
-               FROM organization_plugin WHERE organization_id=$1 AND id=$2 AND state='enabled'""",
-            (organization, installation),
-        )
-        if not row:
-            raise ValueError("installation unavailable")
-        return OrganizationPluginCoreEntity.partial(**row)
-
-    async def reference_versions(self) -> tuple[PluginVersionCoreEntity, ...]:
-        """Discover only deployed reference releases, including inactive copies awaiting quarantine."""
-        rows = await self._fetch(
-            """SELECT p.id::text AS owner,p.name,p.passport_id,v.id::text,v.version,v.sha256,v.schema_name
-                 FROM plugin_version v JOIN plugin p ON p.id=v.plugin_id
-                WHERE v.deployed_at IS NOT NULL AND v.schema_name IS NOT NULL AND (
-                     EXISTS (SELECT 1 FROM plugin_reference_targets t WHERE t.plugin_version_id=v.id)
-                  OR EXISTS (SELECT 1 FROM plugin_reference_uses u WHERE u.plugin_version_id=v.id))
-                ORDER BY v.id""",
-            (),
-        )
-        versions = []
-        for row in rows:
-            if row["schema_name"] != schema_name_of(row["name"], row["version"]):
-                raise ValueError("unverified version schema")
-            parent = PluginCoreEntity.partial(id=row["owner"], name=row["name"], passport_id=row["passport_id"])
-            versions.append(PluginVersionCoreEntity.partial(
-                id=row["id"], version=row["version"], sha256=row["sha256"], schema_name=row["schema_name"],
-                plugin=AssociationOne(id=parent.id, entity=parent),
-            ))
-        return tuple(versions)
-
-    async def reference_gates(self, namespace: str, organization: UUID | None = None) -> tuple[ReferenceAdmissionCoreEntity, ...]:
-        rows = await self._fetch(
-            f"""SELECT id,organization_id,organization_plugin_id,reference_admission_state,admission_epoch,
-                       maintenance_operation_id,created_at,updated_at FROM {identifier(namespace)}.reference_admissions
-                WHERE ($1::uuid IS NULL OR organization_id=$1) ORDER BY organization_id,organization_plugin_id""",
-            (organization,),
-        )
-        result = []
-        for row in rows:
-            fields = dict(row)
-            result.append(ReferenceAdmissionCoreEntity(state=ReferenceAdmissionLifecycle(fields.pop("reference_admission_state")), **fields))
-        return tuple(result)
-
-    async def lock_reference_gate(self, organization: UUID, installation: UUID) -> None:
-        await self._execute(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",
-            (f"admission:{organization}:{installation}",),
-        )
-
-    async def close_reference_gate(
-        self, namespace: str, gate: ReferenceAdmissionCoreEntity, operation: UUID, *, minimum_epoch: int = 0,
-    ) -> None:
-        updated = await self._execute(
-            f"""UPDATE {identifier(namespace)}.reference_admissions SET reference_admission_state='held',
-                     maintenance_operation_id=$3,admission_epoch=greatest(admission_epoch,$5)+1,updated_at=clock_timestamp()
-               WHERE organization_id=$1 AND organization_plugin_id=$2 AND admission_epoch=$4 AND id=$6""",
-            (gate.organization_id, gate.organization_plugin_id, operation, gate.admission_epoch, minimum_epoch, gate.id),
-        )
-        if updated != "UPDATE 1":
-            raise ValueError("stale reference admission")
-
-    async def open_reference_gate(self, namespace: str, gate: ReferenceAdmissionCoreEntity) -> None:
-        updated = await self._execute(
-            f"""UPDATE {identifier(namespace)}.reference_admissions SET reference_admission_state='open',
-                     maintenance_operation_id=NULL,admission_epoch=admission_epoch+1,updated_at=clock_timestamp()
-               WHERE organization_id=$1 AND organization_plugin_id=$2 AND maintenance_operation_id=$3
-                 AND admission_epoch=$4 AND reference_admission_state='held' AND id=$5""",
-            (gate.organization_id, gate.organization_plugin_id, gate.maintenance_operation_id, gate.admission_epoch, gate.id),
-        )
-        if updated != "UPDATE 1":
-            raise ValueError("stale reference admission")
-
     async def active_period(self, organization: UUID, installation: UUID) -> EventInstallationCoreEntity:
         row = await self._fetchrow(
             ENABLED_PERIODS + "SELECT id,since FROM starts WHERE id=$2", (organization, installation)
@@ -504,189 +400,15 @@ class PluginRegistryStorage(PostgresStorage):
             plugin=AssociationOne(id=plugin, entity=parent),
         )
 
-    async def copy_organization(
-        self, organization: UUID, source: PluginVersionCoreEntity, target: PluginVersionCoreEntity
-    ) -> None:
-        """Only identically structured, installer-owned fixtures can switch in place."""
-        left, right = source.schema_name, target.schema_name
-        if left is None and right is None:
-            return
-        if not left or not right or left == right:
-            raise ValueError("incompatible version storage")
-        layouts = await self._version_layouts((left, right))
-        tables = {r["relname"]: r for r in layouts if r["nspname"] == right}
-        originals = {r["relname"]: r["layout"] for r in layouts if r["nspname"] == left}
-        if not tables or originals != {key: r["layout"] for key, r in tables.items()}:
-            raise ValueError("incompatible version layout")
-        await self._copy_verified_tables(organization, left, right, tables)
-
-    async def _version_layouts(self, schemas: tuple[str, ...]) -> list[Any]:
-        return await self._fetch(
-            """SELECT n.nspname,c.relname,array_agg(a.attname ORDER BY a.attnum) AS columns,array_agg(a.attname ORDER BY a.attnum)
-                  FILTER (WHERE a.attgenerated='') AS writable,
-                  array_agg(ROW(a.attname,a.atttypid,a.atttypmod,a.attgenerated,a.attnotnull,a.attcollation,
-                            pg_get_expr(d.adbin,d.adrelid))::text
-                            ORDER BY a.attnum) AS layout,
-                  ARRAY(SELECT replace(pg_get_constraintdef(k.oid),quote_ident(n.nspname)||'.','')
-                        FROM pg_constraint k WHERE k.conrelid=c.oid ORDER BY k.conname) AS constraints,
-                  ARRAY(SELECT replace(pg_get_indexdef(i.indexrelid),quote_ident(n.nspname)||'.','')
-                        FROM pg_index i WHERE i.indrelid=c.oid AND i.indisvalid ORDER BY 1) AS indexes,
-                  ARRAY(SELECT f.relname FROM pg_constraint k JOIN pg_class f ON f.oid=k.confrelid
-                        WHERE k.conrelid=c.oid AND k.contype='f' AND f.relnamespace=c.relnamespace
-                          AND f.oid<>c.oid) AS parents
-               FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
-               JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-               LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
-               WHERE n.nspname=ANY($1::text[]) AND c.relkind='r' AND n.nspowner='maxitor_installer'::regrole
-                 AND c.relowner=n.nspowner
-               GROUP BY n.nspname,c.oid,c.relname""",
-            (list(schemas),),
+    async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
+        row = await self._fetchrow(
+            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at
+               FROM organization_plugin WHERE organization_id=$1 AND id=$2 AND state='enabled'""",
+            (organization, installation),
         )
-
-    async def _copy_verified_tables(self, organization: UUID, left: str, right: str, tables: dict[str, Any]) -> None:
-        todo = set(tables)
-        while todo:
-            table = next((key for key in sorted(todo) if todo.isdisjoint(tables[key]["parents"])), None)
-            if not table or "organization_id" not in tables[table]["writable"]:
-                raise ValueError("unsupported fixture layout")
-            todo.remove(table)
-            columns = ", ".join(identifier(k) for k in tables[table]["writable"])
-            old = f"{identifier(left)}.{identifier(table)}"
-            new = f"{identifier(right)}.{identifier(table)}"
-            if await self._fetchval(f"SELECT EXISTS(SELECT 1 FROM {new} WHERE organization_id=$1)", (organization,)):
-                raise ValueError("target already has organization data")
-            await self._execute(
-                f"INSERT INTO {new} ({columns}) SELECT {columns} FROM {old} WHERE organization_id=$1", (organization,)
-            )
-        await self._compare_tables(organization, left, right, tables)
-
-    async def _compare_tables(self, organization: UUID, left: str, right: str, tables: dict[str, Any]) -> None:
-        for table in tables:
-            columns = ", ".join(identifier(key) for key in tables[table]["columns"])
-            old = f"SELECT {columns} FROM {identifier(left)}.{identifier(table)} WHERE organization_id=$1"
-            new = f"SELECT {columns} FROM {identifier(right)}.{identifier(table)} WHERE organization_id=$1"
-            if await self._fetchval(
-                f"SELECT EXISTS(({old} EXCEPT ALL {new}) UNION ALL ({new} EXCEPT ALL {old}))", (organization,)
-            ):
-                raise ValueError("copied organization data differs")
-
-    async def transfer_references(
-        self, organization: UUID, installation: UUID, operation: UUID, source: PluginVersionCoreEntity,
-        target: PluginVersionCoreEntity, previous_roles: tuple[str, ...], proposed_roles: tuple[str, ...],
-        *, verify_only: bool = False,
-    ) -> None:
-        """Stage or recheck a single held installation. Ordinary empty-destination copies never enter this path."""
-        left, right = source.schema_name, target.schema_name
-        if not left or not right or left == right or source.plugin.id != target.plugin.id or not proposed_roles:
-            raise ValueError("invalid reference transfer")
-        old, new = reference_layout(previous_roles), reference_layout(proposed_roles)
-        if not old.keys() <= new.keys():
-            raise ValueError("reference layout loss")
-        prior = await self.reference_gates(left, organization) if old else ()
-        if old and (len(prior) != 1 or prior[0].organization_plugin_id != installation or (
-            prior[0].state.current_state != "held" or prior[0].maintenance_operation_id != operation
-        )):
-            raise ValueError("source reference gate not held")
-        existing = await self.reference_gates(right, organization)
-        if existing and (len(existing) != 1 or existing[0].organization_plugin_id != installation
-                         or existing[0].state.current_state != "held"):
-            raise ValueError("unverified inactive destination")
-        if verify_only and (not existing or existing[0].maintenance_operation_id != operation):
-            raise ValueError("destination reference gate not held")
-        scoped, copied = await self._reference_layout(left, right, old, new, proposed_roles, verify_only)
-        if verify_only:
-            await self._compare_tables(organization, left, right, copied)
-            return
-        await self._prepare_destination(organization, operation, right, scoped, occupied=bool(existing))
-        await self._copy_verified_tables(organization, left, right, copied)
-        epoch = max((gate.admission_epoch for gate in (*prior, *existing)), default=0) + 1
-        await self._execute(
-            f"""INSERT INTO {identifier(right)}.reference_admissions
-                (id,organization_id,organization_plugin_id,reference_admission_state,maintenance_operation_id,
-                 admission_epoch,created_at,updated_at) VALUES ($1,$2,$3,'held',$4,$5,$6,clock_timestamp())""",
-            (prior[0].id if prior else uuid4(), organization, installation, operation, epoch,
-             prior[0].created_at if prior else datetime.now().astimezone()),
-        )
-
-    async def _reference_layout(
-        self, left: str, right: str, old: dict[str, tuple[str, ...]], new: dict[str, tuple[str, ...]],
-        proposed_roles: tuple[str, ...], verify_only: bool,
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        # Compare the actual SDK constraints and dictionaries against the installed, trusted manifest.
-        template = "reference_check_" + uuid4().hex
-        if not verify_only:
-            path = await self._fetchval("SELECT current_setting('search_path')", ())
-            await self._execute(f"CREATE SCHEMA {identifier(template)}")
-            await self._execute(f"SET LOCAL search_path TO {identifier(template)}")
-            for statement in reference_statements(proposed_roles):
-                await self._execute(statement)
-            await self._execute("SELECT set_config('search_path',$1,true)", (path,))
-        layouts = await self._version_layouts((left, right, template))
-        src = {r["relname"]: r for r in layouts if r["nspname"] == left}
-        dst = {r["relname"]: r for r in layouts if r["nspname"] == right}
-        trusted = {r["relname"]: r for r in layouts if r["nspname"] == template}
-        business = src.keys() - old.keys()
-        if not src or dst.keys() != business | new.keys() or not old.keys() <= src.keys() or business & new.keys():
-            raise ValueError("incompatible reference layout")
-        for table in src:
-            if any(src[table][field] != dst[table][field] for field in ("layout", "constraints", "indexes")):
-                raise ValueError("incompatible reference layout")
-        if not verify_only:
-            await self._compare_reference_template(left, right, template, dst, trusted, old, new)
-            await self._execute(f"DROP SCHEMA {identifier(template)} CASCADE")
-        scoped = {t: r for t, r in dst.items() if "organization_id" in r["writable"]}
-        if not business <= scoped.keys():
-            raise ValueError("unscoped business layout")
-        copied = {t: r for t, r in scoped.items() if t in src and t != "reference_admissions"}
-        return scoped, copied
-
-    async def _compare_reference_template(
-        self, left: str, right: str, template: str, dst: dict[str, Any], trusted: dict[str, Any],
-        old: dict[str, tuple[str, ...]], new: dict[str, tuple[str, ...]],
-    ) -> None:
-        for table, columns in new.items():
-            if tuple(dst[table]["columns"]) != columns or any(
-                trusted[table][field] != dst[table][field] for field in ("layout", "constraints", "indexes")
-            ):
-                raise ValueError("unverified SDK layout")
-            if "organization_id" not in columns:
-                values = ", ".join(identifier(c) for c in columns)
-                expected = f"SELECT {values} FROM {identifier(template)}.{identifier(table)}"
-                for schema in ((left, right) if table in old else (right,)):
-                    current = f"SELECT {values} FROM {identifier(schema)}.{identifier(table)}"
-                    if await self._fetchval(
-                        f"SELECT EXISTS(({expected} EXCEPT ALL {current}) UNION ALL ({current} EXCEPT ALL {expected}))", (),
-                    ):
-                        raise ValueError("unverified SDK dictionary")
-
-    async def _prepare_destination(
-        self, organization: UUID, operation: UUID, right: str, scoped: dict[str, Any], *, occupied: bool,
-    ) -> None:
-        if occupied:
-            # This backup remains private even if the switch or the subsequent admission check fails.
-            backup = identifier("reference_backup_" + operation.hex)
-            await self._execute(f"CREATE SCHEMA {backup}")
-            await self._execute(f"REVOKE ALL ON SCHEMA {backup} FROM PUBLIC")
-            todo, ordered = set(scoped), []
-            while todo:
-                table = next((t for t in sorted(todo) if todo.isdisjoint(scoped[t]["parents"])), None)
-                if not table:
-                    raise ValueError("unsupported reference layout")
-                todo.remove(table)
-                ordered.append(table)
-                projection = ", ".join(identifier(c) for c in scoped[table]["columns"])
-                await self._execute(
-                    f"CREATE TABLE {backup}.{identifier(table)} AS SELECT {projection} FROM {identifier(right)}.{identifier(table)}"
-                    " WHERE organization_id=$1", (organization,),
-                )
-            for table in reversed(ordered):
-                await self._execute(f"DELETE FROM {identifier(right)}.{identifier(table)} WHERE organization_id=$1", (organization,))
-        else:
-            for table in scoped:
-                if await self._fetchval(
-                    f"SELECT EXISTS(SELECT 1 FROM {identifier(right)}.{identifier(table)} WHERE organization_id=$1)", (organization,),
-                ):
-                    raise ValueError("unverified populated destination")
+        if not row:
+            raise ValueError("installation unavailable")
+        return OrganizationPluginCoreEntity.partial(**row)
 
     async def update(
         self,

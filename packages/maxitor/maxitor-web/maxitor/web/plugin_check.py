@@ -15,12 +15,20 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from maxitor_plugin_sdk.checks import passport_problems, read_plugin
-from maxitor_plugin_sdk.compat import PluginPassport, build_refusals, decide, extension_refusals, inventory
+from maxitor_plugin_sdk.compat import (
+    CorePassport,
+    PluginPassport,
+    build_refusals,
+    decide,
+    extension_refusals,
+    inventory,
+)
 from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.catalog import PLUGIN, PluginWheel, check_sdk, read_json, review_wheel
 from maxitor_plugin_sdk.events.evidence import MEMBER, validate_contract
 from maxitor_plugin_sdk.events.inventory import Inventory, checked_writers, read_catalogs
 from maxitor_plugin_sdk.events.projection import project
+from maxitor_plugin_sdk.events.release import Release
 from maxitor_plugin_sdk.events.subscription import review_subscriptions
 from maxitor_plugin_sdk.events.subscription_review import SubscriptionReview
 from maxitor_plugin_sdk.extensions.files import open_wheel
@@ -137,6 +145,51 @@ def _reference_owners(paths: Sequence[Path], catalog: Inventory) -> list[PluginW
     return owners
 
 
+def _required_plugins(
+    core: CorePassport, plugin: PluginPassport, peers: Sequence[PluginPassport], diagnostics: list[str] | None,
+) -> list[PluginPassport]:
+    """Use optional releases as reference evidence without selecting them for installation."""
+    required = []
+    for edge in plugin.dependencies:
+        choices = [peer for peer in peers if peer.id == edge.id]
+        selected = max((peer for peer in choices if edge.matches(peer)), key=lambda peer: Version(peer.version), default=None)
+        if selected and not edge.optional:
+            required.append(selected)
+        if diagnostics is None:
+            continue
+        for use in plugin.references.uses:
+            if use.owner != edge.id:
+                continue
+            status = reference_status(plugin, use, selected or next(iter(choices), None))
+            if selected and build_refusals(core, selected):
+                status = "incompatible"
+            verdict: str = "unchecked (no owner evidence)" if status == "missing" else status
+            if edge.optional and status == "incompatible":
+                verdict += " (optional use inactive)"
+            diagnostics.append(
+                f"{plugin.label} {use.source}.{use.relation} -> {edge.id} {edge.versions} {use.target}: {verdict}"
+            )
+    return required
+
+
+def _event_problems(
+    path: Path, passport: dict[str, Any], metadata: dict[str, Any], writers: Sequence[Release],
+    diagnostics: list[SubscriptionReview] | None,
+) -> list[str]:
+    """Validate the exported routes and report optional subscriptions separately from refusals."""
+    try:
+        if passport["passport"] not in (6, 7):
+            check_sdk(metadata.get("dependencies", []), passport)
+        contract = _contract(path, passport, metadata["name"])
+        if contract is not None:
+            reviews = review_subscriptions(passport, contract["receivers"], writers, distribution=metadata["name"])
+            if diagnostics is not None:
+                diagnostics.extend(reviews)
+    except ValueError as error:
+        return [f"event_contract: {error}"]
+    return []
+
+
 def check(
     path: Path, core_version: str, *, core_wheel: Path | None = None, extensions: Sequence[str] = (),
     event_catalogs: Sequence[Path] = (), diagnostics: list[SubscriptionReview] | None = None,
@@ -152,53 +205,27 @@ def check(
     passport, problems = read_plugin(path, plugin_distributions=distributions)
     for package in sorted(p.parent for p in (path / "src").glob("*/maxitor-plugin.yaml")):
         problems += domain_problems(package)
-    if passport is not None:
-        plugin = PluginPassport.of(passport)
-        peers = list(catalog.plugins)
-        if owners:
-            referenced = {use.owner for use in plugin.references.uses}
-            metadata = tomllib.loads((path / "pyproject.toml").read_text())["project"]
-            for wheel in owners:
-                check_separate_plugins(wheel.packages, [*distributions, (plugin.id, metadata["name"])])
-                if wheel.passport["id"] in referenced:
-                    peers.append(PluginPassport.of(wheel.passport))
-        dependencies = []
-        for edge in plugin.dependencies:
-            choices = [p for p in peers if p.id == edge.id]
-            selected = max((p for p in choices if edge.matches(p)), key=lambda p: Version(p.version), default=None)
-            if selected and not edge.optional:
-                dependencies.append(selected)
-            if reference_diagnostics is not None:
-                for use in plugin.references.uses:
-                    if use.owner != edge.id:
-                        continue
-                    status = reference_status(plugin, use, selected or next(iter(choices), None))
-                    if selected and build_refusals(target.passport, selected):
-                        status = "incompatible"
-                    verdict: str = "unchecked (no owner evidence)" if status == "missing" else status
-                    if edge.optional and status == "incompatible":
-                        verdict += " (optional use inactive)"
-                    reference_diagnostics.append(
-                        f"{plugin.label} {use.source}.{use.relation} -> {edge.id} {edge.versions} {use.target}: {verdict}"
-                    )
-        refusals = decide(target.passport, [plugin, *dependencies], extensions=releases)
-        if catalog.selected is not None:
-            refusals.extend(extension_refusals(plugin.label, plugin.extension_requirements,
-                                               inventory(catalog.selected), inventory_name="selected"))
-        problems.extend(f"{refusal.kind}: {refusal.message}" for refusal in refusals)
-        if "events" in passport or passport["passport"] in (6, 7):
-            metadata = tomllib.loads((path / "pyproject.toml").read_text())["project"]
-            dist = metadata["name"]
-            try:
-                if passport["passport"] not in (6, 7):
-                    check_sdk(metadata.get("dependencies", []), passport)
-                contract = _contract(path, passport, dist)
-                if contract is not None:
-                    reviews = review_subscriptions(passport, contract["receivers"], writers, distribution=dist)
-                    if diagnostics is not None:
-                        diagnostics.extend(reviews)
-            except ValueError as error:
-                problems.append(f"event_contract: {error}")
+    if passport is None:
+        return problems
+
+    plugin = PluginPassport.of(passport)
+    peers = list(catalog.plugins)
+    event_source = "events" in passport or passport["passport"] in (6, 7)
+    metadata = tomllib.loads((path / "pyproject.toml").read_text())["project"] if owners or event_source else {}
+    if owners:
+        referenced = {use.owner for use in plugin.references.uses}
+        for wheel in owners:
+            check_separate_plugins(wheel.packages, [*distributions, (plugin.id, metadata["name"])])
+            if wheel.passport["id"] in referenced:
+                peers.append(PluginPassport.of(wheel.passport))
+    dependencies = _required_plugins(target.passport, plugin, peers, reference_diagnostics)
+    refusals = decide(target.passport, [plugin, *dependencies], extensions=releases)
+    if catalog.selected is not None:
+        refusals.extend(extension_refusals(plugin.label, plugin.extension_requirements,
+                                           inventory(catalog.selected), inventory_name="selected"))
+    problems.extend(f"{refusal.kind}: {refusal.message}" for refusal in refusals)
+    if event_source:
+        problems.extend(_event_problems(path, passport, metadata, writers, diagnostics))
     return problems
 
 

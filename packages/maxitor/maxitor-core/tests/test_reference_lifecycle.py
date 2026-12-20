@@ -178,6 +178,7 @@ async def test_held_inventory_drains_old_writers_imports_once_and_rejects_one_si
             )
             try:
                 await admin.open()
+                # Keep an old writer in flight until the hold has reached the same admission lock.
                 async with db.transaction():
                     await db.execute(
                         "SELECT pg_advisory_xact_lock_shared(hashtextextended($1::text,0))",
@@ -259,6 +260,42 @@ async def test_held_inventory_drains_old_writers_imports_once_and_rejects_one_si
         await db.close()
 
 
+async def verify_rollback(db, switch, first, second, lifetime):
+    """Prove that rollback moves the edited row but retains the selected object's lifetime."""
+    await db.execute("UPDATE reader_2_0_0.effects SET total=9 WHERE organization_id=$1", ORG)
+    back = uuid4()
+    assert (await switch(back, second, first)).switched
+    assert await db.fetchval("SELECT total FROM reader_1_0_0.effects WHERE organization_id=$1", ORG) == 9
+    assert await db.fetchval(f"SELECT total FROM reference_backup_{back.hex}.effects WHERE organization_id=$1", ORG) == 2
+    assert await db.fetchval("SELECT id FROM reader_1_0_0.reference_targets WHERE organization_id=$1", ORG) == lifetime
+    assert await db.fetchval("SELECT reference_admission_state FROM reader_1_0_0.reference_admissions") == "open"
+    assert await db.fetchval("SELECT reference_admission_state FROM reader_2_0_0.reference_admissions") == "held"
+    assert not await db.fetchval(f"SELECT 1 FROM reference_backup_{back.hex}.effects WHERE organization_id=$1", BIRCH)
+
+
+async def verify_recovery(db, installer, tmp_path, machine, store, installation, first):
+    """Fence the inactive selection and reopen only an intact checkpoint of its active peer."""
+    await db.execute("""UPDATE reader_2_0_0.reference_admissions SET reference_admission_state='open',
+         maintenance_operation_id=NULL""")
+    async with PostgresPool(installer, min_size=1, max_size=2) as pool:
+        resources = connections_of(InstallerSettings(dsn=installer, runtime=tmp_path), pool)
+        assert await recover_references(machine, resources)
+        assert await db.fetchval("SELECT reference_admission_state FROM reader_2_0_0.reference_admissions") == "held"
+        prepare_restore = ReferenceRestore(UUID(ORG), installation, uuid4(), None)
+        held = await machine.run(INSTALLER, PrepareReferenceRestoreAction(), PrepareReferenceRestoreParams(
+            restore=prepare_restore,
+        ), {REGISTRY: store})
+        previous = await first.inspect(held.scopes[0][1])
+        await db.execute("""UPDATE reader_1_0_0.reference_admissions SET reference_admission_state='open',
+             maintenance_operation_id=NULL, admission_epoch=1""")
+        assert await recover_references(machine, resources, replace(prepare_restore, previous=previous, operation=uuid4()))
+        assert await db.fetchval("SELECT reference_admission_state FROM reader_1_0_0.reference_admissions") == "open"
+        assert await db.fetchval("SELECT admission_epoch FROM reader_1_0_0.reference_admissions") > previous.epoch
+        await db.execute("DELETE FROM reader_1_0_0.reference_targets WHERE organization_id=$1", ORG)
+        assert not await recover_references(machine, resources, replace(prepare_restore, previous=previous, operation=uuid4()))
+        assert await db.fetchval("SELECT reference_admission_state FROM reader_1_0_0.reference_admissions") == "held"
+
+
 @pytest.mark.parametrize("database", ["legacy", "compatible"], indirect=True)
 async def test_reference_switch_preserves_event_checks_and_replaces_only_the_verified_inactive_organization(
     database, tmp_path, request,
@@ -329,6 +366,7 @@ async def test_reference_switch_preserves_event_checks_and_replaces_only_the_ver
                     REGISTRY: store, "event_intake": resources["intake"], "handover": control,
                 })
 
+            # Event compatibility must be decided before the legacy writer can be paused.
             assert (await switch(uuid4(), first, second)).blocked == {"Renamed": 1}
             assert not calls
             await subscribe(db, target, "Renamed", ordinal=1)
@@ -338,34 +376,8 @@ async def test_reference_switch_preserves_event_checks_and_replaces_only_the_ver
             assert (await switch(uuid4(), first, second, drain=True)).switched
             assert await db.fetchval("SELECT count(*) FROM reader_2_0_0.reference_targets WHERE organization_id=$1", ORG) == 1
             if first:
-                await db.execute("UPDATE reader_2_0_0.effects SET total=9 WHERE organization_id=$1", ORG)
-                back = uuid4()
-                assert (await switch(back, second, first)).switched
-                assert await db.fetchval("SELECT total FROM reader_1_0_0.effects WHERE organization_id=$1", ORG) == 9
-                assert await db.fetchval(f"SELECT total FROM reference_backup_{back.hex}.effects WHERE organization_id=$1", ORG) == 2
-                assert await db.fetchval("SELECT id FROM reader_1_0_0.reference_targets WHERE organization_id=$1", ORG) == lifetime
-                assert await db.fetchval("SELECT reference_admission_state FROM reader_1_0_0.reference_admissions") == "open"
-                assert await db.fetchval("SELECT reference_admission_state FROM reader_2_0_0.reference_admissions") == "held"
-                assert not await db.fetchval(f"SELECT 1 FROM reference_backup_{back.hex}.effects WHERE organization_id=$1", BIRCH)
-                await db.execute("""UPDATE reader_2_0_0.reference_admissions SET reference_admission_state='open',
-                     maintenance_operation_id=NULL""")
-                async with PostgresPool(installer, min_size=1, max_size=2) as pool:
-                    resources = connections_of(InstallerSettings(dsn=installer, runtime=tmp_path), pool)
-                    assert await recover_references(machine, resources)
-                    assert await db.fetchval("SELECT reference_admission_state FROM reader_2_0_0.reference_admissions") == "held"
-                    prepare_restore = ReferenceRestore(UUID(ORG), installation, uuid4(), None)
-                    held = await machine.run(INSTALLER, PrepareReferenceRestoreAction(), PrepareReferenceRestoreParams(
-                        restore=prepare_restore,
-                    ), {REGISTRY: store})
-                    previous = await first.inspect(held.scopes[0][1])
-                    await db.execute("""UPDATE reader_1_0_0.reference_admissions SET reference_admission_state='open',
-                         maintenance_operation_id=NULL, admission_epoch=1""")
-                    assert await recover_references(machine, resources, replace(prepare_restore, previous=previous, operation=uuid4()))
-                    assert await db.fetchval("SELECT reference_admission_state FROM reader_1_0_0.reference_admissions") == "open"
-                    assert await db.fetchval("SELECT admission_epoch FROM reader_1_0_0.reference_admissions") > previous.epoch
-                    await db.execute("DELETE FROM reader_1_0_0.reference_targets WHERE organization_id=$1", ORG)
-                    assert not await recover_references(machine, resources, replace(prepare_restore, previous=previous, operation=uuid4()))
-                    assert await db.fetchval("SELECT reference_admission_state FROM reader_1_0_0.reference_admissions") == "held"
+                await verify_rollback(db, switch, first, second, lifetime)
+                await verify_recovery(db, installer, tmp_path, machine, store, installation, first)
             else:
                 assert calls.count("inventory") == 2
             assert await db.fetchval("SELECT total FROM reader_2_0_0.effects WHERE organization_id=$1", BIRCH) == 99

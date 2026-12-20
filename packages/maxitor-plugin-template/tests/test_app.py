@@ -42,6 +42,8 @@ def test_every_route_lies_under_the_plugins_path_and_the_organization() -> None:
         ("POST", "/p/notes/api/{organization}/references/v1/cancel"),
         ("POST", "/p/notes/api/{organization}/references/v1/release"),
         ("POST", "/p/notes/api/{organization}/references/v1/candidates"),
+        ("POST", "/p/notes/api/{organization}/references/v1/pending"),
+        ("POST", "/p/notes/api/{organization}/references/v1/repair"),
         ("POST", "/p/notes/api/{organization}/items"),
         ("PATCH", "/p/notes/api/{organization}/items"),
         ("GET", "/p/notes/api/{organization}/lists/list_items"),

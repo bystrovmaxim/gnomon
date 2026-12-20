@@ -118,6 +118,30 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     async def reference_gates(self, namespace: str, organization: UUID | None = None) -> tuple[ReferenceAdmissionCoreEntity, ...]:
         return await self._reader.reference_gates(namespace, organization)
 
+    async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
+        return await self._reader.handover_installation(organization, installation)
+
+    async def handover_version(self, version: UUID, plugin: str, *, lock: bool) -> PluginVersionCoreEntity:
+        return await self._reader.handover_version(version, plugin, lock=lock)
+
+    async def close_reference_gate(self, namespace: str, gate: ReferenceAdmissionCoreEntity, operation: UUID) -> None:
+        await self._reader.close_reference_gate(namespace, gate, operation)
+
+    async def open_reference_gate(self, namespace: str, gate: ReferenceAdmissionCoreEntity) -> None:
+        await self._reader.open_reference_gate(namespace, gate)
+
+    async def copy_organization(self, organization: UUID, source: PluginVersionCoreEntity, target: PluginVersionCoreEntity) -> None:
+        await self._reader.copy_organization(organization, source, target)
+
+    async def transfer_references(
+        self, organization: UUID, installation: UUID, operation: UUID, source: PluginVersionCoreEntity,
+        target: PluginVersionCoreEntity, previous_roles: tuple[str, ...], proposed_roles: tuple[str, ...],
+        *, verify_only: bool = False,
+    ) -> None:
+        await self._reader.transfer_references(
+            organization, installation, operation, source, target, previous_roles, proposed_roles, verify_only=verify_only,
+        )
+
     def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
         return self._reader.selected_extensions()
 

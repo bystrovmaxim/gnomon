@@ -61,10 +61,11 @@ class RecoverReferenceAdmissionAction(BaseAction[RecoverReferenceAdmissionParams
         required = {p.installation_id: (p, epoch) for p, epoch in params.required}
         peers = {p.participant.installation_id: p for p in params.peers}
         if (
-            len(required) != len(params.required) or local in required or len(peers) != len(params.peers)
+            (len(required), len(peers)) != (len(params.required), len(params.peers)) or local in required
             or required.keys() != peers.keys() or any(
-                peer.participant.organization_id != params.selected.organization_id or not peer.history
-                or peer.operation_id != params.operation_id or (peer.participant, peer.epoch) != required[identity]
+                not peer.history or (
+                    peer.participant.organization_id, peer.operation_id, peer.participant, peer.epoch
+                ) != (params.selected.organization_id, params.operation_id, *required[identity])
                 for identity, peer in peers.items()
             )
         ):

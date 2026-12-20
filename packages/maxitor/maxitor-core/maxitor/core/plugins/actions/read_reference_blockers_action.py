@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from base64 import urlsafe_b64decode
+from collections.abc import Callable
 from typing import Any, cast
 from uuid import UUID
 
@@ -102,6 +103,31 @@ class ReadReferenceBlockersAction(BaseAction[ReadReferenceBlockersParams, ReadRe
             raise OrganizationNotFoundError("not_found")
         return {"access": access, "owner": owner, "code": code, "report": report}
 
+    @cast(Callable[[Any], Any], result_instance("access", LiveAccessResult))
+    @cast(Callable[[Any], Any], result_instance("owner", Selection))
+    @cast(Callable[[Any], Any], result_instance("code", str))
+    @cast(Callable[[Any], Any], result_instance("report", ReadReferenceCandidatesResult))
+    @cast(Callable[[Any], Any], result_instance("batches", dict, opaque=True))
+    @regular_aspect("Group distinct candidate generations by their declared source names and relations")
+    async def batches_aspect(self, params: ReadReferenceBlockersParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        access = cast(LiveAccessResult, state["access"])
+        owner = cast(Selection, state["owner"])
+        report = cast(ReadReferenceCandidatesResult, state["report"])
+        groups: dict[str, list[ReferenceCandidate]] = {}
+        for candidate in report.candidates:
+            groups.setdefault(str(candidate.consumer_organization_plugin_id), []).append(candidate)
+        batches = {}
+        for peer in access.selections:
+            if peer.installation not in groups or not peer.approved or peer.name not in access.decision.owners:
+                continue
+            allowed = {(u.source, u.relation) for u in peer.references.uses
+                       if u.owner == owner.passport_id and u.target == report.target.type}
+            batch = tuple(item for item in groups[peer.installation] if (item.source.type, item.relation) in allowed)
+            identities = {item.generation for item in batch}
+            if batch and len(batch) == len(identities):
+                batches[peer.installation, peer.passport_id] = batch, identities
+        return {**state, "batches": batches}
+
     @result_instance("access", LiveAccessResult, required=True)  # type: ignore[untyped-decorator]
     @result_instance("code", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("visible", tuple, required=True)  # type: ignore[untyped-decorator]
@@ -118,25 +144,17 @@ class ReadReferenceBlockersAction(BaseAction[ReadReferenceBlockersParams, ReadRe
         tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
         gateway = cast(ReferenceReadGateway, connections[REFERENCE_READ])
         account = str(ctx.get(Ctx.User.user_id))
-        groups: dict[str, list[ReferenceCandidate]] = {}
-        for candidate in report.candidates:
-            groups.setdefault(str(candidate.consumer_organization_plugin_id), []).append(candidate)
+        batches = cast(dict[tuple[str, str], tuple[tuple[ReferenceCandidate, ...], set[UUID]]], state["batches"])
         queries = []
         async with store.read_period(code) as org:
             access = await box.run(ReadPluginAccessAction, AccessParams(organization=org, account=account), {REGISTRY: store})
             if access != state["access"]:
                 raise OrganizationNotFoundError("not_found")
             for peer in access.selections:
-                if peer.installation not in groups or owner.passport_id not in access.providers(peer.passport_id):
+                key = peer.installation, peer.passport_id
+                if key not in batches or owner.passport_id not in access.providers(peer.passport_id):
                     continue
-                if not peer.approved or peer.name not in access.decision.owners:
-                    continue
-                allowed = {(u.source, u.relation) for u in peer.references.uses
-                           if u.owner == owner.passport_id and u.target == report.target.type}
-                batch = tuple(item for item in groups[peer.installation] if (item.source.type, item.relation) in allowed)
-                identities = {item.generation for item in batch}
-                if not batch or len(batch) != len(identities):
-                    continue
+                batch, identities = batches[key]
                 process = await store.running(peer.version_id, "backend")
                 if not process or not process.address:
                     continue
