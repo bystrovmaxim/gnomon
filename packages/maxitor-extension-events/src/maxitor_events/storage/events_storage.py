@@ -7,22 +7,19 @@ from uuid import UUID, uuid4
 from weakref import WeakKeyDictionary
 
 from maxitor.core.extension_api.delivery import DEPLOYMENT_LOCK, LIFECYCLE_LOCK
-from maxitor_events.datamodel.events.channel_enum_entity import ChannelEnumEntity
 from maxitor_events.datamodel.events.event_acceptance import EventAcceptanceCoreEntity
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
 from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
 from maxitor_events.datamodel.events.event_queue_head import EventQueueHeadCoreEntity
-from maxitor_events.datamodel.events.event_rate_window import EventRateWindowCoreEntity
 from maxitor_events.datamodel.events.event_refusal import EventRefusalCoreEntity
 from maxitor_events.datamodel.events.event_skip import EventSkipCoreEntity
 from maxitor_events.datamodel.events.event_submission import EventSubmissionCoreEntity
 from maxitor_events.datamodel.events.event_writer_status import EventWriterStatusCoreEntity
-from maxitor_events.datamodel.events.level_enum_entity import LevelEnumEntity
 from maxitor_events.datamodel.events.queue_observation_core_entity import QueueObservationCoreEntity
-from maxitor_events.datamodel.events.reason_enum_entity import ReasonEnumEntity
-from maxitor_events.datamodel.events.resolution_enum_entity import ResolutionEnumEntity
+from maxitor_events.datamodel.events.resolution_observation_core_entity import ResolutionObservationCoreEntity
+from maxitor_events.storage.events_storage_wrapper import EVENTS_ENTITIES, EventsStorageWrapper
 
-from aoa.action_machine.domain import AssociationOne
+from aoa.action_machine.domain import AssociationOne, build
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresPool, PostgresStorage
@@ -39,26 +36,22 @@ _DECISION = """
       AND event_submissions.writer_release=excluded.writer_release
 """
 
+# Recheck both the partition identity and the head. Only a handoff may replace an uncertain attempt.
+_CLAIMED_HEAD = """
+    WHERE id=$1 AND accepted_day=$2 AND event_queue_id=$3 AND position=$4 AND event_acceptance_id=$5
+      AND attempt_id IS NOT DISTINCT FROM $6::uuid AND resolved_at IS NULL
+      AND EXISTS (SELECT 1 FROM event_queue_heads WHERE event_queue_id=$3 AND acknowledged_mark=$4)
+"""
+
 
 @meta(description="PostgreSQL decisions, independent subscriber queues and writer limits")
-@entities(
-    ChannelEnumEntity,
-    LevelEnumEntity,
-    ReasonEnumEntity,
-    ResolutionEnumEntity,
-    EventSubmissionCoreEntity,
-    EventAcceptanceCoreEntity,
-    EventRefusalCoreEntity,
-    EventRateWindowCoreEntity,
-    EventQueueCoreEntity,
-    EventQueueHeadCoreEntity,
-    EventDeliveryCoreEntity,
-    EventSkipCoreEntity,
-    EventWriterStatusCoreEntity,
-    QueueObservationCoreEntity,
-)
+@entities(*EVENTS_ENTITIES)
 class EventsStorage(PostgresStorage):
     """Keep the append lock independent of the worker's acknowledgement lock."""
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[EventsStorageWrapper]:
+        return EventsStorageWrapper
 
     @asynccontextmanager
     async def durable(self, *, prepare: date | None = None) -> AsyncIterator[None]:
@@ -217,13 +210,13 @@ class EventsStorage(PostgresStorage):
                    ORDER BY ordinal
                    ON CONFLICT (subscriber_key,organization_id) DO UPDATE
                      SET next_position=q.next_position+1,updated_at=excluded.created_at
-                   RETURNING id,subscriber_key,organization_id,next_position,created_at
+                   RETURNING id,subscriber_key,organization_id,next_position,created_at,updated_at
                ), opened AS (
                    INSERT INTO event_queue_heads (id,event_queue_id,acknowledged_mark,created_at)
                    SELECT gen_random_uuid(),id,1,created_at FROM assigned WHERE next_position=2
                    ON CONFLICT (event_queue_id) DO NOTHING
                )
-               SELECT id,subscriber_key,organization_id,next_position FROM assigned""",
+               SELECT id,subscriber_key,organization_id,next_position,created_at,updated_at FROM assigned""",
             (
                 [q.id for q in queues],
                 [q.subscriber_key for q in queues],
@@ -231,19 +224,18 @@ class EventsStorage(PostgresStorage):
                 [q.created_at for q in queues],
             ),
         )
-        by_id = {r["id"]: EventQueueCoreEntity.partial(**r) for r in assigned}
+        by_id = {r["id"]: build(dict(r), EventQueueCoreEntity) for r in assigned}
         marks = await self._fetch(
-            "SELECT id,event_queue_id,acknowledged_mark FROM event_queue_heads WHERE event_queue_id=ANY($1::uuid[])",
+            "SELECT id,event_queue_id,acknowledged_mark,created_at,updated_at "
+            "FROM event_queue_heads WHERE event_queue_id=ANY($1::uuid[])",
             (list(by_id),),
         )
         heads = {}
         for row in marks:
-            queue = by_id[row["event_queue_id"]]
-            heads[queue.organization_id, queue.subscriber_key] = EventQueueHeadCoreEntity.partial(
-                id=row["id"],
-                event_queue=AssociationOne(id=queue.id, entity=queue),
-                acknowledged_mark=row["acknowledged_mark"],
-            )
+            values = dict(row)
+            queue = by_id[values.pop("event_queue_id")]
+            values["event_queue"] = AssociationOne(id=queue.id, entity=queue)
+            heads[queue.organization_id, queue.subscriber_key] = build(values, EventQueueHeadCoreEntity)
         if len(heads) != len(queues):
             raise ValueError("missing event queue head")
         return [heads[q.organization_id, q.subscriber_key] for q in queues]
@@ -252,38 +244,43 @@ class EventsStorage(PostgresStorage):
         """Insert all authorized copies in one call with a fixed parameter count."""
         if not items:
             return
+        rows = [
+            (
+                item.id,
+                item.accepted_day,
+                item.event_acceptance.id,
+                item.event_queue.id,
+                item.position,
+                item.enabled_since,
+                item.writer_release,
+                item.event_name,
+                item.channel.id,
+                item.level.id,
+                item.written_at,
+                item.receiver,
+                item.envelope_kind,
+                item.body,
+                item.grant_generation,
+                item.attempts,
+                item.next_attempt_at,
+                item.created_at,
+                item.optional_period_id,
+            )
+            for item in items
+        ]
         await self._execute(
             """INSERT INTO event_deliveries (
                 id,accepted_day,event_acceptance_id,event_queue_id,position,enabled_since,
                 writer_release,event_name,channel_code,level_code,written_at,receiver,envelope_kind,
-                body,grant_generation,attempts,next_attempt_at,created_at
+                body,grant_generation,attempts,next_attempt_at,created_at,optional_period_id
             ) SELECT id,day,acceptance,queue,pos,since,release,name,channel,level,written,receiver,kind,
-                     body,grant_id,attempts,next_attempt,created
+                     body,grant_id,attempts,next_attempt,created,period_id
                 FROM unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::bigint[], $6::timestamptz[],
                             $7::text[], $8::text[], $9::text[], $10::text[], $11::timestamptz[], $12::text[],
-                            $13::text[], $14::text[], $15::uuid[], $16::bigint[], $17::timestamptz[], $18::timestamptz[])
+                            $13::text[], $14::text[], $15::uuid[], $16::bigint[], $17::timestamptz[], $18::timestamptz[], $19::uuid[])
                   AS batch(id,day,acceptance,queue,pos,since,release,name,channel,level,written,receiver,kind,
-                           body,grant_id,attempts,next_attempt,created)""",
-            (
-                [item.id for item in items],
-                [item.accepted_day for item in items],
-                [item.event_acceptance.id for item in items],
-                [item.event_queue.id for item in items],
-                [item.position for item in items],
-                [item.enabled_since for item in items],
-                [item.writer_release for item in items],
-                [item.event_name for item in items],
-                [item.channel.id for item in items],
-                [item.level.id for item in items],
-                [item.written_at for item in items],
-                [item.receiver for item in items],
-                [item.envelope_kind for item in items],
-                [item.body for item in items],
-                [item.grant_generation for item in items],
-                [item.attempts for item in items],
-                [item.next_attempt_at for item in items],
-                [item.created_at for item in items],
-            ),
+                           body,grant_id,attempts,next_attempt,created,period_id)""",
+            tuple(zip(*rows, strict=True)),
         )
 
     async def due(self, now: datetime) -> list[EventQueueCoreEntity]:
@@ -322,16 +319,26 @@ class EventsStorage(PostgresStorage):
         return EventQueueHeadCoreEntity.partial(**row, event_queue=AssociationOne(id=queue.id, entity=queue))
 
     async def unresolved(
-        self, queue: EventQueueCoreEntity, position: int | None = None
+        self,
+        queue: EventQueueCoreEntity,
+        position: int | None = None,
+        *,
+        after: int = 0,
+        before: int | None = None,
+        writers: tuple[str, ...] = (),
+        since: datetime | None = None,
     ) -> list[EventDeliveryCoreEntity]:
         rows = await self._fetch(
             """SELECT d.id,d.accepted_day,d.position,d.enabled_since,d.event_name,d.channel_code,d.level_code,
                       d.written_at,d.envelope_kind,d.body,d.grant_generation,d.attempts,d.next_attempt_at,
-                      d.event_acceptance_id,a.writer_key,d.receiver
+                      d.event_acceptance_id,a.writer_key,d.writer_release,d.receiver,d.optional_period_id,d.attempt_id,d.last_failed_delivery_at
                FROM event_deliveries d JOIN event_acceptances a ON a.id=d.event_acceptance_id
                WHERE d.event_queue_id=$1 AND d.resolved_at IS NULL AND ($2::bigint IS NULL OR d.position=$2)
-               ORDER BY d.position""",
-            (queue.id, position),
+                 AND d.position>$3 AND ($4::bigint IS NULL OR d.position<$4)
+                 AND (cardinality($5::text[])=0 OR a.writer_key=ANY($5))
+                 AND ($6::timestamptz IS NULL OR d.enabled_since=$6)
+               ORDER BY d.position LIMIT 100""",
+            (queue.id, position, after, before, writers, since),
         )
         result = []
         for row in rows:
@@ -350,37 +357,108 @@ class EventsStorage(PostgresStorage):
             )
         return result
 
-    async def retry(self, item: EventDeliveryCoreEntity, at: datetime, code: str, delay: int) -> None:
-        await self._execute(
-            """UPDATE event_deliveries SET attempts=attempts+1,updated_at=$3,last_error_code=$4,next_attempt_at=$5
-               WHERE id=$1 AND accepted_day=$2 AND resolved_at IS NULL""",
-            (item.id, item.accepted_day, at, code, at + timedelta(seconds=delay)),
+    @asynccontextmanager
+    async def claim(self, queue: UUID, position: int) -> AsyncIterator[bool]:
+        """Keep a nonblocking session claim across commits. Discard a session with uncertain ownership."""
+        key = (0x4556504F, f"{queue}:{position}")
+        try:
+            held = await self._fetchval("SELECT pg_try_advisory_lock($1, hashtext($2))", key)
+        except BaseException:
+            self._require_connection().terminate()
+            raise
+        try:
+            yield held
+        finally:
+            if held:
+                try:
+                    if not await self._fetchval("SELECT pg_advisory_unlock($1, hashtext($2))", key):
+                        raise ValueError("lost event session claim")
+                except BaseException:
+                    self._require_connection().terminate()
+                    raise
+
+    async def dispatched(self, item: EventDeliveryCoreEntity, attempt: UUID, at: datetime) -> None:
+        changed = await self._execute(
+            "UPDATE event_deliveries SET attempt_id=$7,updated_at=$8 " + _CLAIMED_HEAD,
+            (
+                item.id,
+                item.accepted_day,
+                item.event_queue.id,
+                item.position,
+                item.event_acceptance.id,
+                item.attempt_id,
+                attempt,
+                at,
+            ),
         )
+        if changed != "UPDATE 1":
+            raise ValueError("lost dispatch head")
+
+    async def retry(
+        self, item: EventDeliveryCoreEntity, at: datetime, code: str, delay: int, *, failed_send: bool
+    ) -> None:
+        changed = await self._execute(
+            """UPDATE event_deliveries SET attempts=attempts+1,updated_at=$7,last_error_code=$8,next_attempt_at=$9,
+                   attempt_id=NULL,last_failed_delivery_at=CASE WHEN $10 THEN $7 ELSE last_failed_delivery_at END """
+            + _CLAIMED_HEAD,
+            (
+                item.id,
+                item.accepted_day,
+                item.event_queue.id,
+                item.position,
+                item.event_acceptance.id,
+                item.attempt_id,
+                at,
+                code,
+                at + timedelta(seconds=delay),
+                failed_send,
+            ),
+        )
+        if changed != "UPDATE 1":
+            raise ValueError("lost retry head")
 
     async def finish(self, item: EventDeliveryCoreEntity, at: datetime, reason: str) -> None:
         changed = await self._execute(
-            """UPDATE event_deliveries SET resolved_at=$3,resolution_code=$4,updated_at=$3,
-                   attempts=attempts+CASE WHEN $4='delivered' THEN 1 ELSE 0 END
-               WHERE id=$1 AND accepted_day=$2 AND resolved_at IS NULL AND event_queue_id=$5 AND position=$6""",
-            (item.id, item.accepted_day, at, reason, item.event_queue.id, item.position),
+            """UPDATE event_deliveries SET resolved_at=$7,resolution_code=$8,updated_at=$7,attempt_id=NULL,
+                   attempts=attempts+CASE WHEN $8='delivered' THEN 1 ELSE 0 END """
+            + _CLAIMED_HEAD,
+            (
+                item.id,
+                item.accepted_day,
+                item.event_queue.id,
+                item.position,
+                item.event_acceptance.id,
+                item.attempt_id,
+                at,
+                reason,
+            ),
         )
         if changed != "UPDATE 1":
             raise ValueError("lost delivery claim")
 
     async def end_period(self, queue: UUID, since: datetime, grant: UUID | None, at: datetime) -> int:
         result = await self._execute(
-            """UPDATE event_deliveries SET resolved_at=$4,resolution_code='ineligible',updated_at=$4
+            """UPDATE event_deliveries SET resolved_at=$4,resolution_code='ineligible',updated_at=$4,attempt_id=NULL
                WHERE event_queue_id=$1 AND enabled_since=$2 AND grant_generation IS NOT DISTINCT FROM $3::uuid
                  AND resolved_at IS NULL""",
             (queue, since, grant, at),
         )
         return int(result.split()[-1])
 
+    async def revoke_periods(self, queue: UUID, periods: tuple[UUID, ...], at: datetime) -> int:
+        changed = await self._execute(
+            """UPDATE event_deliveries SET resolved_at=$3,resolution_code='revoked',updated_at=$3,attempt_id=NULL
+               WHERE event_queue_id=$1 AND optional_period_id=ANY($2::uuid[])
+                 AND resolution_code IS NULL AND resolved_at IS NULL""",
+            (queue, periods, at),
+        )
+        return int(changed.split()[-1])
+
     async def advance(self, head: EventQueueHeadCoreEntity, at: datetime) -> None:
         changed = await self._execute(
-            """UPDATE event_queue_heads AS h SET updated_at=$3,acknowledged_mark=coalesce(
+            """UPDATE event_queue_heads AS h SET updated_at=$3,acknowledged_mark=greatest(h.acknowledged_mark,coalesce(
                    (SELECT min(position) FROM event_deliveries d WHERE d.event_queue_id=q.id AND d.resolved_at IS NULL),
-                   q.next_position)
+                   q.next_position))
                FROM event_queues q WHERE h.event_queue_id=q.id AND h.id=$1 AND h.acknowledged_mark=$2""",
             (head.id, head.acknowledged_mark, at),
         )
@@ -486,10 +564,13 @@ class EventsStorage(PostgresStorage):
         rows = await self._fetch(
             """SELECT q.id,q.organization_id,q.subscriber_key,d.id AS head_id,d.event_acceptance_id,
                 d.position,d.event_name,d.attempts,d.next_attempt_at,d.last_error_code,d.created_at,
+                a.writer_key,d.attempt_id,d.last_failed_delivery_at,d.optional_period_id,d.enabled_since,d.grant_generation,
+                d.writer_release,d.receiver,d.envelope_kind,d.written_at,d.channel_code,d.level_code,
                 (SELECT count(*) FROM event_deliveries n
                  WHERE n.event_queue_id=q.id AND n.resolved_at IS NULL) AS depth
             FROM event_queues q JOIN event_queue_heads h ON h.event_queue_id=q.id
             JOIN event_deliveries d ON d.event_queue_id=q.id AND d.position=h.acknowledged_mark
+            JOIN event_acceptances a ON a.id=d.event_acceptance_id
             WHERE d.resolved_at IS NULL AND ($1::uuid IS NULL OR q.organization_id=$1)
             ORDER BY q.organization_id,q.subscriber_key""",
             (organization,),
@@ -499,11 +580,23 @@ class EventsStorage(PostgresStorage):
             queue = EventQueueCoreEntity.partial(
                 id=row["id"], organization_id=row["organization_id"], subscriber_key=row["subscriber_key"]
             )
+            acceptance = EventAcceptanceCoreEntity.partial(id=row["event_acceptance_id"], writer_key=row["writer_key"])
             delivery = EventDeliveryCoreEntity.partial(
                 id=row["head_id"],
                 position=row["position"],
                 event_queue=AssociationOne(id=queue.id, entity=queue),
-                event_acceptance=AssociationOne(id=row["event_acceptance_id"]),
+                event_acceptance=AssociationOne(id=acceptance.id, entity=acceptance),
+                optional_period_id=row["optional_period_id"],
+                attempt_id=row["attempt_id"],
+                last_failed_delivery_at=row["last_failed_delivery_at"],
+                enabled_since=row["enabled_since"],
+                grant_generation=row["grant_generation"],
+                writer_release=row["writer_release"],
+                receiver=row["receiver"],
+                envelope_kind=row["envelope_kind"],
+                written_at=row["written_at"],
+                channel=AssociationOne(id=row["channel_code"]),
+                level=AssociationOne(id=row["level_code"]),
                 event_name=row["event_name"],
                 attempts=row["attempts"],
                 next_attempt_at=row["next_attempt_at"],
@@ -515,4 +608,29 @@ class EventsStorage(PostgresStorage):
                     id=queue.id, depth=row["depth"], head=AssociationOne(id=delivery.id, entity=delivery)
                 )
             )
+        return result
+
+    async def resolution_observations(self, organization: UUID | None) -> list[ResolutionObservationCoreEntity]:
+        rows = await self._fetch(
+            """SELECT min(d.id::text)::uuid AS id,q.id AS queue_id,q.organization_id,q.subscriber_key,a.writer_key,
+                      count(*) FILTER (WHERE d.resolution_code='delivered') AS delivered,
+                      count(*) FILTER (WHERE d.resolution_code='skipped') AS skipped,
+                      count(*) FILTER (WHERE d.resolution_code='revoked') AS revoked,
+                      count(*) FILTER (WHERE d.resolution_code='ineligible') AS ineligible
+               FROM event_deliveries d JOIN event_queues q ON d.event_queue_id=q.id
+               JOIN event_acceptances a ON a.id=d.event_acceptance_id
+               WHERE d.resolved_at IS NOT NULL AND ($1::uuid IS NULL OR q.organization_id=$1)
+               GROUP BY q.id,a.writer_key ORDER BY q.organization_id,q.subscriber_key,a.writer_key""",
+            (organization,),
+        )
+        result = []
+        for row in rows:
+            values = dict(row)
+            queue = EventQueueCoreEntity.partial(
+                id=values.pop("queue_id"),
+                organization_id=values.pop("organization_id"),
+                subscriber_key=values.pop("subscriber_key"),
+            )
+            values["event_queue"] = AssociationOne(id=queue.id, entity=queue)
+            result.append(build(values, ResolutionObservationCoreEntity))
         return result

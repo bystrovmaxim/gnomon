@@ -101,3 +101,19 @@ def test_optional_fields_inside_a_local_wire_type_project_to_the_older_payload()
     data = {"title": "Review", "items": [{"title": "Item", "revision": 7}]}
     assert project_payload(data, schema, receiver)["items"] == [{"title": "Item"}]
     assert project_payload(data, schema, None)["items"] == [{"title": "Item", "revision": 7}]
+
+
+@pytest.mark.parametrize("defect", ["missing", "type", "required"])
+def test_projection_refusal_identifies_the_offending_field(defect):
+    from maxitor_plugin_sdk.events.contract_changes import payload_problem
+
+    source = _release("org.stock")["events"]["org.stock:RenamedEvent"]["payload"]
+    target = deepcopy(source)
+    assert payload_problem(target, source) is None
+    if defect == "missing":
+        del source["properties"]["title"]
+    elif defect == "type":
+        source["properties"]["title"]["type"] = "integer"
+    else:
+        source["required"].clear()
+    assert "fields.title" in payload_problem(target, source)

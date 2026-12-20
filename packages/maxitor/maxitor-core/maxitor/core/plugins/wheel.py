@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from maxitor_plugin_sdk.events.catalog import plugin_evidence, verify_digest
-from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema
+from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema, with_receipts
 
 #: A wheel may expand to at most this many bytes.
 MAX_EXPANDED_BYTES = 200 * 1024 * 1024
@@ -50,12 +50,16 @@ class WheelContents:
 
     contract: dict[str, Any] | None = None
 
-    def plugin_schema(self) -> PluginSchema:
-        """A plugin without a database declaration has no tables. A declared file is mandatory."""
+    def plugin_schema(self, *, include_receipts: bool = False) -> PluginSchema:
+        """Read the declared schema, optionally including SDK tables for database-backed receivers."""
         if "database" not in self.passport:
             return PluginSchema()
         database = self.passport.get("database") or {}
-        return parse_plugin_schema(self.file(database.get("schema")) or "")
+        schema = parse_plugin_schema(self.file(database.get("schema")) or "")
+        events = self.passport.get("events", {})
+        if include_receipts and (events.get("receives") or events.get("journal")):
+            return with_receipts(schema)
+        return schema
 
     def file(self, path: str | None) -> str | None:
         """The text of ``path`` inside the wheel, as the passport names it; ``None`` when absent."""

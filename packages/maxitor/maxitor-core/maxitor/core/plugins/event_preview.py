@@ -5,6 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 from maxitor.core.plugins.actions.inspect_plugin_change_action import ChangeEffectSchema
+from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.event_preview_schema import EventPreviewSchema
 from maxitor.core.plugins.event_source_schema import EventSourceSchema
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
@@ -17,15 +18,10 @@ from maxitor_plugin_sdk.events.subscription import select_input
 
 
 def subscription_preview(rule: dict[str, Any], offers: list[tuple[str, str, str]]) -> SubscriptionSchema:
-    selectors = {k: ["any"] if rule[k] == "any" else sorted(rule[k]) for k in ("events", "channels", "levels")}
     return SubscriptionSchema(
         writer=rule["from"],
         receiver=rule["receiver"],
-        events=selectors["events"],
-        channels=selectors["channels"],
-        levels=selectors["levels"],
-        sensitive=bool(set(selectors["channels"]) & {"any", "debug", "security", "compliance"}),
-        future=any("any" in dimension for dimension in selectors.values()),
+        **SubscriptionSchema.filters(rule),
         matches=["/".join(triple) for triple in sorted(set(offers)) if select_input([rule], rule["from"], *triple)],
     )
 
@@ -55,6 +51,7 @@ async def event_preview(
     *,
     review: str | None = None,
     effects: tuple[ChangeEffectSchema, ...] = (),
+    event_effects: tuple[EventEffectSchema, ...] = (),
 ) -> EventPreviewSchema:
     journal = found["passport_id"] == JOURNAL_ID
     preview = []
@@ -89,11 +86,14 @@ async def event_preview(
                     ]
                 else:
                     offers[writer] = []
-            preview.append(subscription_preview(rule.declaration(), offers[writer]))
+            item = subscription_preview(rule.declaration(), offers[writer])
+            preview.append(item.model_copy(update={"ordinal": rule.ordinal}))
+        preview.extend(EventEffectSchema.incoming(event_effects, found["passport_id"]))
     generation = str(previous.generation) if previous and previous.ended_at is None else None
     target = found["row_id"] or installation or str(uuid4())
     result = EventPreviewSchema(
-        subscriptions=sorted(preview, key=lambda p: p.writer),
+        subscriptions=sorted(preview, key=lambda p: (p.writer, p.ordinal)),
+        event_effects=event_effects,
         journal=journal,
         sources=sources,
         installation=target,

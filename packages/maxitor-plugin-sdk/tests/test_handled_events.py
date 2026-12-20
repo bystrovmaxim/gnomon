@@ -135,3 +135,33 @@ async def test_race_cleanup_replay_and_rollback(dsn):
         ]
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_repair_reuses_the_saved_effect_and_a_late_reply_cannot_cross_a_closed_gap(dsn):
+    org = uuid4()
+    first, last = envelope(41, 41), envelope(43, 43)
+    db = await asyncpg.connect(dsn)
+    try:
+        # Simulate a lost reply followed by a repaired worker with a new connection.
+        for item in (first, first, last, first, envelope(42, 41)):
+            storage = HandledEventsStorage(connection_params=dsn)
+            await storage.open()
+            try:
+
+                async def save(storage=storage, event=item):
+                    await storage._execute("INSERT INTO effects VALUES($1,$2)", (org, event.position))
+
+                reply = await receive(storage, org, item, save)
+                assert reply.received and reply.id == item.id
+            finally:
+                await storage.close()
+        assert [
+            row[0] for row in await db.fetch("SELECT position FROM effects WHERE org=$1 ORDER BY position", org)
+        ] == [41, 43]
+        assert await db.fetchval("SELECT saved_mark FROM event_receipt_marks WHERE id=$1", org) == 43
+        assert [row[0] for row in await db.fetch("SELECT id FROM handled_events WHERE organization_id=$1", org)] == [
+            last.id
+        ]
+    finally:
+        await db.close()

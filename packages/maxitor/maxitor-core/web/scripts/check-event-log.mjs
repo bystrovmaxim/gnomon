@@ -90,6 +90,7 @@ async function walk(browser, base, call, late) {
   const totals = [];
   let seen = [];
   const queue = { subscriber: "io.test.reader", organization: "atlas", event_id: crypto.randomUUID(),
+    writer: "io.test.notes", can_skip: true, in_flight: false, next_retry: new Date().toISOString(),
     position: 1, event: "BlockedEvent", alarms: ["age", "attempts"], attempts: 3, error: "timeout", age: 60, depth: 2 };
   const publish = socket => socket.send(JSON.stringify({ type: "follow_state", view: 1, revision: 1,
     leader: null, readable }));
@@ -105,7 +106,9 @@ async function walk(browser, base, call, late) {
     const input = route.request().postDataJSON();
     if (action === "status") {
       return route.fulfill({json:{ok:true, data:{available:true, journal:readable, sources:[],
-        queues:skipped ? [] : [queue], thresholds:{age:30,depth:2,attempts:3}}}});
+        queues:skipped ? [] : [queue], resolutions:skipped ? [{organization:queue.organization,
+          subscriber:queue.subscriber, writer:queue.writer, delivered:0, skipped, revoked:0, ineligible:0}] : [],
+        thresholds:{age:30,depth:2,attempts:3}}}});
     }
     if (action === "skip") {
       assert.equal(input.event_id, queue.event_id);

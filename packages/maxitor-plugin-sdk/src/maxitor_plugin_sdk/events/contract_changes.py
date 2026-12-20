@@ -36,9 +36,18 @@ def _schema_changes(before: Contract, after: Contract, path: str) -> Iterator[st
             yield from _schema_changes(definition, after["$defs"][key], f"{path}.$defs.{key}")
 
 
+def payload_problem(receiver: Contract, source: Contract) -> str | None:
+    """Identify the first field preventing the receiver from reading every projected event."""
+    change = next(_schema_changes(receiver, source, "fields"), None)
+    if change:
+        return change
+    missing = set(receiver.get("required", ())) - set(source.get("required", ()))
+    return f"fields.{min(missing)}: field no longer required" if missing else None
+
+
 def compatible_payload(receiver: Contract, source: Contract) -> bool:
     """A named input may omit later optional fields, never a required field or constraint."""
-    return not any(_schema_changes(receiver, source, "fields")) and set(receiver.get("required", ())) == set(source.get("required", ()))
+    return payload_problem(receiver, source) is None
 
 
 def _pairs(event: Contract) -> set[tuple[str, str]]:

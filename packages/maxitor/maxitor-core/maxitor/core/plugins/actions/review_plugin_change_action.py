@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, cast
+from uuid import UUID
 
+from maxitor.core.plugins.actions.plan_event_change_action import (
+    PlanEventChangeAction,
+    PlanEventChangeParams,
+    PlanEventChangeResult,
+)
 from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
     Connection,
     ConnectionDecisionResult,
@@ -14,6 +20,7 @@ from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
     Selection,
 )
 from maxitor.core.plugins.entities import OrganizationPluginCoreEntity
+from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
@@ -56,6 +63,9 @@ class Effects:
 class ReviewChangeResult(BaseResult):
     proposed: ConnectionDecisionResult = Field(description="Final proposed organization decision")
     effects: tuple[Effects, ...] = Field(description="Reviewed effects before and after substitution")
+    selections: tuple[Selection, ...] = Field(description="Exact selections under review, before the change")
+    candidate: Selection = Field(description="Replacement carrying the approved generation and installation")
+    event_effects: tuple[EventEffectSchema, ...] = Field(description="Reviewed event changes in both directions")
 
 
 @meta(
@@ -63,6 +73,7 @@ class ReviewChangeResult(BaseResult):
     domain=PluginsDomain,
 )
 @check_roles(AccountRole, InstallerRole)
+@depends(PlanEventChangeAction, mode=UseCase.include, description="Compare installation-time and final subscriptions")
 @depends(
     ResolvePluginConnectionsAction,
     mode=UseCase.include,
@@ -240,6 +251,7 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
             candidate,
             installation=params.installation,
             approved=allowed and params.mode != "revoke",
+            generation=params.generation,
             state="disabled" if params.mode == "disable" else "enabled",
         )
         authorized = []
@@ -260,6 +272,8 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
 
     @result_instance("decisions", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("groups", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("authorized", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", Selection, required=True)  # type: ignore[untyped-decorator]
     @result_instance("identity", str, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Resolve the proposed and previous selections using the same decision")
     async def proposals_aspect(
@@ -294,8 +308,11 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
                     ),
                 )
             )
-        return {"groups": groups, "decisions": decisions, "identity": candidate.passport_id}
+        return {"groups": groups, "decisions": decisions, "identity": candidate.passport_id,
+                "candidate": candidate, "authorized": state["authorized"]}
 
+    @result_instance("authorized", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", Selection, required=True)  # type: ignore[untyped-decorator]
     @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("decisions", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Select effects in both directions, including selection periods, paths and inherited keys")
@@ -328,7 +345,30 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
                     tuple(sorted((k, v) for k, v in decision.unavailable.items() if k.partition(":")[0] in owners)),
                 )
             )
-        return {"decisions": decisions, "effects": effects}
+        return {"decisions": decisions, "effects": effects, "candidate": state["candidate"], "authorized": state["authorized"]}
+
+    @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", Selection, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("decisions", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("events", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Reject stale event authorization between the queued attempt and its activation")
+    async def events_aspect(self, params: ReviewChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        candidate = cast(Selection, state["candidate"])
+        snapshots = cast(list[tuple[Selection, ...]], state["authorized"])
+        events: list[PlanEventChangeResult] = []
+        for index, selections in enumerate(snapshots):
+            at = None
+            if params.mode == "install" and index == 0:
+                at = next(s.period for s in selections if s.installation == params.installation)
+            plan = await box.run(PlanEventChangeAction, PlanEventChangeParams(
+                organization=UUID(params.organization), selections=selections, candidate=candidate, at=at,
+            ), connections)
+            events.append(plan)
+        if params.mode == "install" and events[0] != events[-1]:
+            raise ValueError("stale installation event coverage")
+        return {"decisions": state["decisions"], "effects": state["effects"], "selections": snapshots[-1],
+                "candidate": candidate, "events": events}
 
     @summary_aspect("Refuse stale activation and preserve the prior working selection")
     async def review_summary(
@@ -341,4 +381,8 @@ class ReviewPluginChangeAction(BaseAction[ReviewChangeParams, ReviewChangeResult
             raise ValueError("stale installation review")
         if params.mode in ("install", "switch") and (decisions[-1].blocked or decisions[-1].cycle):
             raise ValueError("dependency cycle or missing active dependency")
-        return ReviewChangeResult(proposed=decisions[-1], effects=tuple(effects))
+        return ReviewChangeResult(
+            proposed=decisions[-1], effects=tuple(effects),
+            selections=cast(tuple[Selection, ...], state["selections"]), candidate=cast(Selection, state["candidate"]),
+            event_effects=cast(list[PlanEventChangeResult], state["events"])[-1].event_effects,
+        )

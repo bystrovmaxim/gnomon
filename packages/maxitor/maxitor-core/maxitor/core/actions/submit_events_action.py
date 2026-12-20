@@ -198,7 +198,9 @@ class SubmitEventsAction(BaseAction[SubmitParams, SubmitResult]):
                 org = UUID(row["organization_id"])
                 try:
                     async with store.event_period(str(org)):
-                        with approved_reads(store, org, decision["writer"], decision["release"]):
+                        with approved_reads(
+                            store, org, decision["writer"], decision["release"], offer=(row["event"], row["channel"], row["level"])
+                        ):
                             snapshot = await box.run(ReadRoutingAction, RoutingParams(
                                 organization=org, writer=decision["writer"], release=decision["release"],
                                 event=row["event"], channel=row["channel"], level=row["level"],

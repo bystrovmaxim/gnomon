@@ -44,6 +44,7 @@ def _bind(world):
 def _installable(world, monkeypatch):
     import json
 
+    from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
     from maxitor_plugin_sdk.events.envelope import EVENTS_ROLE
     from maxitor_plugin_sdk.events.journal_event import JournalEvent
     from maxitor_plugin_sdk.events.journal_policy import PATH
@@ -61,18 +62,20 @@ def _installable(world, monkeypatch):
             "action": "Journal",
             "envelope": JournalEvent.model_json_schema(),
         }
-        journal = {"receiver": PATH, "scope": "organization", "schema": json.dumps(receiver)}
+        journal = {"id": str(uuid4()), "receiver": PATH, "scope": "organization", "schema": json.dumps(receiver)}
         return [
-            dict(
+            PluginsStorage._inventory_release(dict(
                 version_id=version,
+                plugin_id=str(uuid4()),
                 passport_id=JOURNAL_ID,
                 name="event_log",
                 version="1.0.0",
                 core_range=">=4,<5",
                 sha256="a" * 64,
-                installed=True,
-                declarations=json.dumps(dict(journal=journal, catalog=[], dependencies=[], rules=[], capture=True)),
-            )
+                declarations=json.dumps(dict(
+                    journal=journal, catalog=[], dependencies=[], optional=[], rules=[], capture=str(uuid4())
+                )),
+            ))
         ]
 
     monkeypatch.setattr(world.plugins, "event_inventory", inventory)

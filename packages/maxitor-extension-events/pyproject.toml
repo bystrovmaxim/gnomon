@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maxitor-extension-events"
-version = "1.4.0"
+version = "1.5.0"
 description = "Private PostgreSQL intake and ordered delivery of Maxitor organization events"
 requires-python = ">=3.12"
 classifiers = ["Private :: Do Not Upload"]
-dependencies = ["maxitor[core]>=4.23,<5"]
+dependencies = ["maxitor[core]>=4.26,<5"]
 
 [project.entry-points."maxitor.extensions"]
 events = "maxitor_events:bind"

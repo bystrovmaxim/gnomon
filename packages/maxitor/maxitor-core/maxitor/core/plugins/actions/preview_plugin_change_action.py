@@ -3,8 +3,10 @@
 from typing import Any, Literal, cast
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administered, administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit
+from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     ChangeEffectSchema,
     InspectParams,
@@ -12,6 +14,7 @@ from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     InspectResult,
 )
 from maxitor.core.plugins.actions.request_install_action import PluginParams
+from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
@@ -51,13 +54,17 @@ class PreviewResult(BaseResult):
     refusal: str | None = Field(description="Core, inventory or package blocker")
     approval: bool = Field(description="Separate release-specific consent required")
     effects: tuple[ChangeEffectSchema, ...] = Field(description="Current and proposed optional connections")
+    event_effects: tuple[EventEffectSchema, ...] = Field(default=(), description="Subscription changes grouped by source")
+    pending_events: int = Field(default=0, description="Unresolved positions that would lose coverage")
     review: str = Field(description="Confirmation binding for a regular command", repr=False)
 
 
 @meta(description="Preview a marketplace command and its effects without changing a selection", domain=PluginsDomain)
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
 @connection(PluginRegistryStorage, key=REGISTRY, description="One organization snapshot")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Seal the proposal")
+@depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(InspectPluginChangeAction, mode=UseCase.include, description="Resolve both sides of every affected connection")
 class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
     @access_decide("Require an active administrator")
@@ -101,7 +108,12 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                     refusal = "core_range"
                 else:
                     try:
-                        await admit(store, row, journal_transition=approval)
+                        if await admit(store, row, journal_transition=approval):
+                            await box.run(
+                                CheckEventInventoryAction,
+                                EventInventoryParams(activation=True, version_id=row["version_id"], digest=row.get("sha256", "")),
+                                {REGISTRY: store},
+                            )
                     except ConflictError as error:
                         refusal = error.reason
             try:
@@ -110,7 +122,7 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                     InspectParams(
                         organization=org, target=row["version_id"], operation="grant" if approval else params.operation
                     ),
-                    {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+                    {REGISTRY: store, INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
                 )
             except TreeRefusedError as error:
                 raise ConflictError("navigation", detail=error.reason) from None
@@ -131,7 +143,14 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
         row = cast(dict[str, Any], state["release"])
         approval, refusal = row["approval"], row["refusal"]
         plan = cast(InspectResult, state["plan"])
+        if not refusal:
+            if plan.unavailable:
+                refusal = "events_unavailable"
+            elif plan.pending_events:
+                refusal = "pending_events"
         return PreviewResult(
+            event_effects=plan.event_effects,
+            pending_events=plan.pending_events,
             version_id=row["version_id"],
             version=row["version"],
             digest=row["sha256"],

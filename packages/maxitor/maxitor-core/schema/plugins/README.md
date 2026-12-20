@@ -54,7 +54,7 @@ Run `python packages/maxitor/maxitor-core/tests/event_registry_postgres.py` from
 [Migration 0013](../../maxitor/core/migrations/plugins/0013_plugin_optional_dependencies.sql) adds
 `plugin_optional_dependencies` and `plugin_optional_dependency_versions`. Each reviewed release owns the
 provider ID, short name and accepted range. The provider can be absent. Existing releases have no optional
-declarations. The installer may select and insert both records. Only required edges authorize event sources.
+declarations. The installer may select and insert both records. An optional declaration alone grants no access to events.
 
 `installing_approvals_view` shows the installer the presence and continuity of consent for a pending installation
 and its protected peers. The period start distinguishes retries. The core retains grant contents. The view loses
@@ -62,3 +62,17 @@ the attempt when its installing period closes. Application rollback leaves these
 
 Run `python packages/maxitor/maxitor-core/tests/optional_dependencies_postgres.py` to exercise fresh and
 populated PostgreSQL 16 databases in isolated containers.
+
+
+## Optional event periods
+
+[Migration 0014](../../maxitor/core/migrations/plugins/0014_plugin_event_periods.sql) records a half-open
+interval for each concrete event, channel, level and input kind. Two composite foreign keys share the
+organization and reference distinct subscriber and provider installations. The channel and level use the
+same dictionaries as the reviewed release. A named input and a full input have independent starts.
+
+PostgreSQL excludes overlaps and enforces one open period per match. The provider index locates active
+recipients. The reverse index preserves access to the subscriber's prior matches. Outstanding revocations
+have a separate recovery index. The installer may open a period or close it once. Only the core records
+loss of access and confirms that the extension settled the corresponding work. The queue stores the opaque
+identity and has no access to this schema.

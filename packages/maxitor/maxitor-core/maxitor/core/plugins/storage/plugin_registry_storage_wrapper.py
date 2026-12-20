@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.datamodel.platform.enabled_extension import EnabledExtension
 from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
@@ -15,6 +16,7 @@ from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptu
 from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
@@ -30,6 +32,8 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
+from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
+from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
@@ -37,11 +41,13 @@ from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapp
 
 if TYPE_CHECKING:
     from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+    from maxitor.core.schemas import CoreSchemas
 
 REGISTRY_ENTITIES = (
     UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
     EventInstallationCoreEntity,
+    PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,
     OrganizationCoreEntity,
     PluginEventTypeCoreEntity,
@@ -71,6 +77,24 @@ REGISTRY_ENTITIES = (
 class PluginRegistryStorageWrapper(SqlStorageWrapper):
     """Expose only the reads needed by the nested registry decision."""
 
+    _setup: CoreSchemas | None = None
+
+    @classmethod
+    def for_setup(cls, session: Any, schemas: CoreSchemas) -> PluginRegistryStorageWrapper:
+        """Borrow the authorized setup session without starting another transaction."""
+        wrapper = cls(session)
+        wrapper._setup = schemas
+        return wrapper
+
+    async def event_inventory(self, *, writing: bool = False) -> list[PluginVersionCoreEntity]:
+        if self._setup is not None:
+            if writing:
+                raise ValueError("setup cannot publish a release")
+            return await PluginEventStorage.setup_inventory(self._connection_manager, self._setup)
+        if writing:
+            return await self._reader.event_inventory(writing=True)
+        return await self._reader.event_inventory()
+
     @classmethod
     def get_wrapper_class(cls) -> type[PluginRegistryStorageWrapper]:
         return cls
@@ -78,6 +102,43 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     @property
     def _reader(self) -> PluginRegistryStorage | PluginRegistryStorageWrapper:
         return cast("PluginRegistryStorage | PluginRegistryStorageWrapper", self._connection_manager)
+
+    async def active_extensions(self) -> tuple[EnabledExtension, ...]:
+        return await self._reader.active_extensions()
+
+    def selected_extensions(self) -> tuple[ExtensionRelease, ...] | None:
+        return self._reader.selected_extensions()
+
+    async def event_links(
+        self, organization: UUID, writer: str | None, subscriber: UUID | None,
+    ) -> list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]]:
+        return await self._reader.event_links(organization, writer, subscriber)
+
+    async def event_periods(
+        self, organization: UUID, writer: str | None, subscriber: UUID | None,
+        *, endpoint: UUID | None = None, at: datetime | None = None,
+    ) -> list[PluginEventPeriodCoreEntity]:
+        if endpoint is None and at is None:
+            return await self._reader.event_periods(organization, writer, subscriber)
+        return await self._reader.event_periods(organization, writer, subscriber, endpoint=endpoint, at=at)
+
+    async def event_versions(self, versions: list[str]) -> list[PluginVersionCoreEntity]:
+        return await self._reader.event_versions(versions)
+
+    async def visible_event_writers(self, organization: UUID, writers: list[str]) -> list[PluginCoreEntity]:
+        return await self._reader.visible_event_writers(organization, writers)
+
+    async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
+        return await self._reader.event_rules(release, writer)
+
+    async def active_period(self, organization: UUID, installation: UUID) -> EventInstallationCoreEntity:
+        return await self._reader.active_period(organization, installation)
+
+    async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
+        await self._reader.open_event_period(period)
+
+    async def end_event_periods(self, organization: UUID, ids: tuple[UUID, ...], at: datetime) -> None:
+        await self._reader.end_event_periods(organization, ids, at)
 
     async def selections(self, organization: str, at: datetime | None = None) -> list[OrganizationPluginCoreEntity]:
         return await self._reader.selections(organization, at)

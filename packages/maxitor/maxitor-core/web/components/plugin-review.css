@@ -53,7 +53,14 @@
 .plugin-access h4 { font-size: 14px; margin: 18px 0 6px; color: var(--ink); font-weight: 600; }
 .plugin-access p { margin: 4px 0 8px; color: #475569; }
 .plugin-access strong { font-weight: 600; }
+.plugin-access h5 { margin: 12px 0 6px; font-size: 14px; }
+.plugin-access .plugin-fields time { color: var(--mx-muted); }
+.plugin-access .plugin-fact span { flex-shrink: 1; }
+.mx-dialog .plugin-access .alert { margin: 10px 0; }
+.mx-dialog .plugin-access .mx-button { white-space: normal; }
+.mx-dialog .plugin-access :is(button,input):focus-visible { outline: 2px solid var(--mx-palette-blue); outline-offset: 2px; }
 .plugin-rule { margin-top: 12px; }
+.plugin-rule + .plugin-rule { border-top: 1px solid var(--mx-line); padding-top: 12px; }
 .plugin-rule .plugin-fields { margin: 6px 0 12px; }
 
 .plugin-sources {

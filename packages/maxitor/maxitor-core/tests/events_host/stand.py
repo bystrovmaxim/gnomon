@@ -14,7 +14,7 @@ if __name__ == "__main__":
 else:
     from . import build, installation
 
-GROUPS = ("admission", "examples", "journal", "operations", "failures")
+GROUPS = ("admission", "examples", "journal", "operations", "failures", "optional")
 
 
 def run(args):
@@ -51,7 +51,7 @@ def run(args):
         if installation.agent(state, "status") != "ready":
             raise ValueError("Start the installation first")
         group = args.group if args.action == "check" else "examples"
-        installation.bind_fixtures(root)
+        installation.bind_fixtures(root, optional=group == "optional")
         if args.action == "measure":
             capacity = importlib.import_module("tests.events_host.capacity")
             capacity.measure(root, state, args.output)

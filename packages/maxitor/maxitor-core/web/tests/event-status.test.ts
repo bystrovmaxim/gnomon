@@ -21,6 +21,32 @@ test("empty and unavailable are different and attempts stay visible",()=>{
   assert.notEqual(statusLabel(true,1), statusLabel(true,0));
   assert.equal(queueIssue({attempts:0,error:null}),"Waiting");
   assert.equal(queueIssue({attempts:1,error:"http://password@internal/private"}),"Delivery failed");
+  assert.match(queueIssue({attempts:0,error:null,in_flight:true}), /reply/i);
+  assert.match(queueIssue({attempts:1,error:"offline",in_flight:false}), /offline/i);
+  assert.notEqual(queueIssue({attempts:1,error:"incompatible"}), queueIssue({attempts:1,error:"offline"}));
+});
+
+test("provider recovery shows the true first source and retained outcomes even after the queue drains", async () => {
+  const {deliveryScope, resolutionLabel, waitingBehind} = await import("../lib/eventStatus.ts");
+  const effects = [{writer:"org.source", subscriber:"org.observer", affected:3}];
+  const other = {subscriber:"org.other",writer:"org.source"};
+  const first = {subscriber:"org.observer",writer:"core"};
+  const revoked = {...first,writer:"org.source",revoked:3,ineligible:2,skipped:0,delivered:1};
+  const status = {queues:[first, other], resolutions:[revoked, {...revoked,...other}]};
+  assert.deepEqual(deliveryScope(status,"org.source",effects).queues,[first]);
+  assert.deepEqual(deliveryScope({...status,queues:[]},"org.source",effects).resolutions,[revoked]);
+  assert.equal(waitingBehind(first,effects[0]),true);
+  assert.equal(waitingBehind(revoked,effects[0]),false);
+  const label = resolutionLabel(revoked);
+  assert.match(label,/Access revoked.*3/);
+  assert.match(label,/Skipped.*0/);
+  assert.match(label,/ended.*2/);
+  assert.match(label,/Delivered.*1/);
+  const view=readFileSync(new URL("../components/EventStatus.tsx",import.meta.url),"utf8");
+  assert.match(view,/item\.writer/);
+  assert.match(view,/resolutionLabel/);
+  assert.match(view,/can_skip/);
+  assert.doesNotMatch(view,/!queues\.length && !message/);
 });
 test("skip is explicit and never promises rollback",()=>{
   assert.equal(skipLabel,"Skip further delivery attempts");
@@ -28,14 +54,17 @@ test("skip is explicit and never promises rollback",()=>{
 });
 
 test("only an administrator in a writable tab can confirm the same failing head", () => {
-  const head = {organization:"org",subscriber:"reader",position:7,event_id:"id",event:"Changed",attempts:2,age:3,
+  const head = {organization:"org",subscriber:"reader",writer:"core",position:7,event_id:"id",event:"Changed",attempts:2,age:3,
+    can_skip:true,in_flight:false,
     depth:1,next_retry:"today",error:"offline",alarms:["attempts"],payload:"private",secret:"token",address:"local"};
   const reviewed = {code:"pine",subscriber:"reader",position:7,event_id:"id"};
   assert.deepEqual(skipTarget("pine",false,head), reviewed);
   assert.equal(skipTarget(undefined,false,head), null);
   assert.equal(skipTarget("pine",true,head), null);
-  assert.equal(skipTarget("pine",false,{...head,attempts:0}), null);
-  for (const changed of [{organization:"other"},{subscriber:"other"},{position:8},{event_id:"old"}]) {
+  for (const changed of [{can_skip:false}, {can_skip:undefined}, {position:0}, {position:2**53}, {attempts:0}, {attempts:NaN}]) {
+    assert.equal(skipTarget("pine",false,{...head,...changed}), null);
+  }
+  for (const changed of [{organization:"other"},{subscriber:"other"},{writer:"other"},{position:8},{event_id:"old"}]) {
     assert.equal(sameHead(head,{...head,...changed}),false);
   }
   assert.equal(stoppedLabel,"Further delivery attempts have stopped for this event.");

@@ -16,8 +16,10 @@ from __future__ import annotations
 import uuid
 
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administrator_verdict, fits_core, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
+from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.events import InstallRefusedEvent
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
@@ -66,6 +68,8 @@ class PluginStateResult(BaseResult):
 
 @meta(description="Ask to install a plugin of the marketplace into the organization", domain=PluginsDomain)
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
+@depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
     InspectPluginChangeAction,
     mode=UseCase.include,
@@ -110,7 +114,12 @@ class RequestInstallAction(BaseAction[ChangeParams, PluginStateResult]):
                     raise ConflictError("not_installable")
                 if not fits_core(found["core_range"]):
                     raise ConflictError("core_range", range=found["core_range"])
-                await admit(store, found)
+                if await admit(store, found):
+                    await box.run(
+                        CheckEventInventoryAction,
+                        EventInventoryParams(activation=True, version_id=found["version_id"], digest=found.get("sha256", "")),
+                        {REGISTRY: store},
+                    )
                 row_id = str(uuid.uuid4())
                 try:
                     plan = await box.run(
@@ -121,7 +130,7 @@ class RequestInstallAction(BaseAction[ChangeParams, PluginStateResult]):
                             operation="install",
                             confirmation=params.review,
                         ),
-                        {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
+                        {REGISTRY: store, INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
                     )
                 except TreeRefusedError as error:
                     raise ConflictError("navigation", detail=error.reason) from None

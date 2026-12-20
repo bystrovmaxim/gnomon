@@ -23,6 +23,12 @@ PLUGIN = {
 }
 
 
+OPTIONAL = {
+    "passport": 6,
+    "dependencies": [PLUGIN["dependencies"][0] | {"optional": True, "name": "writer"}, PLUGIN["dependencies"][1]],
+}
+
+
 class Item(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     title: str
@@ -40,7 +46,9 @@ def release(version="1.1", name="ItemAddedEvent", pairs=(("business", "info"), (
         "payload": payload or Item.model_json_schema(),
         "pairs": [{"channel": c, "level": level} for c, level in pairs],
     }
-    return Release.of({"producer": NOTES, "version": version, "events": {key: event} if pairs else {}}, "a" * 64)
+    return Release.of(
+        {"producer": NOTES, "version": version, "events": {key: event} if pairs else {}}, "a" * 64, short_name="writer"
+    )
 
 
 def receiver(model, path=PATH, plugin="observer"):
@@ -73,11 +81,13 @@ def test_release_snapshot_and_direct_identity():
 
 
 @pytest.mark.parametrize("rule,model", [(RULE, NAMED), (WILD, ReceivedAnyEvent)])
-def test_format6_optional_writer_is_not_a_subscription_source(rule, model):
+def test_format6_verifies_the_declared_optional_source_on_its_own_evidence(rule, model):
     required, extension = PLUGIN["dependencies"]
     assert check([rule], model, passport=6, dependencies=[required | {"optional": False}, extension]) is None
+    assert check([rule], model, writers=(), **OPTIONAL) is None
+    assert check([rule], model, writers=[release(pairs=())], **OPTIONAL) is None
     with pytest.raises(ValueError, match="direct dependency"):
-        check([rule], model, passport=6, dependencies=[required | {"optional": True, "name": "writer"}, extension])
+        check([rule], model, passport=6, dependencies=[extension])
 
 
 @pytest.mark.parametrize("key", ["events", "levels", "channels"])

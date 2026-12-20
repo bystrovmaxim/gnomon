@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: optional-writer
+    attach: root
+    title: Optional writer
+    icon: note
+    order: 540
+    page: /
+    roles: [member]

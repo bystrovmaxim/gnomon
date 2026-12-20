@@ -97,7 +97,8 @@ def test_event_sdk_boundary(package: str, extra: str) -> None:
     ]
     sdk, = (dep for dep in deps if dep.name == "maxitor-plugin-sdk")
     current = parse_wheel_filename(_latest_wheel("maxitor-plugin-sdk").name)[1]
-    assert current in sdk.specifier and "2.2.0" in sdk.specifier
+    assert current in sdk.specifier and "2.3.0" in sdk.specifier
+    assert ("2.2.0" in sdk.specifier) == (package != "maxitor")
     assert ("2.1.0" in sdk.specifier) == (package not in {"maxitor", "maxitor-plugin-dashboard"})
     assert all(version not in sdk.specifier for version in ("1.11.0", "2.0.0", "3.0.0"))
     assert not {d.name for d in deps} & (set(_DIST_TREE) - {"maxitor", "maxitor-plugin-sdk"})

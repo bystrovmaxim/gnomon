@@ -5,7 +5,9 @@ from importlib.metadata import version
 from uuid import uuid4
 
 import pytest
+from maxitor.core.extension_api.delivery import EndPeriodParams, EndPeriodResult
 from maxitor.core.extensions.dispatch import Dispatch
+from maxitor.core.extensions.event_intake import EventIntakeController, IntakeUnavailableError
 from maxitor.core.extensions.registered_socket import registered_sockets
 from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.events.machine import EventMachine
@@ -94,3 +96,78 @@ async def test_a_pending_private_read_cannot_outlive_the_approved_binding(monkey
         resume.set()
         with pytest.raises(PermissionError, match="stale_handle"):
             await pending
+
+
+
+@pytest.mark.parametrize("optional", [False, True])
+async def test_setup_checks_only_installed_optional_rules_against_the_selected_binding(optional):
+    from maxitor.core.extensions.compatibility import installed_conflicts
+    from maxitor.core.schemas import CoreSchemas
+    from maxitor_plugin_sdk.extensions.lock import Entry
+
+    from tests.test_event_admission import _observer, _registry, writer
+
+    class Session:
+        installed = True
+
+        async def fetch(self, sql):
+            if "AS declarations" in sql:
+                return [_registry(writer(), "source"), _registry(_observer(optional=optional))]
+            if not self.installed:
+                return []
+            return [dict(
+                organization_id="org", version_id="version", passport_id="org.test.observer",
+                version="0.4.0", extension_key="events", version_range=">=1,<2",
+            )]
+
+    entry = Entry("events", "maxitor-extension-events", "1.4.0", "events.whl", "a" * 64, RIGHTS)
+    session = Session()
+    issues = await installed_conflicts(session, CoreSchemas(), (entry,))
+    assert not issues or "optional subscriptions require events" in issues[0], issues
+    assert bool(issues) is optional
+    assert not await installed_conflicts(session, CoreSchemas(), (replace(entry, version="1.5.0"),))
+    session.installed = False
+    assert not await installed_conflicts(session, CoreSchemas(), ())
+
+
+def test_worker_requires_the_period_migration_before_serving_optional_events():
+    from types import SimpleNamespace
+
+    from maxitor.core.extensions.activate import verify_event_ledger
+
+    current = SimpleNamespace(id="events", version="1.5.0")
+    prefix = tuple(SimpleNamespace(name=f"000{i}_existing.sql") for i in range(1, 4))
+    final = SimpleNamespace(name="0004_optional_event_periods.sql")
+    item = SimpleNamespace(
+        entry=current, candidate=SimpleNamespace(scripts=prefix), completed=3, changes=(),
+    )
+    with pytest.raises(ValueError, match="period"):
+        verify_event_ledger(item, worker=True)
+    current.version = "1.4.0"
+    verify_event_ledger(item, worker=True)
+    item.candidate.scripts += (final,)
+    item.changes = (final,)
+    with pytest.raises(ValueError, match="period"):
+        verify_event_ledger(item, worker=False)
+    current.version = "1.5.0"
+    verify_event_ledger(item, worker=False)
+    with pytest.raises(ValueError, match="ledger"):
+        verify_event_ledger(item, worker=True)
+    item.completed, item.changes = 4, ()
+    verify_event_ledger(item, worker=True)
+
+
+
+async def test_revocation_returns_only_confirmed_periods_while_connected():
+    intake = EventIntakeController({})
+    organization, subscriber = uuid4(), "io.test.reader"
+    periods = (uuid4(), uuid4())
+
+    async def acknowledge(request):
+        assert request == EndPeriodParams(organization=organization, subscriber=subscriber, periods=periods)
+        return EndPeriodResult(resolved=1, periods=periods[:1])
+
+    with intake.connected(acknowledge, operations={"reconcile": acknowledge}):
+        assert await intake.revoked(organization, subscriber, periods) == periods[:1]
+    with pytest.raises(IntakeUnavailableError):
+        await intake.revoked(organization, subscriber, periods)

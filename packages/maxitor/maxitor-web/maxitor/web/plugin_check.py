@@ -20,7 +20,8 @@ from maxitor_plugin_sdk.events.catalog import check_sdk, read_json
 from maxitor_plugin_sdk.events.evidence import MEMBER, validate_contract
 from maxitor_plugin_sdk.events.inventory import checked_writers, read_catalogs
 from maxitor_plugin_sdk.events.projection import project
-from maxitor_plugin_sdk.events.subscription import check_subscriptions
+from maxitor_plugin_sdk.events.subscription import review_subscriptions
+from maxitor_plugin_sdk.events.subscription_review import SubscriptionReview
 from maxitor_plugin_sdk.extensions.passport import DOCUMENT
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from packaging.version import Version
@@ -108,7 +109,8 @@ def _contract(path: Path, passport: dict[str, Any], dist: str) -> dict[str, Any]
 
 
 def check(
-    path: Path, core_version: str, *, core_wheel: Path | None = None, extensions: Sequence[str] = (), event_catalogs: Sequence[Path] = ()
+    path: Path, core_version: str, *, core_wheel: Path | None = None, extensions: Sequence[str] = (),
+    event_catalogs: Sequence[Path] = (), diagnostics: list[SubscriptionReview] | None = None,
 ) -> list[str]:
     """Resolve the selected core, direct writers and both extension inventories offline."""
     target = select_core(core_version, core_wheel)
@@ -140,7 +142,9 @@ def check(
                     check_sdk(metadata.get("dependencies", []), passport)
                 contract = _contract(path, passport, dist)
                 if contract is not None:
-                    check_subscriptions(passport, contract["receivers"], writers, distribution=dist)
+                    reviews = review_subscriptions(passport, contract["receivers"], writers, distribution=dist)
+                    if diagnostics is not None:
+                        diagnostics.extend(reviews)
             except ValueError as error:
                 problems.append(f"event_contract: {error}")
     return problems
@@ -165,13 +169,17 @@ def main(argv: Sequence[str]) -> int:
                         help="offline writer wheels and extension versions, repeatable")
     args = parser.parse_args(list(argv))
     try:
-        problems = check(args.path, args.core, core_wheel=args.core_wheel, extensions=args.extension, event_catalogs=args.event_catalog)
+        diagnostics: list[SubscriptionReview] = []
+        problems = check(args.path, args.core, core_wheel=args.core_wheel, extensions=args.extension,
+                         event_catalogs=args.event_catalog, diagnostics=diagnostics)
     except LookupError as error:
         print(f"maxitor plugin check: {error}", file=sys.stderr)
         return 2
     except ValueError as error:
         print(f"maxitor plugin check: {error}", file=sys.stderr)
         return 1
+    for review in diagnostics:
+        print(review.message)
     for problem in problems:
         print(problem)
     if not problems:

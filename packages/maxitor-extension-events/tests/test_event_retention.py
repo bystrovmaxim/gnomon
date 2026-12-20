@@ -5,10 +5,50 @@ from uuid import uuid4
 
 import pytest
 from events_host import ORG, service
-from fixtures_events import BEGIN, grant, observer, offered, publish
+from fixtures_events import BEGIN, TEN, copies, grant, install, observer, offered, period, publish, subscribe
 from maxitor.core.extension_api.delivery import EndPeriodParams, PendingParams
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from worker_fixture import Worker, queued
+
+
+@pytest.mark.parametrize("database", ["optional"], indirect=True)
+async def test_retiring_optional_bodies_keeps_both_permanent_decisions_across_reopening(database):
+    from maxitor_events.actions.maintain_partitions_action import MaintainParams, MaintainPartitionsAction
+
+    db = await observer(database)
+    try:
+        event = "RetainedEvent"
+        await publish(db, event)
+        item, release = await install(db, "io.test.retained", optional=True)
+        await subscribe(db, release, event)
+        empty, active = offered(event), offered(event)
+        async with service(database) as client:
+            assert (await client.submit([empty])).status_code == 200
+            first = await period(db, item, event)
+            assert (await client.submit([active])).status_code == 200
+        assert not await copies(db, empty)
+        (delivery,) = await copies(db, active)
+        assert delivery["optional_period_id"] == first
+        await db.execute(
+            "UPDATE event_deliveries SET resolution_code='delivered',resolved_at=now() WHERE id=$1", delivery["id"]
+        )
+        await db.execute("UPDATE event_queue_heads SET acknowledged_mark=2 WHERE event_queue_id=$1", delivery["event_queue_id"])
+        await db.execute("UPDATE plugin_event_periods SET ended_at=$2,updated_at=$2 WHERE id=$1", first, TEN.replace(minute=10))
+        successor = await period(db, item, event, TEN.replace(minute=20))
+        worker = Worker(database, None)
+        result = await worker.run(
+            MaintainPartitionsAction, MaintainParams(today=delivery["accepted_day"] + timedelta(days=1), keep_days=0)
+        )
+        assert result.removed == 1
+        async with service(database) as client:
+            reply = await client.submit([empty, {**active, "fields": {"title": "Different"}}])
+            assert reply.json()["results"] == [{"id": row["id"], "status": "accepted"} for row in (empty, active)]
+        assert await db.fetchval("SELECT count(*) FROM event_acceptances") == 2
+        assert await db.fetchval("SELECT count(*) FROM event_deliveries") == 0
+        assert await db.fetchval("SELECT next_position FROM event_queues") == 2
+        assert await db.fetchval("SELECT id FROM plugin_event_periods WHERE ended_at IS NULL") == successor
+    finally:
+        await db.close()
 
 
 async def test_ended_period_retention_and_permanent_id(database):

@@ -7,9 +7,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, ClassVar, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
@@ -30,6 +32,8 @@ from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKe
 from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS, PluginEventStorage
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.plugins_storage import PLUGIN_VERSIONED, PluginsStorage
+from maxitor.core.plugins.tree_builder import Node
+from maxitor.core.plugins.wheel import WheelContents
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
@@ -72,11 +76,22 @@ class PluginRegistryStorage(PostgresStorage):
     in_transaction = CoreStorage.in_transaction
     organization_for = CoreStorage.organization_for
     event_installations = PluginEventStorage.event_installations
+    unsettled_event_losses = PluginEventStorage.unsettled_event_losses
+
+    async def acknowledge_event_losses(self, organization: UUID, periods: tuple[UUID, ...], at: datetime) -> None:
+        """Only the validated extension acknowledgement may retire an outstanding obligation."""
+        await self._execute(
+            """UPDATE plugin_event_periods SET reconciled_at=greatest($3,revoked_at),updated_at=greatest($3,revoked_at)
+               WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND revoked_at IS NOT NULL AND reconciled_at IS NULL""",
+            (organization, periods, at),
+        )
+
     event_directory = PluginEventStorage.event_directory
     event_rules = PluginEventStorage.event_rules
     plugin_lock = PluginsStorage.plugin_lock
     organization_lock = PluginsStorage.organization_lock
     version_lock = PluginsStorage.version_lock
+    locked_installation_version = PluginsStorage.locked_installation_version
     try_hold = PluginsStorage.try_hold
     release = PluginsStorage.release
     try_claim = PluginsStorage.try_claim
@@ -92,7 +107,12 @@ class PluginRegistryStorage(PostgresStorage):
     dependencies = PluginsStorage.dependencies
     sections = PluginsStorage.sections
     deployment_guard = PluginsStorage.deployment_guard
-    event_inventory = PluginsStorage.event_inventory
+    event_inventory = PluginEventStorage.event_inventory
+    event_versions = PluginEventStorage.event_versions
+    visible_event_writers = PluginEventStorage.visible_event_writers
+    event_links = PluginEventStorage.event_links
+    event_periods = PluginsStorage.event_periods
+
     event_sources = PluginsStorage.event_sources
     public_offers = PluginsStorage.public_offers
     last_journal_grant = PluginsStorage.last_journal_grant
@@ -122,12 +142,140 @@ class PluginRegistryStorage(PostgresStorage):
             await self.rollback()
             raise
 
+    # A normal loss and a revocation both close coverage at the organization change time.
+    # Only revocation leaves work for the reconciler, even if the same scope reopens first.
+    async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
+        """Insert only the columns available to both lifecycle owners."""
+        await self._execute(
+            """INSERT INTO plugin_event_periods
+               (id,organization_id,subscriber_organization_plugin_id,provider_organization_plugin_id,
+                event_name,channel_code,level_code,full_input,started_at,created_at)
+               VALUES ($1,$2,$3::text::uuid,$4::text::uuid,$5,$6,$7,$8,$9,$9)""",
+            (period.id, period.organization_id, period.subscriber.id, period.provider.id,
+             period.event_name, period.channel.id, period.level.id, period.full_input, period.started_at),
+        )
+
+    async def end_event_periods(self, organization: UUID, ids: tuple[UUID, ...], at: datetime) -> None:
+        """End the lost scopes of the selection on the same transaction."""
+        await self._execute(
+            """UPDATE plugin_event_periods SET ended_at=$3,updated_at=$3
+               WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND ended_at IS NULL""",
+            (organization, ids, at),
+        )
+
+    async def revoke_event_period(self, organization: UUID, period_id: UUID, at: datetime) -> None:
+        """The core records the obligation to reconcile before releasing the lifecycle guard."""
+        await self._execute(
+            """UPDATE plugin_event_periods SET ended_at=$3,revoked_at=$3,updated_at=$3
+               WHERE organization_id=$1 AND id=$2 AND ended_at IS NULL""",
+            (organization, period_id, at),
+        )
+
     async def register_events(
         self, version_id: str, passport: dict[str, Any], contract: dict[str, Any] | None, at: datetime, operation: str
     ) -> None:
         """Write declarations with their history in the existing review transaction."""
         for table, row in declaration_rows(version_id, passport, contract, at):
             await self.insert(table, row, at, None, operation)
+
+    async def publish_release(
+        self, found: dict[str, Any], target: str, contents: WheelContents, nodes: list[Node], operation: str
+    ) -> None:
+        """Record a reviewed release and all its declarations under the same plugin lock and change time."""
+        passport = contents.passport
+        changed = await self.plugin_lock(target)
+        await self.register_events(found["id"], passport, contents.contract, changed, operation)
+        if target == found["plugin_id"]:
+            await self.update(
+                "plugin",
+                {"id": target},
+                {
+                    "passport_id": passport["id"],
+                    "name": passport["name"],
+                    "title": passport["title"],
+                    "description": passport["description"],
+                    "updated_at": changed,
+                },
+                changed,
+                None,
+                operation,
+            )
+        else:
+            await self.update(
+                "plugin", {"id": found["plugin_id"]}, {"state": "withdrawn", "updated_at": changed}, changed, None, operation
+            )
+        for dependency in passport.get("dependencies") or []:
+            extension = "extension" in dependency
+            optional = dependency.get("optional", False)
+            table = "plugin_extension_requirements" if extension else "plugin_dependency"
+            await self.insert(
+                "plugin_optional_dependencies" if optional else table,
+                {
+                    "id": str(uuid4()),
+                    "plugin_version_id": found["id"],
+                    ("extension_key" if extension else "passport_id"): dependency["extension" if extension else "id"],
+                    **({"provider_name": dependency["name"]} if optional else {}),
+                    "version_range": dependency["version"],
+                    "created_at": changed,
+                    "updated_at": None,
+                },
+                changed,
+                None,
+                operation,
+            )
+        for node in nodes:
+            await self.insert(
+                "plugin_node",
+                {
+                    "id": str(uuid4()),
+                    "plugin_version_id": found["id"],
+                    "full_name": node.full_name,
+                    "parent": node.parent,
+                    "position": node.position,
+                    "node_order": node.order,
+                    "title": node.title,
+                    "icon": node.icon,
+                    "page": node.page,
+                    "each_source": node.each_source,
+                    "each_key": node.each_key,
+                    "roles": list(node.roles),
+                    "opens": node.opens,
+                    "created_at": changed,
+                    "updated_at": None,
+                },
+                changed,
+                None,
+                operation,
+            )
+        await self.update(
+            "plugin_version",
+            {"id": found["id"]},
+            {
+                "plugin_id": target,
+                "version": passport["version"],
+                "core_range": passport["requires"]["maxitor"],
+                # What a page's history is checked against when the page gives it (spec 082).
+                "history_actions": sorted(contents.actions),
+                "history_compare": list((passport.get("history") or {}).get("compare") or []),
+                "state": "active",
+                "reason": None,
+                "checked_at": changed,
+                "updated_at": changed,
+            },
+            changed,
+            None,
+            operation,
+        )
+
+    async def fail_installation(self, organization: str, row_id: str, reason: str, operation: str) -> None:
+        """Persist a failure on the attempt already claimed by the installer."""
+        changed = await self.organization_lock(organization)
+        await self.update(
+            "organization_plugin",
+            {"organization_id": organization, "id": row_id},
+            {"state": "failed", "reason": reason, "updated_at": changed},
+            changed, None, operation,
+        )
 
     async def build_version(
         self,
@@ -397,7 +545,11 @@ class PluginRegistryStorage(PostgresStorage):
             return []
         rows = await self._fetch(
             """SELECT v.id::text,v.plugin_id::text,p.passport_id,p.name,p.title,v.version,v.sha256,v.state,v.core_range,
-                      j.id AS protected
+                      j.id AS protected,
+                      ARRAY(SELECT s.id FROM plugin_event_subscriptions s
+                            WHERE s.plugin_version_id=v.id ORDER BY s.ordinal) AS subscription_ids,
+                      ARRAY(SELECT s.writer_key FROM plugin_event_subscriptions s
+                            WHERE s.plugin_version_id=v.id ORDER BY s.ordinal) AS subscription_writers
                FROM plugin_version v JOIN plugin p ON p.id=v.plugin_id
                LEFT JOIN plugin_event_journals j ON j.plugin_version_id=v.id AND j.scope='organization'
                WHERE v.id=ANY($1::text[]::uuid[]) ORDER BY p.passport_id""",
@@ -412,6 +564,12 @@ class PluginRegistryStorage(PostgresStorage):
                 id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"], title=row["title"]
             )
             key = row["id"]
+            # Selection planning needs only the direct writers. The full receiver contracts stay
+            # in event_versions, where the caller has scoped the read to the affected releases.
+            subscriptions = tuple(
+                PluginEventSubscriptionCoreEntity.partial(id=identity, writer_key=writer)
+                for identity, writer in zip(row.get("subscription_ids", ()), row.get("subscription_writers", ()), strict=True)
+            )
             result.append(
                 PluginVersionCoreEntity.partial(
                     id=key,
@@ -421,6 +579,9 @@ class PluginRegistryStorage(PostgresStorage):
                     state=PluginVersionLifecycle(row["state"]),
                     core_range=row["core_range"],
                     event_journals=CompositeMany(ids=(row["protected"],) if row["protected"] else ()),
+                    event_subscriptions=CompositeMany(
+                        ids=tuple(s.id for s in subscriptions), entities=subscriptions, entities_loaded=True,
+                    ),
                     dependencies=required.get(key, CompositeMany(entities_loaded=True)),
                     optional_dependencies=optional.get(key, CompositeMany(entities_loaded=True)),
                     nodes=nodes.get(key, CompositeMany(entities_loaded=True)),

@@ -33,9 +33,11 @@ from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptu
 from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity
+from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity
 from maxitor.core.extensions.selection import selected
 from maxitor.core.plugins.entities import (
@@ -48,7 +50,6 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
-from maxitor.core.plugins.event_inventory import inventory_sql
 from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
 from maxitor.core.storage.core_storage import VERSIONED
 from maxitor.core.storage.deployment_guard import shared
@@ -124,6 +125,7 @@ def like_pattern(query: str) -> str:
     OrganizationCoreEntity,
     PluginEventTypeCoreEntity,
     PluginEventOfferCoreEntity,
+    PluginEventPeriodCoreEntity,
     PluginEventSubscriptionCoreEntity,
     PluginEventNameCoreEntity,
     PluginEventCaptureCoreEntity,
@@ -136,6 +138,7 @@ def like_pattern(query: str) -> str:
     PluginExtensionRequirementCoreEntity,
     EnabledExtension,
     PluginDependencyCoreEntity,
+    PluginOptionalDependencyCoreEntity,
     PluginNodeCoreEntity,
     OrganizationPluginCoreEntity,
     PluginProcessCoreEntity,
@@ -210,13 +213,43 @@ class PluginsStorage(PluginEventStorage):
                 ("user_versions", "organization_id", organization_id),
                 ("boundary_versions", "organization_id", organization_id),
                 ("boundary_user_versions", "organization_id", organization_id),
-                ("organization_plugin_versions", "organization_id", organization_id),
+                (
+                    "(SELECT organization_id,valid_from_at,valid_to_at FROM organization_plugin_versions "
+                    "UNION ALL SELECT organization_id,started_at,ended_at FROM plugin_event_periods) AS changes",
+                    "organization_id", organization_id,
+                ),
             ],
         )
 
     async def version_lock(self: PluginsStorage | PluginRegistryStorage, version_id: str) -> None:
         """Deploying one version: two installs of it never build it twice."""
         await self._fetchval("SELECT pg_advisory_xact_lock(hashtext($1))", (f"version:{version_id}",))
+
+    async def locked_installation_version(
+        self: PluginsStorage | PluginRegistryStorage,
+        organization: str,
+        installation: str,
+        expected: tuple[str, str, datetime | None],
+    ) -> PluginVersionCoreEntity | None:
+        """Read a version under its lock only if the claimed row still belongs to the same attempt."""
+        row = await self.row(organization, installation)
+        if row is None or (row["state"], row["version_id"], row.get("updated_at")) != expected:
+            return None
+        await self.version_lock(row["version_id"])
+        version = await self.version(row["version_id"])
+        if version is None:
+            return None
+        plugin = PluginCoreEntity.partial(
+            id=version["plugin_id"], name=version["name"], passport_id=version["passport_id"]
+        )
+        return PluginVersionCoreEntity.partial(
+            id=version["id"],
+            version=version["version"],
+            plugin=AssociationOne(id=plugin.id, entity=plugin),
+            sha256=version["sha256"],
+            deployed_at=version.get("deployed_at"),
+            schema_name=version["schema_name"],
+        )
 
     async def try_hold(self: PluginsStorage | PluginRegistryStorage, key: str) -> bool:
         """Hold ``key`` for this connection until ``release``; ``False`` when another process holds it."""
@@ -301,11 +334,37 @@ class PluginsStorage(PluginEventStorage):
         if organization is not None:
             await self.lifecycle_guard(organization, exclusive=True)
 
-    async def event_inventory(self: PluginsStorage | PluginRegistryStorage, *, writing: bool = False) -> list[dict[str, Any]]:
-        """Serialize release changes with final admission and re-read all affected versions."""
-        lock = "pg_advisory_xact_lock" if writing else "pg_advisory_xact_lock_shared"
-        await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
-        return [dict(row) for row in await self._fetch(inventory_sql(), ())]
+    async def event_periods(
+        self: PluginsStorage | PluginRegistryStorage, organization: UUID, writer: str | None, subscriber: UUID | None,
+        *, endpoint: UUID | None = None, at: datetime | None = None,
+    ) -> list[PluginEventPeriodCoreEntity]:
+        """The latest interval per concrete scope, including a loss until superseded."""
+        rows = await self._fetch(
+            """SELECT DISTINCT ON (e.subscriber_organization_plugin_id, e.provider_organization_plugin_id,
+                   e.event_name, e.channel_code, e.level_code, e.full_input)
+                   e.id, e.organization_id, e.subscriber_organization_plugin_id::text AS subscriber,
+                   e.provider_organization_plugin_id::text AS provider, e.event_name, e.channel_code, e.level_code,
+                   e.full_input, e.started_at, e.ended_at, e.revoked_at, e.reconciled_at, e.created_at, e.updated_at
+               FROM plugin_event_periods e
+               JOIN organization_plugin op ON op.organization_id=e.organization_id AND op.id=e.provider_organization_plugin_id
+               JOIN plugin p ON p.id=op.plugin_id
+               WHERE e.organization_id=$1 AND ($2::text IS NULL OR p.passport_id=$2)
+                   AND ($3::uuid IS NULL OR e.subscriber_organization_plugin_id=$3)
+                   AND ($4::uuid IS NULL OR $4 IN (e.provider_organization_plugin_id,e.subscriber_organization_plugin_id))
+                   AND ($5::timestamptz IS NULL OR e.started_at <= $5)
+               ORDER BY e.subscriber_organization_plugin_id, e.provider_organization_plugin_id,
+                   e.event_name, e.channel_code, e.level_code, e.full_input, e.started_at DESC""",
+            (organization, writer, subscriber, endpoint, at),
+        )
+        periods = []
+        for row in rows:
+            data = dict(row)
+            periods.append(PluginEventPeriodCoreEntity(
+                subscriber=AssociationOne(id=data.pop("subscriber")), provider=AssociationOne(id=data.pop("provider")),
+                channel=AssociationOne(id=data.pop("channel_code")), level=AssociationOne(id=data.pop("level_code")),
+                **data,
+            ))
+        return periods
 
     async def event_sources(self: PluginsStorage | PluginRegistryStorage, organization: str) -> list[PluginVersionCoreEntity]:
         rows = await self._fetch(
@@ -780,6 +839,7 @@ class PluginsStorage(PluginEventStorage):
 
 @meta(description="Guarded event registry reads for nested actions")
 @entities(EventInstallationCoreEntity, PluginEventSubscriptionCoreEntity, PluginEventTypeCoreEntity,
+          OrganizationPluginCoreEntity, PluginEventPeriodCoreEntity,
           OrganizationCoreEntity, PluginEventCaptureCoreEntity, PluginVersionCoreEntity)
 class EventRegistryStorageWrapper(SqlStorageWrapper):
     """Allow nested registry reads without handing the child transaction control."""
@@ -791,8 +851,21 @@ class EventRegistryStorageWrapper(SqlStorageWrapper):
     async def event_directory(self, organization: UUID, writer: str) -> OrganizationCoreEntity | None:
         return await cast(PluginsStorage, self._connection_manager).event_directory(organization, writer)
 
-    async def event_receiver(self, release: str, writer: str) -> PluginVersionCoreEntity | None:
-        return await cast(PluginsStorage, self._connection_manager).event_receiver(release, writer)
+    async def event_receiver(self, release: str, writer: str, ordinals: tuple[int, ...] = ()) -> PluginVersionCoreEntity | None:
+        store = cast(PluginsStorage, self._connection_manager)
+        if ordinals:
+            return await store.event_receiver(release, writer, ordinals)
+        return await store.event_receiver(release, writer)
+
+    async def event_links(
+        self, organization: UUID, writer: str | None, subscriber: UUID | None,
+    ) -> list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]]:
+        return await cast(PluginsStorage, self._connection_manager).event_links(organization, writer, subscriber)
+
+    async def event_periods(
+        self, organization: UUID, writer: str | None, subscriber: UUID | None,
+    ) -> list[PluginEventPeriodCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_periods(organization, writer, subscriber)
 
     async def event_organization(self, organization: str) -> OrganizationCoreEntity | None:
         return await cast(PluginsStorage, self._connection_manager).event_organization(organization)
@@ -800,8 +873,27 @@ class EventRegistryStorageWrapper(SqlStorageWrapper):
     async def event_capture(self, release: str) -> PluginEventCaptureCoreEntity | None:
         return await cast(PluginsStorage, self._connection_manager).event_capture(release)
 
-    async def event_installations(self, organization: UUID, writer: str) -> list[EventInstallationCoreEntity]:
-        return await cast(PluginsStorage, self._connection_manager).event_installations(organization, writer)
+    async def event_installations(
+        self, organization: UUID, writer: str, *, recipient: str | None = None
+    ) -> list[EventInstallationCoreEntity]:
+        return await cast(PluginsStorage, self._connection_manager).event_installations(
+            organization, writer, recipient=recipient
+        )
+
+    async def event_period_evidence(
+        self, organization: UUID, subscriber: str, writer: str, identity: UUID,
+    ) -> PluginEventPeriodCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).event_period_evidence(
+            organization, subscriber, writer, identity
+        )
+
+    async def unsettled_event_losses(
+        self, organization: UUID, subscriber: str
+    ) -> list[tuple[PluginEventPeriodCoreEntity, PluginCoreEntity]]:
+        return await cast(PluginsStorage, self._connection_manager).unsettled_event_losses(organization, subscriber)
+
+    async def journal_access(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        return await cast(PluginsStorage, self._connection_manager).journal_access(organization)
 
     async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
         return await cast(PluginsStorage, self._connection_manager).event_rules(release, writer)

@@ -8,10 +8,14 @@ import tomllib
 
 from tests.extension_host.build_probe import ROOT
 
+# Setup and the live marketplace use the same nested compatibility and queue review.
+SHARED_REVIEW = {
+    "ExtensionStorage", "CoreExtensionRole", "CheckEventInventoryAction", "ApplyEventPeriodsAction",
+    "CheckPendingEventsAction", "PlanEventChangeAction", "ResolveEventSubscriptionsAction", "EventAuthorityRole",
+}
 EXPECTED = {
-    "maxitor": {"ExtensionStorage", "ExtensionMigrationsStorage", "ReportExtensionRefusalAction", "CoreExtensionRole"},
-    "plugin-installer": {
-        "ExtensionStorage",
+    "maxitor": SHARED_REVIEW | {"ExtensionMigrationsStorage", "ReportExtensionRefusalAction", "ReconcileEventPeriodsAction"},
+    "plugin-installer": SHARED_REVIEW | {
         "SetupAction",
         "SetupController",
         "InstallerRole",
@@ -20,6 +24,9 @@ EXPECTED = {
     },
     "maxitor-extension-events": {
         "EventsStorage",
+        "EventsStorageWrapper",
+        "AllocateEventPositionsAction",
+        "SettleDeliveryAction",
         "AcceptEventsAction",
         "InspectEventsAction",
         "ProjectJournalEventAction",

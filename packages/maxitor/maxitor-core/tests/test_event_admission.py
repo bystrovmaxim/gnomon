@@ -3,6 +3,7 @@
 import json
 from hashlib import sha256
 from importlib.metadata import version
+from uuid import uuid4
 
 import pytest
 import yaml
@@ -17,7 +18,7 @@ WRITER = RELEASE["producer"]
 KEY = WRITER + ":ItemAddedEvent"
 
 
-def writer(**changes):
+def writer(*, wire="string", release="0.4.0", **changes):
     passport = yaml.safe_load(PASSPORT)
     passport.update(
         passport=5,
@@ -29,7 +30,7 @@ def writer(**changes):
     payload = {
         "type": "object",
         "additionalProperties": False,
-        "properties": {"title": {"type": "string"}},
+        "properties": {"title": {"type": wire}},
         "required": ["title"],
     }
     item = {
@@ -39,7 +40,18 @@ def writer(**changes):
         "pairs": [{"channel": "business", "level": "info"}],
     }
     evidence = {**RELEASE, "catalog": {KEY: item}, "events": {KEY: item}, "capture": True}
-    return artifact(**{FILE: yaml.safe_dump(passport), PATH: json.dumps(evidence)})
+    from tests.test_event_wheels import META
+
+    return artifact(
+        **{
+            FILE: yaml.safe_dump({**passport, "version": release}),
+            PATH: json.dumps({**evidence, "version": release}),
+            META: None,
+            META.replace(
+                "0.4.0", release
+            ): f"Name: maxitor-notes\nVersion: {release}\nRequires-Dist: maxitor-plugin-sdk>=2,<3\n",
+        }
+    )
 
 
 async def test_review_registers_history_and_version_in_one_transaction(tmp_path):
@@ -136,37 +148,46 @@ def _registry(data, key="version"):
         raw = json.dumps(item["payload"])
         catalog.append(
             dict(
+                id=str(uuid4()),
                 name=item["qualified_name"].split(":")[1],
                 payload=raw,
                 digest=sha256(raw.encode()).hexdigest(),
-                pairs=item["pairs"],
+                pairs=[dict(p, id=str(uuid4())) for p in item["pairs"]],
             )
         )
     rules = [
-        {**rule, "schema": json.dumps(evidence["receivers"][rule["receiver"]])}
-        for rule in doc["events"].get("receives", [])
+        {
+            **rule,
+            "id": str(uuid4()),
+            "ordinal": ordinal,
+            "schema": json.dumps(evidence["receivers"][rule["receiver"]]),
+            "name_ids": [str(uuid4()) for _ in rule["events"]],
+        }
+        for ordinal, rule in enumerate(doc["events"].get("receives", []))
     ]
+    dependencies = [dict(key=str(uuid4()), **edge) for edge in doc["dependencies"] if "id" in edge]
     return dict(
         version_id=key,
+        plugin_id=str(uuid4()),
         passport_id=doc["id"],
         name=doc["name"],
         version=doc["version"],
         sha256=sha256(data).hexdigest(),
-        installed=True,
         core_range=doc["requires"]["maxitor"],
         declarations=json.dumps(
             dict(
                 catalog=catalog,
-                capture=evidence["capture"],
+                capture=str(uuid4()) if evidence["capture"] else None,
                 rules=rules,
-                dependencies=[edge for edge in doc["dependencies"] if "id" in edge],
+                dependencies=[d for d in dependencies if not d.get("optional")],
+                optional=[d for d in dependencies if d.get("optional")],
                 journal=None,
             )
         ),
     )
 
 
-def _observer(source=WRITER, event="ItemAddedEvent"):
+def _observer(source=WRITER, event="ItemAddedEvent", *, optional=False, provider="notes", invalid=False):
     from maxitor_plugin_sdk.events.received_event import ReceivedEvent
     from pydantic import BaseModel, ConfigDict
 
@@ -187,6 +208,9 @@ def _observer(source=WRITER, event="ItemAddedEvent"):
             {"id": WRITER, "version": ">=0.4,<2", "source": {"pip": "maxitor-notes"}},
         ],
     )
+    if optional:
+        doc["passport"] = 6
+        doc["dependencies"][1] = {"optional": True, "id": WRITER, "name": provider, "version": ">=0.4,<2"}
     selector = {"writer": source, "event": event, "channels": ["business"], "levels": ["info"]}
     doc["events"] = {
         "receives": [
@@ -201,6 +225,8 @@ def _observer(source=WRITER, event="ItemAddedEvent"):
         "subscriptions": [selector],
         "envelope": ReceivedEvent[Added].model_json_schema(),
     }
+    if invalid:
+        binding["route"] = "/wrong"
     evidence = {**RELEASE, "producer": doc["id"], "receivers": {path: binding}}
     from tests.test_event_wheels import META
 
@@ -265,18 +291,46 @@ async def test_offline_and_installer_agree_on_direct_writer(tmp_path, capsys, so
         assert not any("INSERT INTO plugin_event_" in q for q in world.connection.queries())
 
 
-def test_new_major_in_range_cannot_orphan_existing_subscriber():
-    from maxitor.core.plugins.event_inventory import review_inventory
-    from maxitor_plugin_sdk.core_target import select_core
+async def _review(rows, **changes):
+    from maxitor.core.plugins.actions.check_event_inventory_action import (
+        CheckEventInventoryAction,
+        EventInventoryParams,
+    )
+    from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
+    from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 
-    target = select_core(version("maxitor"))
+    from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
+    from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
+    from tests.recording_database import recording_pool
+    from tests.test_plugins_check import INSTALLER
+
+    pool, _ = recording_pool(lambda sql, _: rows if "AS declarations" in sql else None)
+    store = PluginRegistryStorage(pool=pool)
+    await store.open()
+    try:
+        machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
+        return await machine.run(
+            INSTALLER,
+            CheckEventInventoryAction(),
+            EventInventoryParams(**changes),
+            {REGISTRY: PluginRegistryStorageWrapper(store)},
+        )
+    finally:
+        await store.close()
+
+
+async def test_new_major_in_range_cannot_orphan_existing_subscriber():
+    from maxitor.core.errors import ConflictError
+
     rows = [_registry(writer(), "notes"), _registry(_observer(), "observer")]
-    review_inventory(rows, target, version_id="observer")
+    await _review(rows, version_id="observer")
     candidate = {**yaml.safe_load(PASSPORT), "version": "1.0.0"}
-    with pytest.raises(ValueError, match=r"1\.0\.0.*ItemAddedEvent"):
-        review_inventory(rows, target, candidate=candidate, digest="b" * 64)
-    with pytest.raises(ValueError, match="digest"):
-        review_inventory(rows, target, candidate={**candidate, "version": "0.4.0"}, digest="b" * 64)
+    with pytest.raises(ConflictError) as refused:
+        await _review(rows, candidate=json.dumps(candidate), digest="b" * 64)
+    assert "1.0.0" in refused.value.details["detail"] and "ItemAddedEvent" in refused.value.details["detail"]
+    with pytest.raises(ConflictError) as refused:
+        await _review(rows, candidate=json.dumps({**candidate, "version": "0.4.0"}), digest="b" * 64)
+    assert "digest" in refused.value.details["detail"]
 
 
 @pytest.mark.parametrize(
@@ -306,20 +360,18 @@ async def test_final_admission_rechecks_declarations_and_both_states(active, sel
         def selected_extensions(self):
             return [Release("events", selected)]
 
-        async def event_inventory(self):
-            return rows
-
     if reason:
         with pytest.raises(ConflictError) as failed:
             await admit(Store(), rows[1])
         assert failed.value.reason == reason
         return
-    await admit(Store(), rows[1])
+    assert await admit(Store(), rows[1])
+    await _review(rows, version_id="observer", digest=rows[1]["sha256"])
     with pytest.raises(ConflictError, match="event_contract"):
-        await admit(Store(), {**rows[1], "sha256": "a" * 64})
+        await _review(rows, version_id="observer", digest="a" * 64)
     rows.pop(0)
     with pytest.raises(ConflictError, match="event_contract"):
-        await admit(Store(), rows[0])
+        await _review(rows, version_id="observer")
 
 
 async def test_upgrade_and_startup_recheck_installed_subscribers():
@@ -335,6 +387,7 @@ async def test_upgrade_and_startup_recheck_installed_subscribers():
             return [
                 dict(
                     organization_id="org",
+                    version_id="version",
                     passport_id="org.test.observer",
                     version="0.4.0",
                     extension_key="events",

@@ -19,6 +19,8 @@ class EventInstallationCoreEntity(BaseCoreEntity):
     release: Annotated[AssociationOne[PluginVersionCoreEntity], NoInverse()] = Field(description="Exact active version")
     since: datetime = Field(description="Earliest adjacent enabled interval")
     subscriber: bool = Field(description="A direct subscription to the authenticated writer exists")
+    optional: bool = Field(default=False, description="A direct optional edge with open coverage needs review")
+    required_since: datetime | None = Field(default=None, description="Beginning of the continuous required dependency")
     grant: Annotated[AssociationOne[OrganizationJournalGrantCoreEntity] | None, NoInverse()] = Field(
         default=None, description="Current approved journal release"
     )

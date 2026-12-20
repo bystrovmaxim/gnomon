@@ -116,3 +116,47 @@ async def test_missed_disablement_and_removal_before_dispatch(database):
         assert await db.fetchval("SELECT count(*) FROM event_deliveries WHERE resolution_code='ineligible'") == 2
     finally:
         await db.close()
+
+
+@pytest.mark.parametrize("database", ["optional"], indirect=True)
+async def test_optional_delivery_checks_exact_scope_on_each_side_of_a_send(database):
+    from fixtures_events import TEN, period
+
+    db = await observer(database)
+    key = secrets.token_hex(24)
+    try:
+        await publish(db, "Added")
+        installation, release = await install(db, "io.test.reader", optional=True)
+        await subscribe(db, release, "Added")
+        await subscribe(db, release, "any", ordinal=1)
+        origin = await period(db, installation, "Added")
+        await period(db, installation, "Added", full=True)
+        await db.execute(
+            "INSERT INTO plugin_process VALUES ($1,$2,'backend','http://127.0.0.1:8070')", uuid4(), release
+        )
+        payload = dict(organization=ORG, subscriber="io.test.reader", since=BEGIN.isoformat(), grant=None,
+                       writer=WRITER, event="Added", channel="business", level="info", kind="named",
+                       written_at=TEN.isoformat(), optional_period_id=str(origin))
+        async with service(database, credentials={"worker": hashlib.sha256(key.encode()).hexdigest()}, service_key=key) as client:
+            async def resolve(**change):
+                reply = await client.delivery(GENERATION, {**payload, **change})
+                assert reply.status_code == 200, reply.text
+                return reply.json()
+
+            first = await resolve()
+            assert first["status"] == "ready" and first["token"]
+            assert str(origin) not in str(first)
+            settled = await resolve(settlement=True)
+            assert settled["status"] == "ready" and not settled.get("token")
+            for patch in (dict(optional_period_id=None), dict(optional_period_id=str(uuid4())), dict(kind="any"),
+                          dict(event="Deleted"), dict(level="warning"), dict(written_at=BEGIN.isoformat())):
+                assert (await resolve(**patch))["status"] == "incompatible"
+            await db.execute("UPDATE plugin_event_periods SET revoked_at=now(),ended_at=now() WHERE id=$1", origin)
+            assert (await resolve(settlement=True))["status"] == "revoked"
+            assert (await resolve(level="critical"))["status"] == "incompatible"
+            await db.execute("UPDATE organization_plugin SET state='disabled' WHERE id=$1", installation)
+            assert (await resolve(optional_period_id=None))["status"] == "incompatible"
+            await db.execute("UPDATE plugin_event_periods SET reconciled_at=now() WHERE id=$1", origin)
+            assert (await resolve(optional_period_id=None))["status"] == "ended"
+    finally:
+        await db.close()

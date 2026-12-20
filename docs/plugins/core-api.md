@@ -8,6 +8,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Know whether my plugin can run | [Installation and compatibility](#installation-and-compatibility) |
 | Authenticate a request or call a dependency | [Gateway](#gateway) |
 | Check an optional integration or handle a disappearing item | [Discover a connection](#discover-a-connection) |
+| Review a subscription or recover a failed delivery | [Event review and recovery](#review-and-recover-an-event-subscription) |
 | Enable following and check a record | [Follow support and record access](#follow-support-and-record-access) |
 | Save safely during Follow | [Writes and private editors](#writes-and-private-editors) |
 | Read versioned data | [Organization and time](#organization-and-time) |
@@ -16,7 +17,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.25.0, `maxitor-plugin-sdk` 2.2.0 and `@maxitor/panel` 0.19.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.26.0, `maxitor-plugin-sdk` 2.3.0 and `@maxitor/panel` 0.19.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -50,7 +51,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Maxitor 4.25.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5 and 6 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.26.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5 and 6 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 
@@ -62,7 +63,7 @@ The other statuses are `compatible` and `extension_range`. A write can still fai
 
 Start with the [Notes passport](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) and the [schemas](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/schemas). Use format 3 for a basic plugin, format 4 for extension requirements or format 5 with SDK 2 to [declare events](../extensions/events/index.md). Ship `maxitor-plugin.yaml` with a stable `id`, route `name`, package `version`, `sdk`, `requires`, direct `dependencies` and `backend.app`. Point `frontend.source` at the sources with their lockfile and `frontend.navigation` at the tree. If the plugin needs tables, supply `database.schema` and any `database.foreign_keys`. A plugin without tables may omit `database`. Use navigation format 4 for new pages. The reader also accepts 3. Plugin schema and foreign keys use format 1. Declare supported comparisons in `history.compare`.
 
-Use [passport 6 and SDK 2.2](../../packages/maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) to declare optional providers. Keep the provider in its own distribution. In `plugin_requirements`, `dependency_problems` checks dependency IDs, names and version ranges. `project_problems` checks the local project's metadata before acquisition. `applicable_packages` applies environment markers and the declared SDK range. `check_separate_plugins` rejects packaging a known plugin as an ordinary Python dependency. Event subscriptions still require a mandatory dependency or the core.
+Use [passport 6 and SDK 2.3](../../packages/maxitor-plugin-sdk/README.md#checking-an-optional-plugin-dependency) to declare optional providers. Keep the provider in its own distribution. In `plugin_requirements`, `dependency_problems` checks dependency IDs, names and version ranges. `project_problems` checks the local project's metadata before acquisition. `applicable_packages` applies environment markers and the declared SDK range. `check_separate_plugins` rejects packaging a known plugin as an ordinary Python dependency. To receive public events from an optional plugin, declare a separate rule in `events.receives` and require the [events extension](compatibility.md#optional-event-subscriptions).
 
 From the checkout, with the workspace installed, this check reads the template without installing it in an organization.
 
@@ -121,7 +122,7 @@ The [Notes backend](tutorial/06-the-backend.md) shows token verification and the
 | `POST /api/v1/plugins/events/journal/revoke` | The administrator sends `code`, `installation`, `digest` and the active `generation`. | Access ends at commit. A stale generation returns 409. |
 | `POST /api/v1/plugins/events/journal/check` | The protected journal backend submits `code` and the scoped signed `proof` on each read or delivery. | Rechecks current approval, installation, release and caller. Never cache a positive result across calls. |
 
-On Maxitor 4.23.0, SDK 2.1.0 and `events` 1.4.0, the [administration checks](../../packages/maxitor/maxitor-core/tests/test_event_operations.py) use the same backend routes as the web application. For example, an administrator calling `GET /api/v1/organizations/severny-veter/plugins/events/status` on a host without delivery gets HTTP 200 and `{"available":false,"queues":[],"sources":[],"journal":false,"thresholds":{}}`. That account gets HTTP 404 from `GET /api/v1/events/status` unless explicitly allowed. The account menu uses `GET /api/v1/me`'s `event_operator` value for visibility. The status action checks access independently.
+An organization administrator calling `GET /api/v1/organizations/atlas/plugins/events/status` on a host without delivery gets HTTP 200 and `{"available":false,"queues":[],"resolutions":[],"sources":[],"journal":false,"thresholds":{}}`. Treat that result as unavailable. Only a successful inspection can establish an empty queue. The account menu uses `GET /api/v1/me`'s `event_operator` flag. The [status actions](../../packages/maxitor/maxitor-core/tests/test_event_operations.py) check the caller independently.
 
 Use `MemberRole` for an active member, `AdministratorRole` for administration and `ServiceRole` only for explicit service actions. `NODE_ROLES` limits tree entries to person roles. The core keeps the collaboration socket and the pass, exchange, member-page and panel-open decisions private. A plugin calls the public gateway and uses the panel hooks.
 
@@ -163,6 +164,79 @@ The keys are the consumer's local attachment IDs. The response carries no addres
 The [organization journal](../extensions/events/journal.md) requires its own grant. Its receiver gets the full declared plugin fields separately from verified metadata. For the [operator](../extensions/events/operations.md), an acceptance confirms the PostgreSQL decision and all eligible queue copies. The subscriber confirms its effect separately. Health reports contain diagnostics and no event payload.
 
 `enabled-plugins` and `version-events` are private reads on `core-reads`. Only the approved extension can use them during a scoped decision. There is no plugin HTTP route for either operation.
+
+### Review and recover an event subscription
+
+An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins/{passport_id}`. Look under `event_access.subscriptions` for the subscriber's rules and `event_access.event_effects` for both sides of a connection. Each rule has a release-local `ordinal`, filters, receiver, `optional` flag, `status`, `reason` and current `matches`. The `starts` map gives the inclusive start of each active optional match in UTC. The core compares the original `written_at` with this boundary. A positive discovery result alone grants no event access.
+
+To review a change in Settings → Plugins, use the administrator's session and the current writable tab. Send its `x-maxitor-tab` and `x-maxitor-tab-revision` headers with `POST /api/v1/plugins/preview`.
+
+```json
+{"code":"atlas","passport_id":"io.github.bystrovmaxim.notes","operation":"disable"}
+```
+
+In this example the observer would lose three Notes deliveries. These fields from the response explain why the confirmation button is absent.
+
+```json
+{
+  "refusal": "pending_events",
+  "pending_events": 3,
+  "review": "",
+  "event_effects": [{
+    "writer": "io.github.bystrovmaxim.notes", "subscriber": "io.test.optional-observer",
+    "before_kind": "optional", "after_kind": "optional",
+    "affected": 3, "in_flight": 0, "reason": "coverage_ended",
+    "before": [{
+      "writer": "io.github.bystrovmaxim.notes", "ordinal": 0, "optional": true,
+      "events": ["ItemAddedEvent"], "channels": ["business"], "levels": ["info"],
+      "receiver": "/events/item-added", "future": false, "sensitive": false,
+      "status": "active", "reason": "connected", "matches": ["ItemAddedEvent/business/info"],
+      "starts": {"ItemAddedEvent/business/info": "2026-12-20T10:00:00Z"}
+    }],
+    "after": [{
+      "writer": "io.github.bystrovmaxim.notes", "ordinal": 0, "optional": true,
+      "events": ["ItemAddedEvent"], "channels": ["business"], "levels": ["info"],
+      "receiver": "/events/item-added", "future": false, "sensitive": false,
+      "status": "inactive", "reason": "disabled", "matches": [], "starts": {}
+    }]
+  }]
+}
+```
+
+The declaration stays optional. The proposed change removes its effective access. Each affected position counts once, including any `in_flight` subset. If the preview reports `events_unavailable`, restore inspection and review again. Do not infer a count.
+
+Now inspect `GET /api/v1/organizations/atlas/plugins/events/status`. The excerpt below shows four outstanding positions. The first comes from a different, required writer. That event must finish before the three Notes deliveries can proceed.
+
+```json
+{
+  "available": true,
+  "queues": [{
+    "organization": "00000000-0000-4000-8000-000000000001",
+    "subscriber": "io.test.optional-observer", "writer": "io.test.optional-writer",
+    "depth": 4, "age": 31, "position": 41,
+    "event_id": "01a292e9-68e0-7000-8000-000000000041", "event": "ItemAddedEvent",
+    "attempts": 2, "next_retry": "2026-12-20T10:05:32Z", "error": "timeout",
+    "alarms": ["age"], "in_flight": false, "can_skip": true
+  }],
+  "resolutions": [{
+    "organization": "00000000-0000-4000-8000-000000000001",
+    "subscriber": "io.test.optional-observer", "writer": "io.github.bystrovmaxim.notes",
+    "delivered": 40, "skipped": 0, "revoked": 0, "ineligible": 0
+  }]
+}
+```
+
+Prefer restoring the receiver so the worker can retry. Only an organization administrator in a writable tab can choose **Skip further delivery attempts**. Require `can_skip: true`, show the exact failed head and ask for confirmation. A first attempt awaiting a reply does not qualify. A previous attempt may already have saved its effect. Cancelling leaves the queue intact. For the decision above, send `POST /api/v1/plugins/events/skip` with the same tab headers.
+
+```json
+{"code":"atlas","subscriber":"io.test.optional-observer","position":41,"event_id":"01a292e9-68e0-7000-8000-000000000041"}
+```
+
+HTTP 200 returns `stopped: true` and a `fact_id`. An authorized repeat by the same administrator returns the same decision. The server rechecks position, identity, evidence of a failed send and current permission. A stale head returns HTTP 409 `stale_delivery`. A following tab gets HTTP 403 `following_read_only`. Ordinary members cannot inspect organization delivery status or skip an event. Installation operator access alone is read-only.
+
+Once the queue clears, `resolutions` still shows counts by subscriber and writer within retention. `skipped` counts manual decisions, `revoked` counts confirmed loss of optional access and `ineligible` counts ended installation or journal access. Bodies, credentials and private attempt identifiers stay out of status.
+
+Draining the queue never applies the blocked change. Request a new preview at zero and send its `review` with `code` and `passport_id` to `POST /api/v1/plugins/disable` from the same session and tab. A new affected arrival can invalidate the previous review even after it drains. On HTTP 409, inspect the current state and ask again.
 
 ## Follow support and record access
 

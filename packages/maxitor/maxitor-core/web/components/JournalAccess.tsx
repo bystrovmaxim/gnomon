@@ -6,8 +6,9 @@ import "./plugin-review.css";
 import { Button } from "@maxitor/panel";
 import { useTabReadOnly } from "@maxitor/panel/collaboration";
 import { Icon } from "@/components/marks";
-import { canApprove, coverageLabel, grantScope, sourceName } from "@/lib/eventAccess";
-import { grantJournal, revokeJournal, type Details, type EventSource } from "@/lib/plugins-client";
+import { canApprove, coverageLabel, grantScope, groupSubscriptions, ruleStatus, sourceName } from "@/lib/eventAccess";
+import { eventTime } from "@/lib/eventStatus";
+import { grantJournal, revokeJournal, type Details, type EventSource, type EventSubscription } from "@/lib/plugins-client";
 
 type Titles = ReadonlyMap<string, string>;
 
@@ -31,30 +32,64 @@ type Props = {
   details: Details;
   code: string;
   titles?: Titles;
+  reviewingEffects?: boolean;
   onChanged?: (message: string) => void;
   onClose: () => void;
 };
 
-export function EventAccess({ details, ...props }: Props) {
+export function EventAccess({ details, reviewingEffects = false, ...props }: Props) {
   const plan = details.event_access;
   if (!plan) return null;
-  if (plan.journal) return <JournalAccess key={plan.review} details={details} {...props} />;
-  if (!plan.subscriptions.length) return null;
-  return <section className="plugin-access">
-    <h4>Incoming events</h4>
-    {plan.subscriptions.map((rule, index) => <div className="plugin-rule" key={index}>
-      <strong title={rule.writer}>{sourceName(rule.writer, props.titles)}</strong>
-      <dl className="plugin-fields">
-        <dt>Events</dt><dd>{rule.events.join(", ")}</dd>
-        <dt>Channels</dt><dd>{rule.channels.join(", ")}</dd>
-        <dt>Levels</dt><dd>{rule.levels.join(", ")}</dd>
-        <dt>Source ID</dt><dd><code>{rule.writer}</code></dd>
-        <dt>Receiver</dt><dd><code>{rule.receiver}</code></dd>
-        <dt>Matches</dt><dd>{rule.matches.length ? rule.matches.join(", ") : "No current matches"}</dd>
-      </dl>
-      {rule.future ? <p>New events matching these filters will also be delivered.</p> : null}
-      {rule.sensitive ? <div className="alert info"><Icon.info />This subscription includes sensitive channels.</div> : null}
-    </div>)}
+  const incoming = groupSubscriptions((plan.subscriptions ?? []).filter(rule => !reviewingEffects || !rule.optional));
+  const subscribers = reviewingEffects ? [] : (plan.event_effects ?? []).filter(effect => effect.writer === details.passport_id);
+  return <>
+    {plan.journal && <JournalAccess key={plan.review} details={details} {...props} />}
+    {!!incoming.size && <section className="plugin-access">
+      <h4>Incoming events</h4>
+      {[...incoming].map(([writer, rules]) =>
+        <Rules key={writer} peer={writer} rules={rules} titles={props.titles} />)}
+    </section>}
+    {!!subscribers.length && <section className="plugin-access">
+      <h4>Event subscribers</h4>
+      {subscribers.map(effect =>
+        <Rules key={effect.subscriber} peer={effect.subscriber} rules={effect.before} titles={props.titles} />)}
+    </section>}
+  </>;
+}
+
+function Rules({ peer, rules, titles }: { peer: string; rules: EventSubscription[]; titles?: Titles }) {
+  if (!rules.length) return null;
+  return <section>
+    <h5>{sourceName(peer, titles)} · {rules[0].optional ? "Optional" : "Required"}</h5>
+    <code>{peer}</code>
+    {rules.map(rule => {
+      const active = rule.status === "active";
+      return <div className="plugin-rule" key={rule.ordinal}>
+        <div className="plugin-fact">
+          <strong>{rule.events.includes("any") ? "Any event" : rule.events.join(", ")}</strong>
+          <span className={active ? "plugin-sending" : "plugin-gap"}>
+            {active ? <Icon.check /> : <Icon.info />}{active ? "Active" : "Inactive"}
+          </span>
+        </div>
+        {!active && <p>{ruleStatus(rule)}</p>}
+        <dl className="plugin-fields">
+          <dt>Channels</dt><dd>{rule.channels.join(", ")}</dd>
+          <dt>Levels</dt><dd>{rule.levels.join(", ")}</dd>
+          <dt>Receiver</dt><dd><code>{rule.receiver}</code></dd>
+          <dt>Matches</dt><dd>{rule.matches.length ? rule.matches.map(match => {
+            const start = rule.starts[match];
+            const [name, channel, level] = match.split("/");
+            return <div key={match}>{name} · {channel} / {level}
+              {start && <div><time dateTime={start}>Since {eventTime(start)}</time></div>}
+            </div>;
+          }) : "No current matches"}</dd>
+        </dl>
+        {rule.future && <p>Includes future events matching these filters.</p>}
+        {rule.sensitive && <div className="alert info"><Icon.info />
+          <span>This subscription includes sensitive channels{rule.events.includes("any") ? " and all public fields" : ""}.</span>
+        </div>}
+      </div>;
+    })}
   </section>;
 }
 

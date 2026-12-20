@@ -5,6 +5,14 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.26.0 — 2026-12-20 17:31
+
+### Added
+
+A plugin can now subscribe to public events from an optional provider and work before that provider is installed. For example, a counter can start at zero and begin counting new items when a compatible source joins the organization. It skips anything written during a disconnection. [Check the subscription](README.md#checking-plugin-requirements) with or without the provider's release.
+
+Open **Settings → Plugins → Details** to see which rules are active and why others are waiting. Before disabling a source, Maxitor counts the deliveries that would lose access. If three are waiting, the source stays enabled while you [restore the receiver or resolve a failed delivery](../../docs/extensions/events/operations.md#before-disabling-a-source). Review the change again when the queue clears. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
+
 ## 4.25.0 — 2026-12-18 04:41
 
 ### Added

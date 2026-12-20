@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "maxitor-test-optional-writer"
+version = "1.0.0"
+description = "Private test fixture for organization event delivery."
+classifiers = ["Private :: Do Not Upload"]
+requires-python = ">=3.12"
+dependencies = [
+    "aoa-action-machine[postgres,jwt]>=1.6.0b2",
+    "aoa-fastapi-adapter>=1.5.0",
+    "maxitor-plugin-sdk>=2.1,<3",
+    "PyYAML>=6,<7",
+    "uvicorn>=0.30",
+]
+
+[project.entry-points."maxitor.plugins"]
+optional_writer = "optional_writer"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/optional_writer", "web"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"web" = "optional_writer/web"

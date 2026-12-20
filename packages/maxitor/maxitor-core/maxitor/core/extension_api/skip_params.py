@@ -17,6 +17,10 @@ class SkipParams(BaseParams):
     allow_repeat: bool = Field(
         default=True, description="Permit the private recovery of a committed decision after a lost reply"
     )
+    repeat_only: bool = Field(default=False, description="Look up a prior decision without resolving any position")
+    expected_period: UUID | None = Field(
+        default=None, description="Exact optional period verified under the core guard"
+    )
     journal: Installation | None = Field(
         default=None, description="Current journal approval resolved by the private host"
     )

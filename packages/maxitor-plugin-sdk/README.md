@@ -1,6 +1,6 @@
 # maxitor-plugin-sdk
 
-SDK 2.2.0 reads core passport 2 and plugin passports 3–6. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
+SDK 2.3.0 reads core passport 2 and plugin passports 3–6. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
 
 File formats and compatibility checks for Maxitor, plugins and core extensions.
 
@@ -94,16 +94,16 @@ It prints each problem and exits with 1, or prints nothing and exits with 0.
 
 ### Select the core for a project check
 
-Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.25.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the current format 5 Notes template.
+Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.26.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the current format 5 Notes template.
 
 ```bash
 PROJECT=packages/maxitor-plugin-template
-maxitor plugin check "$PROJECT" --core 4.25.0 --extension events=1.4.0
+maxitor plugin check "$PROJECT" --core 4.26.0 --extension events=1.4.0
 maxitor plugin check "$PROJECT" --core 4.21.1 \
   --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
 ```
 
-Expect `the plugin fits maxitor 4.25.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
+Expect `the plugin fits maxitor 4.26.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
 
 ## Recording an organization event
 
@@ -126,7 +126,7 @@ The sender also reports [writer health](../../docs/extensions/events/index.md#di
 
 Maxitor 4.23.0 uses SDK 2. Its format 2 core passport lists `plugin_sdk_majors: [1, 2]`. A format 3 or 4 plugin can use either SDK in its own backend. An SDK 1.x plugin without `event-contract.json` remains usable with ordinary logging. The journal cannot recover events for that release. An SDK 2.x wheel includes the projection even when its public offer set is empty.
 
-Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) or 6 to declare events. In format 6, an ordinary subscription may name the core or a required direct plugin. Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
+Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json) or 6 to declare events. Both formats support the core and required direct writers. Format 6 also supports [an optional direct writer](#checking-an-optional-event-source). Set `sdk: 2` and declare `maxitor-plugin-sdk>=2.0,<3` in the Python dependencies. The following fragment subscribes an observer to a direct writer.
 
 ```yaml
 dependencies:
@@ -166,7 +166,7 @@ maxitor plugin check ./observer --core 4.23.0 --extension events=1.0.0 --event-c
 
 Repeat `--event-catalog <path>` to add releases. Use `id: core` and a Maxitor wheel for each additional core target. You can supply `"active": {"events": "1.0.0"}` in a catalog in place of `--extension events=1.0.0`. With `"selected": {"events": "2.0.0"}` the example fails with `extension_range` because the planned update falls outside `>=1,<2`.
 
-Every explicit event, channel and level combination must occur together in every known writer release in range. A wildcard accepts future values. Declare a POST action at `/p/observer/api/{organization}/events/created` for `EventsRole` alone. A named event uses `ReceivedEvent[E]` with a local closed payload model. An event-name wildcard uses `ReceivedAnyEvent`. Overlaps on a single action require every declared input. When both match, `envelope_kind: any` preserves all validated fields. Distinct actions on an overlap fail review in either order.
+For a required writer, every explicit event, channel and level combination must occur together in every known release in range. A wildcard accepts future values. Declare a POST action at `/p/observer/api/{organization}/events/created` for `EventsRole` alone. A named event uses `ReceivedEvent[E]` with a local closed payload model. An event-name wildcard uses `ReceivedAnyEvent`. Overlaps on a single action require every declared input. When both match, `envelope_kind: any` preserves all validated fields. Distinct actions on an overlap fail review in either order.
 
 Only the reviewed `maxitor-plugin-event-log` package can request `events.journal` for organization scope. Its `JournalEvent.fields` carries the plugin's validated JSON object. The core supplies metadata alone. Approval belongs to one installation and wheel digest. Offline review cannot approve a journal, deliver an event or write to the Now scale.
 
@@ -184,7 +184,7 @@ The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the or
 
 ## Checking an optional plugin dependency
 
-Use [passport 6](src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) with SDK 2 and a core that lists 6 in `reads.plugin-passport`. For Maxitor 4.25.0, set the project's SDK requirement to `maxitor-plugin-sdk>=2.2,<3`. This fragment declares a provider called `catalog` whose ID ends in `inventory`.
+Use [passport 6](src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) with SDK 2 and a core that lists 6 in `reads.plugin-passport`. For Maxitor 4.26.0, set the project's SDK requirement to `maxitor-plugin-sdk>=2.3,<3`. This fragment declares a provider called `catalog` whose ID ends in `inventory`.
 
 ```yaml
 passport: 6
@@ -198,11 +198,28 @@ dependencies:
     optional: true
 ```
 
-Run `maxitor plugin check . --core 4.25.0` from the consumer project. An otherwise valid project passes with no provider present. Omit `source` or retain a valid locator as metadata. The checker never downloads an optional provider. Keep it out of Python dependencies. The checker uses the declared pip name and explicitly supplied local wheels to identify plugin distributions.
+Run `maxitor plugin check . --core 4.26.0` from the consumer project. An otherwise valid project passes with no provider present. Omit `source` or retain a valid locator as metadata. The checker never downloads an optional provider. Keep it out of Python dependencies. The checker uses the declared pip name and explicitly supplied local wheels to identify plugin distributions.
 
 Before serving a format 6 release, the runner also inspects installed distributions for a second `maxitor.plugins` entry point or plugin passport. This catches names that the offline checker could not identify. An erroneous Python requirement may already have fetched a package by that point. The [migration walkthrough](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-packages) checks source, wheel and a required variant against a local catalog.
 
-An API-only dependency needs no navigation entry. A page under `catalog:item` uses the exact declared short name. The checker validates the local branch even when the provider is absent. The selected parent supplies inherited keys. An optional edge cannot authorize a subscription, including `events: any`. An SDK 2 wheel must include `event-contract.json` even with no event declarations.
+An API-only dependency needs no navigation entry. A page under `catalog:item` uses the exact declared short name. The checker validates the local branch even when the provider is absent. The selected parent supplies inherited keys. An SDK 2 wheel must include `event-contract.json` even with no event declarations.
+
+### Checking an optional event source
+
+Use passport 6 and SDK 2.3.0 to check an optional receiver. Target Maxitor `>=4.26,<5` and require the events extension `>=1.5,<2`. Put `optional: true` on the direct plugin dependency. Use the full provider ID in `events.receives[].from`. The dependency alone grants no delivery rights.
+
+Follow [chapter 17](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider) to build the private examples and the Notes catalog. In that practice directory, compare the same standalone project twice.
+
+```bash
+maxitor plugin check optional/standalone/project --core 4.26.0 --extension events=1.5.0
+maxitor plugin check optional/standalone/project --core 4.26.0 --extension events=1.5.0 --event-catalog catalog.json
+```
+
+Both commands exit 0. Without Notes, both declarations are `pending`. With the verified Notes 0.21.0 wheel they are `compatible`. An undeclared writer, invalid receiver or missing required writer still fails. The mixed example also needs the separate `io.test.optional-writer` wheel. Supply `--event-catalog optional/writers.json` alongside the Notes catalog and enable that required writer before installing the mixed observer.
+
+[`review_subscriptions()`](src/maxitor_plugin_sdk/events/subscription.py) returns a result per optional rule and known release. An `incompatible` rule explains its mismatch and stays inactive. Choose [separate rules](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#choose-one-list-or-separate-rules) for independent features. Put names in one list when the receiver needs all of them from the same release. The entire list must match its public offers and field types.
+
+The administrator reviews actual access in each organization. Delivery starts when the connection becomes eligible. A [gap in coverage](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-gap-and-return) stays a gap even if an event written during it arrives after reconnection.
 
 For offline simulation, pass the proposed set to `decide`. Only an exact ID, name and matching version complete an optional edge. A cycle refusal includes the closed path. A local check gives no runtime permissions.
 

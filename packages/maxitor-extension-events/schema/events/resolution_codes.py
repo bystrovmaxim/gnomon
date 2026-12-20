@@ -14,4 +14,4 @@ resolution_codes = Table(
     ),
     comment="Closed event resolution dictionary.",
 )
-CODES = ("delivered", "skipped", "ineligible")
+CODES = ("delivered", "skipped", "ineligible", "revoked")

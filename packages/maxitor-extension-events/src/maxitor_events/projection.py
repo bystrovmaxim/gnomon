@@ -4,9 +4,13 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from maxitor.core.extension_api.events import Installation
+from maxitor_plugin_sdk.events.projection import Document
 from pydantic import BaseModel, ConfigDict, Field
 
 from aoa.action_machine.model import BaseResult
+
+type EligibleRules = tuple[Installation, list[Document], dict[bool, UUID]]
 
 
 class Destination(BaseModel):
@@ -17,6 +21,7 @@ class Destination(BaseModel):
     kind: Literal["named", "any", "journal"]
     content: str = Field(repr=False)
     generation: UUID | None = None
+    optional_period_id: UUID | None = Field(default=None, description="The selected optional input's private period")
 
 
 class RoutesResult(BaseResult):

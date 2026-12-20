@@ -5,6 +5,7 @@ import re
 import runpy
 import tomllib
 from pathlib import Path
+from string import Template
 from urllib.parse import unquote
 
 import yaml
@@ -15,6 +16,8 @@ PACKAGES = ROOT / "packages"
 GUIDE = ROOT / "docs/extensions/events"
 CORE = PACKAGES / "maxitor/maxitor-core/maxitor/core"
 SPECS = ROOT / "specs/091-plugin-events"
+HOST = CORE.parents[1] / "tests/events_host"
+OPTIONAL = ROOT / "specs/094-optional-event-subscriptions"
 PAGES = ("setup", "plugins", "operations", "journal")
 
 
@@ -25,7 +28,8 @@ def test_routes_from_documentation_index() -> None:
         assert f"]({name}.md)" in index
     for page in [*(GUIDE / f"{name}.md" for name in (*PAGES, "index")),
                  ROOT / "docs/plugins/tutorial/17-depending-on-another-plugin.md"]:
-        for link in re.findall(r"\]\(([^) ]+)\)", page.read_text()):
+        prose = re.sub(r"^```.*?^```$", "", page.read_text(), flags=re.M | re.S)
+        for link in re.findall(r"\]\(([^) ]+)\)", prose):
             if "://" in link:
                 continue
             path, _, anchor = unquote(link).partition("#")
@@ -74,7 +78,9 @@ def test_example_edit_uses_only_fields_from_the_writer_graph() -> None:
 def test_author_walkthrough_matches_passports_and_actions() -> None:
     source = PACKAGES / "maxitor-plugin-template/src/maxitor_notes"
     guide = (GUIDE / "plugins.md").read_text()
-    notes, core, overlap = [yaml.safe_load(text) for text in re.findall(r"```yaml\n(.*?)\n```", guide, re.S)]
+    notes, core, overlap = [
+        yaml.safe_load(text) for text in re.findall(r"```yaml\n((?:requires|events):.*?)\n```", guide, re.S)
+    ]
     passport = yaml.safe_load((source / "maxitor-plugin.yaml").read_text())
     assert notes == {key: passport[key] for key in ("requires", "dependencies", "events")}
     assert core["events"] == yaml.safe_load((CORE / "maxitor-core.yaml").read_text())["events"]
@@ -120,3 +126,82 @@ def test_evidence_map_covers_every_task_including_release_checks() -> None:
                 covered.update(range(int(first), int(last or first) + 1))
     assert len(checklist) == len(set(checklist))
     assert covered == set(map(int, checklist)) == set(range(1, 143))
+
+
+def test_optional_declarations_match_the_checked_observer_and_grouped_release() -> None:
+    guide = (GUIDE / "plugins.md").read_text()
+    declarations = re.findall(r"```yaml\n((?:passport: 6|- from:).*?)\n```", guide, re.S)
+    separate, grouped = map(yaml.safe_load, declarations)
+    build = runpy.run_path(str(HOST / "optional_build.py"))
+    fixture = build["FIXTURES"] / "optional_observer/src/optional_observer/maxitor-plugin.yaml"
+    observer = yaml.safe_load(fixture.read_text())
+    assert separate == {key: observer[key] for key in ("passport", "sdk", "requires", "dependencies", "events")}
+    # The grouping exercise changes only the writer identity to test two different sets of offers.
+    build["_declare"](observer, "grouped")
+    rule, = observer["events"]["receives"]
+    assert grouped == [{**rule, "from": build["NOTES"]}]
+    labels = (CORE.parents[1] / "web/lib/eventAccess.ts").read_text()
+    for label in ("Waiting for verification.", "Administrator approval is required.",
+                  "The source version is outside the accepted range.", "All events are required by this rule."):
+        assert label in labels and label in guide
+
+
+def test_optional_checks_use_the_standalone_project_and_separate_browser_evidence() -> None:
+    setup = (GUIDE / "setup.md").read_text()
+    quickstart = (OPTIONAL / "quickstart.md").read_text()
+    assert 'export OBSERVER="$CORE/tests/events_host/fixtures/optional_observer"' in setup
+    checks = [line for line in quickstart.splitlines() if 'plugin check "$OBSERVER"' in line]
+    assert len(checks) == 2 and "--event-catalog" not in checks[0] and "--event-catalog" in checks[1]
+    assert [line for line in setup.splitlines() if 'plugin check "$OBSERVER"' in line] == checks
+    for word in ("standalone", "mixed", "required", "io.test.optional-writer", "`pending`", "`compatible`"):
+        assert word in setup
+    for action in ("prepare", "run", "start", "check", "stop"):
+        prefix = f'uv run --frozen --extra dev python "$HOST" {action} '
+        command, = (line for line in quickstart.splitlines() if line.startswith(prefix))
+        assert command in setup.splitlines()
+    browser = "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --optional-events"
+    evidence = (OPTIONAL / "verification.md").read_text()
+    for page in (quickstart, setup, evidence):
+        assert browser in page and "scripts/check_before_pr.sh" in page
+
+
+def test_focused_commands_cover_each_assigned_file_once_in_its_phase() -> None:
+    tasks = dict(re.findall(r"^- \[.\] T(\d+) (.*)$", (OPTIONAL / "tasks.md").read_text(), re.M))
+    quickstart = (OPTIONAL / "quickstart.md").read_text()
+    paths = dict(re.findall(r"^export (\w+)=(packages/[\w/-]+)$", quickstart, re.M))
+    commands = quickstart.split("## Focused checks")[1].split("```bash")[1].split("```")[0]
+    groups = re.split(r"^# \d+\. .*?$", commands, flags=re.M)[1:]
+    for group, numbers in zip(groups, (range(2, 6), range(11, 16), range(29, 35)), strict=True):
+        lines = [tasks[f"{number:03}"] for number in numbers]
+        expected = re.findall(r"`([\w./-]+\.(?:py|ts))`", " ".join(lines))
+        files = re.findall(r"[\w./-]+\.(?:py|ts)\b", Template(group).substitute(paths))
+        assert all((ROOT / name).is_file() for name in expected)
+        assert sorted(files) == sorted(set(expected))
+
+
+def test_optional_timeline_and_recovery_paths() -> None:
+    operations = (GUIDE / "operations.md").read_text()
+    journal = " ".join((GUIDE / "journal.md").read_text().split())
+    for page in (operations, (GUIDE / "plugins.md").read_text()):
+        for step in ("10:00", "10:10", "10:15", "10:20", "[0, 1, 0, 1]", "replay_copies"):
+            assert step in page
+    for step in ("Three pending deliveries", "Review again", "Skip further delivery attempts",
+                 "Recent outcomes", "Access revoked", "Access period ended", "HTTP 409"):
+        assert step in operations
+    assert "withdrawing journal access leaves an active observer running" in journal
+    assert "A new journal approval starts a fresh interval" in journal
+
+
+def test_current_guides_allow_optional_event_sources() -> None:
+    plugins = ROOT / "docs/plugins"
+    pages = [*(GUIDE / f"{name}.md" for name in (*PAGES, "index")),
+             *(plugins / f"{name}.md" for name in ("compatibility", "concept", "core-api", "responsibilities")),
+             plugins / "tutorial/17-depending-on-another-plugin.md",
+             PACKAGES / "maxitor-plugin-sdk/README.md", PACKAGES / "maxitor-extension-events/README.md"]
+    retired = re.compile(
+        r"optional (?:provider|dependency)(?: [\w.-]+)? cannot supply a subscription|"
+        r"event subscriptions still require a mandatory dependency|"
+        r"ordinary subscription (?:may|can) name the core or a required direct plugin\.", re.I
+    )
+    for page in pages:
+        assert not retired.search(" ".join(page.read_text().split())), page

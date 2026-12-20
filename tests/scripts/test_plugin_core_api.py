@@ -7,11 +7,18 @@ import asyncio
 import json
 import re
 from pathlib import Path
+from typing import get_args, get_type_hints
 from urllib.parse import unquote
 
 import httpx
 import pytest
+import yaml
+from maxitor.core.actions.event_status_action import StatusResult
+from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewParams, PreviewResult
+from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryParams
 from maxitor_plugin_sdk.availability import Availability, AvailabilityError, GatewayClient
+from maxitor_plugin_sdk.events.subscription_review import SubscriptionReview
+from pydantic import TypeAdapter
 
 ROOT = Path(__file__).resolve().parents[2]
 PANEL = ROOT / "packages/maxitor-panel"
@@ -95,6 +102,58 @@ def test_event_routes_and_private_reads_are_distinct() -> None:
         assert not re.search(rf"/api/v1/[^\s`]*{operation}", reference)
     for page in ("plugins", "journal", "operations"):
         assert f"](../extensions/events/{page}.md" in reference
+
+
+def test_optional_subscription_formats_and_author_verdicts() -> None:
+    core = yaml.safe_load((ROOT / "packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml").read_text())
+    compatibility = (PAGES / "compatibility.md").read_text()
+    formats = re.findall(r"^\| (?:\[(\d+)\]\([^)]+\)|(\d+)) \| (1 or 2|2) \| 3 or 4 \|", compatibility, re.M)
+    assert [int(link or plain) for link, plain, _ in formats] == core["reads"]["plugin-passport"]
+    assert [majors for _, _, majors in formats] == ["1 or 2", "1 or 2", "2", "2"]
+    section = compatibility.split("## Optional event subscriptions\n", 1)[1].split("\n## ", 1)[0]
+    assert "review_subscriptions" in section and "events.receives" in section
+    for verdict in get_args(get_type_hints(SubscriptionReview)["status"]):
+        assert f"`{verdict}`" in section
+    for page in (REFERENCE, PAGES / "compatibility.md", PAGES / "concept.md", PAGES / "responsibilities.md"):
+        assert not re.search(
+            r"optional provider (?:cannot supply a subscription|is invalid)|subscriptions still require a mandatory",
+            page.read_text(),
+            re.I,
+        )
+
+
+def test_documented_event_review_matches_the_queue_and_skip_contract() -> None:
+    section = REFERENCE.read_text().split("### Review and recover an event subscription\n", 1)[1].split("\n## ", 1)[0]
+    request, review, status, decision = re.findall(r"```json\n(.*?)\n```", section, re.S)
+    proposed = PreviewParams.model_validate_json(request)
+    excerpt = json.loads(review)
+    for name, value in excerpt.items():
+        field = PreviewResult.model_fields.get(name)
+        assert field is not None, name
+        TypeAdapter(field.annotation).validate_json(json.dumps(value), strict=True)
+    assert proposed.operation == "disable" and excerpt["refusal"] == "pending_events" and excerpt["review"] == ""
+    (effect,) = excerpt["event_effects"]
+    assert proposed.passport_id == effect["writer"] and effect["affected"] == excerpt["pending_events"] == 3
+    (before,) = effect["before"]
+    (after,) = effect["after"]
+    assert before["optional"] and before["status"] == "active" and before["matches"] == list(before["starts"])
+    assert after["status"] == "inactive" and not after["starts"]
+    current = StatusResult.model_validate_json(status)
+    assert current.model_dump(mode="json", exclude_unset=True) == json.loads(status)
+    (head,) = current.queues
+    (saved,) = current.resolutions
+    assert saved.organization == head.organization and saved.subscriber == effect["subscriber"] == head.subscriber
+    assert head.writer != proposed.passport_id and head.depth == effect["affected"] + 1 and effect["in_flight"] == 0
+    assert head.can_skip and head.attempts > 0 and not head.in_flight
+    skip = SkipDeliveryParams.model_validate_json(decision)
+    assert (skip.code, skip.subscriber, skip.position, skip.event_id) == (
+        proposed.code,
+        head.subscriber,
+        head.position,
+        head.event_id,
+    )
+    for boundary in ("organization administrator", "writable tab", "following_read_only", "stale_delivery", "fact_id"):
+        assert boundary in section
 
 
 def test_documented_discovery_uses_the_original_bearer_and_returns_typed_flags(monkeypatch) -> None:

@@ -9,6 +9,19 @@ from pydantic import UUID7, BaseModel, ConfigDict, Field
 from aoa.action_machine.model import BaseParams, BaseResult
 
 
+class EventCoverage(BaseModel):
+    """The active basis for one concrete input within this installation pair."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    id: UUID
+    started_at: datetime
+    event_name: str
+    channel: str
+    level: str
+    full_input: bool
+    ordinals: tuple[int, ...] = Field(min_length=1)
+
+
 class Installation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     key: str
@@ -17,6 +30,8 @@ class Installation(BaseModel):
     since: datetime
     generation: UUID | None = None
     granted: datetime | None = None
+    required_since: datetime | None = None
+    coverage: tuple[EventCoverage, ...] = ()
 
 
 class EnabledParams(BaseParams):
@@ -45,6 +60,7 @@ class VersionResult(BaseResult):
     owner: str = Field(description="Reviewed owner")
     release: str = Field(description="Reviewed release")
     rules: tuple[str, ...] = Field(description="Canonical scoped subscriptions and receiver schemas")
+    ordinals: tuple[int, ...] = Field(default=(), description="Reviewed ordinal of each returned rule, in order")
     payload: str | None = Field(description="Reviewed payload for the requested source event")
     offered: bool = Field(description="An exact offer exists for this event and pair")
     capture: bool = Field(description="This release has a reviewed organization capture catalog")

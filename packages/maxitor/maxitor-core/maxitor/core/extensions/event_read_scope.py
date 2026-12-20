@@ -15,7 +15,9 @@ class ReadScope:
     organization: UUID
     writer: str
     release: str
-    allowed: set[tuple[str, str]] = field(default_factory=set)
+    offer: tuple[str, str, str] | None
+    allowed: dict[tuple[str, str], tuple[int, ...]] = field(default_factory=dict)
+    handle: object | None = field(default=None, repr=False)
     active: bool = True
 
 
@@ -23,8 +25,12 @@ current: ContextVar[ReadScope | None] = ContextVar("event_read_scope", default=N
 
 
 @contextmanager
-def approved_reads(store: PluginsStorage, organization: UUID, writer: str, release: str) -> Iterator[None]:
-    scope = ReadScope(store, organization, writer, release)
+def approved_reads(
+    store: PluginsStorage, organization: UUID, writer: str, release: str, *,
+    offer: tuple[str, str, str] | None = None,
+) -> Iterator[None]:
+    """Directory-only callers cannot read versions or choose a different offer."""
+    scope = ReadScope(store, organization, writer, release, offer)
     token = current.set(scope)
     try:
         yield

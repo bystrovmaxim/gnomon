@@ -5,8 +5,15 @@ from __future__ import annotations
 from dataclasses import replace
 from hmac import compare_digest
 from typing import Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
+from maxitor.core.plugins.actions.check_pending_events_action import (
+    CheckPendingEventsAction,
+    CheckPendingEventsParams,
+    CheckPendingEventsResult,
+)
 from maxitor.core.plugins.actions.read_plugin_access_action import (
     AccessParams,
     LiveAccessResult,
@@ -18,6 +25,7 @@ from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
     ResolvePluginConnectionsAction,
     Selection,
 )
+from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
@@ -85,12 +93,19 @@ class InspectResult(BaseResult):
     optional: dict[str, tuple[OptionalDependencySchema, ...]] = Field(description="Relationships by release")
     effects: tuple[ChangeEffectSchema, ...] = Field(description="Effects for the addressed plugin only")
     review: str = Field(description="Opaque plan binding", repr=False)
+    event_effects: tuple[EventEffectSchema, ...] = Field(description="Subscription changes in both directions")
+    pending_events: int = Field(description="Distinct unresolved positions losing access")
+    unavailable: bool = Field(description="Required inspection unavailable")
+    selections: tuple[Selection, ...] = Field(description="Before selection on the same guarded transaction")
+    candidate: Selection | None = Field(description="Exact proposal, absent during catalog listing")
 
 
 @meta(
     description="Explain and bind optional connections on both sides of a marketplace operation", domain=PluginsDomain
 )
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Inspect affected positions in private subscriber queues")
+@depends(CheckPendingEventsAction, mode=UseCase.extend, description="Check coverage and pending positions in both directions")
 @connection(PluginRegistryStorageWrapper, key=REGISTRY, description="Read the caller's guarded registry")
 @connection(
     PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Bind an exact proposal to its purpose"
@@ -134,12 +149,15 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
 
     @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("plans", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Compare the current decision with the exact proposed activation or withdrawal")
     async def proposal_aspect(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = connections
         live = cast(LiveAccessResult, state["live"])
         versions = cast(dict[str, Selection], state["versions"])
         plans = [live.decision]
+        candidate = versions.get(params.target)
         if params.operation != "catalog":
             current = versions[params.target]
             candidate = replace(
@@ -155,10 +173,13 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                 or (params.operation == "grant" and current.state in ("absent", "failed")),
             )
             plans.append(await box.run(ResolvePluginConnectionsAction, proposal))
-        return {"plans": plans, "versions": versions}
+        return {"plans": plans, "versions": versions, "selections": live.selections,
+                "candidate": [candidate] if candidate else []}
 
     @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("plans", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("views", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Project each declared edge, including descendants of a hidden attachment")
     async def attachments_aspect(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
@@ -220,11 +241,14 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                         pages=tuple(pages),
                     )
             views.append(rows)
-        return {"versions": versions, "plans": state["plans"], "views": views}
+        return {"versions": versions, "plans": state["plans"], "views": views,
+                "selections": state["selections"], "candidate": state["candidate"]}
 
     @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("plans", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("rows", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Group visible relationships by release and include downstream changes to attached pages")
     async def effects_aspect(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
@@ -244,7 +268,38 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
             if target and (target == consumer or (consumer in selected and (target == provider or before != after))):
                 effects.append(ChangeEffectSchema(before=before, after=after))
         rows = {release: tuple(by_plugin.get(item.passport_id, ())) for release, item in versions.items()}
-        return {"versions": versions, "plans": state["plans"], "rows": rows, "effects": effects}
+        return {"versions": versions, "plans": state["plans"], "rows": rows, "effects": effects,
+                "selections": state["selections"], "candidate": state["candidate"]}
+
+    @result_instance("versions", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("plans", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("rows", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("candidate", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selections", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("effects", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("events", CheckPendingEventsResult, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Check the affected subscriptions before signing or accepting any administrator proof")
+    async def events_aspect(self, params: InspectParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        events = CheckPendingEventsResult()
+        candidates = cast(list[Selection], state["candidate"])
+        if candidates:
+            events = await box.run(
+                CheckPendingEventsAction,
+                CheckPendingEventsParams(
+                    organization=UUID(params.organization), selections=cast(tuple[Selection, ...], state["selections"]),
+                    candidate=candidates[0], operation=params.operation,
+                ),
+                {REGISTRY: connections[REGISTRY], INTAKE: connections[INTAKE]},
+            )
+        proposed = cast(list[ConnectionDecisionResult], state["plans"])[-1]
+        if params.confirmation is not None and not (proposed.blocked or proposed.cycle):
+            if events.unavailable:
+                raise ConflictError("events_unavailable", retryable=True)
+            if events.pending_events:
+                raise ConflictError("pending_events", affected=events.pending_events)
+        return {"versions": state["versions"], "plans": state["plans"], "rows": state["rows"],
+                "effects": state["effects"], "candidate": candidates,
+                "selections": state["selections"], "events": events}
 
     @summary_aspect("Seal relevant periods, releases, grants and ordered effects for this administrator and tab")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab")
@@ -253,13 +308,16 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
         versions = cast(dict[str, Selection], state["versions"])
         plans = cast(list[ConnectionDecisionResult], state["plans"])
         effects = cast(list[ChangeEffectSchema], state["effects"])
+        events = cast(CheckPendingEventsResult, state["events"])
+        candidates = cast(list[Selection], state["candidate"])
         proof = ""
         if params.target:
             involved = {versions[params.target].passport_id}
             for effect in effects:
                 involved.update((effect.before.consumer, effect.before.provider))
             tab = str(ctx.get("user.review_tab"))
-            if tab and not (plans[-1].blocked or plans[-1].cycle):
+            unsafe = bool(plans[-1].blocked or plans[-1].cycle or events.pending_events or events.unavailable)
+            if tab and not unsafe:
                 facts = [
                     [key, v.installation, v.digest, v.state, v.period.isoformat() if v.period else None, v.generation]
                     for key, v in sorted(versions.items())
@@ -275,12 +333,14 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                         params.target,
                         facts,
                         [effect.model_dump(mode="json") for effect in effects],
+                        events.evidence,
                     ]
                 )
+            needs_proof = bool(effects or events.event_effects or params.confirmation)
             if (
                 params.confirmation is not None
-                and (effects or params.confirmation)
-                and not (plans[-1].cycle or plans[-1].blocked)
+                and needs_proof
+                and not unsafe
                 and not (proof and compare_digest(proof, params.confirmation))
             ):
                 raise ConflictError("stale_review")
@@ -290,4 +350,9 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
             optional=cast(dict[str, tuple[OptionalDependencySchema, ...]], state["rows"]),
             effects=tuple(effects),
             review=proof,
+            selections=cast(tuple[Selection, ...], state["selections"]),
+            candidate=candidates[0] if candidates else None,
+            event_effects=events.event_effects,
+            pending_events=events.pending_events,
+            unavailable=events.unavailable,
         )

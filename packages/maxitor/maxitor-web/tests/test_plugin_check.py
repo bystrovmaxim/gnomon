@@ -279,3 +279,34 @@ def test_target_wheel_without_catalog_and_explicit_precedence(plugin, offline, c
 @pytest.mark.parametrize("item", ["probe=1.0.0", "BAD=1.0.0", "other=abc", "missing", "maxitor=1.0.0"])
 def test_malformed_or_duplicate_arguments(plugin, item):
     assert main([str(plugin), "--core", INSTALLED, "--extension", "probe=1.0.0", "--extension", item]) == 2
+
+
+def test_deferred_subscription_is_a_diagnostic_and_never_a_check_error(plugin, capsys):
+    from maxitor_plugin_sdk.events.envelope import EVENTS_ROLE
+    from maxitor_plugin_sdk.events.received_any_event import ReceivedAnyEvent
+
+    data = _format6(plugin, OPTIONAL)
+    receiver = "/events/inventory"
+    rule = {"from": OPTIONAL["id"], "receiver": receiver, "events": "any", "channels": "any", "levels": "any"}
+    edit(plugin, "maxitor-plugin.yaml", "events", {"receives": [rule]})
+    edit(plugin, "maxitor-plugin.yaml", "dependencies", [OPTIONAL, {"extension": "events", "version": ">=1"}])
+    address = plugin / PACKAGE / "event-contract.json"
+    binding = {
+        "path": receiver, "route": "/p/summary/api/{organization}" + receiver,
+        "roles": [EVENTS_ROLE], "action": "summary.ReceiveAction", "envelope": ReceivedAnyEvent.model_json_schema(),
+        "subscriptions": [{"writer": OPTIONAL["id"], "event": "any", "channels": "any", "levels": "any"}],
+    }
+    evidence = {
+        "graph_version": "2.1", "graph_sha256": "f" * 64, "capture": False, "producer": data["id"],
+        "version": data["version"], "events": {}, "catalog": {}, "receivers": {receiver: binding},
+    }
+    address.write_text(json.dumps(evidence))
+    args = [str(plugin), "--core", INSTALLED, "--extension", "events=1.4.0"]
+    assert check(plugin, INSTALLED, extensions=["events=1.4.0"]) == []
+    assert main(args) == 0
+    output = capsys.readouterr().out
+    assert "pending" in output and receiver in output and OPTIONAL["id"] in output
+    binding["roles"] = ["summary.AdminRole"]
+    address.write_text(json.dumps(evidence))
+    assert main(args) == 1
+    assert "EventsRole" in capsys.readouterr().out

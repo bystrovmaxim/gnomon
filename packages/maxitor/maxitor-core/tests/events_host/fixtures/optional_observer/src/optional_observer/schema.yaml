@@ -1,0 +1,9 @@
+schema: 1
+tables:
+  observation_counts:
+    description: Number of distinct authorized deliveries saved in an organization.
+    columns:
+      observed_count:
+        type: bigint
+        nullable: false
+        description: Number of committed effects at this revision.

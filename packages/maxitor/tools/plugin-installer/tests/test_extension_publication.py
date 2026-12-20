@@ -193,10 +193,13 @@ def stand(monkeypatch):
 
     class Session:
         async def fetch(self, sql):
-            state.setdefault("reads", []).append(sql)
+            rows = state.get("requirements", [])
             if "database" in state:
-                return list(state["database"].execute(sql))
-            return state.get("requirements", [])
+                # Keep the version ID textual when replaying the PostgreSQL query on SQLite.
+                sql = sql.replace("v.id::text", "CAST(v.id AS TEXT)")
+                rows = list(state["database"].execute(sql))
+            state.setdefault("reads", []).append(sql)
+            return rows
 
     @asynccontextmanager
     async def dedicated(dsn, *, exclusive):

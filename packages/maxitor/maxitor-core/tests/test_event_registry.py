@@ -103,3 +103,78 @@ def test_wildcards_and_legacy_coverage():
     assert rows["plugin_event_channels"]["channel_code"] == "business"
     assert all(row["created_at"] == at for row in rows.values())
     assert "plugin_event_captures" in dict(declaration_rows(version, passport, {**contract, "capture": True}, at))
+
+
+async def test_inventory_loads_entities_and_ordered_links_on_the_owner_connection():
+    import pytest
+    from maxitor.core.plugins.entities import PluginVersionCoreEntity
+    from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
+    from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
+
+    from aoa.action_machine.domain.exceptions import FieldNotLoadedError
+    from tests.recording_database import recording_pool
+    from tests.test_event_admission import _observer, _registry, writer
+
+    rows = [_registry(writer(), "source"), _registry(_observer(optional=True), "observer"),
+            _registry(_observer(), "required")]
+    pool, db = recording_pool(lambda sql, _: rows if "AS declarations" in sql else None)
+    store = PluginRegistryStorage(pool=pool)
+    await store.open()
+    try:
+        await store.begin()
+        wrapper = PluginRegistryStorageWrapper(PluginRegistryStorageWrapper(store))
+        source, observer, required = await wrapper.event_inventory()
+        assert isinstance(observer, PluginVersionCoreEntity)
+        assert observer.plugin.entity.name == "observer"
+        assert not observer.dependencies.ids and not required.optional_dependencies.ids
+        edge, = observer.optional_dependencies.entities
+        assert edge.provider_name == source.plugin.entity.name
+        assert edge.passport_id == required.dependencies.entities[0].passport_id == source.plugin.entity.passport_id
+        item, = source.event_types.entities
+        offer, = item.offers.entities
+        assert offer.channel.id == "business" and offer.level.id == "info"
+        rule, = observer.event_subscriptions.entities
+        assert rule.ordinal == 0 and rule.names.entities[0].name == item.name
+        assert rule.channels.ids == ("business",) and rule.levels.ids == ("info",)
+        with pytest.raises(FieldNotLoadedError):
+            _ = observer.purl
+        assert db.is_in_transaction()
+        await store.rollback()
+        assert len([q for q in db.queries() if "AS declarations" in q]) == 1
+        assert "plugin_optional_dependencies" in next(q for q in db.queries() if "AS declarations" in q)
+    finally:
+        await store.close()
+
+
+async def test_delivery_requires_a_direct_required_writer_until_activation_is_available():
+    from maxitor.core.plugins.storage.plugins_storage import PluginsStorage
+
+    from tests.recording_database import recording_pool
+
+    pool, db = recording_pool(lambda sql, _: [])
+    store = PluginsStorage(pool=pool)
+    await store.open()
+    try:
+        version = str(uuid4())
+        await store.event_rules(version, "org.test.sender")
+        await store.event_rules(version, None)  # The pending-work check must not admit an inactive rule.
+        await store.event_receiver(version, "org.test.sender")
+        deliveries = [sql for sql in db.queries() if "plugin_event_subscriptions" in sql]
+        assert len(deliveries) == 3
+        for sql in deliveries:
+            assert "plugin_dependency" in sql and "dep.passport_id=s.writer_key" in sql
+            assert "s.writer_key='core'" in sql
+            if "$2::text IS NULL" in sql:
+                assert "($2::text IS NULL OR s.writer_key=$2)" in sql
+    finally:
+        await store.close()
+
+
+def test_declarations_cannot_silently_drop_inactive_receivers_without_evidence():
+    import pytest
+
+    when = datetime.now(UTC)
+    assert list(declaration_rows("legacy", {}, None, when)) == []
+    passport = {"events": {"receives": [{"from": "org.example.inventory", "receiver": "/events/stock"}]}}
+    with pytest.raises(ValueError, match="missing event contract"):
+        list(declaration_rows("subscriber", passport, None, when))

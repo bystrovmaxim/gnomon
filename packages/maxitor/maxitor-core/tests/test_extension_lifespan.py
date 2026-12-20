@@ -282,3 +282,42 @@ async def test_committed_file_survives_a_failed_activation(deployment):
     async with enter(app(deployment, host)):
         assert host.events.count("migrate:probe") == 1
         assert host.stored == [deployment.lock]
+
+
+
+async def test_idle_lifespan_retries_uncertain_losses_and_stops_before_teardown(monkeypatch):
+    from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
+    from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
+
+    pool, _ = recording_pool(lambda *_: [])
+    registry = PluginRegistryStorage(pool=pool)
+    core = MemoryCoreStorage()
+    intake = EventIntakeController({})
+    resumed, stopped = asyncio.Event(), asyncio.Event()
+    attempts = []
+
+    async def pending(self):
+        assert intake.delivery_active
+        attempts.append(asyncio.current_task())
+        if len(attempts) == 1:
+            raise TimeoutError("registry unavailable")
+        resumed.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(PluginRegistryStorage, "unsettled_event_losses", pending)
+    application = create_app(
+        CoreSettings(session_secret="test"),
+        resources={
+            "core": core, "plugins": MemoryPluginsStorage(core),
+            PLUGIN_TOKENS_CONNECTION_KEY: PluginTokensController(Ed25519PrivateKey.generate()),
+            REGISTRY: registry, INTAKE: intake,
+        },
+    )
+    with intake.connected(None, operations={"reconcile": None}):
+        async with enter(application):
+            await asyncio.wait_for(resumed.wait(), timeout=7)
+            assert len(attempts) == 2 and attempts[0] is attempts[1]
+        assert stopped.is_set() and attempts[1].done()

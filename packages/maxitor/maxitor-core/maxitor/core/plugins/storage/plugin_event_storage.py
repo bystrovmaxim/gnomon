@@ -2,29 +2,40 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import json
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from maxitor.core.datamodel.platform.event_service_key import EventServiceKeyCoreEntity
+from maxitor.core.datamodel.plugins.channel_enum_entity import ChannelEnumEntity
 from maxitor.core.datamodel.plugins.event_installation import EventInstallationCoreEntity
+from maxitor.core.datamodel.plugins.level_enum_entity import LevelEnumEntity
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_capture import PluginEventCaptureCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_journal import PluginEventJournalCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_name import PluginEventNameCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_offer import PluginEventOfferCoreEntity
+from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_type import PluginEventTypeCoreEntity
+from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity
 from maxitor.core.plugins.entities import (
     OrganizationPluginCoreEntity,
+    OrganizationPluginLifecycle,
     PluginCoreEntity,
+    PluginDependencyCoreEntity,
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
+    PluginVersionLifecycle,
 )
+from maxitor.core.plugins.event_inventory import inventory_sql
+from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
 
-from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
+from aoa.action_machine.domain import AssociationMany, AssociationOne, BaseCoreEntity, CompositeMany
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 
@@ -34,25 +45,34 @@ if TYPE_CHECKING:
 # Follow contiguous enabled versions back to the start of this installation period.
 ENABLED_PERIODS = """
             WITH RECURSIVE periods AS (
-                SELECT op.id, h.valid_from_at
+                SELECT op.id, h.valid_from_at, h.valid_to_at, h.plugin_version_id
                 FROM organization_plugin op
                 JOIN organization_plugin_versions h ON h.id=op.id AND h.organization_id=op.organization_id
                   AND h.plugin_version_id=op.plugin_version_id AND h.valid_to_at IS NULL
                 WHERE op.organization_id=$1 AND op.state='enabled' AND h.state='enabled'
               UNION ALL
-                SELECT t.id, h.valid_from_at FROM periods t
+                SELECT t.id, h.valid_from_at, h.valid_to_at, h.plugin_version_id FROM periods t
                 JOIN organization_plugin_versions h ON h.id=t.id AND h.organization_id=$1
                   AND h.valid_to_at=t.valid_from_at AND h.valid_from_at<t.valid_from_at AND h.state='enabled'
             ), starts AS (SELECT id, min(valid_from_at) AS since FROM periods GROUP BY id)
             """
 
+_DELIVERABLE = """(s.writer_key='core' OR EXISTS (
+    SELECT 1 FROM plugin_dependency dep
+    WHERE dep.plugin_version_id=s.plugin_version_id AND dep.passport_id=s.writer_key))"""
+
 _SUBSCRIPTION_FIELDS = """
-               s.id, s.writer_key, s.receiver, s.receiver_schema, s.any_event, s.any_channel, s.any_level,
+               s.id, s.ordinal, s.writer_key, s.receiver, s.receiver_schema, s.any_event, s.any_channel, s.any_level,
                ARRAY(SELECT name FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS names,
                ARRAY(SELECT id FROM plugin_event_names n WHERE n.plugin_event_subscription_id=s.id ORDER BY n.id) AS name_ids,
                ARRAY(SELECT channel_code FROM plugin_event_channels c WHERE c.plugin_event_subscription_id=s.id) AS channels,
                ARRAY(SELECT level_code FROM plugin_event_levels l WHERE l.plugin_event_subscription_id=s.id) AS levels
                """
+
+
+def _loaded[T: BaseCoreEntity](items: Iterable[T]) -> CompositeMany[T]:
+    children = tuple(items)
+    return CompositeMany(ids=tuple(child.id for child in children), entities=children)
 
 
 @meta(description="The event directory, subscriptions and service identities used for plugin delivery")
@@ -64,15 +84,179 @@ _SUBSCRIPTION_FIELDS = """
     PluginVersionCoreEntity,
     PluginProcessCoreEntity,
     EventInstallationCoreEntity,
+    PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,
     PluginEventCaptureCoreEntity,
     PluginEventSubscriptionCoreEntity,
     PluginEventNameCoreEntity,
     PluginEventOfferCoreEntity,
     PluginEventTypeCoreEntity,
+    PluginEventJournalCoreEntity,
+    PluginDependencyCoreEntity,
+    PluginOptionalDependencyCoreEntity,
+    ChannelEnumEntity,
+    LevelEnumEntity,
 )
 class PluginEventStorage(CoreStorage):
     """Resolve delivery targets and contracts within the caller's transaction and lifecycle locks."""
+
+    @staticmethod
+    def _inventory_subscription(rule: Mapping[str, Any]) -> PluginEventSubscriptionCoreEntity:
+        """Normalize the JSON inventory to the same fields used by the live receiver lookup."""
+        return PluginEventStorage._subscription({
+            "id": UUID(rule["id"]), "ordinal": rule["ordinal"], "writer_key": rule["from"],
+            "receiver": rule["receiver"], "receiver_schema": rule["schema"],
+            "any_event": rule["events"] == "any", "any_channel": rule["channels"] == "any",
+            "any_level": rule["levels"] == "any",
+            "names": () if rule["events"] == "any" else rule["events"] or (),
+            "name_ids": tuple(UUID(key) for key in rule["name_ids"] or ()),
+            "channels": () if rule["channels"] == "any" else rule["channels"] or (),
+            "levels": () if rule["levels"] == "any" else rule["levels"] or (),
+        })
+
+    @staticmethod
+    def _inventory_release(row: Mapping[str, Any]) -> PluginVersionCoreEntity:
+        data = json.loads(row["declarations"])
+        plugin = PluginCoreEntity.partial(id=row["plugin_id"], passport_id=row["passport_id"], name=row["name"])
+        required = _loaded(
+            PluginDependencyCoreEntity.partial(id=d["key"], passport_id=d["id"], version_range=d["version"])
+            for d in data["dependencies"] or ()
+        )
+        optional = _loaded(
+            PluginOptionalDependencyCoreEntity.partial(
+                id=UUID(d["key"]), passport_id=d["id"], provider_name=d["name"], version_range=d["version"]
+            )
+            for d in data["optional"] or ()
+        )
+        catalog = []
+        for event in data["catalog"] or ():
+            offers = _loaded(
+                PluginEventOfferCoreEntity.partial(
+                    id=UUID(pair["id"]),
+                    channel=AssociationOne[ChannelEnumEntity](id=pair["channel"]),
+                    level=AssociationOne[LevelEnumEntity](id=pair["level"]),
+                )
+                for pair in event["pairs"] or ()
+            )
+            catalog.append(PluginEventTypeCoreEntity.partial(
+                id=UUID(event["id"]), name=event["name"], payload_schema=event["payload"],
+                schema_digest=event["digest"], offers=offers,
+            ))
+        capture = data["capture"]
+        journal = data["journal"]
+        return PluginVersionCoreEntity.partial(
+            **({"state": PluginVersionLifecycle(row["release_state"])} if "release_state" in row else {}),
+            id=row["version_id"], version=row["version"], core_range=row["core_range"], sha256=row["sha256"],
+            plugin=AssociationOne(id=plugin.id, entity=plugin), dependencies=required, optional_dependencies=optional,
+            event_types=_loaded(catalog),
+            event_subscriptions=_loaded(PluginEventStorage._inventory_subscription(rule) for rule in data["rules"] or ()),
+            event_captures=_loaded([PluginEventCaptureCoreEntity.partial(id=UUID(capture))] if capture else []),
+            event_journals=_loaded([PluginEventJournalCoreEntity.partial(
+                id=UUID(journal["id"]), receiver=journal["receiver"], scope=journal["scope"],
+                receiver_schema=journal["schema"],
+            )] if journal else []),
+        )
+
+    async def event_inventory(
+        self: PluginEventStorage | PluginRegistryStorage, *, writing: bool = False
+    ) -> list[PluginVersionCoreEntity]:
+        """Serialize release changes with final admission and re-read all affected versions."""
+        lock = "pg_advisory_xact_lock" if writing else "pg_advisory_xact_lock_shared"
+        await self._fetchval(f"SELECT {lock}(hashtext($1))", ("plugins:event-inventory",))
+        return [PluginEventStorage._inventory_release(row) for row in await self._fetch(inventory_sql(), ())]
+
+    async def event_links(
+        self: PluginEventStorage | PluginRegistryStorage, organization: UUID, writer: str | None, subscriber: UUID | None,
+    ) -> list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]]:
+        """Read selected participants of direct optional subscriptions, never the global catalog."""
+        rows = await self._fetch(inventory_sql(scoped=True), (organization, writer, subscriber))
+        return [
+            (
+                OrganizationPluginCoreEntity.partial(
+                    id=row["installation"], organization_id=row["organization_id"], plugin_id=row["plugin_id"],
+                    plugin_version_id=row["version_id"], state=OrganizationPluginLifecycle(row["installation_state"]),
+                ),
+                PluginEventStorage._inventory_release(row),
+            )
+            for row in rows
+        ]
+
+    @staticmethod
+    async def setup_inventory(session: Any, schemas: CoreSchemas) -> list[PluginVersionCoreEntity]:
+        """The caller already holds the exclusive deployment guard on this setup session."""
+        rows = await session.fetch(inventory_sql(identifier(schemas.plugins)))
+        return [PluginEventStorage._inventory_release(row) for row in rows]
+
+    async def event_versions(self: PluginEventStorage | PluginRegistryStorage, versions: list[str]) -> list[PluginVersionCoreEntity]:
+        """Bind the exact contract of each affected installed or explicitly reviewed release."""
+        if not versions:
+            return []
+        rows = await self._fetch(inventory_sql(selected=True), (versions,))
+        return [PluginEventStorage._inventory_release(row) for row in rows]
+
+    async def visible_event_writers(
+        self: PluginEventStorage | PluginRegistryStorage, organization: UUID, writers: list[str]
+    ) -> list[PluginCoreEntity]:
+        """Separate an uninstalled public offer from pending verification without revealing a private catalog."""
+        rows = await self._fetch(
+            """SELECT p.id::text, p.passport_id FROM plugin p
+               WHERE p.passport_id=ANY($2::text[]) AND p.state='listed'
+               AND (p.owner_organization_id IS NULL OR p.owner_organization_id=$1)
+               AND EXISTS (SELECT 1 FROM plugin_version v WHERE v.plugin_id=p.id AND v.state='active')""",
+            (organization, writers),
+        )
+        return [PluginCoreEntity.partial(**row) for row in rows]
+
+    async def event_period_evidence(
+        self, organization: UUID, subscriber: str, writer: str, identity: UUID,
+    ) -> PluginEventPeriodCoreEntity | None:
+        """Identify the immutable authorization, including an older, superseded revocation."""
+        row = await self._fetchrow(
+            """SELECT ep.id, ep.event_name, ep.channel_code, ep.level_code, ep.full_input,
+                      ep.started_at, ep.ended_at, ep.revoked_at, ep.subscriber_organization_plugin_id,
+                      ep.provider_organization_plugin_id
+                 FROM plugin_event_periods ep
+                 JOIN organization_plugin sub ON sub.organization_id=ep.organization_id
+                     AND sub.id=ep.subscriber_organization_plugin_id
+                 JOIN plugin reader ON reader.id=sub.plugin_id AND reader.passport_id=$2
+                 JOIN organization_plugin src ON src.organization_id=ep.organization_id
+                     AND src.id=ep.provider_organization_plugin_id
+                 JOIN plugin owner ON owner.id=src.plugin_id AND owner.passport_id=$3
+                WHERE ep.organization_id=$1 AND ep.id=$4""",
+            (organization, subscriber, writer, identity),
+        )
+        if not row:
+            return None
+        return PluginEventPeriodCoreEntity.partial(
+            id=row["id"], organization_id=organization, event_name=row["event_name"], full_input=row["full_input"],
+            started_at=row["started_at"], ended_at=row["ended_at"], revoked_at=row["revoked_at"],
+            subscriber=AssociationOne(id=str(row["subscriber_organization_plugin_id"])),
+            provider=AssociationOne(id=str(row["provider_organization_plugin_id"])),
+            channel=AssociationOne(id=row["channel_code"]), level=AssociationOne(id=row["level_code"]),
+        )
+
+    async def unsettled_event_losses(
+        self: PluginEventStorage | PluginRegistryStorage, organization: UUID | None = None, subscriber: str | None = None,
+    ) -> list[tuple[PluginEventPeriodCoreEntity, PluginCoreEntity]]:
+        """Read a bounded batch of durable closure obligations in commit order."""
+        rows = await self._fetch(
+            """SELECT ep.id,ep.organization_id,ep.revoked_at,p.id::text AS plugin_id,p.passport_id
+                 FROM plugin_event_periods ep
+                 JOIN organization_plugin sub ON sub.organization_id=ep.organization_id
+                     AND sub.id=ep.subscriber_organization_plugin_id
+                 JOIN plugin p ON p.id=sub.plugin_id
+                WHERE ep.revoked_at IS NOT NULL AND ep.reconciled_at IS NULL
+                  AND ($1::uuid IS NULL OR ep.organization_id=$1)
+                  AND ($2::text IS NULL OR p.passport_id=$2)
+                ORDER BY ep.revoked_at,ep.id LIMIT 100""",
+            (organization, subscriber),
+        )
+        return [
+            (PluginEventPeriodCoreEntity.partial(id=row["id"], organization_id=row["organization_id"],
+                                                 revoked_at=row["revoked_at"]),
+             PluginCoreEntity.partial(id=row["plugin_id"], passport_id=row["passport_id"]))
+            for row in rows
+        ]
 
     async def event_installations(self: PluginEventStorage | PluginRegistryStorage, organization: UUID, writer: str, *, recipient: str | None = None) -> list[EventInstallationCoreEntity]:
         directory = await self.event_directory(organization, writer, recipient=recipient)
@@ -85,22 +269,41 @@ class PluginEventStorage(CoreStorage):
         rows = await self._fetch(
             ENABLED_PERIODS + """, eligible AS (
             SELECT op.id, p.id::text AS plugin_id, p.passport_id, v.id::text AS release, h.since,
-                   subs.subscriber, g.id AS grant_id, g.generation, g.started_at
+                   subs.subscriber, subs.optional,
+                   CASE WHEN subs.subscriber AND $2 <> 'core' THEN COALESCE((
+                       SELECT max(pr.valid_to_at) FROM periods pr
+                       WHERE pr.id=op.id AND pr.valid_to_at IS NOT NULL AND NOT EXISTS (
+                           SELECT 1 FROM plugin_dependency d
+                           WHERE d.plugin_version_id=pr.plugin_version_id AND d.passport_id=$2
+                       )
+                   ), h.since) END AS required_since,
+                   g.id AS grant_id, g.generation, g.started_at
             FROM starts h JOIN organization_plugin op ON op.id=h.id AND op.organization_id=$1
             JOIN plugin_version v ON v.id=op.plugin_version_id JOIN plugin p ON p.id=v.plugin_id
             CROSS JOIN LATERAL (
                 SELECT EXISTS (SELECT 1 FROM plugin_event_subscriptions s
                     WHERE s.plugin_version_id=v.id AND s.writer_key=$2
                       AND ($2='core' OR EXISTS (SELECT 1 FROM plugin_dependency dep
-                           WHERE dep.plugin_version_id=v.id AND dep.passport_id=$2))) AS subscriber
+                           WHERE dep.plugin_version_id=v.id AND dep.passport_id=$2))) AS subscriber,
+                       $2 <> 'core' AND EXISTS (
+                           SELECT 1 FROM plugin_optional_dependencies d
+                           JOIN plugin writer ON writer.passport_id=d.passport_id
+                           JOIN organization_plugin source ON source.plugin_id=writer.id
+                             AND source.organization_id=op.organization_id AND source.state='enabled'
+                           JOIN plugin_event_periods ep ON ep.organization_id=op.organization_id
+                             AND ep.subscriber_organization_plugin_id=op.id
+                             AND ep.provider_organization_plugin_id=source.id AND ep.ended_at IS NULL
+                           WHERE d.plugin_version_id=v.id AND d.passport_id=$2
+                       ) AS optional
             ) subs
             LEFT JOIN plugin_event_journals j ON j.plugin_version_id=v.id AND j.scope='organization'
             LEFT JOIN organization_journal_grants g ON g.organization_id=op.organization_id
                 AND g.organization_plugin_id=op.id AND g.plugin_version_id=j.plugin_version_id
                 AND g.wheel_digest=v.sha256 AND g.ended_at IS NULL
-            WHERE ($3::text IS NULL AND (p.passport_id=$2 OR subs.subscriber OR g.id IS NOT NULL)) OR p.passport_id=$3
+            WHERE ($3::text IS NULL AND (p.passport_id=$2 OR subs.subscriber OR subs.optional OR g.id IS NOT NULL)) OR p.passport_id=$3
             )
-            SELECT o.id::text AS organization_id, o.code, e.*
+            SELECT o.id::text AS organization_id, o.code, e.id, e.plugin_id, e.passport_id, e.release, e.since,
+                   e.subscriber, e.optional, e.required_since, e.grant_id, e.generation, e.started_at
             FROM organization o LEFT JOIN eligible e ON true
             WHERE o.id=$1 ORDER BY e.passport_id
             """, (organization, writer, recipient),
@@ -121,6 +324,7 @@ class PluginEventStorage(CoreStorage):
                 grant = AssociationOne[OrganizationJournalGrantCoreEntity](id=approval.id, entity=approval)
             result.append(EventInstallationCoreEntity.partial(
                 id=row["id"], since=row["since"], subscriber=row["subscriber"], grant=grant,
+                optional=row["optional"], required_since=row["required_since"],
                 release=AssociationOne(id=release.id, entity=release),
             ))
         return OrganizationCoreEntity.partial(
@@ -133,24 +337,28 @@ class PluginEventStorage(CoreStorage):
         names = tuple(PluginEventNameCoreEntity.partial(id=key, name=name)
                       for key, name in zip(row["name_ids"], row["names"], strict=True))
         return PluginEventSubscriptionCoreEntity.partial(
-            id=row["id"], writer_key=row["writer_key"], receiver=row["receiver"], receiver_schema=row["receiver_schema"],
+            id=row["id"], ordinal=row["ordinal"], writer_key=row["writer_key"], receiver=row["receiver"], receiver_schema=row["receiver_schema"],
             any_event=row["any_event"], any_channel=row["any_channel"], any_level=row["any_level"],
             names=CompositeMany(ids=tuple(row["name_ids"]), entities=names),
             channels=AssociationMany(ids=tuple(row["channels"])), levels=AssociationMany(ids=tuple(row["levels"])),
         )
 
     async def event_rules(self: PluginEventStorage | PluginRegistryStorage, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
-        """Read rules alone, including during handover under the installer's narrower privileges."""
+        """Read only deliverable rules, including when handover checks every writer."""
         rows = await self._fetch(
             f"""SELECT {_SUBSCRIPTION_FIELDS}
                 FROM plugin_event_subscriptions s
-                WHERE s.plugin_version_id=$1::text::uuid AND ($2::text IS NULL OR s.writer_key=$2)
+                WHERE s.plugin_version_id=$1::text::uuid
+                  AND ($2::text IS NULL OR s.writer_key=$2)
+                  AND {_DELIVERABLE}
                 ORDER BY s.ordinal""",
             (release, writer),
         )
         return [self._subscription(row) for row in rows]
 
-    async def event_receiver(self, release: str, writer: str) -> PluginVersionCoreEntity | None:
+    async def event_receiver(
+        self, release: str, writer: str, ordinals: tuple[int, ...] = ()
+    ) -> PluginVersionCoreEntity | None:
         """Load the capture declaration and the scoped subscriptions of the same exact release."""
         rows = await self._fetch(
             f"""
@@ -158,9 +366,9 @@ class PluginEventStorage(CoreStorage):
             FROM plugin_version v
             LEFT JOIN plugin_event_captures c ON c.plugin_version_id=v.id
             LEFT JOIN plugin_event_subscriptions s ON s.plugin_version_id=v.id
-                AND s.writer_key=$2
+                AND s.writer_key=$2 AND ({_DELIVERABLE} OR s.ordinal=ANY($3::integer[]))
             WHERE v.id=$1::text::uuid ORDER BY s.ordinal
-            """, (release, writer),
+            """, (release, writer, ordinals),
         )
         if not rows:
             return None

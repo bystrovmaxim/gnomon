@@ -1,6 +1,6 @@
 # Recording organization events
 
-Maxitor 4.23.0 can accept typed organization events from the core and plugins using SDK 2. The administrator installs the separate [events extension](../../../packages/maxitor-extension-events/README.md) once. A plugin can send events even if it has no database.
+Maxitor 4.26.0 can accept typed organization events from the core and plugins using SDK 2. The administrator installs the separate [events extension](../../../packages/maxitor-extension-events/README.md) once. A plugin can send events even if it has no database.
 
 There are two confirmations. `accepted` tells the writer that PostgreSQL recorded the decision and every matching queue entry. Later, each subscriber confirms its own result with `received`. A plugin can be offline between the two. The [Event Log plugin](../../../packages/maxitor-plugin-event-log/README.md) shows saved entries on the existing Now scale.
 
@@ -8,6 +8,8 @@ There are two confirmations. `accepted` tells the writer that PostgreSQL recorde
 | --- | --- |
 | Install or upgrade delivery, check which processes need credentials | [Set up the events extension](setup.md) |
 | Emit an event, subscribe, handle a repeated delivery | [Write a publisher or receiver](plugins.md) |
+| Let a plugin work before a provider is installed | [Choose separate or grouped subscriptions](plugins.md#choose-which-events-must-work-together) |
+| Check which events arrive after access returns | [Follow an interruption in coverage](plugins.md#follow-an-interruption-in-coverage) |
 | Approve access and inspect a draft edit or past activity | [Read Event Log](journal.md) |
 | Diagnose a blocked queue, recover, or review measured limits | [Operate delivery](operations.md) |
 | Test the whole path with synthetic organizations | [Prepare a disposable stand](setup.md#run-an-isolated-example), then [run the four steps](journal.md#four-entries-in-atlas) |
@@ -39,7 +41,11 @@ A writer can fail after saving a business change but before the core records the
 
 ## Choose the recipients
 
-An ordinary subscription selects offers of the core or a direct dependency. See [matching and wildcards](plugins.md#choose-the-recipients).
+An ordinary subscription selects public offers of the core or a direct dependency. If your plugin can work alone, declare the provider as optional and list the events you need. For example, an observer can start with a count of zero before anyone installs Notes.
+
+1. [Check the release](setup.md#check-an-optional-subscriber) with an empty catalog. Missing evidence leaves each optional rule pending.
+2. [Review access](journal.md#review-incoming-access) when the provider arrives. Each organization chooses its versions and grants. A compatible rule can start receiving events once both plugins are enabled and access is approved.
+3. [Follow the queue](operations.md#before-disabling-a-source). The worker delivers eligible events in order across every source of that subscriber in the organization. A new grant covers writes from its start, leaving earlier gaps intact.
 
 ### The independent organization journal
 

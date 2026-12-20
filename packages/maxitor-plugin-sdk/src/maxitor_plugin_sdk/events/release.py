@@ -16,10 +16,11 @@ class Release:
     version: str
     digest: str
     evidence: bytes
+    short_name: str = ""
 
     @classmethod
-    def of(cls, contract: Mapping[str, Any], digest: str) -> "Release":
-        return cls(contract["producer"], contract["version"], digest, canonical(contract))
+    def of(cls, contract: Mapping[str, Any], digest: str, *, short_name: str = "") -> "Release":
+        return cls(contract["producer"], contract["version"], digest, canonical(contract), short_name)
 
     @property
     def contract(self) -> dict[str, Any]:

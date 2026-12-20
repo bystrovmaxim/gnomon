@@ -6,8 +6,11 @@ from typing import cast
 from uuid import UUID, uuid4
 
 from maxitor.core.extension_api.delivery import SkipParams, SkipResult
+from maxitor_events.actions.allocate_event_positions_action import (
+    AllocateEventPositionsAction,
+    AllocateEventPositionsParams,
+)
 from maxitor_events.datamodel.events.event_delivery import EventDeliveryCoreEntity
-from maxitor_events.datamodel.events.event_queue import EventQueueCoreEntity
 from maxitor_events.datamodel.events.event_skip import EventSkipCoreEntity
 from maxitor_events.datamodel.events.event_submission import EventSubmissionCoreEntity
 from maxitor_events.event_delivery_skipped_event import EventDeliverySkippedEvent
@@ -22,6 +25,7 @@ from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import GuestRole, check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -32,15 +36,14 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 @meta(description="Resolve the displayed failing head once on the administrator's decision", domain=EventsDomain)
 @check_roles(GuestRole)
+@depends(AllocateEventPositionsAction, mode=UseCase.extend, description="Reserve the journal position with the skip")
 @connection(EventsStorage, key="events", description="Private queue and permanent skip decisions")
 class SkipEventAction(BaseAction[SkipParams, SkipResult]):
     @result_instance("decision", SkipResult, required=True)  # type: ignore[untyped-decorator]
     @result_instance("created", bool, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Check the exact failed position and commit its compliance evidence with head advancement")
-    async def decision_aspect(
-        self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, object]:
-        _ = state, box
+    async def decision_aspect(self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, object]:
+        _ = state
         store = cast(EventsStorage, connections["events"])
         refused = {"decision": SkipResult(skipped=False), "created": False}
         async with store.durable():
@@ -56,10 +59,15 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                 and previous.actor_id == params.actor
             ):
                 return {"decision": SkipResult(skipped=True, fact_id=previous.id), "created": False}
-            if not head or head.acknowledged_mark != params.position:
+            if params.repeat_only or not head or head.acknowledged_mark != params.position:
                 return refused
             rows = await store.unresolved(queue, params.position)
-            if not rows or rows[0].event_acceptance.id != params.event_id or rows[0].attempts < 1:
+            if (
+                not rows
+                or rows[0].event_acceptance.id != params.event_id
+                or rows[0].last_failed_delivery_at is None
+                or rows[0].optional_period_id != params.expected_period
+            ):
                 return refused
             now = datetime.now(UTC)
             fact = EventSkipCoreEntity.partial(
@@ -87,13 +95,14 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                         id=fact.id, writer_key="core", writer_release=release, reason=None, created_at=now
                     )
                 )
-                (cursor,) = await store.append_positions(
-                    [
-                        EventQueueCoreEntity.partial(
-                            id=uuid4(), subscriber_key=JOURNAL_ID, organization_id=params.organization, created_at=now
-                        )
-                    ]
+                allocation = await box.run(
+                    AllocateEventPositionsAction,
+                    AllocateEventPositionsParams(
+                        organization=params.organization, subscribers=(JOURNAL_ID,), created_at=now
+                    ),
+                    connections={"events": store},
                 )
+                (cursor,) = allocation.heads
                 log = cursor.event_queue.entity
                 if log is None:
                     raise ValueError("incomplete queue allocation")
@@ -125,6 +134,7 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
                             envelope_kind="journal",
                             body=summary.model_dump_json(exclude_none=True),
                             grant_generation=journal.generation,
+                            optional_period_id=None,
                             attempts=0,
                             next_attempt_at=now,
                             created_at=now,
@@ -135,9 +145,7 @@ class SkipEventAction(BaseAction[SkipParams, SkipResult]):
 
     @summary_aspect("Publish only the identity of the committed compliance fact")
     @emits(EventDeliverySkippedEvent)
-    async def report_summary(
-        self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> SkipResult:
+    async def report_summary(self, params: SkipParams, state: BaseState, box: ToolsBox, connections: Connections) -> SkipResult:
         _ = connections
         result = cast(SkipResult, state["decision"])
         if state["created"] and result.fact_id:

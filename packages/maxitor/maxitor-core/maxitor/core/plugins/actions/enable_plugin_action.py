@@ -10,11 +10,15 @@ EnablePluginAction — an administrator enables a disabled plugin; its sections 
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
 from maxitor.core.errors import ConflictError
+from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import admit, lifecycle
+from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.change_plugin_state import live_row, move
+from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectParams, InspectPluginChangeAction
 from maxitor.core.plugins.actions.request_install_action import ChangeParams, PluginStateResult
 from maxitor.core.plugins.events import PluginEnabledEvent
@@ -43,7 +47,10 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 
 
 @meta(description="Enable a disabled plugin of the organization", domain=PluginsDomain)
+@depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
 @check_roles(AccountRole)
+@connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
+@depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
     InspectPluginChangeAction,
     mode=UseCase.include,
@@ -76,7 +83,12 @@ class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
         account_id = str(ctx.get(Ctx.User.user_id))
         async with lifecycle(connections, params.code, account_id) as (organization, changed):
             row = await live_row(connections, organization["id"], params.passport_id, "disabled")
-            await admit(registry(connections), row)
+            if await admit(registry(connections), row):
+                await box.run(
+                    CheckEventInventoryAction,
+                    EventInventoryParams(activation=True, version_id=row["version_id"], digest=row.get("sha256", "")),
+                    {REGISTRY: registry(connections)},
+                )
             try:
                 review = await box.run(
                     InspectPluginChangeAction,
@@ -88,7 +100,7 @@ class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                     ),
                     {
                         REGISTRY: registry(connections),
-                        PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
+                        INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY],
                     },
                 )
             except TreeRefusedError as error:
@@ -100,6 +112,11 @@ class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
             await move(
                 connections, organization["id"], row["row_id"], "enabled", account_id, type(self).__name__, changed
             )
+            if review.event_effects:
+                await box.run(ApplyEventPeriodsAction, ApplyEventPeriodsParams(
+                    organization=UUID(organization["id"]), changed_at=changed,
+                    selections=review.selections, candidate=review.candidate,
+                ), {REGISTRY: registry(connections)})
         if review.effects:
             cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(organization["id"])
         await box.info(

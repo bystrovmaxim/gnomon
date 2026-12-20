@@ -8,12 +8,11 @@ from typing import Any, cast
 from maxitor.core.errors import SignInRefusedError
 from maxitor.core.extension_api.delivery import TargetParams, TargetResult
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
+from maxitor.core.plugins.actions.check_delivery_access_action import CheckDeliveryAccessAction, DeliveryAccessParams
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.roles import EventWriterRole
-from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID, PATH
-from maxitor_plugin_sdk.events.subscription import select_input
 from pydantic import Field
 
 from aoa.action_machine.context.context_view import ContextView
@@ -23,6 +22,7 @@ from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseState
 from aoa.action_machine.resources import Connections
@@ -36,6 +36,7 @@ class DeliveryTokenParams(BaseParams):
 
 @meta(description="Authorize one delivery from the active worker", domain=PluginsDomain)
 @check_roles(EventWriterRole)
+@depends(CheckDeliveryAccessAction, mode=UseCase.extend, description="Verify the original authority before dispatch or settlement")
 @connection(EventIntakeController, key=INTAKE, description="Current events binding")
 @connection(PluginsStorage, key=PLUGINS_CONNECTION_KEY, description="Active installations and service verifiers")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Web signing key")
@@ -80,33 +81,10 @@ class DeliveryTokenAction(BaseAction[DeliveryTokenParams, TargetResult]):
         target = params.target
         if target is None:
             return {"status": "ready"}
-        org = await store.event_organization(str(target.organization))
-        if not org or target.written_at < target.since:
-            return {"status": "ended"}
-        for row in await store.event_installations(target.organization, target.writer, recipient=target.subscriber):
-            active = row.release.entity
-            if not active or not active.plugin.entity or active.plugin.entity.passport_id != target.subscriber:
-                continue
-            if row.since != target.since:
-                break
-            if target.subscriber == JOURNAL_ID:
-                grant = row.grant.entity if row.grant else None
-                if (
-                    not grant
-                    or target.grant != grant.generation
-                    or target.written_at < grant.started_at
-                    or target.kind != "journal"
-                ):
-                    break
-                receiver = PATH
-            else:
-                rules = [r.declaration() for r in await store.event_rules(active.id, target.writer)]
-                matched = select_input(rules, target.writer, target.event, target.channel, target.level)
-                if not row.subscriber or target.grant or not matched or matched[1] != target.kind:
-                    return {"status": "incompatible"}
-                receiver = matched[0]
-            return {"status": "dispatch", "code": org.code, "release": active.id, "receiver": receiver}
-        return {"status": "ended"}
+        access = await box.run(CheckDeliveryAccessAction, DeliveryAccessParams(target=target), {PLUGINS_CONNECTION_KEY: store})
+        if access.status != "ready" or target.settlement:
+            return {"status": access.status}
+        return {"status": "dispatch", "code": access.code, "release": access.release, "receiver": access.receiver}
 
     @summary_aspect("Resolve the current backend and bind a token to that recipient")
     async def issue_summary(

@@ -18,7 +18,7 @@ Dashboard can show Overview on its own. Notes can gain a Dashboard page beneath 
 | What if the item disappears during a read? | Consumer page and host | The consumer discards stale results, clears sensitive content and reports the exact page scope. The host rechecks it, removes the denied page and keeps the tree usable. |
 | What if the provider stops? | Consumer and runner | The consumer offers a retry with fresh authorization and keeps independent pages usable. The runner restores the selected release. The consumer never searches another organization or version. |
 
-Use [discovery](core-api.md#discover-a-connection) to decide which controls to offer. A positive flag grants no access to records. Optional dependencies confer no event subscription, journal grant, SQL privilege or protected reference. The provider can delete an item under its own rules. The consumer must handle the missing item. A required dependency can block disabling a plugin, but cannot protect an individual record from deletion.
+Use [discovery](core-api.md#discover-a-connection) to decide which controls to offer. A positive flag grants no access to records. An optional dependency alone grants no event subscription, journal access, SQL privilege or protected reference. The provider can delete an item under its own rules. The consumer must handle the missing item. A required dependency can block disabling a plugin, but cannot protect an individual record from deletion.
 
 ## When a plugin requires an extension
 
@@ -26,7 +26,7 @@ The plugin author declares an [extension ID and version range](compatibility.md#
 
 The platform administrator alone reviews the wheel, approves socket rights and runs setup. Setup writes the deployment directory and lock. A rebuild can reuse a complete prepared deployment. Do not assemble one by hand. A plugin owns its data and must use the [public API](core-api.md#installation-and-compatibility). Requiring an extension gives it no access to the extension's private schema, settings or core actions.
 
-For event declarations, use format 5 or 6 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only the affected organization can approve Event Log or stop attempts for one failed position.
+For event declarations, use format 5 or 6 and SDK 2. The [events extension](../extensions/events/index.md) persists deliveries and the [operator view](../extensions/events/index.md#diagnose-a-writer) reports transport failures. The core authorizes every [administrative decision](core-api.md#gateway). Only an administrator of the affected organization in a writable tab can approve Event Log or stop retries for the current failed position. The operator's installation view grants no intervention rights.
 
 ## Who owns each decision
 
@@ -49,7 +49,11 @@ For event declarations, use format 5 or 6 and SDK 2. The [events extension](../e
 
 The plugin chooses when to emit a fact and which fields are safe to share. It verifies the organization, completes the business action and calls the SDK logger. The core authenticates that writer and supplies scoped installation decisions. The [extension](../extensions/events/index.md) commits acceptance and the matching queue copies in its own PostgreSQL transaction. A business commit and an event receipt can be separated by a failure.
 
-The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. An ordinary subscription can name the core or a required direct plugin. Even a wildcard matches only offers from that source. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
+The subscriber verifies its delivery credential and owns its effect, deduplication and history. Only the approved journal can receive all enabled plugin sources, including future ones. An ordinary subscription can name the core or a direct plugin. Use format 6 to subscribe to a direct optional provider. Each `events.receives` rule selects public event, channel and level combinations from one named source. Even an event-name wildcard stays within that source's public offers. The [dependency chapter](tutorial/17-depending-on-another-plugin.md) shows a direct read and a receiver without sharing tables.
+
+The core owns [permission periods](core-api.md#review-and-recover-an-event-subscription). The events extension owns queue positions, retries and retained outcomes. Neither exposes its private records to plugins. The subscriber stores its own receipts with its business changes so a retry can return the saved result. Keep the subscriber available when a provider is absent or incompatible.
+
+An administrator reviews the effect of changing either plugin. A provider stays enabled while its withdrawal would strand pending deliveries to an enabled subscriber. Repair the receiver or review an eligible failed head, then request the change again. Confirmed loss of permission closes the affected work automatically. Restoration starts fresh and leaves the gap empty. Changing a subscription requires a reviewed release. There is no runtime rule editor or history replay.
 
 ## What a standard panel supplies
 

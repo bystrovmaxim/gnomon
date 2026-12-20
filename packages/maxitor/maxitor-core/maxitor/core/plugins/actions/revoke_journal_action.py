@@ -9,6 +9,8 @@ from maxitor.core.errors import ConflictError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController, IntakeUnavailableError
 from maxitor.core.plugins.actions.administrator import administrator_verdict, registry
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
+from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
+from maxitor.core.plugins.actions.check_pending_events_action import CheckPendingEventsAction, CheckPendingEventsParams
 from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
@@ -45,7 +47,9 @@ class RevokeResult(BaseResult):
 
 
 @meta(description="End the selected approval and invalidate the organization's open tabs", domain=PluginsDomain)
+@depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
 @check_roles(AccountRole)
+@depends(CheckPendingEventsAction, mode=UseCase.extend, description="Inspect any affected optional subscribers")
 @depends(
     ReviewPluginChangeAction,
     mode=UseCase.include,
@@ -91,19 +95,31 @@ class RevokeJournalAction(BaseAction[RevokeParams, RevokeResult]):
                 or row["version_id"] != str(grant.plugin_version.id)
             ):
                 raise ConflictError("stale_grant")
-            await box.run(
+            review = await box.run(
                 ReviewPluginChangeAction,
                 ReviewChangeParams(
                     organization=org["id"], version=row["version_id"], installation=row["row_id"], mode="revoke"
                 ),
                 {REGISTRY: store},
             )
+            if review.event_effects:
+                checked = await box.run(CheckPendingEventsAction, CheckPendingEventsParams(
+                    organization=UUID(org["id"]), selections=review.selections, candidate=review.candidate,
+                    operation="revoke",
+                ), {REGISTRY: store, INTAKE: connections[INTAKE]})
+                if checked.unavailable or checked.pending_events:
+                    raise ConflictError("events_unavailable" if checked.unavailable else "pending_events")
             since = [
                 r.since
                 for r in await store.event_installations(UUID(org["id"]), JOURNAL_ID, recipient=JOURNAL_ID)
                 if str(r.id) == row["row_id"]
             ]
             await store.end_journal_grant(grant, org["user_id"], actor, when)
+            if review.event_effects:
+                await box.run(ApplyEventPeriodsAction, ApplyEventPeriodsParams(
+                    organization=UUID(org["id"]), changed_at=when,
+                    selections=review.selections, candidate=review.candidate,
+                ), {REGISTRY: store})
         return {"organization": org["id"], "since": since}
 
     @summary_aspect("Invalidate open tabs after commit and retire the closed generation")

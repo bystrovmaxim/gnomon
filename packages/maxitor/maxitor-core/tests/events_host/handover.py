@@ -24,19 +24,15 @@ async def prepare(database, db):
     password = database["postgres"].split("@")[0].rsplit(":", 1)[1]
     await db.execute(f"""ALTER ROLE maxitor_installer LOGIN PASSWORD '{password}';
         ALTER ROLE maxitor_installer SET search_path=app;
-        ALTER TABLE plugin ADD COLUMN title text DEFAULT 'Fixture';
-        UPDATE plugin SET name='notes' WHERE passport_id='io.test.notes';
-        ALTER TABLE plugin_dependency ADD COLUMN id uuid DEFAULT gen_random_uuid(),ADD COLUMN version_range text DEFAULT '>=0';
-        CREATE TABLE plugin_optional_dependencies(id uuid DEFAULT gen_random_uuid(),plugin_version_id uuid,passport_id text,
-            provider_name text,version_range text,created_at timestamptz DEFAULT now(),updated_at timestamptz);
+        ALTER TABLE plugin_optional_dependencies ALTER COLUMN id SET DEFAULT gen_random_uuid(),
+            ALTER COLUMN created_at SET DEFAULT now();
         CREATE TABLE plugin_node(id uuid,plugin_version_id uuid,full_name text,parent text,position int,node_order int,
             title text,icon text,page text,each_source text,each_key text,roles text[],opens text);
-        ALTER TABLE plugin_version ADD COLUMN core_range text DEFAULT '>=4,<5';
-        ALTER TABLE plugin_version ADD COLUMN state text DEFAULT 'active',ADD COLUMN deployed_at timestamptz DEFAULT now(),
+        ALTER TABLE plugin_version ADD COLUMN deployed_at timestamptz DEFAULT now(),
           ADD COLUMN schema_name text;
         UPDATE plugin_version SET service_key_hash='hash', schema_name='reader_'||replace(version,'.','_')
           WHERE plugin_id='{plugin}';
-        ALTER TABLE organization_plugin ADD COLUMN plugin_id uuid,ADD COLUMN updated_at timestamptz,
+        ALTER TABLE organization_plugin ADD COLUMN updated_at timestamptz,
           ADD COLUMN reason text,ADD COLUMN installed_by uuid,ADD COLUMN created_at timestamptz DEFAULT now();
         UPDATE organization_plugin op SET plugin_id=v.plugin_id FROM plugin_version v WHERE op.plugin_version_id=v.id;
         ALTER TABLE organization_plugin_versions ADD COLUMN plugin_id uuid,ADD COLUMN updated_at timestamptz,
@@ -51,6 +47,7 @@ async def prepare(database, db):
         GRANT USAGE ON SCHEMA app TO maxitor_installer;
         GRANT SELECT ON organization_versions,user_versions,boundary_versions,boundary_user_versions,plugin,
           plugin_node,plugin_dependency,plugin_optional_dependencies,plugin_event_journals,
+          plugin_event_types,plugin_event_offers,plugin_event_captures,
           plugin_event_names,plugin_event_channels,plugin_event_levels,plugin_event_subscriptions TO maxitor_installer;
         GRANT SELECT,INSERT,UPDATE ON plugin_version,organization_plugin,organization_plugin_versions TO maxitor_installer;
         GRANT CREATE ON DATABASE postgres TO maxitor_installer;

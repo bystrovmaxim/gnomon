@@ -66,7 +66,7 @@ def _entry(root: Path, item: dict[str, str]) -> tuple[Release, PluginWheel | Non
         if passport_problems(passport) or (passport["id"], passport["version"], wheel.version) != (identity, version, version):
             raise ValueError(f"{identity} {version}: inconsistent plugin passport")
         contract = wheel.contract or {"producer": identity, "version": version, "events": {}, "capture": False}
-        return Release.of(contract, digest), wheel
+        return Release.of(contract, digest, short_name=passport["name"]), wheel
 
 
 def checked_writers(writers: Sequence[Release]) -> tuple[Release, ...]:
@@ -77,7 +77,11 @@ def checked_writers(writers: Sequence[Release]) -> tuple[Release, ...]:
         key = item.producer, Version(item.version)
         if key in result:
             prior = result[key]
-            if prior.evidence != item.evidence or (prior.digest and item.digest and prior.digest != item.digest):
+            if (
+                prior.evidence != item.evidence
+                or prior.short_name != item.short_name
+                or (prior.digest and item.digest and prior.digest != item.digest)
+            ):
                 raise ValueError(f"{item.producer} {item.version}: conflicting evidence or wheel digest")
         elif previous is not None and previous.producer == item.producer:
             issues = event_refusals(previous.contract, item.contract)

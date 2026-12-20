@@ -11,6 +11,8 @@ from schema.plugins.enabled_extensions_view import DESCRIPTION, GRANTS, VIEW, pr
 from schema.plugins.event_registry import registry_ddl
 from schema.plugins.installing_approvals_view import APPROVALS
 from schema.plugins.journal_approval import ACTIVATION_GUARD
+from schema.plugins.plugin_event_periods import GRANTS as PERIOD_GRANTS
+from schema.plugins.plugin_event_periods import plugin_event_periods
 from schema.plugins.plugin_extension_requirement_versions import plugin_extension_requirement_versions
 from schema.plugins.plugin_extension_requirements import GRANTS as REQUIREMENT_GRANTS
 from schema.plugins.plugin_extension_requirements import plugin_extension_requirements
@@ -59,6 +61,7 @@ def compile_schema() -> dict[str, str]:
     optional = _table(plugin_optional_dependencies) + "\n" + _table(plugin_optional_dependency_versions)
     return {
         "plugin_optional_dependencies": optional + "\n" + OPTIONAL_GRANTS + "\n\n" + APPROVALS,
+        "plugin_event_periods": _table(plugin_event_periods) + "\n" + PERIOD_GRANTS,
         "platform": tables,
         "event_service_keys": _table(event_service_keys),
         "event_registry": registry_ddl(_table),

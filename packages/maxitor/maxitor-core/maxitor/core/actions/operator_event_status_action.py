@@ -44,17 +44,13 @@ class OperatorStatusResult(BaseResult):
 class OperatorEventStatusAction(BaseAction[OperatorStatusParams, OperatorStatusResult]):
     @access_decide("Require an explicitly configured operator account")
     @context_requires(Ctx.User.user_id)
-    async def operator_access_decide(
-        self, params: OperatorStatusParams, box: ToolsBox, connections: Connections, ctx: ContextView
-    ) -> Verdict:
+    async def operator_access_decide(self, params: OperatorStatusParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         _ = params, box
         accounts = cast(EventIntakeController, connections[INTAKE]).operators
         return Allowed() if str(ctx.get(Ctx.User.user_id)) in accounts else FORBIDDEN_OBJECT
 
     @summary_aspect("Return only transport diagnostics")
-    async def inspect_summary(
-        self, params: OperatorStatusParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> OperatorStatusResult:
+    async def inspect_summary(self, params: OperatorStatusParams, state: BaseState, box: ToolsBox, connections: Connections) -> OperatorStatusResult:
         _ = params, state, box
         intake = cast(EventIntakeController, connections[INTAKE])
         try:
@@ -62,5 +58,9 @@ class OperatorEventStatusAction(BaseAction[OperatorStatusParams, OperatorStatusR
         except IntakeUnavailableError:
             return OperatorStatusResult(available=False)
         return OperatorStatusResult(
-            available=True, queues=data.queues, writers=data.writers, refusals=data.refusals, thresholds=data.thresholds
+            available=True,
+            queues=[item.model_copy(update={"head": None, "can_skip": False}) for item in data.queues],
+            writers=data.writers,
+            refusals=data.refusals,
+            thresholds=data.thresholds,
         )

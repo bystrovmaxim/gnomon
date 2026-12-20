@@ -1,0 +1,9 @@
+navigation: 4
+nodes:
+  - id: optional-observer
+    attach: root
+    title: Optional observer
+    icon: note
+    order: 540
+    page: /
+    roles: [member]
