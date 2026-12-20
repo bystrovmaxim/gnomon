@@ -4,7 +4,7 @@
 
 ### Added
 
-Authors can [check subscriptions to optional providers](README.md#checking-an-optional-event-source) in passport 6. `review_subscriptions()` reports each rule as pending, compatible or incompatible for an exact release. A list of event names succeeds only when one release supports the whole list. Missing required providers and invalid receivers still fail the check. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
+In passport 6, a plugin can [name a direct optional event source](README.md#checking-an-optional-event-source) in `events.receives`. With no provider catalog, `maxitor plugin check` checks the receiver and reports `pending`. With a catalog, `review_subscriptions()` reports `compatible` or `incompatible` for each rule and release. List several names together when you need them all. Use separate rules when one event can help on its own. Missing required providers and invalid receivers still fail the check. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
 
 ## 2.2.0 — 2026-12-18 04:41
 

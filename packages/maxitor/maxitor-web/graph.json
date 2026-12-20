@@ -983,6 +983,129 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|@check_roles|maxitor.core.plugins.event_authority_role.EventAuthorityRole",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Association",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.plugins.event_authority_role.EventAuthorityRole",
+      "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|@connection|maxitor.core.plugins.storage.plugin_registry_storage.PluginRegistryStorage",
+      "is_dag": true,
+      "properties": {
+        "description": "Core-owned transaction for trusted access changes",
+        "key": "plugin_registry"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.plugins.storage.plugin_registry_storage.PluginRegistryStorage",
+      "type": "@connection"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|@depends|maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Validate current eligibility for a fresh grant",
+        "mode": "extend"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_event_subscriptions_action.ResolveEventSubscriptionsAction",
+      "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|@summary_aspect|maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction:confirm_summary",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction:confirm_summary",
+      "type": "@summary_aspect"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|domain|maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "type": "domain"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|generic:params|maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "type": "generic:params"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction|generic:result|maxitor.core.actions.confirm_event_access_action.EventAccessResult",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult",
+      "type": "generic:result"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams|field|maxitor.core.actions.confirm_event_access_action.EventAccessParams:grant",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:grant",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams|field|maxitor.core.actions.confirm_event_access_action.EventAccessParams:organization",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:organization",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams|field|maxitor.core.actions.confirm_event_access_action.EventAccessParams:period_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:period_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams|field|maxitor.core.actions.confirm_event_access_action.EventAccessParams:scope",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:scope",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult|field|maxitor.core.actions.confirm_event_access_action.EventAccessResult:changed",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult:changed",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult|field|maxitor.core.actions.confirm_event_access_action.EventAccessResult:period_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult",
+      "target_id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult:period_id",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.actions.delivery_token_action.DeliveryTokenAction:scope_aspect|@result_checker|maxitor.core.actions.delivery_token_action.DeliveryTokenAction:scope_aspect:code",
       "is_dag": false,
       "properties": {},
@@ -24077,12 +24200,30 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
       "is_dag": true,
       "properties": {},
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.level_enum_entity.LevelEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.level_enum_entity.LevelEnumEntity",
       "type": "resource_entity"
     },
     {
@@ -24110,6 +24251,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.datamodel.plugins.plugin_event_capture.PluginEventCaptureCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_journal.PluginEventJournalCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_journal.PluginEventJournalCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -24158,6 +24308,15 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity.PluginOptionalDependencyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity.PluginOptionalDependencyCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_version_core_entity.PluginVersionCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -24182,6 +24341,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.plugins.entities.PluginCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.plugins.entities.PluginDependencyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.plugins.entities.PluginDependencyCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -32940,6 +33108,100 @@
         "entity_schema": false,
         "json_schema_value": false,
         "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction",
+      "label": "ConfirmEventAccessAction",
+      "properties": {
+        "description": "Confirm an exact loss or restore access under the lifecycle guard"
+      },
+      "type": "Action"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.ConfirmEventAccessAction:confirm_summary",
+      "label": "confirm_summary",
+      "properties": {
+        "description": "Commit the exact loss with its recovery obligation or create one eligible successor"
+      },
+      "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams",
+      "label": "EventAccessParams",
+      "properties": {},
+      "type": "Params"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:grant",
+      "label": "grant",
+      "properties": {
+        "description": "True only for a fresh core authorization",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:organization",
+      "label": "organization",
+      "properties": {
+        "description": "Organization of both installations",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:period_id",
+      "label": "period_id",
+      "properties": {
+        "description": "Expected open ID for a loss or latest revoked ID for a grant",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessParams:scope",
+      "label": "scope",
+      "properties": {
+        "description": "Both endpoints and the exact public input",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult",
+      "label": "EventAccessResult",
+      "properties": {},
+      "type": "Result"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult:changed",
+      "label": "changed",
+      "properties": {
+        "description": "The trusted decision changed coverage",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.actions.confirm_event_access_action.EventAccessResult:period_id",
+      "label": "period_id",
+      "properties": {
+        "description": "Ended identity or newly opened successor",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": false
       },
       "type": "Field"
     },

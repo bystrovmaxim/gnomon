@@ -7752,6 +7752,15 @@
       "type": "@result_checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect|@result_checker|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect:pending",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect:pending",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect|@result_checker|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:recovery_aspect:attempt",
       "is_dag": false,
       "properties": {},
@@ -7848,6 +7857,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
       "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction|@regular_aspect|maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction",
+      "target_id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect",
       "type": "@regular_aspect"
     },
     {
@@ -11940,12 +11958,30 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.channel_enum_entity.ChannelEnumEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
       "is_dag": true,
       "properties": {},
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.datamodel.plugins.event_installation.EventInstallationCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.level_enum_entity.LevelEnumEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.level_enum_entity.LevelEnumEntity",
       "type": "resource_entity"
     },
     {
@@ -11973,6 +12009,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.datamodel.plugins.plugin_event_capture.PluginEventCaptureCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_event_journal.PluginEventJournalCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_event_journal.PluginEventJournalCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -12021,6 +12066,15 @@
       "type": "resource_entity"
     },
     {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity.PluginOptionalDependencyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity.PluginOptionalDependencyCoreEntity",
+      "type": "resource_entity"
+    },
+    {
       "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.datamodel.plugins.plugin_version_core_entity.PluginVersionCoreEntity",
       "is_dag": true,
       "properties": {},
@@ -12045,6 +12099,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
       "target_id": "maxitor.core.plugins.entities.PluginCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage|resource_entity|maxitor.core.plugins.entities.PluginDependencyCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.storage.plugin_event_storage.PluginEventStorage",
+      "target_id": "maxitor.core.plugins.entities.PluginDependencyCoreEntity",
       "type": "resource_entity"
     },
     {
@@ -20436,6 +20499,26 @@
     {
       "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:installation_aspect:attempt",
       "label": "attempt",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect",
+      "label": "pending_aspect",
+      "properties": {
+        "description": "Pin the request still waiting for this worker's version"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.deploy_and_install_action.DeployAndInstallAction:pending_aspect:pending",
+      "label": "pending",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,

@@ -284,3 +284,31 @@ three Notes positions blocked out of four, no permission to skip as a member or 
 a single saved skip across repeated confirmations and four saved effects after receiver replacement.
 Those results came from the browser and plugin API without SQL. The documentation check reused that
 live record.
+
+
+## Phase 7 · Release boundaries
+
+From `31a99733` the release review compared every changed package and component with `b9a41695`.
+The seven levels are Maxitor 4.26.0, plugin SDK 2.3.0, events 1.5.0, core web 1.24.0, Maxitor web 1.33.0,
+installer 1.9.0 and runner 1.4.7. The core web manifest and both lockfile entries agree.
+`uv lock --check --offline` passed. Events remains a separate private distribution outside the workspace.
+
+Build the three wheels with `uv build --wheel --out-dir "$OUT" packages/<package>` for
+`maxitor`, `maxitor-plugin-sdk` and `maxitor-extension-events`. Inspect their METADATA,
+the extension passport and archive members. The five extras that bring in the SDK require
+`>=2.3,<3`. The events distribution requires `maxitor[core]>=4.26,<5`, matching its passport.
+Neither private test plugin is a workspace member, wheel dependency or file in these three wheels.
+The [wheel review](../../packages/maxitor-extension-events/README.md#review-the-wheel) passed.
+
+The focused action ownership test in `tests/packaging/test_event_contracts.py` initially failed alone
+beside the local action and writer checks. The shared plugin directory loads through its callers, so it
+omitted the internal `ConfirmEventAccessAction` from all service exports. Moving that action unchanged
+into the core's own actions directory exposed it in exactly one graph without adding a public entry point.
+The ownership test and 14 period tests passed. `./update-graphs.sh` processed all eleven exports.
+Only Maxitor, installer, runner and events differ from the baseline. The three core exports
+exclude the private fixtures and the extension's actions.
+
+The deployment, registry, server and authorization modules passed the targeted Pylint check.
+While tidying the release examples, moving the imports out of a quoted self-contained test broke
+only the chapter 17 quotation (71 other checks passed). Restoring the inline example fixed all
+11 affected checks. The release notes preserve the dates of the first entries for these versions.

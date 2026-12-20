@@ -8,12 +8,12 @@ from uuid import UUID
 
 import pytest
 from events_host import ORG
+from maxitor.core.actions.confirm_event_access_action import ConfirmEventAccessAction, EventAccessParams
 from maxitor.core.errors import ConflictError, NotAllowedError
 from maxitor.core.extension_api.delivery import EndPeriodParams
 from maxitor.core.extensions.event_intake import INTAKE, IntakeUnavailableError
 from maxitor.core.plugins.actions.admit_requirements import lifecycle
 from maxitor.core.plugins.actions.change_plugin_state import move
-from maxitor.core.plugins.actions.confirm_event_access_action import ConfirmEventAccessAction, EventAccessParams
 from maxitor.core.plugins.actions.disable_plugin_action import DisablePluginAction
 from maxitor.core.plugins.actions.enable_plugin_action import EnablePluginAction
 from maxitor.core.plugins.actions.grant_journal_action import GrantJournalAction, GrantParams

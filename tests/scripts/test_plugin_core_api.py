@@ -13,7 +13,12 @@ from urllib.parse import unquote
 import httpx
 import pytest
 import yaml
+from maxitor.core.actions.event_status_action import StatusResult
+from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewParams, PreviewResult
+from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryParams
 from maxitor_plugin_sdk.availability import Availability, AvailabilityError, GatewayClient
+from maxitor_plugin_sdk.events.subscription_review import SubscriptionReview
+from pydantic import TypeAdapter
 
 ROOT = Path(__file__).resolve().parents[2]
 PANEL = ROOT / "packages/maxitor-panel"
@@ -100,8 +105,6 @@ def test_event_routes_and_private_reads_are_distinct() -> None:
 
 
 def test_optional_subscription_formats_and_author_verdicts() -> None:
-    from maxitor_plugin_sdk.events.subscription_review import SubscriptionReview
-
     core = yaml.safe_load((ROOT / "packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml").read_text())
     compatibility = (PAGES / "compatibility.md").read_text()
     formats = re.findall(r"^\| (?:\[(\d+)\]\([^)]+\)|(\d+)) \| (1 or 2|2) \| 3 or 4 \|", compatibility, re.M)
@@ -120,17 +123,14 @@ def test_optional_subscription_formats_and_author_verdicts() -> None:
 
 
 def test_documented_event_review_matches_the_queue_and_skip_contract() -> None:
-    from maxitor.core.actions.event_status_action import StatusResult
-    from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewParams, PreviewResult
-    from maxitor.core.plugins.actions.skip_delivery_action import SkipDeliveryParams
-    from pydantic import TypeAdapter
-
     section = REFERENCE.read_text().split("### Review and recover an event subscription\n", 1)[1].split("\n## ", 1)[0]
     request, review, status, decision = re.findall(r"```json\n(.*?)\n```", section, re.S)
     proposed = PreviewParams.model_validate_json(request)
     excerpt = json.loads(review)
     for name, value in excerpt.items():
-        TypeAdapter(PreviewResult.model_fields[name].annotation).validate_json(json.dumps(value), strict=True)
+        field = PreviewResult.model_fields.get(name)
+        assert field is not None, name
+        TypeAdapter(field.annotation).validate_json(json.dumps(value), strict=True)
     assert proposed.operation == "disable" and excerpt["refusal"] == "pending_events" and excerpt["review"] == ""
     (effect,) = excerpt["event_effects"]
     assert proposed.passport_id == effect["writer"] and effect["affected"] == excerpt["pending_events"] == 3

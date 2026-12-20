@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from maxitor.core.actions.confirm_event_access_action import ConfirmEventAccessAction, EventAccessParams
 from maxitor.core.extensions.core_extension_role import CoreExtensionRole
 from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
-from maxitor.core.plugins.actions.confirm_event_access_action import ConfirmEventAccessAction, EventAccessParams
 from maxitor.core.plugins.actions.resolve_event_subscriptions_action import (
     EventSubscriptionsParams,
     ResolveEventSubscriptionsAction,

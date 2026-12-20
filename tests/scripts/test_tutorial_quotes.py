@@ -6,6 +6,7 @@ line, a run of that file's lines, and every chapter the index links to exists an
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -111,7 +112,7 @@ def test_required_optional_and_api_only_examples_use_the_distributed_contracts()
     core = CorePassport.of(dict(yaml.safe_load(core_file.read_text()), version="4.26.0"))
     for doc, expected in ((required, ["dependency"]), (source, [])):
         schema.validate(doc)
-        assert passport_problems(doc) == []
+        assert not passport_problems(doc)
         consumer = PluginPassport.of(doc)
         issues = decide(core, [consumer])
         assert [r.kind for r in issues] == expected
@@ -145,11 +146,9 @@ def test_optional_declaration_is_direct_and_grouping_changes_the_unit_of_review(
     assert message in passport_problems(document) and message in text
 
 
-@pytest.fixture(scope="module")
-def author_projects(tmp_path_factory):
+@pytest.fixture(scope="module", name="author_projects")
+def build_author_projects(tmp_path_factory):
     """Install the real CLI and SDK from wheels, with the test interpreter supplying their dependencies."""
-    import hashlib
-
     work = tmp_path_factory.mktemp("chapter17")
     for package in ("maxitor", "maxitor-plugin-sdk", "maxitor-plugin-template"):
         target = work / ("provider" if package == "maxitor-plugin-template" else "kit")
@@ -160,8 +159,10 @@ def author_projects(tmp_path_factory):
         check=True,
     )
     (notes,) = (work / "provider").glob("*.whl")
-    entry = dict(id="io.github.bystrovmaxim.notes", version=notes.name.split("-")[1],
-                 wheel=str(notes.relative_to(work)), sha256=hashlib.sha256(notes.read_bytes()).hexdigest())
+    entry = {
+        "id": "io.github.bystrovmaxim.notes", "version": notes.name.split("-")[1],
+        "wheel": str(notes.relative_to(work)), "sha256": hashlib.sha256(notes.read_bytes()).hexdigest(),
+    }
     (work / "catalog.json").write_text(json.dumps({"releases": [entry]}))
     builder = runpy.run_path(str(REPO_ROOT / "packages/maxitor/maxitor-core/tests/events_host/optional_build.py"))
     releases = builder["build"](work, ["standalone", "mixed", "writer", "separate", "grouped"])
@@ -188,7 +189,7 @@ def test_documented_subscription_commands_against_wheels(author_projects, case, 
     args = shlex.split(commands[case])
     result = subprocess.run(
         [author_projects / "tools/bin/maxitor", *args[1:]], cwd=author_projects,
-        env={**os.environ, "PYTHONPATH": str(author_projects / "tools")}, text=True, capture_output=True,
+        env={**os.environ, "PYTHONPATH": str(author_projects / "tools")}, text=True, capture_output=True, check=False,
     )
     assert result.returncode == status, result.stdout + result.stderr
     if status:

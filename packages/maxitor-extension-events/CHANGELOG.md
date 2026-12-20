@@ -4,7 +4,9 @@
 
 ### Added
 
-An optional subscriber receives only the events covered when they were written. A release that adds full input to a named subscription cannot reveal extra fields from an earlier event. Each pending copy keeps the identity of the permission that authorized it. Upgrading preserves existing queue positions and acknowledgements. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
+An [optional subscription](README.md#subscribe-to-an-optional-source) receives events written while its permission was active. Reconnecting starts a fresh period. A late arrival from the gap stays out, and a broader permission cannot reveal extra fields from an earlier event.
+
+A confirmed withdrawal closes only the affected deliveries. Other work keeps its queue order. After a lost reply the worker retries the same delivery, so the receiver can return its saved result. Upgrading preserves existing positions and acknowledgements. Use events 1.5.0 with Maxitor 4.26.0 or a compatible later 4.x release. ([#143](https://github.com/bystrovmaxim/gnomon/issues/143))
 
 ## 1.4.0 — 2026-12-17 01:55
 
