@@ -1,5 +1,11 @@
 <!-- Sync Impact Report
-  Version change 1.11.0 → 1.12.0 (MINOR).
+  Version change 1.12.0 → 1.13.0 (MINOR).
+  Rule 7 “References” now defines how to name foreign keys that refer to
+  the same target in distinct roles. Shared columns of composite keys
+  keep their names. Single references keep the existing convention.
+  No titles changed. No sections were added or removed. No deferred items.
+
+  Version 1.12.0 (1.11.0 → 1.12.0, MINOR).
   Rule 43 requires each scenario step to be implemented in its own aspect
   and covers action-specific helpers, including pure functions and callbacks.
   Rule 44 specifies how aspects share intermediate results. Rule 46 assigns
@@ -271,14 +277,22 @@ data.
    a replacement for `code`/`state`: the PK of the value stays `code` or
    `state`.
 7. **References.** An FK to `id` is named `<table in singular>_id`, an FK to
-   `code` — `<table in singular>_code`, an FK to `state` — `<table in
-   singular>_state`: `color_codes` gives the column `color_code`,
-   `<entity>_states` gives the column `<entity>_state`. A reference to the
-   table itself is named `parent_code`: a name after the table name
-   (`‹table›_code` in `‹tables›`) would read as "parent of the parent". A
-   many-to-many link MUST NOT be expressed by a set field (`_ids`, `_codes`,
-   `_states`) or an array: a link table is created for it (rule 5). There are
-   no cascades: `ON DELETE NO ACTION`, `ON UPDATE NO ACTION`.
+   `code` is named `<table in singular>_code` and an FK to `state` is named
+   `<table in singular>_state`. For example, `color_codes` gives the column
+   `color_code` and `<entity>_states` gives the column `<entity>_state`.
+   A single reference to the table itself is named `parent_code`.
+
+   When one table references the same target table in distinct roles, each
+   role-specific column MUST prefix the standard target-based name with the
+   role and an underscore, as in `<role>_<table in singular>_id`. The same
+   rule applies to references ending in `_code` and `_state`. Use the role
+   names from the specification so that both the role and the target are
+   clear. Composite FKs that share a column MUST reuse that column under
+   its usual name without a role prefix.
+
+   A many-to-many link MUST use a link table (rule 5). It MUST NOT use a set
+   field (`_ids`, `_codes`, `_states`) or an array. Both referential actions
+   MUST prevent cascades (`ON DELETE NO ACTION`, `ON UPDATE NO ACTION`).
 8. **Values of `code` and `state`.** Lower-case English words that carry the
    meaning; a compound value of several words joined by a hyphen is allowed
    (`self-development`). Abbreviations are not allowed. Names of tables,
@@ -1018,4 +1032,4 @@ an ordinary table.
 - The sources of truth about the data structure are the constitution, `specs/`
   and `schema/`. There are no others.
 
-**Version**: 1.12.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-17
+**Version**: 1.13.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-20
