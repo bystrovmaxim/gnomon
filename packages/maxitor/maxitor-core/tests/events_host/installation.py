@@ -18,8 +18,14 @@ LABEL = "maxitor.events.stand"
 MARKER = ".events-stand.json"
 
 
-def bind_fixtures(root):
+def bind_fixtures(root, *, optional=False):
     """Load the packaged extension and pin both tenant ids before importing registry defaults."""
+    if optional:
+        # No optional package enters the import path. Admission verifies the files for each isolated actor.
+        owner = owned(root)
+        pinned = root / "optional" / "manifest.json"
+        if pinned.is_symlink() or not pinned.is_file() or json.loads(pinned.read_bytes()).get("stand") != owner["id"]:
+            raise ValueError("Missing or foreign optional release manifest")
     sys.path[:0] = [
         str(root / "package"),
         str(HERE),

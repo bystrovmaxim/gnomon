@@ -17,7 +17,7 @@ from .runtime import initialize, setup
 BUNDLE = ROOT / "bundle"
 BASELINE = ROOT / "baseline"
 OLD = "4.22.0"
-CURRENT_SDK = "2.2.0"
+CURRENT_SDK = "2.3.0"
 
 
 def resolve(package, expected):

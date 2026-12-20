@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Optional observer · Atlas · Maxitor</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #dce3ed; height: 100dvh; display: flex; flex-direction: column; font: 13px system-ui, sans-serif }
+    #lab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 7px 14px; background: #172338; color: white }
+    #lab select, #lab button { color-scheme: dark; border: 1px solid #ffffff45; padding: 6px 12px; background: #ffffff0e; color: white; border-radius: 6px; min-width: 0; font: inherit; cursor: pointer }
+    #lab button[aria-pressed=true] { color: #172338; background: white }
+    #scenario { flex: 1; max-width: 520px; margin-right: auto }
+    #stage { flex: 1; min-height: 0; display: grid; place-items: center }
+    #screen { width: 100%; height: 100%; border: 0; background: white }
+    #screen.phone { width: min(390px, 100%); height: min(844px, 100%); box-shadow: 0 4px 24px #18294420 }
+    @media(max-width: 680px){ #lab { padding: 6px; gap: 5px } #lab label { display: none } #lab button, #lab select { padding: 6px } }
+  /* Shared disk frame: white separation, then the production outer contour. */
+.avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
+img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
+</style>
+</head>
+<body>
+<div id="lab" role="group" aria-label="Review controls">
+  <label for="scenario">Preview</label>
+  <select id="scenario" aria-label="Scenario">
+    <option value="processed">After two events</option>
+    <option value="empty">No events</option>
+    <option value="loading">Loading</option>
+    <option value="unavailable">Unavailable</option>
+  </select>
+  <button type="button" id="desktop">Desktop</button>
+  <button type="button" id="phone">Phone</button>
+</div>
+<div id="stage"><iframe id="screen" title="Optional observer"></iframe></div>
+<template id="observer">
+  <link rel="stylesheet" href="../../../packages/maxitor-tokens/tokens.css">
+  <link rel="stylesheet" href="../../../packages/maxitor-panel/src/panel.css">
+  <link rel="stylesheet" href="../../../packages/maxitor-panel/src/shell/shell.css">
+  <link rel="stylesheet" href="../../../packages/maxitor/maxitor-core/web/components/frame/frame.css">
+  <main class="mx-panel" style="min-height:100dvh">
+    <div class="mx-shell"><div class="mx-shell-content document">
+      <article class="mx-card" style="max-width:var(--mx-empty-width)">
+        <div class="mx-card-head">Optional observer</div>
+        <div><div style="display:flex;align-items:baseline;justify-content:space-between;gap:var(--mx-space-4);flex-wrap:wrap">
+          <span>Events processed</span>
+          <output aria-live="polite" style="color:var(--mx-ink);font-size:var(--mx-text-xl);font-weight:var(--mx-weight-bold);font-variant-numeric:tabular-nums">RESULT</output>
+        </div></div>
+      </article>
+    </div></div>
+  </main>
+</template>
+<script>
+const values = { processed: "2", empty: "0", loading: "Loading…", unavailable: "Unavailable" };
+const picker = document.querySelector("#scenario");
+const frame = document.querySelector("#screen");
+const url = new URL(location.href);
+const first = url.searchParams.get("scenario");
+if (Object.hasOwn(values, first)) picker.value = first;
+function render(size) {
+  frame.classList.toggle("phone", size === "phone");
+  for (const id of ["desktop", "phone"]) document.getElementById(id).setAttribute("aria-pressed", String(size === id));
+  frame.srcdoc = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body class="mx-panel-document">' +
+    document.querySelector("#observer").innerHTML.replace("RESULT", values[picker.value]);
+  url.searchParams.set("size", size);
+  url.searchParams.set("scenario", picker.value);
+  history.replaceState(null, "", url);
+}
+picker.onchange = () => render(url.searchParams.get("size"));
+for (const id of ["desktop", "phone"]) document.getElementById(id).onclick = () => render(id);
+render(url.searchParams.get("size") === "phone" ? "phone" : "desktop");
+</script>
+</body>
+</html>

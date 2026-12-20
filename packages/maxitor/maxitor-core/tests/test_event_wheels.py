@@ -144,3 +144,113 @@ def test_reserved_journal_requires_its_reviewed_distribution_and_single_entry():
     for entry in (None, "[maxitor.plugins]\nevent_log = unreviewed\n", files[entries] + "other = other\n"):
         with pytest.raises(WheelRefusedError, match="entry"):
             read_wheel(wheel({**files, entries: entry}))
+
+
+@pytest.fixture(scope="module")
+def optional_releases(tmp_path_factory):
+    from tests.events_host.optional_build import build
+
+    return build(tmp_path_factory.mktemp("optional-wheels"))
+
+
+def test_format_six_wheels_admit_only_the_standalone_project_without_other_plugins(optional_releases):
+    import os
+    import subprocess
+    import sys
+    from importlib.metadata import version
+    from pathlib import Path
+
+    from tests.events_host.optional_build import OBSERVER, WRITER, writer_catalog
+
+    def check(project, *catalogs):
+        return subprocess.run(
+            [
+                Path(sys.executable).with_name("maxitor"),
+                "plugin",
+                "check",
+                project,
+                "--core",
+                version("maxitor"),
+                "--extension",
+                "events=1.5.0",
+                *catalogs,
+            ],
+            env={**os.environ, "PYTHONPATH": ""},
+            capture_output=True,
+            text=True,
+        )
+
+    releases = []
+    for variant in ("standalone", "mixed"):
+        path = optional_releases[variant]
+        contents = read_wheel(path.read_bytes())
+        assert contents.passport["id"] == OBSERVER and contents.passport["passport"] == 6
+        assert contents.plugin_schema().table("observation_counts")
+        assert contents.contract["version"] == contents.dist_version
+        assert len(contents.contract["receivers"]) == (2 if variant == "standalone" else 4)
+        releases.append(
+            (contents.dist_version, hashlib.sha256(path.read_bytes()).hexdigest(), contents.contract["graph_sha256"])
+        )
+        project = path.parent / "project"
+        result = check(project)
+        if variant == "standalone":
+            assert result.returncode == 0 and result.stdout.count("pending") == 2, result.stdout + result.stderr
+            source = Path(__file__).parent / "events_host/fixtures/optional_observer"
+            assert check(source).returncode == 0
+            document = source / "src/optional_observer/event-contract.json"
+            assert contents.contract == json.loads(document.read_bytes())
+        else:
+            assert result.returncode == 1 and WRITER in result.stdout, result.stdout + result.stderr
+            result = check(project, "--event-catalog", writer_catalog(optional_releases))
+            assert result.returncode == 0, result.stdout + result.stderr
+    assert all(first != second for first, second in zip(*releases, strict=True))
+
+
+def test_additive_writer_and_both_dependency_kinds_have_immutable_public_evidence(optional_releases):
+    from maxitor_plugin_sdk.events.inventory import read_catalogs
+    from maxitor_plugin_sdk.events.subscription import review_subscriptions
+
+    from tests.events_host.optional_build import WRITER, writer_catalog
+
+    early, later = read_catalogs([writer_catalog(optional_releases)]).writers
+    assert list(early.contract["events"]) == [WRITER + ":ItemAddedEvent"]
+    assert set(later.contract["events"]) == {WRITER + ":ItemAddedEvent", WRITER + ":ItemRenamedEvent"}
+    for variant, expected in (("separate", (1, 2)), ("grouped", (0, 1)), ("overlap", (2, 2))):
+        contents = read_wheel(optional_releases[variant].read_bytes())
+        for writer, active in zip((early, later), expected, strict=True):
+            checks = review_subscriptions(contents.passport, contents.contract["receivers"], [writer])
+            assert sum(review.status == "compatible" for review in checks) == active
+    optional = read_wheel(optional_releases["optional"].read_bytes())
+    mixed = read_wheel(optional_releases["mixed"].read_bytes())
+    assert mixed.passport["events"] == optional.passport["events"]
+    assert mixed.contract["receivers"] == optional.contract["receivers"]
+    assert mixed.passport["dependencies"][-1].get("optional") is None
+    assert optional.passport["dependencies"][-1]["optional"]
+    assert all(read_wheel(path.read_bytes()).contract for path in optional_releases.values())
+
+
+def test_packaged_observer_receipts_follow_the_effect_and_the_verified_organization(optional_releases):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from tests.events_host.installation import local_only
+    from tests.events_host.plugin_database import isolated_server, prepare_plugin
+
+    host = Path(__file__).parent / "events_host"
+    local_only()
+    with isolated_server() as postgres:
+        for variant, expected in (("standalone", 2), ("mixed", 4), ("wildcard", 3)):
+            wheel_path = optional_releases[variant]
+            schema = read_wheel(wheel_path.read_bytes()).plugin_schema()
+            dsn = prepare_plugin(postgres, schema)
+            result = subprocess.run(
+                [sys.executable, host / "fixtures/check_observer.py", "--optional", variant],
+                env={**os.environ, "PYTHONPATH": os.pathsep.join((str(wheel_path.parent / "unpacked"), str(host)))},
+                input=dsn,
+                capture_output=True,
+                text=True,
+            )
+            assert result.returncode == 0, (variant, result.returncode)
+            assert json.loads(result.stdout.splitlines()[-1]) == {"count": expected}

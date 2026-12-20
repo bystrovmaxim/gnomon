@@ -150,3 +150,57 @@ and a local import in the registry wrapper. These remain in the phase 5 closing 
 
 All database checks used disposable databases. The extension graph test also checks the shared selection and
 queue review in both the core and installer. The extension keeps its own queue resources and settlement actions.
+
+
+
+## Phase 4 · Packaged receiver and populated upgrade
+
+The [isolated stand procedure](quickstart.md) uses a private root, PostgreSQL 16, the actual core migrations
+and a reviewed set of wheels. The observer's **Events processed** card was approved for desktop and phone
+in all four states. The fixture is absent from the public offers. The required format 5 control is unchanged.
+
+The focused `test_event_wheels.py`, `test_example_subscriptions.py` and `test_events_host.py` run passed
+41 cases in 15.26 seconds. Doubling the effect failed only the receiver receipt case. Bypassing unpacked byte
+verification failed only the pinned release case. The restored tree passed both. A no-op lock broke the race
+check. Omitting the in-flight position broke the planned change count. Resetting the old queue heads from
+position 2 to 1 failed the migration comparison before recovery.
+
+The standalone CLI returned zero twice. Two rules waited for verification without the catalog and two were
+compatible with the catalog. The mixed release needed the independent writer. The following digests identify
+the exact wheels in this run. The stand verifies both the archives and extracted files before use.
+
+| Role | Reviewed wheel | SHA-256 |
+| --- | --- | --- |
+| grouped | `maxitor_test_optional_observer-3.0.1-py3-none-any.whl` | `d5cfdd7a7d033cf78e8052094f2efc4617a4227ed5e3f8cb3310988256d4c0de` |
+| mixed | `maxitor_test_optional_observer-2.0.0-py3-none-any.whl` | `6a706a8b506465732f675c53999e7388639b44dae4f695ef05f1a71e47b370e4` |
+| optional | `maxitor_test_optional_observer-2.0.1-py3-none-any.whl` | `5c5ad51da685fd5e0975ff7d79d1522cfdcde4e88ee09f56cec8948f7419e272` |
+| overlap | `maxitor_test_optional_observer-3.0.2-py3-none-any.whl` | `adf88bf95768eb99ee92c0c0d3ec54a17306f0985dc5f25b889765194aec0acc` |
+| reordered | `maxitor_test_optional_observer-1.0.2-py3-none-any.whl` | `b2b00246e418eb28a64f48bc469ed82024777cf4d308965a2dacfdfc9c346bd7` |
+| repair | `maxitor_test_optional_observer-1.0.1-py3-none-any.whl` | `58f8f63e05d12c467b7e66e4312a27e8ae2627e2388a1bf406085af9a1445114` |
+| separate | `maxitor_test_optional_observer-3.0.0-py3-none-any.whl` | `39d0d779ab2472d090d95d53f4c251a6a74654a6b371fb387d4a9a149b88b901` |
+| standalone | `maxitor_test_optional_observer-1.0.0-py3-none-any.whl` | `04b44ef6d67499244dfb87a66cbec1dbf1276acf126625a28cf3412dfde7c89d` |
+| wildcard | `maxitor_test_optional_observer-1.2.0-py3-none-any.whl` | `b17789f8f97180aa8b2975f7b749da039a0f9c7b7d7fae054350aadd2f5ede60` |
+| withdrawn | `maxitor_test_optional_observer-1.1.0-py3-none-any.whl` | `fb8c39eec10ddc6af2349bf92b4ff27ffc3673557791798a64babb833afcb7e6` |
+| writer | `maxitor_test_optional_writer-1.0.0-py3-none-any.whl` | `26c91d682405d0ed2fdbd6234d4f861ec37f49c79c29108d58adf94455b0f2c8` |
+| writer_additive | `maxitor_test_optional_writer-1.1.0-py3-none-any.whl` | `14aac55195261d8a6d2d5d0edb3809a7413faf7ba629436235f185f9b8a93516` |
+
+The optional group completed in 4 min 36.628 s wall time. This includes the disposable databases, signed
+calls, migrations and restarts. It is a correctness exercise, not a latency benchmark. The observer uses
+its real SDK receiver. For independent progress in the failure cases the transport acknowledges other
+recipients. The upgrade exercise instead runs packaged Notes and Event Log. The old database is prepared
+with the first three 1.4.0 migrations and seeded historical positions, without launching an old binary.
+
+| Case | Observed outcome |
+| --- | --- |
+| Atlas and Birch | Subscriber first without a listing or implicit grant, then listed and still inactive. Provider first in Birch. Two connected rules in each after approval. |
+| Time and replay | 0, 1, 0, 1 copies at the four boundaries, two saved effects, none in Birch and no new positions on restart. |
+| Rule composition | Separate 1 → 2, grouped 0 → 1, overlapping 2 → 2. Respectively 3, 2 and 2 deliveries with zero backfill. Two old named inputs stayed narrow. One new input used the full envelope. |
+| Both permission changes | One blocker then zero. One unrelated position preserved in each direction. Zero delayed and one fresh copy. |
+| Competing transactions | PostgreSQL confirmed both lock orders. Selection first gave zero copies. Intake first gave two attempts and one saved result. Rollback preserved the 10:00 start. |
+| Planned loss | Counts 3, 3, 0, 1, 0 included one live call. One explicit skip and one confirmed disablement. No automatic disablement. Independent journal and Birch counts 2 and 1. Worker loss and cancellation gave three attempts and one saved result. |
+| Trusted loss | Three revoked and two core deliveries. A late result did not reopen permission. No gap copy, one fresh copy. Ending journal access closed only its own pending position. |
+| Mixed positions | 41 delivered, 42 revoked, 43 delivered. Whole disablement ended all three. Racing notices produced 1 revoked and 2 ended, or 0 revoked and 3 ended, with zero skips. |
+| Both populated upgrades | The three prior migration records, saved marks 2 and 2, original grant and two Notes effects survived. Two lost acknowledgements recovered. Event Log reached three entries and the new observer one effect. Replay made zero copies. |
+
+The four writing-time IDs in order were `0194214e-ccff-7dac-b2c8-048e24330c47`, `0194214e-cd00-713f-b93c-6340acd02be8`, `0194215c-88a0-7414-b770-465165c3aa78`, `01942161-1c80-787d-b7c5-4600575a4821`.
+Only this run's disposable containers were stopped. No credentials or event bodies are retained here.

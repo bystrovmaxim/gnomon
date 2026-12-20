@@ -1,4 +1,4 @@
-"""Faults 10 to 13. Exercise real process death and a delayed authorized Notes request."""
+"""Receiver delays, process death and blocking a planned withdrawal during delivery."""
 
 import asyncio
 import json
@@ -8,13 +8,18 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import httpx
+import pytest
+from maxitor.core.errors import ConflictError
 from maxitor.core.extension_api.delivery import SkipParams
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+from plugin_database import BIRCH
 from plugin_issuer import NOTES
 from worker_fixture import Worker, queued
 
 from ..controls import Actor, Barrier, Clock
 from ..journal import subscribe_notes
 from ..scenario import ack, delivered, fresh, host, invitation, plugin_db, submit, web
+from .optional_queue import attempt, drain, held, outcomes, pending, positions
 
 
 async def crash_worker(root, state):
@@ -193,3 +198,128 @@ async def backoff(root, state):
         assert seen == [rows[0]["id"]] * 15
         ids = await delivered(db, [r["id"] for r in rows], at=clock.now)
         return dict(delays=delays, attempts=seen, actual=ids)
+
+
+async def _keep_running(case):
+    """One observer is waiting while a separate subscriber and a separate organization advance."""
+    await case.journal(True)
+    more = await case.submit("notes", count=2)
+    (birch,) = await case.submit("notes", org=BIRCH)
+    await pending(case, 3, in_flight=1)
+    assert await drain(case) == []
+    journal = await outcomes(case, ["delivered"] * 2, subscriber=JOURNAL_ID)
+    assert [row["event_id"] for row in journal] == [row["id"] for row in more]
+    (other,) = await outcomes(case, ["delivered"], org=BIRCH)
+    assert other["event_id"] == birch["id"]
+    assert await case.count(organization=BIRCH) == await case.mark(organization=BIRCH) == 1
+    await case.journal(False)
+    await pending(case, 3, in_flight=1)
+    return more
+
+
+async def _lost_ack(case):
+    (first,) = await case.submit("notes")
+    async with held(case, first, lost=True) as task:
+        more = await _keep_running(case)
+        assert await case.count() == await case.mark() == 1
+        assert await case.skip(1, first["id"]) is None
+    assert task.result().status == "retry"
+    head = (await outcomes(case, [None] * 3))[0]
+    assert head["last_failed_delivery_at"] and head["attempt_id"] is None
+    await case.restart()
+    await pending(case, 3)
+    expected = [row["id"] for row in [first, *more]]
+    assert await drain(case, at=head["next_attempt_at"]) == expected
+    assert await case.count() == await case.mark() == 3
+    await outcomes(case, ["delivered"] * 3)
+    await case.restart()
+    assert await drain(case) == []
+    return await pending(case, 0)
+
+
+async def _intervening_arrival(case, review):
+    (later,) = await case.submit("notes")
+    await pending(case, 1)
+    with pytest.raises(ConflictError) as conflict:
+        await case.disable(NOTES, review)
+    assert conflict.value.reason == "pending_events"
+    assert await case.skip(4, later["id"]) is None
+
+    async def failure(request):
+        assert json.loads(request.content)["id"] == later["id"]
+        return httpx.Response(503)
+
+    assert (await case.worker(failure).step()).status == "retry"
+    before = await positions(case)
+    assert before[-1]["last_failed_delivery_at"]
+    assert await case.skip(3, later["id"]) is None
+    for options in ({"code": "birch"}, {"actor": "member"}, {"actor": "readonly"}):
+        assert await case.skip(4, later["id"], **options) is None
+    assert await positions(case) == before
+    assert not await case.conn.fetchval("SELECT count(*) FROM event_skips")
+    await pending(case, 1)
+    decision = await case.skip(4, later["id"])
+    assert decision.stopped and await case.skip(4, later["id"]) == decision
+    assert await case.conn.fetchval("SELECT count(*) FROM event_skips") == 1
+    await outcomes(case, [*["delivered"] * 3, "skipped"])
+    # A cleared queue does not make the original review valid again.
+    with pytest.raises(ConflictError) as stale:
+        await case.disable(NOTES, review)
+    assert stale.value.reason == "stale_review"
+    await pending(case, 0)
+    await case.restart()
+    assert await case.count() == await case.mark() == 3
+    assert (await case.disable(NOTES, await pending(case, 0))).state == "disabled"
+
+
+async def _worker_exit(root, case):
+    (event,) = await case.submit("notes")
+    with TemporaryDirectory() as folder:
+        gate = Barrier(folder)
+        child = Actor(
+            root,
+            "process.py",
+            mode="optional_worker",
+            db=dict(app=case.db["app"], ext_events=case.db["ext_events"], package=str(case.db["package"])),
+            barrier=folder,
+            worker_key=case.worker_key,
+        )
+        try:
+            await gate.reached(child)
+            assert (gate.directory / "attempt").read_text() == event["id"]
+            original = await attempt(case, event)
+            assert (await case.worker().step()).status == "idle"
+            await pending(case, 1, in_flight=1)
+        finally:
+            child.kill()
+    assert await case.skip(1, event["id"]) is None
+    async with held(case, event, previous=original) as replacement:
+        second = await attempt(case, event)
+        assert second != original and await case.count() == 1
+        replacement.cancel()
+    assert replacement.cancelled()
+    async with held(case, event, previous=second) as recovered:
+        assert await case.count() == 1
+    assert recovered.result().status == "delivered"
+    await outcomes(case, ["delivered"])
+    assert await case.count() == await case.mark() == 1
+    await pending(case, 0)
+
+
+async def optional(root, state, prepare):
+    async with prepare(root, state, "optional-planned", variant="mixed") as case:
+        review = await _lost_ack(case)
+        await _intervening_arrival(case, review)
+    async with prepare(root, state, "optional-worker", variant="mixed") as case:
+        await _worker_exit(root, case)
+    return dict(
+        pending=[3, 3, 0, 1, 0],
+        in_flight=1,
+        saved=3,
+        journal=2,
+        birch=1,
+        skips=1,
+        automatic_disablements=0,
+        confirmed_disablements=1,
+        worker_death_and_cancellation=dict(attempts=3, saved=1),
+    )

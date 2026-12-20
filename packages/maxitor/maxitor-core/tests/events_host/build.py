@@ -13,6 +13,8 @@ from tests.extension_host import build_host
 from tests.extension_host.build_probe import ROOT, digest, wheel
 from tests.extension_host.stand import image
 
+from . import optional_build
+from .admission import write_release_manifest
 from .installation import LABEL, docker, name, verify
 
 BASELINE = "a8c282dd674bdd177494a5b2ebc020c0e528fdf3"
@@ -100,4 +102,5 @@ def prepare(root, state):
             releases.append(entry(root, path, yaml.safe_load(archive.read(file))["id"]))
             archive.extractall(root / "plugins")
     (root / "catalog.json").write_text(json.dumps({"releases": releases}))
+    write_release_manifest(root, optional_build.build(root))
     return target

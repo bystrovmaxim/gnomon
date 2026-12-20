@@ -123,3 +123,98 @@ def test_setup_can_create_the_first_selection_without_a_live_sender(tmp_path, mo
     assert setup.main(["--profile", str(profile)]) == 0
     with pytest.raises(ValueError, match="deployment link"):
         InstallerSettings.from_environment()
+
+
+def test_optional_inputs_reject_links_foreign_paths_and_digest_drift(tmp_path):
+    from hashlib import sha256
+
+    from tests.events_host.admission import fixture_file
+
+    root = tmp_path / "stand"
+    root.mkdir()
+    host.claim(root)
+    other = tmp_path / "foreign"
+    other.write_bytes(b"other")
+    artifact = root / "optional" / "writer" / "release.whl"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"verified")
+    digest = sha256(artifact.read_bytes()).hexdigest()
+    assert fixture_file(root, artifact.relative_to(root), digest) == artifact
+    artifact.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="digest"):
+        fixture_file(root, artifact.relative_to(root), digest)
+    artifact.unlink()
+    artifact.symlink_to(other)
+    (root / "elsewhere").symlink_to(tmp_path, target_is_directory=True)
+    for path in (other, "../foreign", "elsewhere/foreign", artifact.relative_to(root)):
+        with pytest.raises(ValueError, match="stand"):
+            fixture_file(root, path)
+
+
+def test_optional_cli_requires_the_private_marker_before_reading_release_data(tmp_path):
+    from tests.events_host.admission import optional_cli
+
+    (tmp_path / "optional").mkdir()
+    with pytest.raises(ValueError, match="stand"):
+        optional_cli(tmp_path)
+
+
+def test_optional_boundaries_use_the_controlled_writing_clock():
+    from datetime import UTC, datetime
+
+    from tests.events_host.controls import Clock
+
+    start = datetime(2026, 1, 3, 10, tzinfo=UTC)
+    clock = Clock(start)
+    withdrawn = clock.advance(minutes=10)
+    before_restore = clock.advance(minutes=5)
+    restored = clock.advance(minutes=5)
+    assert start < withdrawn < before_restore < restored
+    assert restored == start.replace(minute=20)
+
+
+def test_pinned_optional_release_cannot_move_or_change_after_prepare(tmp_path, monkeypatch):
+    from tests.events_host import admission
+    from tests.events_host.optional_build import VERSIONS, build
+
+    host.claim(tmp_path)
+    monkeypatch.setattr(admission, "VERSIONS", {"standalone": VERSIONS["standalone"]})
+    releases = build(tmp_path, ("standalone",))
+    admission.write_release_manifest(tmp_path, releases)
+    verified = admission.optional_releases(tmp_path)
+    assert verified["standalone"]["id"] == "io.test.optional-observer"
+    manifest = tmp_path / "optional/manifest.json"
+    original = json.loads(manifest.read_bytes())
+    manifest.write_text(json.dumps({**original, "stand": "foreign"}))
+    with pytest.raises(ValueError, match="Foreign stand"):
+        admission.optional_releases(tmp_path)
+    pin = original["releases"]["standalone"]
+    manifest.write_text(json.dumps({**original, "releases": {"standalone": {**pin, "sha256": None}}}))
+    with pytest.raises(ValueError, match="digest"):
+        admission.optional_releases(tmp_path)
+    manifest.write_text(json.dumps(original))
+    package = releases["standalone"].parent / "unpacked/optional_observer"
+    (package / "unreviewed.py").write_text("raise RuntimeError()")
+    with pytest.raises(ValueError, match="Unpacked"):
+        admission.optional_releases(tmp_path)
+    (package / "unreviewed.py").unlink()
+    (package / "app.py").write_text("raise RuntimeError()")
+    with pytest.raises(ValueError, match="Unpacked"):
+        admission.optional_releases(tmp_path)
+    releases["standalone"].write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="digest"):
+        admission.optional_releases(tmp_path)
+
+
+def test_missing_optional_provider_never_triggers_a_catalog_lookup_outside_the_stand(tmp_path):
+    from maxitor.core.plugins.wheel import read_wheel
+    from maxitor_plugin_sdk.events.subscription import review_subscriptions
+
+    from tests.events_host.optional_build import WRITER, build
+
+    host.claim(tmp_path)
+    wheel = build(tmp_path, ("separate",))["separate"]
+    contents = read_wheel(wheel.read_bytes())
+    checks = review_subscriptions(contents.passport, contents.contract["receivers"], ())
+    assert [(c.writer, c.status) for c in checks] == [(WRITER, "pending"), (WRITER, "pending")]
+    assert not (tmp_path / "optional/writer").exists()
