@@ -16,6 +16,11 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references.actions.apply_reference_step_action import (
     ApplyReferenceStepAction,
     ApplyReferenceStepParams,
@@ -48,6 +53,7 @@ class RepairReferenceResult(ReferenceInterventionResult, BaseResult):
 @connection(ReferenceOwnerStorage, key=OWNER, description="Serialize the cancellation with normal delivery")
 @connection(ReferenceBindingsController, key=BINDINGS, description="Validated owner bindings")
 @depends(ApplyReferenceStepAction, mode=UseCase.extend, description="Apply only the consumer's original cancellation")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Verify the signed installation under the organization lock")
 class RepairReferenceAction(BaseAction[RepairReferenceParams, RepairReferenceResult]):
     @result_instance("scope", VerifiedReferenceScope, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Accept only the exact service re-delivery reviewed by the core")
@@ -76,6 +82,9 @@ class RepairReferenceAction(BaseAction[RepairReferenceParams, RepairReferenceRes
             admission = await store.reference_admission(org, owner)
             if not admission or admission.state.current_state != "open":
                 raise ReferenceRefusalError("reference_unavailable", 409)
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=org, installation_id=owner,
+            ), {WRITE: store})
             await store.lock_reference_generation(org, owner, consumer, params.generation)
             previous = await store.reference_attempt(org, owner, consumer, params.attempt_id)
             if previous:

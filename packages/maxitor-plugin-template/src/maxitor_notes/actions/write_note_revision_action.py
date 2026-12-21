@@ -5,6 +5,11 @@ from datetime import datetime
 from typing import Literal, cast
 from uuid import UUID, uuid4
 
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references import (
     OWNER,
     GuardReferenceRemovalAction,
@@ -60,6 +65,7 @@ class WriteNoteRevisionResult(BaseResult):
 @check_roles(MemberRole)
 @connection(NotesStorageWrapper, key=NOTES_CONNECTION_KEY, description="Parent publication transaction")
 @depends(GuardReferenceRemovalAction, mode=UseCase.extend, description="Close every removed lifetime only when none is in use")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Verify the signed installation under the organization lock")
 class WriteNoteRevisionAction(BaseAction[WriteNoteRevisionParams, WriteNoteRevisionResult]):
     """Publish and restore share the same locked comparison, protection and version writes."""
 
@@ -70,6 +76,9 @@ class WriteNoteRevisionAction(BaseAction[WriteNoteRevisionParams, WriteNoteRevis
         admission = await store.reference_admission(params.organization_id)
         if not admission or admission.state.current_state != "open":
             raise NotesRefusalError("reference_unavailable", 409)
+        await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+            organization_id=params.organization_id, installation_id=admission.organization_plugin_id,
+        ), {WRITE: store})
         return {"owner": admission.organization_plugin_id}
 
     @result_instance("plan", NoteRevisionPlan, required=True)

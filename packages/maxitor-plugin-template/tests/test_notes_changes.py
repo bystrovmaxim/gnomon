@@ -72,7 +72,8 @@ def _row(**over):
 
 async def test_a_new_note_is_written_into_the_draft_and_its_version_not_into_the_published_notes() -> None:
     storage, connection = await _open(script())
-    assert await storage.add_note_change(ORG, ITEM, ANN, "Check the limits", "AddNoteAction") == NOW
+    async with storage.write_transaction():
+        assert await storage.add_note_change(ORG, ITEM, ANN, "Check the limits", "AddNoteAction") == NOW
     queries = connection.queries()
     assert queries[3].startswith("INSERT INTO note_change ")
     assert "INSERT INTO note_change_versions " in queries[4]
@@ -86,7 +87,8 @@ async def test_a_new_note_is_written_into_the_draft_and_its_version_not_into_the
 
 async def test_an_edit_writes_the_draft_row_with_the_published_text_it_was_made_over() -> None:
     storage, connection = await _open(script(published={"writer_id": OLGA, "body": BASE}))
-    at, edit = await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
+    async with storage.write_transaction():
+        at, edit = await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
     assert at == NOW and edit is not None
     assert (edit.note_id, edit.item_id, edit.editor_id, edit.editor_name) == (NOTE, ITEM, ANN, "Anna")
     insert = next(statement for statement in connection.statements if statement[0].startswith("INSERT INTO note_change "))
@@ -97,7 +99,8 @@ async def test_an_edit_writes_the_draft_row_with_the_published_text_it_was_made_
 
 async def test_a_second_change_of_one_note_keeps_the_base_of_the_first() -> None:
     storage, connection = await _open(script(draft=_row(), published={"writer_id": ANN, "body": BASE}))
-    await storage.edit_note(ORG, ITEM, NOTE, "Mine again", "a newer text", 7, ANN, "EditNoteAction")
+    async with storage.write_transaction():
+        await storage.edit_note(ORG, ITEM, NOTE, "Mine again", "a newer text", 7, ANN, "EditNoteAction")
     update = next(statement for statement in connection.statements if statement[0].startswith("UPDATE note_change SET state"))
     assert "base_body" not in update[0]
     assert update[1][3] == "Mine again"
@@ -105,21 +108,24 @@ async def test_a_second_change_of_one_note_keeps_the_base_of_the_first() -> None
 
 async def test_a_new_note_edited_again_stays_new() -> None:
     storage, connection = await _open(script(draft=_row(state="new", base_body=None, base_revision=None), published=None))
-    await storage.edit_note(ORG, ITEM, NOTE, "Mine again", None, None, ANN, "EditNoteAction")
+    async with storage.write_transaction():
+        await storage.edit_note(ORG, ITEM, NOTE, "Mine again", None, None, ANN, "EditNoteAction")
     update = next(statement for statement in connection.statements if statement[0].startswith("UPDATE note_change SET state"))
     assert update[1][5] == "new"
 
 
 async def test_a_changed_note_edited_again_stays_changed() -> None:
     storage, connection = await _open(script(draft=_row(), published={"writer_id": ANN, "body": BASE}))
-    await storage.edit_note(ORG, ITEM, NOTE, "Mine again", BASE, 6, ANN, "EditNoteAction")
+    async with storage.write_transaction():
+        await storage.edit_note(ORG, ITEM, NOTE, "Mine again", BASE, 6, ANN, "EditNoteAction")
     update = next(statement for statement in connection.statements if statement[0].startswith("UPDATE note_change SET state"))
     assert update[1][5] == "changed"
 
 
 async def test_a_change_that_leaves_the_note_as_published_takes_the_change_out_of_the_draft() -> None:
     storage, connection = await _open(script(draft=_row(), published={"writer_id": ANN, "body": "Mine"}))
-    await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
+    async with storage.write_transaction():
+        await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
     queries = connection.queries()
     assert "DELETE FROM note_change WHERE" in "".join(queries)
     assert not any(query.startswith("UPDATE note_change SET") for query in queries)
@@ -129,7 +135,8 @@ async def test_a_change_over_a_note_that_was_deleted_since_keeps_the_base_the_ed
     storage, connection = await _open(
         script(published=None, deleted=[{"id": NOTE, "by_name": "Olga", "at": "2026-11-10T09:00:00.000000Z"}])
     )
-    await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
+    async with storage.write_transaction():
+        await storage.edit_note(ORG, ITEM, NOTE, "Mine", BASE, 6, ANN, "EditNoteAction")
     insert = next(statement for statement in connection.statements if statement[0].startswith("INSERT INTO note_change "))
     assert insert[1][4] == NOTE
     assert insert[1][6:9] == ("Mine", BASE, 6)
@@ -138,14 +145,16 @@ async def test_a_change_over_a_note_that_was_deleted_since_keeps_the_base_the_ed
 async def test_a_note_that_never_was_is_refused() -> None:
     storage, connection = await _open(script(published=None, writer=None))
     with pytest.raises(NotesRefusalError) as refusal:
-        await storage.edit_note(ORG, ITEM, NOTE, "Mine", None, None, ANN, "EditNoteAction")
+        async with storage.write_transaction():
+            await storage.edit_note(ORG, ITEM, NOTE, "Mine", None, None, ANN, "EditNoteAction")
     assert refusal.value.body == {"error": "no_such_note"}
     assert connection.queries()[-1] == "ROLLBACK"
 
 
 async def test_deleting_a_new_note_removes_it_from_the_draft() -> None:
     storage, connection = await _open(script(draft=_row(state="new", base_body=None, base_revision=None)))
-    await storage.delete_note(ORG, ITEM, NOTE, None, ANN, "DeleteNoteAction")
+    async with storage.write_transaction():
+        await storage.delete_note(ORG, ITEM, NOTE, None, ANN, "DeleteNoteAction")
     queries = connection.queries()
     assert "DELETE FROM note_change WHERE" in "".join(queries)
     assert not any(query.startswith("INSERT INTO note_change ") for query in queries)
@@ -153,7 +162,8 @@ async def test_deleting_a_new_note_removes_it_from_the_draft() -> None:
 
 async def test_deleting_a_published_note_puts_a_deletion_with_its_base_in_the_draft() -> None:
     storage, connection = await _open(script(published={"writer_id": OLGA, "body": BASE}))
-    await storage.delete_note(ORG, ITEM, NOTE, 6, ANN, "DeleteNoteAction")
+    async with storage.write_transaction():
+        await storage.delete_note(ORG, ITEM, NOTE, 6, ANN, "DeleteNoteAction")
     insert = next(statement for statement in connection.statements if statement[0].startswith("INSERT INTO note_change "))
     assert "'deleted'" in insert[0]
     assert insert[1][6] == BASE
@@ -161,7 +171,8 @@ async def test_deleting_a_published_note_puts_a_deletion_with_its_base_in_the_dr
 
 async def test_a_revert_closes_the_change_and_touches_no_published_note() -> None:
     storage, connection = await _open(script(draft=_row()))
-    await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction")
+    async with storage.write_transaction():
+        await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction")
     queries = connection.queries()
     assert "UPDATE note_change_versions SET valid_to_at" in "".join(queries)
     assert "DELETE FROM note_change WHERE" in "".join(queries)
@@ -170,9 +181,11 @@ async def test_a_revert_closes_the_change_and_touches_no_published_note() -> Non
 
 async def test_a_revert_of_nothing_writes_nothing() -> None:
     storage, connection = await _open(script(draft=None))
-    await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction")
-    assert connection.queries()[-1] == "ROLLBACK"
-    assert await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction") == (NOW, False)
+    async with storage.write_transaction():
+        await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction")
+    assert not any(query.startswith(("INSERT", "UPDATE", "DELETE")) for query in connection.queries())
+    async with storage.write_transaction():
+        assert await storage.revert_note_change(ORG, NOTE, ANN, "RevertNoteChangeAction") == (NOW, False)
 
 
 async def test_the_draft_is_read_for_one_person_and_one_item_at_the_moment_of_the_address() -> None:

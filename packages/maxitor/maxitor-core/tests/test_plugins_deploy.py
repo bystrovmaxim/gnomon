@@ -343,6 +343,7 @@ async def test_storage_free_deployment_has_only_a_service_key(tmp_path: Path) ->
         ("missing_period", "failed"),
         ("disabled", "failed"),
         ("lost_provider", "failed"),
+        ("removing_required", "failed"),
         ("same_second", "failed"),
         ("foreign_org", "failed"),
         ("wrong_owner", "failed"),
@@ -387,6 +388,8 @@ async def test_activation_compares_the_pinned_attempt_in_both_directions(tmp_pat
             if (change == "incoming" and args[1]) or (change == "lost_provider" and not args[1]):
                 return rows
             period = MOMENT + timedelta(microseconds=1) if change == "restored" and not args[1] else provider["since"]
+            if change == "removing_required" and not args[1]:
+                return [*rows, dict(provider, state="removing", since=period, created_at=period, updated_at=None)]
             return [*rows, dict(provider, since=period, created_at=provider["since"], updated_at=period)]
         if "AS protected" in sql:
             return [
@@ -404,9 +407,9 @@ async def test_activation_compares_the_pinned_attempt_in_both_directions(tmp_pat
                     protected=protected,
                 ),
             ]
-        if "FROM plugin_dependency" in sql and change == "disabled":
+        if "FROM plugin_dependency" in sql and change in ("disabled", "removing_required"):
             return [dict(id=str(uuid4()), version_id=VERSION, passport_id="io.test.peer", version_range=">=0")]
-        if "FROM plugin_optional_dependencies" in sql and change != "disabled":
+        if "FROM plugin_optional_dependencies" in sql and change not in ("disabled", "removing_required"):
             incoming = change == "incoming"
             return [
                 dict(

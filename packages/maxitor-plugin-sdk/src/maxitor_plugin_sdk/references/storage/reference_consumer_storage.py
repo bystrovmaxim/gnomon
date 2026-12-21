@@ -7,6 +7,8 @@ from aoa.action_machine.domain import AssociationOne
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresStorage
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
+from maxitor_plugin_sdk.installation_write_storage import InstallationWriteStorage
 from maxitor_plugin_sdk.references.model.reference_action_enum_entity import ReferenceActionEnumEntity
 from maxitor_plugin_sdk.references.model.reference_attachment_core_entity import (
     ReferenceAttachmentCoreEntity,
@@ -39,6 +41,8 @@ class ReferenceConsumerStorage(PostgresStorage):
     @classmethod
     def get_wrapper_class(cls) -> type[ReferenceConsumerStorageWrapper]:
         return ReferenceConsumerStorageWrapper
+
+    lock_write_selection = InstallationWriteStorage.lock_write_selection
 
     reference_admission = ReferenceOwnerStorage.reference_admission
 
@@ -217,6 +221,15 @@ class ReferenceConsumerStorage(PostgresStorage):
                 reference_step=AssociationOne(id=code.code, entity=code), **data,
             ))
         return tuple(records)
+
+    async def recovery_selections(self: PostgresStorage, organizations: tuple[UUID, ...]) -> tuple[InstallationSelectionCoreEntity, ...]:
+        """Read the deployment's current authority at the start of an internal recovery attempt."""
+        rows = await self._fetch(
+            "SELECT org.id AS organization_id, w.installation_id AS id, w.release_id, w.state, w.enabled_since"
+            " FROM unnest($1::uuid[]) org(id) CROSS JOIN LATERAL plugin_write_selection(org.id) w",
+            (organizations,),
+        )
+        return tuple(InstallationSelectionCoreEntity(**row) for row in rows)
 
     async def due_reference_steps(self: PostgresStorage, batch: int, retry: bool = False) -> tuple[ReferenceStepCoreEntity, ...]:
         """Bound discovery only. Every writer rechecks admission, outcome and claims after locking."""

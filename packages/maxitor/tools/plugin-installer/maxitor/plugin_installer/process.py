@@ -31,6 +31,7 @@ from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, Wh
 from maxitor.core.plugins.wheel import read_wheel
 from maxitor.plugin_installer.loop import run_action, run_forever
 from maxitor.plugin_installer.reference_backend import PRIVATE, ReferenceBackend
+from maxitor.plugin_installer.removal_inspection import removal_listener
 from maxitor.plugin_installer.settings import InstallerSettings
 from maxitor_plugin_sdk.references.actions.recover_reference_admission_action import (
     RecoverReferenceAdmissionAction,
@@ -107,7 +108,8 @@ async def run(
         connections = connections_of(settings, pool)
         if not await recover_references(writer.machine, connections, restore):
             raise ValueError("reference restoration remains held")
-        await run_forever(writer.machine, connections, settings.period_seconds)
+        async with removal_listener(settings.removal_socket, writer.machine, connections):
+            await run_forever(writer.machine, connections, settings.period_seconds)
 
 
 async def add_version(purl: str, sha256: str, settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None) -> str:

@@ -61,7 +61,7 @@ class TakeLeadAction(BaseAction[TakeLeadParams, EmptyResult]):
         if params.request_id in tab.commands:
             registry.take_lead(socket, params.revision, params.request_id)
             return EmptyResult()
-        page = tab.page
+        page, query = tab.page, tab.query
         if (
             not page
             or not await readable_page(
@@ -70,6 +70,7 @@ class TakeLeadAction(BaseAction[TakeLeadParams, EmptyResult]):
                 tab.account,
                 tab.session,
                 page,
+                query,
             )
             or not await follow_capable(
                 store,
@@ -79,7 +80,7 @@ class TakeLeadAction(BaseAction[TakeLeadParams, EmptyResult]):
                 tab.session,
                 page,
             )
-            or tab.page != page
+            or (tab.page, tab.query) != (page, query)
         ):
             socket.send({"type": "follow_result", "request_id": params.request_id, "status": "unavailable"})
             return EmptyResult()

@@ -5,6 +5,11 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 from maxitor_plugin_sdk import references as ref
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field, SecretStr
 
@@ -42,6 +47,7 @@ class AddCardResult(CardView, BaseResult):
 @check_roles(MemberRole)
 @connection(CardStorage, key=ref.CONSUMER, description="Card and local reference tables")
 @connection(ref.ReferenceGateway, key=ref.REFERENCE_GATEWAY, description="Organization and write authority")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Require the signed installation under the organization lock")
 @depends(ReadCardAction, mode=UseCase.include, description="Project the saved record")
 class AddCardAction(BaseAction[AddCardParams, AddCardResult]):
     @result_instance("local", ref.ReferenceProvider, required=True)
@@ -67,6 +73,9 @@ class AddCardAction(BaseAction[AddCardParams, AddCardResult]):
             admission = await store.reference_admission(org, consumer)
             if not admission or admission.state.current_state != "open":
                 raise ref.ReferenceRefusalError("reference_unavailable", 409)
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=local.organization_id, installation_id=local.consumer_organization_plugin_id,
+            ), {WRITE: store})
             if await store.cards(org, params.key, lock=True):
                 raise ref.ReferenceRefusalError("card_exists", 409)
             card = CardCoreEntity(

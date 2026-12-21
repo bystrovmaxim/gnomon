@@ -9,6 +9,7 @@ export { lineOf };
 export type TreeNode = {
   name: string;
   owner: string;
+  installation_id?: string | null;
   parent: string;
   order: number;
   title: string;
@@ -39,6 +40,17 @@ export function nodeOf(nodes: TreeNode[], owner: string, path: string): { node: 
     if (scope && node.scope.every(key => Object.hasOwn(scope, key) && scope[key])) return { node, scope };
   }
   return null;
+}
+
+/** Scope newly created links to the owner and each list that contributed an object key. */
+export function installationScope(nodes: TreeNode[], owner: string, path: string): Record<string, string> {
+  const opened = nodeOf(nodes, owner, path);
+  if (!opened) return {};
+  const bindings: Record<string, string> = {};
+  for (const node of lineOf(nodes, opened.node)) {
+    if (node.installation_id && (node.owner === owner || node.each)) bindings[node.owner] = node.installation_id;
+  }
+  return bindings;
 }
 
 /** The page path of a node in a scope, or null when the scope lacks a parameter. */

@@ -42,6 +42,7 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRegistryReadings, PluginsS
         self.active: dict[str, str] = {}
         self.pending: dict[str, str] | None = None
         self.requirements: dict[str, list[tuple[str, str]]] = {}
+        self.intervals: list[Any] = []
         self.guards = 0
         self.reads = 0
         self.tables: dict[str, list[dict[str, Any]]] = {

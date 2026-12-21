@@ -114,6 +114,7 @@ def optional(variant):
                 release=issuer.release,
                 code=code,
                 organization=UUID(organization),
+                authority=issuer.authority(organization),
                 generation=issuer.generation,
                 receiver=receiver,
                 grant=None,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, cast
+from uuid import UUID
 
 from maxitor.core.actions.account import EmptyResult
 from maxitor.core.errors import ConflictError, OrganizationNotFoundError
@@ -37,6 +38,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 class MemberPageParams(BaseParams):
     organization: str = Field(pattern=ORGANIZATION_CODE)
     destination: str = Field(pattern="^/", max_length=2048)
+    installations: dict[str, UUID] = Field(default_factory=dict, description="Original page and list installations")
 
 
 class OpenPluginPageParams(MemberPageParams):
@@ -90,6 +92,7 @@ class OpenPluginPageAction(BaseAction[OpenPluginPageParams, EmptyResult]):
                 session=str(ctx.get(Ctx.User.session_id)),
                 page=params.destination,
                 source=cast(str, state["source"]),
+                installations=params.installations,
             ),
             {REGISTRY: connections[REGISTRY], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
         )
@@ -144,6 +147,7 @@ class ReadMemberPageAction(BaseAction[MemberPageParams, EmptyResult]):
                 account=account,
                 session=str(ctx.get(Ctx.User.session_id)),
                 page=params.destination,
+                installations=params.installations,
             ),
             connections,
         )

@@ -7,6 +7,8 @@ from uuid import UUID
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
+from maxitor_plugin_sdk.installation_write_storage import InstallationWriteStorageWrapper
 from maxitor_plugin_sdk.references.model.reference_action_enum_entity import ReferenceActionEnumEntity
 from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionCoreEntity
 from maxitor_plugin_sdk.references.model.reference_attachment_core_entity import (
@@ -29,6 +31,7 @@ if TYPE_CHECKING:
     from maxitor_plugin_sdk.references.storage.reference_consumer_storage import ReferenceConsumerStorage
 
 CONSUMER_ENTITIES = (
+    InstallationSelectionCoreEntity,
     ReferenceSourceCoreEntity,
     ReferenceSlotCoreEntity,
     ReferenceAttachmentCoreEntity,
@@ -47,6 +50,8 @@ class ReferenceConsumerStorageWrapper(SqlStorageWrapper):
     @classmethod
     def get_wrapper_class(cls) -> type["ReferenceConsumerStorageWrapper"]:
         return cls
+
+    lock_write_selection = InstallationWriteStorageWrapper.lock_write_selection
 
     reference_admission = ReferenceOwnerStorageWrapper.reference_admission
 
@@ -91,6 +96,9 @@ class ReferenceConsumerStorageWrapper(SqlStorageWrapper):
 
     async def reference_steps(self: SqlStorageWrapper, organization: UUID, operation: UUID, lock: bool = False) -> tuple[ReferenceStepCoreEntity, ...]:
         return await cast("ReferenceConsumerStorage", self._connection_manager).reference_steps(organization, operation, lock)
+
+    async def recovery_selections(self: SqlStorageWrapper, organizations: tuple[UUID, ...]) -> tuple[InstallationSelectionCoreEntity, ...]:
+        return await cast("ReferenceConsumerStorage", self._connection_manager).recovery_selections(organizations)
 
     async def due_reference_steps(self: SqlStorageWrapper, batch: int, retry: bool = False) -> tuple[ReferenceStepCoreEntity, ...]:
         return await cast("ReferenceConsumerStorage", self._connection_manager).due_reference_steps(batch, retry)

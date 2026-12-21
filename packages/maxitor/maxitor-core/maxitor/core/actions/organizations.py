@@ -236,6 +236,8 @@ class OrganizationUserSchema(BaseSchema):
 class TreeNodeSchema(BaseSchema):
     """One node of the organization's tree as the frame draws it (specs/077-core-frame/data-model.md)."""
 
+    installation_id: str | None = Field(default=None, description="Current installation required on scoped links after removal")
+
     name: str = Field(description="Its full name, <owner>:<id>")
     owner: str = Field(description="core or the plugin's name")
     parent: str = Field(description="root or the full name of the node it stands under")
@@ -331,6 +333,7 @@ class OpenOrganizationAction(BaseAction[OpenParams, OpenedResult]):
                 TreeNodeSchema(
                     name=node.full_name,
                     owner=node.owner,
+                    installation_id=access.named(node.owner).installation if node.owner in access.reinstalled else None,
                     parent=node.parent,
                     order=node.order,
                     title=node.title or "",

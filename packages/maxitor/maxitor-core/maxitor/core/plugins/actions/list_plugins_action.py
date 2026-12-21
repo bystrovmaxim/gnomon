@@ -65,7 +65,9 @@ class DependencySchema(BaseSchema):
 
 
 class InstalledSchema(BaseSchema):
-    """A row of the Installed tab."""
+    """An installation keeps its identity when it moves into history."""
+
+    installation_id: str = Field(description="Stable identity of this installation across release changes")
 
     passport_id: str = Field(description="The plugin's passport id")
     name: str = Field(description="The plugin's name")
@@ -208,6 +210,7 @@ class ListPluginsAction(BaseAction[ListParams, ListResult]):
             key = row["version_id"]
             inactive = row["state"] == "removed"
             item = InstalledSchema(
+                installation_id=row["row_id"],
                 passport_id=row["passport_id"],
                 name=row["name"],
                 title=row["title"],

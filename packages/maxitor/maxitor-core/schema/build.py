@@ -25,9 +25,19 @@ from schema.plugins.plugin_reference_targets import plugin_reference_targets
 from schema.plugins.plugin_reference_use_versions import plugin_reference_use_versions
 from schema.plugins.plugin_reference_uses import GRANTS as USE_GRANTS
 from schema.plugins.plugin_reference_uses import plugin_reference_uses
+from schema.plugins.plugin_removal_scopes import GRANTS as REMOVAL_GRANTS
+from schema.plugins.plugin_removal_scopes import plugin_removal_scopes
+from schema.plugins.plugin_write_selection import SELECTION
 from sqlalchemy import Table
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.schema import AddConstraint, CreateIndex, CreateTable, SetColumnComment, SetTableComment
+from sqlalchemy.schema import (
+    AddConstraint,
+    CreateIndex,
+    CreateTable,
+    SetColumnComment,
+    SetConstraintComment,
+    SetTableComment,
+)
 
 _DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]  # SQLAlchemy exposes an untyped dialect constructor.
 
@@ -72,6 +82,15 @@ def _plugin_references() -> str:
     return definitions + "\n" + ";\n".join(keys + indexes) + ";\n\n" + TARGET_GRANTS + "\n" + USE_GRANTS + "\n"
 
 
+def _plugin_removal() -> str:
+    table = plugin_removal_scopes
+    comments = [
+        _compile(SetConstraintComment(key), "plugins")
+        for key in sorted(table.constraints, key=lambda key: str(key.name))
+    ]
+    return _table(table) + ";\n".join(comments) + ";\n\n" + REMOVAL_GRANTS + "\n\n" + SELECTION + "\n"
+
+
 def compile_schema() -> dict[str, str]:
     """Compile tables before the dependent view. No runtime imports or database connection."""
     tables = _table(enabled_extensions) + "\n" + _table(enabled_extension_versions)
@@ -82,6 +101,7 @@ def compile_schema() -> dict[str, str]:
     optional = _table(plugin_optional_dependencies) + "\n" + _table(plugin_optional_dependency_versions)
     return {
         "plugin_references": _plugin_references(),
+        "plugin_removal": _plugin_removal(),
         "plugin_optional_dependencies": optional + "\n" + OPTIONAL_GRANTS + "\n\n" + APPROVALS,
         "plugin_event_periods": _table(plugin_event_periods) + "\n" + PERIOD_GRANTS,
         "platform": tables,

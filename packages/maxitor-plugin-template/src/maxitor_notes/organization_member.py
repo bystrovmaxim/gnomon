@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from pydantic import Field
 
 from aoa.action_machine.context import UserInfo
@@ -22,3 +23,4 @@ class OrganizationMember(UserInfo):
     """
 
     organization: str = Field(pattern=ORGANIZATION_CODE_PATTERN, description="The organization of the request's address")
+    installation: InstallationAuthority | None = Field(default=None, description="Signed recipient for writes")

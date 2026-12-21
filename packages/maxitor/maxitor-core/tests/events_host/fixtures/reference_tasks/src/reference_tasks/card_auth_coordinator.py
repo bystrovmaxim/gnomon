@@ -1,6 +1,7 @@
 """Verify the browser, the host's Follow probe or a one-hop delegated card listing."""
 
 import jwt
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from pydantic import SecretStr
 
 from aoa.action_machine.context import Context
@@ -32,11 +33,15 @@ class CardAuthCoordinator(BaseCoordinator):
             return None
         if delegated and (request_data.method != "GET" or not request_data.url.path.endswith("/items") or "reference" in payload):
             return None
+        try:
+            installation = None if purpose == "host" else InstallationAuthority.from_claims(payload)
+        except ValueError:
+            return None
         subject = context.user
         return Context(
             user=CardMember(
                 user_id=subject.user_id, roles=subject.roles, session_id=subject.session_id,
-                organization=organization, credential=SecretStr(bearer), delegated=delegated,
+                organization=organization, installation=installation, credential=SecretStr(bearer), delegated=delegated,
             ),
             request=context.request, runtime=context.runtime,
         )

@@ -1,0 +1,516 @@
+"""Exercise the removal registry with real logins in disposable PostgreSQL 16 clusters."""
+
+import asyncio
+import hashlib
+import json
+import secrets
+import sys
+from contextlib import AsyncExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from maxitor.core.extension_api.delivery import DEPLOYMENT_LOCK, LIFECYCLE_LOCK
+from maxitor.core.migrate import FOLDERS, MIGRATIONS
+from maxitor.core.plugins.actions.inspect_removal_scope_action import InspectRemovalScopeParams
+from maxitor.core.plugins.actions.plan_removal_batches_action import PlanRemovalBatchesAction, PlanRemovalBatchesParams
+from maxitor.core.plugins.removal_inspection_controller import RemovalInspectionController
+from maxitor.core.plugins.scram import scram_verifier
+from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
+from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
+from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
+from maxitor.core.schemas import CoreSchemas
+from maxitor.plugin_installer.loop import INSTALLER
+from maxitor.plugin_installer.removal_inspection import removal_listener
+from maxitor_plugin_sdk.events.machine import EventMachine
+from maxitor_plugin_sdk.events.projection import project
+from maxitor_plugin_sdk.plugin_schema import parse_plugin_schema, with_receipts, with_references
+
+from aoa.action_machine.exceptions.handle_error import HandleError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tests.events_host.installation import claim, isolated, local_only
+from tests.plugin_wheels import PASSPORT, wheel
+
+BASELINE = "e827482a0d6d22fbf7f13a641eb76f9c4b658962b188dd6eb74c4499ab66a106"
+MIGRATION = MIGRATIONS / "plugins/0016_plugin_removal.sql"
+
+
+async def seed(core):
+    """Two releases, a handover, a legacy Drop and an unverified removal in another organization."""
+    actor, account, plugin, old, current, alpha, beta, installation, held = (uuid4() for _ in range(9))
+    async with core.transaction():
+        await core.execute(
+            """INSERT INTO account(id,name,email,policy_version,policy_accepted_at,policy_accepted_ip,created_at)
+               VALUES($1,'Admin','removal@example.org',1,now(),'127.0.0.1',now())""", account,
+        )
+        for org, code in ((alpha, "alpha"), (beta, "beta")):
+            await core.execute(
+                """INSERT INTO organization(id,name,code,created_by,created_at,who_may_invite)
+                   VALUES($1,$2,$2,$3,now(),'administrators')""", org, code, account,
+            )
+            await core.execute(
+                """INSERT INTO "user"(organization_id,id,account_id,name,is_admin,status,created_at)
+                   VALUES($1,$2,$3,'Admin',true,'active',now())""", org, actor, account,
+            )
+        await core.execute(
+            """INSERT INTO plugin(id,passport_id,name,title,description,state,created_at)
+               VALUES($1,'org.removal','removal','Removal','Test','listed',now())""", plugin,
+        )
+        for release, version, login in ((old, "1.0.0", "plg_old"), (current, "2.0.0", "plg_current")):
+            await core.execute(
+                """INSERT INTO plugin_version(id,plugin_id,version,purl,sha256,state,created_at,
+                                              schema_name,database_user,deployed_at)
+                   VALUES($1,$2,$3,'pkg:generic/removal',repeat('a',64),'active',now(),$4,$4,now())""",
+                release, plugin, version, login,
+            )
+        for org, identity, state in ((alpha, uuid4(), "removed"), (alpha, installation, "enabled"), (beta, held, "removing")):
+            await core.execute(
+                """INSERT INTO organization_plugin(organization_id,id,plugin_id,plugin_version_id,
+                                                   state,installed_by,created_at)
+                   VALUES($1,$2,$3,$4,$5,$6,now())""", org, identity, plugin, current, state, actor,
+            )
+        await core.execute(
+            """INSERT INTO organization_plugin_versions
+               (organization_id,id,valid_from_at,valid_to_at,operation,plugin_id,plugin_version_id,state,installed_by,created_at)
+               VALUES ($1,$2,now()-interval '1 hour',now(),'install',$3,$4,'enabled',$6,now()),
+                      ($1,$2,now(),NULL,'handover',$3,$5,'enabled',$6,now())""",
+            alpha, installation, plugin, old, current, actor,
+        )
+    return alpha, beta, installation, old, current
+
+
+async def exercise(cluster, upgrade):
+    schemas = CoreSchemas()
+    async with AsyncExitStack() as stack:
+        async def connect(url):
+            connection = await asyncpg.connect(url)
+            stack.push_async_callback(connection.close)
+            return connection
+
+        admin = await connect(cluster + "/postgres")
+        assert 160000 <= int(await admin.fetchval("SHOW server_version_num")) < 170000
+        bootstrap = (MIGRATIONS.parent / "bootstrap.sql").read_text()
+        urls = {}
+        for role in ("core", "installer", "current", "old"):
+            login = ("maxitor_" if role in ("core", "installer") else "plg_") + role
+            password = secrets.token_hex(24)
+            urls[role] = f"postgresql://{login}:{password}@" + cluster.split("@")[1] + "/postgres"
+            if role in ("core", "installer"):
+                bootstrap = bootstrap.replace(f":'{role}_password'", f"'{password}'")
+            else:
+                bootstrap += f"\nCREATE ROLE {login} LOGIN PASSWORD '{password}' IN ROLE maxitor_plugin;"
+        await admin.execute(bootstrap)
+        core = await connect(urls["core"])
+        installer = await connect(urls["installer"])
+        for conn in (core, installer):
+            await conn.execute(f"SET search_path TO {schemas.search_path('plugins')}")
+        for folder in FOLDERS:
+            for path in sorted((MIGRATIONS / folder).glob("*.sql")):
+                if path == MIGRATION:
+                    continue
+                async with core.transaction():
+                    await core.execute(f"SET LOCAL search_path TO {schemas.search_path(folder)}")
+                    await core.execute(path.read_text())
+        if upgrade:
+            keys = await seed(core)
+            snapshot = await core.fetch("SELECT * FROM organization_plugin ORDER BY id")
+            # The historical bootstrap grants use the original names. Rename the populated 0015 database.
+            await admin.execute("ALTER SCHEMA plugins RENAME TO catalog_94")
+            await admin.execute("ALTER SCHEMA organization RENAME TO teams_94")
+            await admin.execute("ALTER ROLE maxitor_installer SET search_path TO catalog_94,teams_94,extensions")
+            schemas = CoreSchemas(plugins="catalog_94", organization="teams_94")
+            for conn in (core, installer):
+                await conn.execute(f"SET search_path TO {schemas.search_path('plugins')}")
+        async with core.transaction():
+            await core.execute(f"SET LOCAL search_path TO {schemas.search_path('plugins')}")
+            await core.execute(MIGRATION.read_text())
+        if upgrade:
+            assert await core.fetch("SELECT * FROM organization_plugin ORDER BY id") == snapshot
+        else:
+            keys = await seed(core)
+        alpha, beta, installation, old, current = keys
+        assert await installer.fetchval("SELECT count(*) FROM plugin_removal_scopes") == 0
+        writers = [await connect(urls["current"]) for _ in range(5)]
+        await check_session(core, urls["core"], schemas, alpha, beta, installation, writers)
+        await check_recipient_history(urls["core"], schemas, alpha, installation, old, current)
+        insert = """INSERT INTO plugin_removal_scopes
+                    (id,organization_id,organization_plugin_id,plugin_version_id,wheel_digest,layout_digest,created_at)
+                    VALUES(gen_random_uuid(),$1,$2,$3,repeat('a',64),repeat('b',64),now())"""
+        with pytest.raises(asyncpg.ForeignKeyViolationError):
+            await core.execute(insert, beta, installation, current)
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await installer.execute(insert, alpha, installation, old)
+        for release in (old, current):
+            await core.execute(insert, alpha, installation, release)
+        with pytest.raises(asyncpg.UniqueViolationError):
+            await core.execute(insert, alpha, installation, old)
+        assert await installer.fetchval("SELECT count(*) FROM plugin_removal_scopes") == 2
+        for conn in (core, installer):
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await conn.execute("DELETE FROM plugin_removal_scopes")
+        for role in ("old", "current"):
+            plugin = await connect(urls[role])
+            await plugin.execute(f"SET search_path TO {schemas.organization}")
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await plugin.fetch(f"SELECT * FROM {schemas.plugins}.organization_plugin")
+            query = "SELECT * FROM plugin_write_selection($1)"
+            assert not await plugin.fetch(query, beta)
+            rows = await plugin.fetch(query, alpha)
+            if role == "old":
+                assert not rows
+            else:
+                first = await core.fetchval("SELECT min(valid_from_at) FROM organization_plugin_versions WHERE id=$1", installation)
+                assert [tuple(row) for row in rows] == [(installation, current, "enabled", first)]
+                await core.execute("UPDATE organization_plugin SET state='removing' WHERE id=$1", installation)
+                assert not await plugin.fetch(query, alpha)
+
+
+        await check_layout(core, installer, urls["installer"], schemas, alpha, beta, installation, old, current)
+
+
+async def check_recipient_history(dsn, schemas, organization, live, old, current):
+    """Distinguish two departed recipients and a fresh installation with the same passport."""
+    registry = PluginRegistryStorage(connection_params=dsn, schemas=schemas, rollup=True)
+    await registry.open()
+    try:
+        async with registry.transaction():
+            await registry._execute(f"SET LOCAL search_path TO {schemas.search_path('plugins')}")
+            await registry._execute(
+                """INSERT INTO plugin_event_subscriptions(id,plugin_version_id,ordinal,writer_key,receiver,
+                       receiver_schema,any_event,any_channel,any_level,created_at)
+                   VALUES(gen_random_uuid(),$1,0,'core','receive','{}',true,true,true,now())""", (current,),
+            )
+            previous, journal, generation = uuid4(), uuid4(), uuid4()
+            started = await registry._fetchval("SELECT now()-interval '10 days'")
+            for key in (previous, journal):
+                await registry._execute(
+                    """INSERT INTO organization_plugin(organization_id,id,plugin_id,plugin_version_id,state,installed_by,created_at)
+                       SELECT organization_id,$2,plugin_id,plugin_version_id,'removed',installed_by,$3
+                       FROM organization_plugin WHERE id=$1""", (live, key, started),
+                )
+                await registry._execute(
+                    """INSERT INTO organization_plugin_versions(organization_id,id,valid_from_at,valid_to_at,operation,
+                           plugin_id,plugin_version_id,state,installed_by,created_at)
+                       SELECT o.organization_id,o.id,o.created_at+n*interval '1 day',o.created_at+(n+1)*interval '1 day',
+                           'Fixture',o.plugin_id,CASE WHEN n=0 THEN $2::uuid ELSE o.plugin_version_id END,
+                           CASE WHEN n<2 THEN 'enabled' ELSE 'removing' END,o.installed_by,o.created_at
+                       FROM organization_plugin o CROSS JOIN generate_series(0,2) n WHERE o.id=$1""", (key, old),
+                )
+            await registry._execute(
+                """INSERT INTO organization_journal_grants(id,organization_id,organization_plugin_id,plugin_version_id,
+                       approved_by,ended_by,wheel_digest,generation,started_at,ended_at,created_at)
+                   SELECT gen_random_uuid(),organization_id,id,plugin_version_id,installed_by,installed_by,repeat('a',64),
+                       $2,created_at,created_at+interval '2 days',created_at FROM organization_plugin WHERE id=$1""",
+                (journal, generation),
+            )
+            first, = await registry.removed_event_recipients(None, 1)
+            second, = await registry.removed_event_recipients((organization, first[1].id), 1)
+            assert not await registry.removed_event_recipients((organization, second[1].id), 1)
+            assert {first[1].id, second[1].id} == {previous, journal}
+            for org, recipient, plugin in (first, second):
+                assert org.id == str(organization) and recipient.since == started and plugin.passport_id == "org.removal"
+                if recipient.id == journal:
+                    assert recipient.grant.entity.generation == generation
+                else:
+                    assert not recipient.grant
+    finally:
+        await registry.close()
+
+
+async def check_session(core, dsn, schemas, organization, other, installation, writers):
+    """Use independent backend sessions at each barrier without issuing a deletion."""
+    registry = PluginRegistryStorage(connection_params=dsn, schemas=schemas)
+    operation, peer = uuid4(), uuid4()
+    keys = (installation, peer)
+    change = f"organization:{organization}"
+    # A busy writer must time out acquisition and drop all earlier locks.
+    async with core.transaction():
+        await core.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))",
+                           f"admission:{organization}:{max(keys)}")
+        with pytest.raises(TimeoutError):
+            async with registry.removal_session(organization, operation, keys, timeout=0.15):
+                pytest.fail("admission was still busy")
+        assert await core.fetchval("SELECT pg_try_advisory_xact_lock($1,$2)", *DEPLOYMENT_LOCK)
+
+    async with registry.removal_session(organization, operation, keys) as guarded:
+        pid = guarded.removal_pid
+        assert pid != core.get_server_pid() and not guarded._require_connection().is_in_transaction()
+        async with core.transaction():
+            assert not await core.fetchval("SELECT pg_try_advisory_xact_lock($1,$2)", *DEPLOYMENT_LOCK)
+            assert not await core.fetchval("SELECT pg_try_advisory_xact_lock_shared($1,hashtext($2))",
+                                           LIFECYCLE_LOCK, str(organization))
+            assert not await core.fetchval("SELECT pg_try_advisory_xact_lock($1,hashtext($2))",
+                                           LIFECYCLE_LOCK, str(organization))
+            assert await core.fetchval("SELECT pg_try_advisory_xact_lock($1,hashtext($2))",
+                                       LIFECYCLE_LOCK, str(other))
+            for key in keys:
+                assert not await core.fetchval("SELECT pg_try_advisory_xact_lock_shared(hashtextextended($1,0))",
+                                               f"admission:{organization}:{key}")
+            assert await core.fetchval("SELECT pg_try_advisory_xact_lock(hashtext($1))", change)
+        with pytest.raises(ValueError):
+            async with guarded.removal_transaction(organization, uuid4(), keys):
+                pytest.fail("foreign operation")
+        with pytest.raises(RuntimeError, match="rollback"):
+            async with guarded.removal_transaction(organization, operation, keys):
+                assert guarded.removal_pid == pid and guarded._require_connection().is_in_transaction()
+                async with core.transaction():
+                    assert not await core.fetchval("SELECT pg_try_advisory_xact_lock(hashtext($1))", change)
+                await guarded._execute("UPDATE organization_plugin SET state='removing' WHERE id=$1", (installation,))
+                raise RuntimeError("rollback")
+        assert await core.fetchval("SELECT state FROM organization_plugin WHERE id=$1", installation) == "enabled"
+        await guarded._execute("SELECT pg_advisory_unlock_all()")
+        with pytest.raises(ValueError):
+            async with guarded.removal_transaction(organization, operation, keys):
+                pytest.fail("abandoned locks")
+
+    acquired = asyncio.Event()
+
+    async def hold():
+        async with registry.removal_session(organization, operation, keys):
+            acquired.set()
+            await asyncio.Event().wait()
+
+    task = asyncio.create_task(hold())
+    await asyncio.wait_for(acquired.wait(), 4)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    selection = f"SELECT installation_id FROM {schemas.organization}.plugin_write_selection($1)"
+    # Use the release login to see whether a writer admitted before the barrier can still select its installation.
+    attempts = (
+        ("attachment", "SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))",
+         (f"admission:{organization}:{installation}",)),
+        ("append", "SELECT pg_advisory_xact_lock_shared($1,hashtext($2))", (LIFECYCLE_LOCK, str(organization))),
+        ("permission", "SELECT pg_advisory_xact_lock($1,hashtext($2))", (LIFECYCLE_LOCK, str(organization))),
+        ("deployment", "SELECT pg_advisory_xact_lock($1,$2)", DEPLOYMENT_LOCK),
+        ("ordinary", "SELECT pg_advisory_xact_lock(hashtext($1))", (change,)),
+    )
+    for writer in writers:
+        assert await writer.fetchval(selection, organization) == installation
+
+    async def queued_write(writer, label, query, args):
+        async with writer.transaction():
+            await writer.execute(query, *args)
+            return label, await writer.fetchval(selection, organization)
+
+    with pytest.raises(ConnectionError):
+        async with registry.removal_session(organization, operation, keys) as guarded:
+            async with guarded.removal_transaction(organization, operation, keys):
+                await guarded._execute("UPDATE organization_plugin SET state='removing' WHERE id=$1", (installation,))
+                queued = [asyncio.create_task(queued_write(writer, *attempt))
+                          for writer, attempt in zip(writers, attempts, strict=True)]
+                pids = [writer.get_server_pid() for writer in writers]
+                async with asyncio.timeout(4):
+                    while await core.fetchval(
+                        """SELECT count(DISTINCT pid) FROM pg_locks WHERE locktype='advisory'
+                           AND NOT granted AND pid=ANY($1::int[])""", pids,
+                    ) != len(writers):
+                        assert not any(job.done() for job in queued)
+                        await asyncio.sleep(.01)
+            raise ConnectionError("lost reply")
+    observed = await asyncio.wait_for(asyncio.gather(*queued), 4)
+    assert dict(observed) == {label: None for label, _, _ in attempts}
+    assert await core.fetchval("SELECT state FROM organization_plugin WHERE id=$1", installation) == "removing"
+    await core.execute("UPDATE organization_plugin SET state='enabled' WHERE id=$1", installation)
+
+
+async def check_layout(core, installer, dsn, schemas, alpha, beta, installation, old, current):
+    schema = with_receipts(with_references(parse_plugin_schema("""schema: 1
+tables:
+  entries:
+    description: Published records.
+    columns:
+      title: {type: text, nullable: false, description: Entry title.}
+"""), {"version": 1, "targets": ["entry"]}))
+    name = "removal_2_0_0"
+    store = PluginRegistryStorage(connection_params=dsn, schemas=schemas)
+    await store.open()
+    try:
+        async with store.transaction():
+            await store.build_version(name, "plg_" + name, scram_verifier(secrets.token_hex(24)), schema, ())
+        await core.execute(
+            "UPDATE plugin_version SET schema_name=$1,database_user=$2 WHERE id=$3", name, "plg_" + name, current,
+        )
+        await core.execute("UPDATE plugin_version SET state='withdrawn' WHERE id=$1", old)
+        await core.execute("UPDATE organization_plugin SET state='disabled' WHERE id=$1", installation)
+        async with store.transaction():
+            row = await store.removal_installation(alpha, installation)
+            assert row.state.current_state == "disabled"
+            assert await store.removal_installation(beta, installation) is None
+            history = await store.installation_intervals(alpha, installation)
+            assert [r.plugin_version_id for r in history] == [str(old), str(current)]
+            scopes = await store.removal_scopes(alpha, installation)
+            assert {s.plugin_version.id for s in scopes} == {str(old), str(current)}
+            releases = await store.removal_releases(row.plugin_id)
+            assert {v.id for v in releases} == {str(old), str(current)}
+            release = next(v for v in releases if v.id == str(current))
+            tables = await store.removal_layout(current)
+            assert tables
+            plan = await EventMachine().machine.run(
+                INSTALLER, PlanRemovalBatchesAction(),
+                PlanRemovalBatchesParams(release=current, namespace=name, login=release.database_user,
+                                         declaration=schema, layout=tables), {},
+            )
+            assert plan.valid and plan.tables[-1] == "reference_admissions"
+            assert {"entries", "entries_versions", "handled_events", "event_receipt_marks"} <= set(plan.tables)
+            assert "reference_admission_states" not in plan.tables
+            assert not await store.populated_tables(alpha, release, plan.tables)
+        await installer.execute(
+            f"INSERT INTO {name}.entries(id,organization_id,title,created_at) VALUES(gen_random_uuid(),$1,'Beta',now())", beta,
+        )
+        async with store.transaction():
+            assert not await store.populated_tables(alpha, release, plan.tables)
+            assert [t.id for t in await store.populated_tables(beta, release, plan.tables)] == ["entries"]
+            assert tables == await store.removal_layout(current)
+        await installer.execute(f"GRANT UPDATE (organization_id) ON {name}.reference_targets TO plg_{name}")
+        async with store.removal_snapshot():
+            changed = await store.removal_layout(current)
+            plan = await EventMachine().machine.run(
+                INSTALLER, PlanRemovalBatchesAction(),
+                PlanRemovalBatchesParams(release=current, namespace=name, login=release.database_user,
+                                         declaration=schema, layout=changed), {},
+            )
+            assert not plan.valid and not plan.tables
+        await check_private_read(core, store, alpha, dsn, installation)
+
+    finally:
+        await store.close()
+
+
+async def check_private_read(core, store, org, dsn, reader):
+    """Use a real wheel, registry, plugin schema, kernel peer check and installer machine."""
+    with TemporaryDirectory(dir="/tmp") as directory:
+        address = Path(directory) / "inspection.sock"
+        wheels = WheelStorage(Path(directory) / "wheels")
+        runtime = PluginRuntimeStorage(Path(directory) / "runtime", dsn)
+        password = secrets.token_hex(24)
+        runtime.write_env("notes_0_4_0", "plg_notes_0_4_0", password, "test-only")
+        passport = PASSPORT.replace("sdk: 1", "sdk: 2").replace("passport: 3", "passport: 7").replace("4.0,<5", "4.27,<5")
+        passport += "\nreferences:\n  version: 1\n  targets: [note]\n"
+        graph = {"schema_version": "2.1", "event_source": {"writer": "run.aoa.maxitor.notes", "capture": False},
+                 "nodes": [], "edges": []}
+        digest = wheels.put(wheel({
+            "maxitor_notes/event-contract.json": json.dumps(project(graph, "0.4.0")),
+            "maxitor_notes/maxitor-plugin.yaml": passport,
+            "maxitor_notes-0.4.0.dist-info/METADATA": (
+                "Metadata-Version: 2.1\nName: maxitor-notes\nVersion: 0.4.0\n"
+                "Requires-Dist: maxitor-plugin-sdk>=2.4,<3\n"
+            ),
+        }))
+        definition = wheels.contents(digest).plugin_schema(include_receipts=True)
+        installation, plugin, release = uuid4(), uuid4(), uuid4()
+        async with store.transaction():
+            await store.build_version("notes_0_4_0", "plg_notes_0_4_0", scram_verifier(password), definition, ())
+        async with core.transaction():
+            actor = await core.fetchval('SELECT id FROM "user" WHERE organization_id=$1', org)
+            await core.execute(
+                """INSERT INTO plugin(id,passport_id,name,title,description,state,created_at)
+                   VALUES($1,'run.aoa.maxitor.notes','notes','Notes','Fixture','listed',now())""", plugin,
+            )
+            await core.execute(
+                """INSERT INTO plugin_version(id,plugin_id,version,purl,sha256,state,created_at,
+                                              schema_name,database_user,deployed_at)
+                   VALUES($1,$2,'0.4.0','pkg:generic/notes',$3,'active',now(),
+                          'notes_0_4_0','plg_notes_0_4_0',now())""", release, plugin, digest,
+            )
+            await core.execute(
+                """INSERT INTO organization_plugin(organization_id,id,plugin_id,plugin_version_id,
+                                                   state,installed_by,created_at,updated_at)
+                   VALUES($1,$2,$3,$4,'enabled',$5,now()-interval '1 minute',now())""",
+                org, installation, plugin, release, actor,
+            )
+            await core.execute(
+                """INSERT INTO organization_plugin_versions
+                     (organization_id,id,valid_from_at,valid_to_at,operation,plugin_id,plugin_version_id,
+                      state,installed_by,created_at,updated_at)
+                   VALUES ($1,$2,now()-interval '1 minute',now(),'RequestInstallAction',$3,$4,
+                           'installing',$5,now()-interval '1 minute',NULL),
+                          ($1,$2,now(),NULL,'DeployAndInstallAction',$3,$4,
+                           'enabled',$5,now()-interval '1 minute',now())""", org, installation, plugin, release, actor,
+            )
+        async with core.transaction():
+            revoked, renewed = uuid4(), uuid4()
+            await core.execute(
+                """INSERT INTO plugin_event_periods(id,organization_id,provider_organization_plugin_id,
+                       subscriber_organization_plugin_id,event_name,channel_code,level_code,full_input,
+                       started_at,ended_at,revoked_at,created_at)
+                   VALUES ($1,$2,$3,$4,'Published','business','info',false,now()-interval '1 minute',now(),now(),now()),
+                          ($5,$2,$3,$4,'Published','business','info',false,now(),NULL,NULL,now())""",
+                revoked, org, installation, reader, renewed,
+            )
+        async with store.removal_snapshot():
+            losses = await store.removal_event_losses(org, installation)
+            assert [loss.id for loss in losses] == [revoked]
+            assert not await store.removal_event_losses(org, reader)
+        with pytest.raises(HandleError) as refused:
+            async with store.removal_snapshot():
+                await store._execute("UPDATE organization_plugin SET reason=NULL WHERE false", ())
+        assert isinstance(refused.value.__cause__, asyncpg.ReadOnlySQLTransactionError)
+        async with store.transaction():
+            await store._execute(
+                """INSERT INTO notes_0_4_0.reference_admissions
+                   (id,organization_id,organization_plugin_id,reference_admission_state,admission_epoch,created_at)
+                   VALUES($1,$2,$3,'open',1,now())""", (uuid4(), org, installation),
+            )
+        connections = {REGISTRY: store, WHEELS_CONNECTION_KEY: wheels, RUNTIME_CONNECTION_KEY: runtime}
+        async with removal_listener(address, EventMachine().machine, connections):
+            request = InspectRemovalScopeParams(
+                operation_id=uuid4(), organization=org, installation=installation, release=release,
+                participants=(installation,),
+            )
+            client = RemovalInspectionController(address)
+            result = await client.inspect(request)
+            assert result is not None and result.verified and len(result.releases) == 1, result
+            assert result.releases[0].wheel_digest == digest
+            assert not result.bindings and password not in result.model_dump_json()
+            assert result.epochs == ((installation, 1),)
+            assert result.inventories[0].participant.installation_id == installation
+            async with store.removal_session(org, request.operation_id, (installation,)) as held:
+                guarded = request.model_copy(update={"guard_pid": held.removal_pid, "expected_epochs": result.epochs})
+                mismatch = await client.inspect(guarded.model_copy(update={"expected_epochs": ((installation, 2),)}))
+                assert mismatch and not mismatch.inventories
+                receipt = await client.inspect(guarded)
+                assert receipt and receipt.inventories == result.inventories
+                assert not held._require_connection().is_in_transaction()
+                assert await client.inspect(guarded.model_copy(update={"operation_id": uuid4()})) is None
+            note = uuid4()
+            async with store.transaction():
+                await store._execute(
+                    """INSERT INTO notes_0_4_0.note(id,organization_id,writer_id,body,created_at)
+                       VALUES($1,$2,$3,'private first draft',now())""", (note, org, actor),
+                )
+            before = await client.inspect(request)
+            async with store.transaction():
+                await store._execute(
+                    """UPDATE notes_0_4_0.note SET body='private second draft', updated_at=now()
+                       WHERE organization_id=$1 AND id=$2""", (org, note),
+                )
+            after = await client.inspect(request)
+            assert before and before.verified and after and after.verified
+            assert result.releases == before.releases == after.releases
+            assert "private first draft" not in repr(before) and "private second draft" not in repr(after)
+            assert not await core.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM plugin_removal_scopes WHERE organization_plugin_id=$1)", installation,
+            )
+            other = await client.inspect(request.model_copy(update={"organization": uuid4()}))
+            assert other is not None and not other.verified and not other.releases
+
+
+async def main():
+    local_only()
+    previous = sorted(p for p in MIGRATION.parent.glob("*.sql") if p.name < "0016_")
+    assert hashlib.sha256(b"".join(p.read_bytes() for p in previous)).hexdigest() == BASELINE
+    assert MIGRATION.is_file(), MIGRATION.name
+    with TemporaryDirectory() as directory:
+        state = claim(Path(directory))
+        for mode in ("fresh", "upgrade"):
+            with isolated(state, mode) as (_, url):
+                await exercise(url, mode == "upgrade")
+            print(f"{mode} removal registry passed")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

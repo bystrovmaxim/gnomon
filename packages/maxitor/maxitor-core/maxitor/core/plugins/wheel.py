@@ -8,6 +8,7 @@ A wheel is refused when it is not a zip, holds a path outside its root, expands 
 
 from __future__ import annotations
 
+import configparser
 import io
 import zipfile
 import zlib
@@ -15,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from maxitor_plugin_sdk.events.catalog import review_wheel, verify_digest
+from maxitor_plugin_sdk.events.catalog import member, review_wheel, verify_digest
 from maxitor_plugin_sdk.plugin_schema import PluginSchema, parse_plugin_schema, with_receipts, with_references
 from maxitor_plugin_sdk.references import ReferenceDeclarations, reference_declarations
 
@@ -52,6 +53,7 @@ class WheelContents:
     contract: dict[str, Any] | None = None
     references: ReferenceDeclarations = field(default_factory=ReferenceDeclarations)
     packages: frozenset[str] = frozenset()
+    guarded_writes: bool = False
 
     def plugin_schema(self, *, include_receipts: bool = False) -> PluginSchema:
         """Read the declared schema, optionally including SDK tables for database-backed receivers."""
@@ -114,6 +116,24 @@ def _named_files(passport: dict[str, Any]) -> list[str]:
     return [path for path in named if isinstance(path, str) and _safe(path)]
 
 
+def _guarded_writes(archive: zipfile.ZipFile, metadata: str, package: str, name: str) -> bool:
+    """Read the reviewed distribution's installation-write declaration without loading its code."""
+    path = metadata.rpartition("/")[0] + "/entry_points.txt"
+    parser = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+    parser.optionxform = str  # type: ignore[method-assign, assignment]  # Entry points are case sensitive.
+    try:
+        parser.read_string((member(archive, path, MAX_YAML_BYTES, optional=True) or b"").decode())
+        return (
+            isinstance(name, str) and bool(name) and not parser.defaults()
+            and dict(parser.items("maxitor.plugins")) == {name: package}
+            and dict(parser.items("maxitor.installation_writes")) == {
+                name: "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction",
+            }
+        )
+    except (ValueError, configparser.Error):
+        return False
+
+
 def read_wheel(data: bytes, max_expanded: int = MAX_EXPANDED_BYTES, *, expected_sha256: str | None = None) -> WheelContents:
     """Read ``data`` as a plugin's wheel; raise ``WheelRefusedError`` with the reason."""
     try:
@@ -149,6 +169,7 @@ def _read(data: bytes, max_expanded: int) -> WheelContents:
             reviewed.contract,
             reference_declarations(passport),
             reviewed.packages,
+            _guarded_writes(archive, metadata[0], passports[0].partition("/")[0], passport.get("name", "")),
         )
 
 

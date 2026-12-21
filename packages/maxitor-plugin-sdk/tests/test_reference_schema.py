@@ -38,6 +38,21 @@ def test_installer_manifest_matches_every_snapshot():
                 assert "ON DELETE NO ACTION ON UPDATE NO ACTION" in statement
 
 
+def test_reference_inventory_describes_both_roles_without_runtime_ddl():
+    assert not schemas.reference_inventory(())
+    for role in ("owner", "consumer"):
+        layout = {t.name: t for t in schemas.reference_inventory((role,))}
+        assert {k: t.columns for k, t in layout.items()} == schemas.reference_layout((role,))
+        assert layout["reference_admission_states"].primary_key == ("state",)
+        admission = layout["reference_admissions"]
+        assert admission.primary_key == ("organization_id", "id")
+        assert admission.kinds == ("uuid", "uuid", "uuid", "text", "uuid", "int8", "timestamptz", "timestamptz")
+        assert admission.parents == ("reference_admission_states",)
+        assert all(set(t.parents) <= layout.keys() for t in layout.values())
+        assert ("reference_targets" in layout) == (role == "owner")
+        assert ("reference_slots" in layout) == (role == "consumer")
+
+
 def test_owner_and_receipts_are_independent_and_legacy_is_unchanged():
     source = schemas.parse_plugin_schema(DOCUMENT)
     combined = schemas.with_receipts(schemas.with_references(source, TARGETS))

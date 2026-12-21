@@ -3,6 +3,7 @@ export type PageState = "open" | "missing" | "retry";
 export type PanelSource = {tab: string; view: number; tab_revision: number; source: string};
 export type PageAuthority = {
   state: PageState;
+  installations: (owner: string, path: string) => Record<string, string>;
   recheck: () => void;
   source: () => PanelSource | null;
 };

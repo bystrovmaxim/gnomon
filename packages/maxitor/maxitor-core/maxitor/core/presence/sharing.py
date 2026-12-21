@@ -24,18 +24,18 @@ class Viewer:
     session: str
     check: PageAccess | None = None
 
-    async def readable(self, page: str) -> str | None:
-        return await readable_page(self.check, self.member, self.account, self.session, page)
+    async def readable(self, page: str, query: str) -> str | None:
+        return await readable_page(self.check, self.member, self.account, self.session, page, query)
 
     async def destination(
         self, tab: Tab, desired: str | None, query: str
     ) -> tuple[tuple[str, str], bool]:
-        if desired and await self.readable(desired) == desired and await follow_capable(
+        if desired and await self.readable(desired, query) == desired and await follow_capable(
             self.store, self.tokens, self.member, self.account, self.session, desired
         ):
             return (desired, query), False
         retained = tab.retained
-        if retained and await self.readable(retained[0]) == retained[0]:
+        if retained and await self.readable(*retained) == retained[0]:
             return retained, True
         return ("/", ""), True
 

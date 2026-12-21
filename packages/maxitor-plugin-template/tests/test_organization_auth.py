@@ -13,6 +13,7 @@ from maxitor_plugin_sdk.roles import CORE_ROLES, MemberRole
 from starlette.requests import Request
 
 from aoa.action_machine.auth.jwt_auth.jwt_auth_coordinator import JwtAuthCoordinator
+from tests.test_notes_actions import AUTHORITY
 
 PLUGIN_ID = "io.github.bystrovmaxim.notes"
 CORE_KEY = Ed25519PrivateKey.generate()
@@ -41,7 +42,8 @@ def _coordinator() -> OrganizationAuthCoordinator:
 
 
 async def test_the_cores_token_gives_the_person_in_the_organization_of_the_address() -> None:
-    context = await _coordinator().process(_request({"organization": "acme"}, _token()))
+    context = await _coordinator().process(_request({"organization": "acme"}, _token(**AUTHORITY.model_dump(mode="json"))))
+    assert context.user.installation == AUTHORITY
     assert isinstance(context.user, OrganizationMember)
     assert context.user.organization == "acme"
     assert context.user.user_id == "33333333-3333-3333-3333-333333333333"

@@ -11,6 +11,7 @@ from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.compat import within
 from maxitor_plugin_sdk.references import ReferenceUse, target_compatible
 from maxitor_plugin_sdk.references.reference_inventory import ReferenceInventory
+from maxitor_plugin_sdk.references.reference_link_evidence import ReferenceLinkEvidence
 from pydantic import Field
 
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
@@ -97,7 +98,23 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
                     continue
                 participants.update((consumer.passport_id, use.owner))
                 links.append((consumer, selected.get(use.owner), needs.get(use.owner), use))
+        if params.operation == "remove":
+            # A shared peer can also have links to surviving installations. Verify both ends
+            # of those links before deciding which obligations belong to the departing party.
+            connected: dict[str, set[str]] = {key: set() for key in selected}
+            for key, row in selected.items():
+                for use in row.references.uses:
+                    if use.owner in selected:
+                        connected[key].add(use.owner)
+                        connected[use.owner].add(key)
+            frontier = list(participants)
+            while frontier:
+                for other in connected.get(frontier.pop(), set()) - participants:
+                    participants.add(other)
+                    frontier.append(other)
         affected = {s.installation: s for key, s in selected.items() if key in participants and s.references.version}
+        if len(affected) != sum(1 for s in selected.values() if s.passport_id in participants and s.references.version):
+            raise ValueError("ambiguous reference installation")
         return {"affected": affected, "reason": state["reason"], "links": links}
 
     @cast(Callable[[Any], Any], result_instance("affected", dict))
@@ -124,30 +141,103 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
                 reason = "dependency_disabled"
         return {"affected": state["affected"], "reason": reason}
 
-    @summary_aspect("Refuse destructive preflight on stale, missing, live or unfinished evidence")
-    async def preflight_summary(
+    @result_instance("affected", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Verify a complete observation of every selected participant before inspecting obligations")
+    async def evidence_aspect(
         self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> CheckReferenceChangeResult:
+    ) -> dict[str, Any]:
         affected = cast(dict[str, Selection], state["affected"])
         reason = cast(str, state["reason"])
-        if params.operation in ("remove", "remove_organization") and affected:
+        if params.operation in ("remove", "remove_organization"):
             epochs = dict(params.epochs)
-            received = set()
+            received: set[str] = set()
             for inventory in params.inventories:
                 party = inventory.participant
                 key = str(party.installation_id)
                 row = affected.get(key)
-                verified = row and (str(party.release_id), party.digest, party.period) == (row.version_id, row.digest, row.period)
-                roles = row and ("owner" in party.roles, "consumer" in party.roles) == (
-                    bool(row.references.targets), bool(row.references.uses),
-                )
-                held = inventory.operation_id == params.operation_id and inventory.epoch == epochs.get(party.installation_id)
-                if key in received or not verified or not roles or not held or party.organization_id != params.organization:
+                invalid_epoch = inventory.epoch < 1 or inventory.epoch != epochs.get(party.installation_id)
+                wrong_source = party.organization_id != params.organization or inventory.operation_id != params.operation_id
+                invalid_observation = key in received or wrong_source or invalid_epoch
+                if (invalid_observation or not row
+                        or (str(party.release_id), party.digest, party.period) != (row.version_id, row.digest, row.period)
+                        or ("owner" in party.roles, "consumer" in party.roles) != (
+                            bool(row.references.targets), bool(row.references.uses))):
                     reason = "reference_unverified"
                     break
                 received.add(key)
-                if inventory.live or inventory.protections or inventory.attachments or inventory.pending or inventory.releases:
-                    reason = "reference_in_use"
             if received != affected.keys() or len(params.epochs) != len(affected):
                 reason = "reference_unverified"
-        return CheckReferenceChangeResult(allowed=not reason, reason=reason, participants=tuple(sorted(affected)))
+        return {"affected": affected, "reason": reason}
+
+    @result_instance("participants", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("obligations", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Pair owner and consumer observations and attribute outstanding steps to exact generations")
+    async def obligations_aspect(
+        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        affected = cast(dict[str, Selection], state["affected"])
+        reason = cast(str, state["reason"])
+        participants = tuple(sorted(affected))
+        obligations: list[tuple[ReferenceLinkEvidence, bool, bool]] = []
+        if reason or params.operation not in ("remove", "remove_organization"):
+            return {"reason": reason, "participants": participants, "obligations": obligations}
+        invalid = {"reason": "reference_unverified", "participants": participants, "obligations": []}
+        protected: dict[UUID, ReferenceLinkEvidence] = {}
+        attached: dict[UUID, ReferenceLinkEvidence] = {}
+        pending: dict[UUID, ReferenceLinkEvidence] = {}
+        releasing: set[UUID] = set()
+        for inventory in params.inventories:
+            party = inventory.participant.installation_id
+            local = set()
+            for records, destination in (
+                (inventory.protections, protected), (inventory.attachments, attached), (inventory.pending_links, pending),
+            ):
+                for link in records:
+                    owner = affected.get(str(link.owner))
+                    consumer = affected.get(str(link.consumer))
+                    wrong_side = party != (link.owner if destination is protected else link.consumer)
+                    duplicate = wrong_side or link.generation in destination
+                    if (not owner or not consumer or duplicate
+                            or link.target.type not in owner.references.targets
+                            or not any(use.owner == owner.passport_id and use.target == link.target.type
+                                       and use.source == link.source.type and use.relation == link.relation
+                                       for use in consumer.references.uses)):
+                        return invalid
+                    destination[link.generation] = link
+                    local.add(link.generation)
+            generations = dict(inventory.pending_generations)
+            if (set(inventory.live) - local or set(inventory.releases) - local
+                    or len(generations) != len(inventory.pending_generations)
+                    or set(generations.values()) - local or generations.keys() - set(inventory.pending)):
+                return invalid
+            if set(inventory.pending) - generations.keys():
+                # Legacy evidence cannot prove which endpoint an unfinished operation touches.
+                reason = "reference_in_use"
+            releasing.update(inventory.releases)
+        for generation in protected.keys() | attached.keys() | pending.keys():
+            saved, protection, attempt = attached.get(generation), protected.get(generation), pending.get(generation)
+            record = saved or protection or attempt
+            invalid_attachment = saved and (attempt or saved != protection)
+            if not record or invalid_attachment or (attempt and protection and attempt != protection):
+                return invalid
+            obligations.append((record, generation in releasing, bool(saved or attempt)))
+        return {"reason": reason, "participants": participants, "obligations": obligations}
+
+    @summary_aspect("Separate departing obligations from verified links between survivors")
+    async def preflight_summary(
+        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> CheckReferenceChangeResult:
+        participants = cast(tuple[str, ...], state["participants"])
+        reason = cast(str, state["reason"])
+        endpoint = UUID(params.candidate.installation) if params.candidate and params.operation == "remove" else None
+        for record, releasing, paired in cast(list[tuple[ReferenceLinkEvidence, bool, bool]], state["obligations"]):
+            if endpoint is None or endpoint in (record.owner, record.consumer):
+                if releasing:
+                    reason = "reference_release_pending"
+                elif reason != "reference_release_pending":
+                    reason = "reference_in_use"
+            elif not paired:
+                return CheckReferenceChangeResult(allowed=False, reason="reference_unverified", participants=participants)
+        return CheckReferenceChangeResult(allowed=not reason, reason=reason, participants=participants)

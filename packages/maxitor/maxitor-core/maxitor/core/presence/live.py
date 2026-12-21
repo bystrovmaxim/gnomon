@@ -30,6 +30,16 @@ class Channel:
     offset: int = 0
 
 
+@dataclass(frozen=True)
+class RemovalReview:
+    """One private review on a live tab. Never copied into a shared view."""
+
+    revision: int
+    installation: str
+    identity: str = field(repr=False)
+    proof: str = field(repr=False)
+
+
 @dataclass
 class Tab:
     organization: str
@@ -39,6 +49,7 @@ class Tab:
     name: str
     page: str | None = None
     query: str = ""
+    removal_review: RemovalReview | None = field(default=None, repr=False)
     cards: dict[str, dict[str, Any]] = field(default_factory=dict)
     cameras: dict[str, dict[str, Any]] = field(default_factory=dict)
     shell: dict[str, Any] = field(default_factory=dict)

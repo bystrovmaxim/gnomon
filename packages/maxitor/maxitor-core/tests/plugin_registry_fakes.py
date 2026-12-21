@@ -70,6 +70,7 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
             None,
         )
 
+    access_periods = PluginRegistryStorage.access_periods
     selections = PluginRegistryStorage.selections
     releases = PluginRegistryStorage.releases
     _children = PluginRegistryStorage._children
@@ -77,6 +78,17 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
     async def _fetch(self, query, params=None):
         from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 
+        if "FROM starts s JOIN organization_plugin_versions" in query:
+            return [
+                {
+                    "id": row.get("id", row["plugin_id"]),
+                    "plugin_id": row["plugin_id"],
+                    "state": row["state"],
+                    "valid_from_at": row.get("created_at", self.clock) if row["state"] == "enabled" else None,
+                }
+                for row in self.tables["organization_plugin"]
+                if row["organization_id"] == str(params[0]) and row["state"] in ("enabled", "removed")
+            ]
         if "AS registry_period" in query:
             return [
                 {

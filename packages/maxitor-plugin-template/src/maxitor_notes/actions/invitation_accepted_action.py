@@ -3,7 +3,7 @@
 from typing import Self, cast
 from uuid import UUID
 
-from maxitor_plugin_sdk.events.handled_events import receive
+from maxitor_plugin_sdk.events.handled_events import RECEIPTS, ClaimEventAction, ClaimEventParams
 from maxitor_plugin_sdk.events.received_event import ReceivedEvent
 from maxitor_plugin_sdk.events.received_result import ReceivedResult
 from maxitor_plugin_sdk.events.receiver_access import event_receiver
@@ -15,6 +15,7 @@ from aoa.action_machine.intents.access_control import FORBIDDEN_OBJECT
 from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseState
 from aoa.action_machine.resources import Connections
@@ -41,6 +42,7 @@ class InvitationAcceptedParams(ReceivedEvent[InvitationFields], BaseParams):
 @meta(description="Count each accepted invitation once", domain=NotesDomain)
 @event_receiver
 @connection(NotesStorage, key=NOTES_CONNECTION_KEY, description="Notes counters and receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class InvitationAcceptedAction(BaseAction[InvitationAcceptedParams, ReceivedResult]):
     @summary_aspect("Commit the count and the delivery receipt together for this organization")
     @context_requires("user.organization_id", "user.receiver")
@@ -52,11 +54,17 @@ class InvitationAcceptedAction(BaseAction[InvitationAcceptedParams, ReceivedResu
         connections: Connections,
         ctx: ContextView,
     ) -> ReceivedResult:
-        _ = state, box
+        _ = state
         if ctx.get("user.receiver") != INVITATION_RECEIVER or params.fields.organization_id != ctx.get(
             "user.organization_id"
         ):
             raise AccessDenied(FORBIDDEN_OBJECT)
         organization = UUID(params.fields.organization_id)
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
-        return await receive(storage, organization, params, lambda: storage.count_invitation(organization))
+        async with storage.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=params,
+            ), {RECEIPTS: storage})
+            if claim.apply:
+                await storage.count_invitation(organization)
+        return ReceivedResult(id=params.id, received=True)

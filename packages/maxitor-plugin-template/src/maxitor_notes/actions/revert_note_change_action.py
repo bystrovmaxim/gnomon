@@ -12,8 +12,14 @@ RevertNoteChangeAction — a member gives one change of their own draft up.
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
 from maxitor_plugin_sdk.events.event_record import organization_scope
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field
 
@@ -25,6 +31,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -52,6 +59,7 @@ class RevertNoteChangeResult(BaseResult):
 @meta(description="Give one change of the member's own draft up", domain=NotesDomain)
 @check_roles(MemberRole)
 @connection(NotesStorage, key=NOTES_CONNECTION_KEY, description="The plugin's own schema notes")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Verify the signed installation under the organization lock")
 class RevertNoteChangeAction(BaseAction[RevertNoteChangeParams, RevertNoteChangeResult]):
     """
     AI-CORE-BEGIN
@@ -77,12 +85,18 @@ class RevertNoteChangeAction(BaseAction[RevertNoteChangeParams, RevertNoteChange
         _ = state
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
         organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
-        changed_at, changed = await storage.revert_note_change(
-            organization_id=organization_id,
-            note_id=params.note_id,
-            person_id=str(ctx.get(Ctx.User.user_id)),
-            operation=type(self).__name__,
-        )
+        async with storage.write_transaction():
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=UUID(organization_id),
+            ), {WRITE: storage})
+            changed_at, changed = await storage.revert_note_change(
+                organization_id=organization_id,
+                note_id=params.note_id,
+                person_id=str(ctx.get(Ctx.User.user_id)),
+                operation=type(self).__name__,
+            )
+            if not changed:
+                await storage.rollback()
         if changed:
             with organization_scope(organization_id):
                 await box.info(Channel.business, "Note change discarded", NoteChangeRevertedEvent())

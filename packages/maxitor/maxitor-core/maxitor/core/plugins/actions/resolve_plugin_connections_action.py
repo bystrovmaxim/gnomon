@@ -206,7 +206,13 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
         graph: dict[str, set[str]] = {}
         blocked = set()
         target = params.candidate.passport_id if params.candidate else None
+        removing = params.candidate is not None and params.candidate.state == "removing"
+        selected = cast(dict[str, Selection], state["selected"])
         for edge in cast(list[Connection], state["edges"]):
+            if removing and edge.provider == target and not edge.optional and edge.consumer != target:
+                if selected[edge.consumer].state not in ("failed", "removed"):
+                    blocked.add(edge.consumer)
+                continue
             if edge.reason == "connected":
                 graph.setdefault(edge.consumer, set()).add(edge.provider)
             elif edge.optional or edge.reason == "inactive" or (params.queue and edge.reason == "disabled"):
@@ -231,7 +237,8 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
         graph = cast(dict[str, set[str]], state["graph"])
         selected = cast(dict[str, Selection], state["selected"])
         ordered = []
-        if not state["cycle"] and not state["blocked"]:
+        removing = params.candidate is not None and params.candidate.state == "removing"
+        if not state["cycle"] and (not state["blocked"] or removing):
             enabled = [
                 {"passport_id": k, "name": s.name}
                 for k, s in selected.items()
@@ -251,6 +258,9 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
                 direct = graph.get(consumer.passport_id, set())
                 providers = frozenset(selected[k].name for k in direct)
                 optional = {d.provider_name: d.passport_id in direct for d in consumer.needs if d.provider_name}
+                # Even a blocked review must describe independent pages and the branches that would disappear.
+                if removing and params.candidate:
+                    optional[params.candidate.name] = False
                 ordered.append((PluginFile(consumer.name, providers, consumer.nodes), optional))
         return {"edges": state["edges"], "blocked": state["blocked"], "cycle": state["cycle"], "ordered": ordered}
 

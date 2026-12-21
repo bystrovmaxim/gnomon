@@ -242,6 +242,11 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
                 session=caller.claims["sid"],
                 code=params.organization,
                 page="/" + params.plugin + rest.rstrip("/"),
+                installations={
+                    item.name: UUID(item.installation)
+                    for item in caller.access.selections
+                    if item.passport_id in caller.access.providers(caller.origin.passport_id)
+                },
             ),
             {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
         )
@@ -270,6 +275,7 @@ class ExchangeTokenAction(BaseAction[ExchangeParams, ExchangeResult]):
                 params.organization,
                 claims["roles"],
                 datetime.now(UTC),
+                authority=direct.caller.access.authorities[direct.caller.access.by_id(direct.destination).installation],
                 tab=claims.get("tab"),
                 tab_revision=claims.get("tab_revision", 0),
                 binding=claims["binding"],

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from aoa.action_machine.context import Context
 from aoa.action_machine.runtime.base_coordinator import BaseCoordinator
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.references.reference_request import ReferenceRequest
 from maxitor_plugin_sdk.references.reference_user import ReferenceUser
 from maxitor_plugin_sdk.references.verified_reference_scope import INTERNAL, SETTLEMENT, VerifiedReferenceScope
@@ -52,12 +53,19 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             code = request.path_params["organization"]
             binding = VerifiedReferenceScope.model_validate(claims["reference"])
             internal = binding.purpose in INTERNAL
-            recipient = binding.consumer_release_id if binding.purpose in {"sources", "evidence", "reschedule", "redeliver"} else binding.owner_release_id
+            consumer = binding.purpose in {"sources", "evidence", "reschedule", "redeliver"}
+            recipient = binding.consumer_release_id if consumer else binding.owner_release_id
+            installation = InstallationAuthority.from_claims(claims)
+            identity = binding.consumer_organization_plugin_id if consumer else binding.owner_organization_plugin_id
             audience = ("maxitor", self.recipient, code, "reference-read" if internal else "delegated")
             if (claims["iss"], claims["aud"], claims["org"], claims["purpose"]) != audience:
                 raise ValueError
             principal = (self.release, context.user.user_id, context.user.session_id)
-            if (str(recipient), claims["sub"], claims["sid"]) != principal:
+            if (
+                (str(recipient), claims["sub"], claims["sid"]) != principal
+                or (installation.release, installation.organization_id, installation.installation_id)
+                != (recipient, binding.organization_id, identity)
+            ):
                 raise ValueError
             # Require two integer JSON timestamps. Booleans can pass isinstance(value, int).
             if {type(claims["iat"]), type(claims["exp"])} != {int} or not 0 < claims["exp"] - claims["iat"] <= 60:
@@ -89,7 +97,7 @@ class ReferenceAuthCoordinator(BaseCoordinator):
         return Context(
             user=ReferenceUser(
                 user_id=context.user.user_id, session_id=context.user.session_id, roles=context.user.roles,
-                organization=code, reference_scope=binding, reference_input=parsed.value,
+                organization=code, installation=installation, reference_scope=binding, reference_input=parsed.value,
             ),
             request=context.request, runtime=context.runtime,
         )

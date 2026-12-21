@@ -23,7 +23,9 @@ from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginEx
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.datamodel.plugins.plugin_reference_target_core_entity import PluginReferenceTargetCoreEntity
 from maxitor.core.datamodel.plugins.plugin_reference_use_core_entity import PluginReferenceUseCoreEntity
-from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
+from maxitor.core.datamodel.plugins.plugin_removal_scope_core_entity import PluginRemovalScopeCoreEntity
+from maxitor.core.datamodel.plugins.removal_table_core_entity import RemovalTableCoreEntity
+from maxitor.core.entities import AccountCoreEntity, OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.plugins.entities import (
     FrontendGenerationCoreEntity,
     OrganizationPluginCoreEntity,
@@ -47,11 +49,14 @@ if TYPE_CHECKING:
     from maxitor.core.schemas import CoreSchemas
 
 REGISTRY_ENTITIES = (
+    AccountCoreEntity,
     ReferenceAdmissionCoreEntity,
     UserCoreEntity,
     PluginOptionalDependencyCoreEntity,
     PluginReferenceTargetCoreEntity,
     PluginReferenceUseCoreEntity,
+    PluginRemovalScopeCoreEntity,
+    RemovalTableCoreEntity,
     EventInstallationCoreEntity,
     PluginEventPeriodCoreEntity,
     EventServiceKeyCoreEntity,
@@ -118,6 +123,40 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     async def reference_gates(self, namespace: str, organization: UUID | None = None) -> tuple[ReferenceAdmissionCoreEntity, ...]:
         return await self._reader.reference_gates(namespace, organization)
 
+    async def preceding_installations(
+        self, organization: UUID, plugin: str, installation: UUID
+    ) -> list[OrganizationPluginCoreEntity]:
+        return await self._reader.preceding_installations(organization, plugin, installation)
+
+    async def removal_releases(self, plugin: str) -> list[PluginVersionCoreEntity]:
+        return await self._reader.removal_releases(plugin)
+
+    async def removal_layout(self, release: UUID) -> tuple[RemovalTableCoreEntity, ...]:
+        return await self._reader.removal_layout(release)
+
+    async def populated_tables(
+        self, organization: UUID, release: PluginVersionCoreEntity, tables: tuple[str, ...]
+    ) -> list[RemovalTableCoreEntity]:
+        return await self._reader.populated_tables(organization, release, tables)
+
+    async def removal_installation(
+        self, organization: UUID, installation: UUID
+    ) -> OrganizationPluginCoreEntity | None:
+        return await self._reader.removal_installation(organization, installation)
+
+    async def installation_intervals(
+        self, organization: UUID, installation: UUID
+    ) -> list[OrganizationPluginCoreEntity]:
+        return await self._reader.installation_intervals(organization, installation)
+
+    async def removal_scopes(
+        self, organization: UUID, installation: UUID
+    ) -> list[PluginRemovalScopeCoreEntity]:
+        return await self._reader.removal_scopes(organization, installation)
+
+    async def insert_removal_scope(self, scope: PluginRemovalScopeCoreEntity) -> None:
+        await self._reader.insert_removal_scope(scope)
+
     async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
         return await self._reader.handover_installation(organization, installation)
 
@@ -150,6 +189,9 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     ) -> list[tuple[OrganizationPluginCoreEntity, PluginVersionCoreEntity]]:
         return await self._reader.event_links(organization, writer, subscriber)
 
+    async def removal_event_losses(self, organization: UUID, provider: UUID) -> list[PluginEventPeriodCoreEntity]:
+        return await self._reader.removal_event_losses(organization, provider)
+
     async def event_periods(
         self, organization: UUID, writer: str | None, subscriber: UUID | None,
         *, endpoint: UUID | None = None, at: datetime | None = None,
@@ -167,8 +209,19 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     async def event_rules(self, release: str, writer: str | None) -> list[PluginEventSubscriptionCoreEntity]:
         return await self._reader.event_rules(release, writer)
 
+    async def access_periods(self, organization: UUID) -> list[OrganizationPluginCoreEntity]:
+        return await self._reader.access_periods(organization)
+
     async def active_period(self, organization: UUID, installation: UUID) -> EventInstallationCoreEntity:
         return await self._reader.active_period(organization, installation)
+
+    async def last_journal_grant(self, organization: str) -> OrganizationJournalGrantCoreEntity | None:
+        return await self._reader.last_journal_grant(organization)
+
+    async def end_journal_grant(
+        self, grant: OrganizationJournalGrantCoreEntity, user: str, account: str, when: datetime,
+    ) -> None:
+        await self._reader.end_journal_grant(grant, user, account, when)
 
     async def open_event_period(self, period: PluginEventPeriodCoreEntity) -> None:
         await self._reader.open_event_period(period)
@@ -193,6 +246,9 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
         subset: Literal["all", "approved_at_review", "approved_now", "same_generation"],
     ) -> list[OrganizationPluginCoreEntity]:
         return await self._reader.approval_facts(organization, attempt, started, subset)
+
+    async def gateway_organization(self, code: str) -> OrganizationCoreEntity | None:
+        return await self._reader.gateway_organization(code)
 
     async def active_member(self, organization: str, account: str) -> UserCoreEntity | None:
         return await self._reader.active_member(organization, account)

@@ -44,6 +44,7 @@ class InstallerSettings:
 
     writer: WriterSettings | None = None
     drain_timeout_seconds: int = 60
+    removal_socket: Path | None = None
 
     @classmethod
     def from_environment(cls, *, preparing: bool = False) -> InstallerSettings:
@@ -58,6 +59,7 @@ class InstallerSettings:
             else None,
             core_user=env.get("MAXITOR_CORE_USER"),
             schemas=CoreSchemas.from_environment(),
+            removal_socket=Path(env["MAXITOR_REMOVAL_SOCKET"]) if env.get("MAXITOR_REMOVAL_SOCKET") else None,
             wheel_store=Path(env.get("MAXITOR_WHEEL_STORE", ".core-stand/wheels")),
             runtime=Path(env.get("MAXITOR_PLUGIN_RUNTIME", ".core-stand/plugins")),
             builds=Path(env.get("MAXITOR_PLUGIN_BUILDS", ".core-stand/builds")),

@@ -31,7 +31,7 @@ async def pointer_readers(
             return bool(
                 member
                 and member["id"] == org
-                and await readable_page(registry.page_access, member, tab.account, tab.session, page) == page
+                and await readable_page(registry.page_access, member, tab.account, tab.session, page, query) == page
             )
         return bool(
             member

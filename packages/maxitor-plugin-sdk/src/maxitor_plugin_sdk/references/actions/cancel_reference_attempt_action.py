@@ -10,10 +10,16 @@ from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references.model.reference_operation_core_entity import ReferenceOperationCoreEntity
 from maxitor_plugin_sdk.references.reference_change import ReferenceChange
 from maxitor_plugin_sdk.references.reference_refusal_error import ReferenceRefusalError
@@ -38,6 +44,7 @@ class CancelReferenceAttemptResult(BaseResult):
 @meta(description="Cancel an intent only after excluding a concurrent local commit", domain=ReferencesDomain)
 @check_roles(MemberRole, ServiceRole)
 @connection(ReferenceConsumerStorageWrapper, key=CONSUMER, description="Existing transaction")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Verify the signed installation under the organization lock")
 class CancelReferenceAttemptAction(BaseAction[CancelReferenceAttemptParams, CancelReferenceAttemptResult]):
     @result_instance("attempt", ReferenceOperationCoreEntity, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Take admission, source, slot and operation locks before re-reading the terminal decision")
@@ -48,6 +55,9 @@ class CancelReferenceAttemptAction(BaseAction[CancelReferenceAttemptParams, Canc
         attempts = await store.reference_operations(org, params.operation_id, generation=params.generation)
         if not admission or admission.state.current_state != "open" or not attempts:
             raise ReferenceRefusalError("evidence_missing", 409)
+        await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+            organization_id=org, installation_id=consumer,
+        ), {WRITE: store})
         source_id = cast(UUID, attempts[0].reference_slot.reference_source.id)
         slot_id = cast(UUID, attempts[0].reference_slot.id)
         source = await store.reference_source(org, consumer, source_id, lock=True)

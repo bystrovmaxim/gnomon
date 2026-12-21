@@ -20,6 +20,9 @@ dependencies = [
 [project.entry-points."maxitor.plugins"]
 reference_calendar = "reference_calendar"
 
+[project.entry-points."maxitor.installation_writes"]
+reference_calendar = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
+
 [tool.hatch.build.targets.wheel]
 only-include = ["src/reference_calendar", "web"]
 

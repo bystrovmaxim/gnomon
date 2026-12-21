@@ -12,7 +12,9 @@ const compiled = ts.transpileModule(readFileSync(new URL("../components/frame/Pa
 }).outputText;
 
 // Keep one iframe mounted while the panel's navigation and the shell's route commit arrive independently.
-function mount(check: () => Promise<string> = async () => "ready") {
+function mount(check: () => Promise<string> = async () => "ready", bindings: Record<string, string> = {}) {
+  const installations = (owner: string) => bindings[owner] ? {[owner]: bindings[owner]} : {};
+  const frames: string[] = [], restored: unknown[] = [];
   const pushes: string[] = [], calls: unknown[] = [];
   const source = {source: "", tab: "A", tab_revision: 0, view: 1};
   let rechecks = 0;
@@ -28,7 +30,7 @@ function mount(check: () => Promise<string> = async () => "ready") {
     location: { origin: "http://localhost" }, setTimeout() {}, dispatchEvent() {},
     addEventListener(name: string, listener: typeof receive) { if (name === "message") receive = listener; },
   };
-  const contentWindow = { postMessage(message: any) { if (message.type === "panel.location") locations.push(message.path); } };
+  const contentWindow = { postMessage(message: any) { if (message.type === "panel.location") { locations.push(message.path); restored.push(message.query); } } };
   const scale = { giveHistory: (next: unknown) => { history = next; } };
   const modules: Record<string, unknown> = {
     react: {
@@ -42,7 +44,7 @@ function mount(check: () => Promise<string> = async () => "ready") {
       useLayoutEffect: effect, useEffect: effect,
     },
     "react/jsx-runtime": { jsx(type: string, props: any) {
-      if (type === "iframe") props.ref.current = { contentWindow, dataset: {}, isConnected: true };
+      if (type === "iframe") { frames.push(props.src); props.ref.current = { contentWindow, dataset: {}, isConnected: true }; }
     }, jsxs() {} },
     "next/navigation": { useRouter: () => ({ push(href: string) { pushes.push(href); } }) },
     "@maxitor/panel/collaboration": { tabContext: () => ({}), watchTab() {} },
@@ -61,16 +63,16 @@ function mount(check: () => Promise<string> = async () => "ready") {
   let committed: string | undefined;
   function render(path: string) {
     cursor = 0;
-    source.source = "/notes" + path;
-    exports.PageFrame({ owner: "notes", code: "org", address: { path, query: {}, at: null }, pathNames: [],
-      authority: {source: () => ({...source}), recheck: () => rechecks++}, canOpen: (other: string) => other === "board",
+    source.source = "/notes" + (path === "/" ? "" : path);
+    exports.PageFrame({ owner: "notes", code: "org", base: "/p/notes/org", address: { path, query: {}, at: null }, pathNames: [],
+      authority: {installations, source: () => ({...source}), recheck: () => rechecks++}, canOpen: (other: string) => other === "board",
       itemScope: {item: "one"} });
     if (committed !== path) history = null; // Frame clears the previous page's scale on commit.
     committed = path;
     effects.splice(0).forEach(run => run());
     return history;
   }
-  return { render, locations, pushes, source, calls, rechecks: () => rechecks,
+  return { render, locations, pushes, source, calls, frames, restored, rechecks: () => rechecks,
     send: (data: unknown, sender = contentWindow, origin = window.location.origin) => receive({ data, source: sender, origin }) };
 }
 
@@ -95,6 +97,27 @@ for (const early of [true, false]) {
   });
 }
 
+test("the first render, optimistic route, Back and cross-plugin navigation keep the same installations", async () => {
+  const frame = mount(undefined, {notes:"mine", board:"theirs"});
+  frame.render("/");
+  frame.render("/");
+  assert.equal(frame.frames[0], "/p/notes/org?_installation_notes=mine");
+  frame.send({type:"panel.ready", shell:true});
+  frame.render("/");
+  frame.send({type:"panel.navigate",path:draft,query:{},mode:"push"});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(frame.pushes, ["/w/org/notes/items/one?_installation_notes=mine"]);
+  frame.render(draft);
+  assert.deepEqual(frame.locations, []);
+  frame.render("/");
+  assert.deepEqual(frame.locations, ["/"]);
+  assert.deepEqual(frame.restored, [{_installation_notes:"mine"}]);
+  frame.send({type:"panel.open",owner:"board",path:"/summary/one",query:{}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(JSON.stringify(frame.calls.at(-1)), JSON.stringify(["org","/board/summary/one",frame.source,{board:"theirs",notes:"mine"}]));
+  assert.equal(frame.pushes.at(-1), "/w/org/board/summary/one?_installation_board=theirs");
+});
+
 test("the mounted panel rechecks only its own page and scope and never navigates on a stale decision", async () => {
   let finish!: (result: string) => void;
   const frame = mount(() => new Promise(resolve => {finish = resolve;}));
@@ -115,7 +138,7 @@ test("the mounted panel rechecks only its own page and scope and never navigates
   const flush = () => new Promise(resolve => setImmediate(resolve));
   frame.send(open);
   assert.equal(frame.calls.length, 1);
-  assert.equal(JSON.stringify(frame.calls[0]), JSON.stringify(["org", "/board/summary/one", frame.source]));
+  assert.equal(JSON.stringify(frame.calls[0]), JSON.stringify(["org", "/board/summary/one", frame.source, {}]));
   frame.source.view++;
   finish("ready");
   await flush();

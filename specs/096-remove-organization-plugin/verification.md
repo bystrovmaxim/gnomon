@@ -1,0 +1,181 @@
+# Verification · Remove one organization installation
+
+## Baseline and phase 1
+
+The worktree started on `feature/issue-94-remove-organization-plugin` at `78ae017d149a0e7c13fbe778b96418a4a1b8f55c`. Both sizes of all four [prototype groups](spec.md#design-approval) were approved on 2026-12-21. The requirements checklist has 16 checked items and no outstanding items.
+
+The second cross-artifact review covered 14 requirements, eight outcomes and 78 tasks across six phases. All 22 keys have task coverage. The review found no remaining critical conflicts. The clarified scope cardinalities, transaction ownership, installer context, event files, single-use reviews, tab revisions, original write identities, external holds, recipient recovery, object links, storage wording and batch test boundaries are reflected in the [task list](tasks.md). This checks the plan only.
+
+| Tool or package | Local baseline |
+| --- | --- |
+| AOA | `5036ae06c76c0b896b02c8d2df01fbf029586978`, the pinned submodule from a local checkout |
+| Python, uv, pytest | 3.12.4, 0.10.11, 9.2.0 |
+| Maxitor, SDK, template | 4.27.0, 2.4.0, 0.22.0 |
+| Docker Engine | 29.2.1, local disposable PostgreSQL 16 fixtures only |
+
+Prepare with `uv sync --offline --frozen --all-extras --all-packages --python 3.12`. Use the [phase 1 selection](quickstart.md#focused-checks), independent SDK, Notes and gateway checks, and `packages/maxitor/maxitor-core/tests/removal_registry_postgres.py` for fresh, upgrade and concurrency cases. Run the private installer checks separately from the core test package. The disposable fixture rejects database overrides. No demo data or server configuration is required.
+
+## Analysis decisions
+
+The [acceptance matrix](tasks.md#acceptance-coverage) maps all four stories and every outcome to tests and implementation. The review found no unassigned requirement, duplicate task ID or unresolved conflict with the constitution. Of the 78 tasks, 32 are marked for independent work. The decisions below describe the design. The implementation checkpoints below report executed tests.
+
+| Finding | Agreed rule in the revised plan | Tasks |
+| --- | --- | --- |
+| C1 | One owner opens and ends each [batch transaction](contracts/cleanup.md#one-batch). A nested action borrows its connection. | T035, T038–T039, T047 |
+| C2 | The worker gets batch size and pause from declared [installer context](contracts/cleanup.md#discovery-and-ownership) providers. | T043, T046–T047 |
+| C3 | Each [lifecycle event](contracts/cleanup.md#lifecycle-facts) has its own file. | T050 |
+| C4 | Each [scope record](data-model.md#accepted-scope) links exactly one installation and one release. Each parent may have many records. | T002, T005–T008 |
+| I1 | An exact name consumes the tab's [review](contracts/admission.md#confirmation) before final checks. A typo leaves it usable. | T012, T014, T025, T030 |
+| I2 | Preview is read-only. Confirmation acquires [separate store holds](contracts/admission.md#separate-reference-stores) through the SDK and recovers interrupted holds. | T018, T021, T023–T024 |
+| E1 | Preserve the [original write authority](contracts/admission.md#enforcing-the-cutoff) through the gateway and SDK. Recheck it under the guard. | T026–T029 |
+| E2 | Carry the verified [tab revision](contracts/administration.md#authority) into confirmation, including after a round trip through Follow. | T012, T014, T025, T032 |
+| E3 | Recover missed recipient closures for ordinary and journal delivery from the former installation's [history](contracts/admission.md#delivery-decisions). | T019, T031, T044 |
+| A1 | A [new installation](contracts/administration.md#list-and-history) can answer a generic home bookmark. Object links remain tied to the old identity. | T027, T029, T053 |
+| E4 | Explain the managed and external portions of [mixed storage](contracts/administration.md#review) separately. | T017, T055–T058, T064 |
+| I3 | Exercise a smaller typed batch limit in phase 2 and its configuration through the worker in phase 3. | T035–T036, T041, T043, T046, T054 |
+
+## Phase 1 checkpoint · T001–T011
+
+The core can ask the installer to inspect one installation through the protected local socket. The installer opens a read-only snapshot and checks the installation history, packages and deployed schemas. The installer returns verified release identities, digests and storage disposition on success. A rejected review returns no releases. The worker, confirmation, progress requests and administrative UI are still pending. The socket is opt-in via `MAXITOR_REMOVAL_SOCKET`.
+
+Using the variables from [Prepare](quickstart.md#prepare) and the frozen environment above, each row below used `.venv/bin/python` in the feature worktree.
+
+| Arguments | Result |
+| --- | --- |
+| `-m pytest -q "$CORE/tests/test_migration.py" "$CORE/tests/test_events_schema.py" "$CORE/tests/test_plugins_storage.py"` | 117 passed |
+| `-m pytest -q "$INSTALLER/tests/test_removal_inspection.py" "$INSTALLER/tests/test_loop.py"` | 33 passed |
+| `-m pytest -q packages/maxitor-plugin-sdk/tests/test_reference_schema.py` | 17 passed |
+| `"$CORE/tests/removal_registry_postgres.py"` | Fresh PostgreSQL 16 and upgrade from populated 0015 both passed. The previous migration digest matched. |
+
+The PostgreSQL run used real database roles, custom schema names, a locally built wheel, the installer machine and a private Unix socket. The current deployment received one row from `SELECT * FROM plugin_write_selection($1)` for Alpha with the installation, selected release, `enabled` and start of the active period. The prior deployment, a request for Beta and the same query after the cutoff each received zero rows. The inspection itself inserted no scope records. PostgreSQL rejected an attempted update inside its read-only transaction.
+
+### Negative controls
+
+- Temporarily removed the index check, type check, deployment time check and status availability invariant separately. In each run exactly the corresponding test failed. Restored the production checks before verification.
+- Changed a column type, removed a parent and changed a dictionary key in the SDK inventory fixture. Each test first exposed an incorrect acceptance. The planner now compares the offline SDK inventory with physical deployment metadata and rejects all three changes.
+- Granted an extra update on the organization column of a reference target in the disposable database. Inspection rejected the complete plan. Data belonging only to Beta did not populate Alpha's scope.
+- Ruff checked the changed Python sources and tests. Mypy passed on 24 source files including the schema module. These are focused checks for the foundation. The phase checkpoint at T033, graph regeneration, packaging and browser checks remain outstanding.
+
+## Phase 1 checkpoint · T012–T017
+
+Before this change the preview rejected `operation="remove"`. The [preview action](../../packages/maxitor/maxitor-core/maxitor/core/plugins/actions/preview_plugin_change_action.py) now checks the selected installation against the organization and a writable live tab. It obtains the candidate and the current decision under the registry guard, releases the transaction for private inspection and rechecks authority and selections before returning. The list supplies the stable installation ID for current and past installations. An ordinary Disable preview still returns HTTP 200 without a removal section.
+
+### Observed request and answer
+
+The HTTP test client used a signed-in administrator and an attached WebSocket tab in the disposable Atlas fixture. Board had an optional connection to Catalog. A disabled installation of Tasks required Catalog. The installer socket was intentionally absent in this example. The request to `POST /api/v1/plugins/preview` was
+
+```json
+{
+  "code": "atlas",
+  "passport_id": "org.catalog",
+  "installation_id": "bf15e944-3b28-4b53-ba57-1c158cb10584",
+  "operation": "remove"
+}
+```
+
+The HTTP 200 response included these fields.
+
+```json
+{
+  "blocked": ["org.tasks"],
+  "refusal": "needed_by",
+  "review": "",
+  "removal": {
+    "required_by": [{"passport_id": "org.tasks", "title": "Tasks", "state": "disabled"}],
+    "lost_calls": [{"consumer": "org.board", "provider": "org.catalog"}],
+    "lost_pages": [
+      {"id": "board:summary", "title": "List", "owner": "board"},
+      {"id": "board:detail", "title": "List", "owner": "board"}
+    ],
+    "surviving_pages": [{"id": "board:home", "title": "List", "owner": "board"}],
+    "storage_status": "unavailable",
+    "reasons": ["needed_by", "storage_unavailable"]
+  }
+}
+```
+
+With Board alone, the fixture returned only the storage refusal. In the verified cases the notice covers managed data across all versions, including drafts and revisions, external responsibility and backups. Tests exercise mixed and external coverage as well as an unavailable worker.
+
+### Checks run in the feature worktree
+
+```bash
+export UV_OFFLINE=1
+.venv/bin/python -m pytest -q "$CORE"/tests/test_{plugin_removal_admission,plugins_marketplace,plugins_tokens,plugins_page,plugins_deploy,optional_marketplace,optional_connections,optional_access,optional_isolation,reference_lifecycle,optional_event_admission,event_preview,presence,follow}.py
+.venv/bin/python -m pytest -q "$INSTALLER/tests/test_removal_inspection.py"
+.venv/bin/python "$CORE/tests/removal_registry_postgres.py"
+```
+
+- All 264 core cases passed. The first run completed 260 and hit a network timeout while preparing the packaged events fixture. Repeating only the four setup errors with `UV_OFFLINE=1` passed all four using the cached build dependencies. The installer suite passed 27 cases.
+- Fresh PostgreSQL 16 and upgrade from 0015 passed. In both, a real note insert and committed edit left verified release and layout evidence unchanged across three private inspections. Neither note text crossed the socket. The snapshot rejected writes and inspection created no scope rows.
+- The HTTP and WebSocket tests covered revoked roles, Follow and return, historical views, exact-name correction, replacement and replay. A second tab observed a temporary required dependency after the first tab consumed its review. Its disappearance did not restore the original proof. The guarded confirmation itself remains in T025 and T030.
+- Negative controls temporarily ignored a disabled dependent, trimmed typed names, ignored a mismatched release digest and omitted the tab revision from the proof. Each change failed just the corresponding test in its selection. All four checks were restored. Separate failing examples for inconsistent queue counts and failed optional consumers passed after correction.
+- Ruff passed on the changed Python files. Mypy passed on 37 source files. The web and installer graph builders emitted valid JSON in memory. The web graph contains the preview and review actions. The installer graph contains the scope inspection. The confirmation check has no production caller at this checkpoint.
+
+### Boundary
+
+Only the isolated admission fixture binds the one-use check to the confirmation URL. The live server has no removal route, the real installer reports no ready worker and no data can be erased. The request, retry and completion paths already re-evaluate prerequisites under lifecycle guards. Regression tests exercised concurrent provider withdrawal at these decisions. The next checkpoint covers protected-reference inventory, event obligations and the guards used by confirmation. T026–T033 cover acceptance and the write cutoff. The desktop and phone interface is scheduled for phase 4.
+
+## Phase 1 checkpoint · T018–T025
+
+The baseline for this checkpoint is `4022576a`. All PostgreSQL data below belonged to disposable local fixtures. The deployment, public removal route and cleanup worker remain outside this checkpoint.
+
+### Observed behavior
+
+- An installation with an unused target passed review. Replaying the same inventory with a new operation ID produced `reference_unverified` and no review proof. The HTTP response contained no target key, lifetime, private history or hidden count. Owners, disabled consumers, uncertain saves, replacements and pending releases were exercised in both directions. A verified link between two surviving participants stayed usable.
+- A real wheel with a reference target was inspected through the private Unix socket using its release login. A read under the core session's locks returned the same inventory as the preview. A different operation or epoch produced no usable evidence. The registry held no open transaction during these calls. Note inserts and edits left the scope unchanged.
+- Two independent reference databases exercised partial acquisition and a lost acknowledgement after a local hold committed. Recovery rechecked registry selections under new session guards. The disabled survivor reopened exactly once. The departing participant and an unrelated operation remained fenced. The recovery test supplied registry rows for the two outcomes. Admission, reads and recovery used the actual PostgreSQL logins and SDK actions.
+- A renewed subscription did not hide an older unresolved revocation. A plugin that both sends and receives had its continuing subscriber checked first. One position blocked removal while two incoming positions appeared as consequences, including one in flight. A missing period or inconsistent reply failed closed. An unaffected plugin required no active delivery extension.
+- The restart case submitted a real event to a normal receiver and the journal through the packaged extension. After shutdown the fixture wrote the history of the committed transition and a same-release reinstallation without notifying intake. At startup both old positions became ineligible. Two new positions remained open. A second startup preserved all four records, timestamps and grant identities. A separate interrupted acknowledgement retried on intake recovery without replaying on every idle tick.
+- Five independent release connections waited at the attachment, event append, permission, deployment and ordinary write locks. PostgreSQL reported all five waiters before the simulated commit. After a lost reply none could select the departing installation with `plugin_write_selection`. Refusal, rollback, timeout, interruption, a different organization and abandoned locks were checked separately.
+- The proof changed when the subscriber period or the affected delivery identities changed at a constant count. It stayed stable when only the append boundary changed. The test-only admission route still permits an exact-name correction and consumes the matching review before the next check.
+
+### HTTP example
+
+The in-process HTTP adapter used a live administrator tab, the Atlas fixture and controlled private inspections. The same two pending deliveries led to different decisions for the sender and receiver. These are excerpts from the responses, with the nonempty proof omitted.
+
+```http
+POST /api/v1/plugins/preview
+Content-Type: application/json
+
+{"code":"atlas","passport_id":"org.catalog","installation_id":"7865c184-4c9d-49f3-ac54-30524d5c8f7d","operation":"remove"}
+```
+
+```json
+{"refusal":"pending_events","pending_events":2,"review":"","removal":{"closing_deliveries":0,"closing_in_flight":0,"reference_status":"clear","reasons":["pending_events"]}}
+```
+
+The same endpoint for `org.board` with installation `0d4d6b83-fb06-4e28-a730-4170341d1336` returned HTTP 200 with a proof and the following fields.
+
+```json
+{"pending_events":0,"removal":{"closing_deliveries":2,"closing_in_flight":1,"reference_status":"clear","reasons":[]}}
+```
+
+### Focused checks
+
+```bash
+export UV_OFFLINE=1
+CORE=packages/maxitor/maxitor-core
+INSTALLER=packages/maxitor/tools/plugin-installer
+.venv/bin/python -m pytest -q "$CORE"/tests/test_{plugin_removal_admission,plugins_tokens,reference_lifecycle,reference_preview,reference_blockers,optional_event_admission,event_preview,optional_connections,optional_marketplace,optional_event_periods}.py
+.venv/bin/python -m pytest -q "$INSTALLER"/tests/test_{removal_inspection,loop}.py
+.venv/bin/python -m pytest -q packages/maxitor-extension-events/tests/{test_event_retention,test_delivery_worker,test_skip_event}.py -k 'pending_journal or ended_period or timeout_and_detached or during_a_retry or closing_position or late_reply'
+.venv/bin/python "$CORE/tests/removal_registry_postgres.py"
+```
+
+- The main selection passed 159 cases and the added packaged restart test passed separately. The installer passed 33 cases and the event extension passed six. Three affected core cases passed again after adding the expected hold epoch. Fresh and upgraded PostgreSQL 16 runs passed, including renamed schemas.
+- Five temporary faults each failed only the intended test in its selection. They omitted a superseded revocation, treated an unrelated pair as a blocker, accepted a previous inspection ID, omitted the original recipient period and disabled startup reconciliation. All changes were restored.
+- Ruff passed on changed Python files. Mypy passed on 23 source files. In-memory graph generation succeeded for web and installer. The tracked graphs are due after the remaining phase checks.
+
+### Remaining integration
+
+T026–T033 will bind original write identities, run the guards and separate-store holds in the acceptance command, persist the versioned cutoff with its scope, notify recipients after commit and expose the command. No test above issued a production removal or deleted plugin data. The concurrency and restart fixtures deliberately supplied the state that this future command must commit.
+
+## Phase 1 · T026–T033 · Acceptance and cutoff
+
+The administrator in a writable Atlas tab submitted the exact name, passport, installation and the one-use proof to `POST /api/v1/plugins/remove`. Both enabled and disabled fixtures returned HTTP 200 with `{"state":"removing"}`. Replaying either request returned 409. The test inspector reported worker capability. Actual installer capability stays off until discovery runs in phase 3. No worker ran or erased a row.
+
+- The accepted scope and cutoff have one change time. A forced error after inserting the scope rolled back both. A new required dependency, changed delivery digest, unavailable worker, or changed physical definition invalidated the review. The board recipient notification used its original period after commit.
+- Fresh and upgraded isolated PostgreSQL 16 runs passed. The core selection passed 232 of 235 initially. Three failures found that the journal step had discarded the interval delta. All eight affected tests then passed, including both handovers. Thirteen focused cases passed after review validation cleanup. The disposable mutation that omitted the layout digest caused just its intended failure, with five other acceptance cases passing.
+- Forty installer tests passed. Ignoring a historical writer or accepting a wrong admission epoch each failed one test with 39 passing. A separate-store hold records the immutable operation and expected epoch in a private deployment marker until guarded reconciliation. Releases with no proven cutoff fail closed.
+- The SDK passed 66 focused cases. Seventeen reference model cases passed after accounting for the new selection resource. Notes passed 287 tests, with 143 repeated after preserving the clock on duplicates. Tasks, Calendar and Projects exported their guarded writers. Old receipts, delayed writes, recovery, cancellation and settlement were checked after the organization lock. Omitting the original installation, release or link admission check failed its specific test in isolated copies.
+- Gateway and presence checks passed 195 cases, including a retry of the child process startup case. Core web passed 142 cases and four panel history checks, and the panel router passed five. A stale request to `POST /p/notes/api/atlas/items` created no item or history. A fresh request created “New” and returned 200. Omitting the original delegated identity or the enabled period each failed just its intended check. These focused results do not include the Docker image review or the closing browser run.

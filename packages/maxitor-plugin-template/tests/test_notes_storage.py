@@ -43,7 +43,8 @@ async def _open(answer=_answer):
 
 async def test_a_change_is_written_into_the_draft_with_its_version_in_one_transaction_under_the_lock() -> None:
     storage, connection = await _open()
-    changed_at = await storage.add_note_change(ORG, ITEM, WRITER, "Check the limits", "AddNoteAction")
+    async with storage.write_transaction():
+        changed_at = await storage.add_note_change(ORG, ITEM, WRITER, "Check the limits", "AddNoteAction")
     queries = connection.queries()
     assert changed_at == MOMENT
     assert queries[0] == "BEGIN"
@@ -56,7 +57,8 @@ async def test_a_change_is_written_into_the_draft_with_its_version_in_one_transa
 
 async def test_the_time_comes_from_the_cores_lock_and_follows_the_plugins_own_changes() -> None:
     storage, connection = await _open()
-    await storage.add_note_change(ORG, ITEM, WRITER, "Check the limits", "AddNoteAction")
+    async with storage.write_transaction():
+        await storage.add_note_change(ORG, ITEM, WRITER, "Check the limits", "AddNoteAction")
     time = connection.queries()[1]
     assert "change_time($1::text::uuid)" in time and "FROM note_change_versions WHERE organization_id = $1::text::uuid" in time
     assert "+ interval '1 microsecond'" in time
@@ -69,7 +71,8 @@ async def test_a_failed_write_rolls_back_and_leaves_nothing() -> None:
     storage = NotesStorage(pool=pool)
     await storage.open()
     with pytest.raises(HandleError):
-        await storage.add_note_change(ORG, ITEM, WRITER, "Check the limits", "AddNoteAction")
+        async with storage.write_transaction():
+            await storage.add_note_change(ORG, ITEM, WRITER, "Check the limits", "AddNoteAction")
     assert connection.queries()[-1] == "ROLLBACK"
     assert "COMMIT" not in connection.queries()
 

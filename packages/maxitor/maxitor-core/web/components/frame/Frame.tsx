@@ -26,7 +26,7 @@ import { Scale } from "@/components/scale/Scale";
 import { administrationSource, gatewaySource } from "@/components/scale/source";
 import { transition, type PageAuthority, type PageState } from "@/lib/optional-page";
 import { checkMemberPage, keepPlace } from "@/app/actions";
-import { carried, queryString, readAddress, windowAddress } from "@/lib/address";
+import { carried, linkInstallations, queryString, readAddress, windowAddress } from "@/lib/address";
 import { placeOf } from "@/lib/place";
 import { canStep, momentOf, MOMENT_TEXT, msOf, stepMoment } from "@/lib/moment";
 import { changeStepOfKey, stepOfKey } from "@maxitor/panel/keys";
@@ -35,7 +35,7 @@ import type { HistoryAllowed, PageHistory, StepKeyName } from "@maxitor/panel/pr
 
 import type { Me } from "@/lib/core";
 import { crumbsOf, levelAbove } from "@/lib/levels";
-import { enteredLine, nodeOf, pathOf, type TreeNode } from "@/lib/tree";
+import { enteredLine, installationScope, nodeOf, pathOf, type TreeNode } from "@/lib/tree";
 
 type FrameProps = {
   account: Me;
@@ -66,32 +66,37 @@ function FrameSession(props: FrameProps) {
   const page = address?.owner ? "/" + address.owner + (address.path === "/" ? "" : address.path) : "/";
   const plugin = !!address?.owner && address.owner !== "core";
   const node = plugin && address?.owner ? nodeOf(props.nodes, address.owner, address.path) : null;
-  const removed = plugin && !node;
-  const selection = useRef({page, request: 0});
+  const installations = useCallback((owner: string, path: string) => installationScope(props.nodes, owner, path), [props.nodes]);
+  const scoped = !!node && Object.keys(node.scope).length > 0;
+  const captured = linkInstallations(address?.query ?? {});
+  const bindingKey = JSON.stringify(captured);
+  const required = node && address?.owner ? installations(address.owner, address.path) : {};
+  const removed = plugin && (!node || Object.entries(required).some(([owner, id]) =>
+    (scoped || Object.hasOwn(captured, owner)) && captured[owner] !== id));
+  const selection = useRef({page, request: 0, installations: captured});
   const [gate, setGate] = useState<{page: string; state: PageState}>({page, state: "open"});
   const state = removed ? "missing" : gate.page === page ? gate.state : "open";
   const recheck = useCallback((requested: string) => {
     const source = selection.current;
     if (source.page !== requested || requested === "/" || requested.split("/")[1] === "core") return;
     const request = ++source.request;
-    return checkMemberPage(current.code, requested).catch(() => "retry" as const).then(result => {
+    return checkMemberPage(current.code, requested, source.installations).catch(() => "retry" as const).then(result => {
       if (selection.current !== source || source.request !== request) return;
       setGate(previous => ({page: requested, state: transition(previous.page === requested ? previous.state : "open", result)}));
     });
   }, [current.code]);
-  const scoped = !!node && Object.keys(node.scope).length > 0;
   useLayoutEffect(() => {
-    const source = {page, request: 0};
+    const source = {page, request: 0, installations: JSON.parse(bindingKey) as Record<string, string>};
     selection.current = source;
     setGate({page, state: removed ? "missing" : "open"});
     // A cached route can still name an item no longer present in its owner's list.
     if (scoped && !removed) recheck(page);
     return () => { source.request++; };
-  }, [page, removed, scoped, recheck]);
+  }, [page, bindingKey, removed, scoped, recheck]);
   const presence = usePresence(current.code, account.account_id, page, search.toString(), notices.follow, recheck);
   const authority = useMemo<PageAuthority>(() => ({
-    state, source: presence.panelSource, recheck: () => recheck(page),
-  }), [page, state, presence.panelSource, recheck]);
+    state, installations, source: presence.panelSource, recheck: () => recheck(page),
+  }), [page, state, installations, presence.panelSource, recheck]);
   // Keep presence connected. Replacing this subtree discards the panel, history,
   // counts, cards and their setters together, even if React batches a reconnect.
   if (presence.checkingAccess || (address?.owner === "event_log" && !presence.journalReadable)) {
@@ -228,9 +233,9 @@ function FrameView({
     (level: Level | null): string | null => {
       if (!level) return `${home}${queryString(carry, address?.at ?? null)}`;
       const path = pathOf(level.node, level.scope);
-      return path === null ? null : windowAddress(current.code, level.node.owner, path, carry, address?.at ?? null);
+      return path === null ? null : windowAddress(current.code, level.node.owner, path, carry, address?.at ?? null, authority.installations(level.node.owner, path));
     },
-    [address?.at, carry, current.code, home],
+    [address?.at, authority.installations, carry, current.code, home],
   );
 
   // Back steps out of the deepest section entered, through the address, so the tree, the crumbs, the address and the
@@ -261,7 +266,7 @@ function FrameView({
   const path = useMemo(() => crumbsOf(opened ? pageLevels : levels), [levels, opened, pageLevels]);
 
   // Another organization opens the same page, or its root when the page is not there: the tree decides there.
-  const switchTo = (code: string) => (address?.owner ? windowAddress(code, address.owner, address.path, address.query, address.at) : `/w/${code}`);
+  const switchTo = (code: string) => (address?.owner ? windowAddress(code, address.owner, address.path, address.query, address.at, code === current.code ? undefined : {}) : `/w/${code}`);
 
   // The moment of the whole screen (spec 079, FR-002): the address's `at`, "now" the organization's watermark. A choice
   // on the scale is one history entry of the window's address; the open page is told by panel.location.
@@ -367,15 +372,15 @@ function FrameView({
   const source = useMemo(() => {
     if (!history || !address?.owner || !watermark) return null;
     if (address.owner === "core") return address.path.startsWith("/settings/") ? administrationSource(current.code, address.path, JSON.parse(queryKey)) : fixtureSource(history, watermark);
-    return gatewaySource(address.owner, current.code, history, opened?.scope ?? {}, JSON.parse(queryKey) as Record<string, string>);
-  }, [address?.owner, address?.path, current.code, history, opened?.scope, queryKey, sourceNow]);
+    return gatewaySource(address.owner, current.code, history, opened?.scope ?? {}, JSON.parse(queryKey) as Record<string, string>, opened?.node.installation_id);
+  }, [address?.owner, address?.path, current.code, history, opened?.scope, opened?.node.installation_id, queryKey, sourceNow]);
   const milestone = useCallback(
     (chosen: Milestone) => {
       const opens = chosen.opens ?? chosen.link;
-      if (opens && address?.owner) router.push(windowAddress(current.code, address.owner, opens, carry, at), { scroll: false });
+      if (opens && address?.owner) router.push(windowAddress(current.code, address.owner, opens, carry, at, authority.installations(address.owner, opens)), { scroll: false });
       else choose(chosen.at);
     },
-    [address?.owner, at, carry, choose, current.code, router],
+    [address?.owner, at, authority.installations, carry, choose, current.code, router],
   );
   const scaleTitle = title || opened?.node.title || opened?.node.name || current.name;
   const moment = (
@@ -438,7 +443,7 @@ function FrameView({
           <Button onClick={() => { setNavigationNotice(false); presence.command(null); }}>Stop following</Button>
         </Dialog>
       ) : null}
-      <TopRow presence={presence} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={authority.state === "open" ? moment : null} />
+      <TopRow presence={presence} installation={opened?.node.installation_id} owner={address?.owner ?? null} account={account} current={current} path={path} onCrumb={stepTo} methods={methods} switchTo={switchTo} onMenu={() => setDrawer(true)} moment={authority.state === "open" ? moment : null} />
       <div className="mx-body">
         <aside className={`mx-tree${collapsed ? " collapsed" : ""}`}>
           <TreeHead collapsed={collapsed} onCollapse={() => guard ? guard() : setCollapsed(!collapsed)} onBack={back} />

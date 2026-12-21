@@ -29,6 +29,9 @@ dependencies = [
 [project.entry-points."maxitor.plugins"]
 notes = "maxitor_notes"
 
+[project.entry-points."maxitor.installation_writes"]
+notes = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
+
 # Inside the gnomon repository AOA comes from the submodule external/aoa and the SDK from the workspace; a copy of
 # the template drops this table and takes both from PyPI.
 [tool.uv.sources]

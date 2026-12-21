@@ -57,7 +57,7 @@ class FollowAction(BaseAction[FollowParams, EmptyResult]):
         if not member or member["id"] != tab.organization:
             registry.close(socket, 4403, "membership ended")
             return EmptyResult()
-        page = tab.page
+        page, query = tab.page, tab.query
         if params.target is not None and (
             not page
             or not await readable_page(
@@ -66,6 +66,7 @@ class FollowAction(BaseAction[FollowParams, EmptyResult]):
                 tab.account,
                 tab.session,
                 page,
+                query,
             )
             or not await follow_capable(
                 store,
@@ -75,7 +76,7 @@ class FollowAction(BaseAction[FollowParams, EmptyResult]):
                 tab.session,
                 page,
             )
-            or tab.page != page
+            or (tab.page, tab.query) != (page, query)
         ):
             socket.send({"type": "follow_result", "request_id": params.request_id, "status": "unavailable"})
             return EmptyResult()

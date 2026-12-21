@@ -1,18 +1,50 @@
 """Subscriber receipt and mark operations on the business connection."""
 
+from typing import cast
 from uuid import UUID
 
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresStorage
+from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
 from maxitor_plugin_sdk.events.event_receipt_mark_core_entity import EventReceiptMarkCoreEntity
 from maxitor_plugin_sdk.events.handled_event_core_entity import HandledEventCoreEntity
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
+from maxitor_plugin_sdk.installation_write_storage import InstallationWriteStorage, InstallationWriteStorageWrapper
+
+
+@meta(description="Delivery receipts on the receiver action's transaction")
+@entities(InstallationSelectionCoreEntity, EventReceiptMarkCoreEntity, HandledEventCoreEntity)
+class HandledEventsStorageWrapper(SqlStorageWrapper):
+    @classmethod
+    def get_wrapper_class(cls) -> type["HandledEventsStorageWrapper"]:
+        return cls
+
+    lock_write_selection = InstallationWriteStorageWrapper.lock_write_selection
+
+    async def lock_mark(self: SqlStorageWrapper, organization: UUID) -> EventReceiptMarkCoreEntity:
+        return await cast("HandledEventsStorage", self._connection_manager).lock_mark(organization)
+
+    async def advance(self: SqlStorageWrapper, mark: EventReceiptMarkCoreEntity) -> None:
+        await cast("HandledEventsStorage", self._connection_manager).advance(mark)
+
+    async def receipts(self: SqlStorageWrapper, organization: UUID, key: UUID, position: int) -> list[HandledEventCoreEntity]:
+        return await cast("HandledEventsStorage", self._connection_manager).receipts(organization, key, position)
+
+    async def claim(self: SqlStorageWrapper, item: HandledEventCoreEntity) -> None:
+        await cast("HandledEventsStorage", self._connection_manager).claim(item)
 
 
 @meta(description="Subscriber receipt and mark operations on the same connection as the effect")
-@entities(EventReceiptMarkCoreEntity, HandledEventCoreEntity)
+@entities(InstallationSelectionCoreEntity, EventReceiptMarkCoreEntity, HandledEventCoreEntity)
 class HandledEventsStorage(PostgresStorage):
-    """A plugin may bind these four methods to its own PostgresStorage."""
+    """Bind the receipt methods and installation selection to the subscriber's own PostgresStorage."""
+
+    @classmethod
+    def get_wrapper_class(cls) -> type[HandledEventsStorageWrapper]:
+        return HandledEventsStorageWrapper
+
+    lock_write_selection = InstallationWriteStorage.lock_write_selection
 
     async def lock_mark(self: PostgresStorage, organization: UUID) -> EventReceiptMarkCoreEntity:
         await self._execute(

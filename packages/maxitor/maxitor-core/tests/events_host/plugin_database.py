@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import time
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from maxitor_plugin_sdk.plugin_schema import read_plugin_schema, with_receipts, 
 
 ATLAS = "00000000-0000-4000-8000-000000000001"
 BIRCH = "00000000-0000-4000-8000-000000000002"
+INSTALLATION, RELEASE, ENABLED_SINCE = uuid4(), uuid4(), datetime.now(UTC)
 
 
 @pytest.fixture(scope="session")
@@ -100,6 +102,15 @@ def prepare_plugin(postgres, schema, *, receipts=True):
         f"""
         CREATE EXTENSION btree_gist;
         CREATE FUNCTION change_time(uuid) RETURNS timestamptz LANGUAGE sql AS $$SELECT clock_timestamp()$$;
+        CREATE TABLE active_writers(organization_id uuid PRIMARY KEY, installation_id uuid, release_id uuid, enabled_since timestamptz);
+        INSERT INTO active_writers VALUES
+            ('{ATLAS}', '{INSTALLATION}', '{RELEASE}', '{ENABLED_SINCE.isoformat()}'),
+            ('{BIRCH}', '{uuid4()}', '{RELEASE}', '{ENABLED_SINCE.isoformat()}');
+        CREATE FUNCTION plugin_write_selection(uuid)
+        RETURNS TABLE(installation_id uuid, release_id uuid, state text, enabled_since timestamptz)
+        LANGUAGE sql STABLE AS $$
+            SELECT installation_id, release_id, 'enabled', enabled_since FROM active_writers WHERE organization_id=$1
+        $$;
         CREATE FUNCTION watermark(uuid) RETURNS timestamptz LANGUAGE sql AS $$SELECT NULL::timestamptz$$;
         CREATE FUNCTION member_name(uuid,uuid,timestamptz) RETURNS text LANGUAGE sql AS $$SELECT 'Admin'$$;
         CREATE FUNCTION member_organization(text,uuid) RETURNS uuid LANGUAGE sql AS $$
@@ -111,5 +122,5 @@ def prepare_plugin(postgres, schema, *, receipts=True):
         for organization in (ATLAS, BIRCH):
             sql(target, """INSERT INTO reference_admissions
                 (id,organization_id,organization_plugin_id,reference_admission_state,admission_epoch,created_at)
-                VALUES ($1,$2,$3,'open',1,clock_timestamp())""", uuid4(), organization, uuid4())
+                SELECT $1,$2,installation_id,'open',1,clock_timestamp() FROM active_writers WHERE organization_id=$2""", uuid4(), organization)
     return target

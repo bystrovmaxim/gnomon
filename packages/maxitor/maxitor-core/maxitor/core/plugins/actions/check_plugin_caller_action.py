@@ -83,6 +83,12 @@ class CheckPluginCallerAction(BaseAction[CallerParams, CallerResult]):
             raise OrganizationNotFoundError("not_found")
         if list(access.roles) != claims["roles"] or tokens.review_proof(access.identity(origin)) != claims["binding"]:
             raise SignInRefusedError("unauthorized")
+        recipient = access.by_id(claims["aud"])
+        expected = access.authorities[recipient.installation].model_dump(mode="json")
+        if any(claims.get(name) != value for name, value in expected.items()):
+            raise SignInRefusedError("unauthorized")
+        if params.delegated and recipient.passport_id not in access.providers(origin.passport_id):
+            raise OrganizationNotFoundError("not_found")
         registry = cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY])
         if access.roles != ("service",):
             registry.require_request(

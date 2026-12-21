@@ -7,6 +7,8 @@ from uuid import UUID
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.sql.sql_storage_wrapper import SqlStorageWrapper
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
+from maxitor_plugin_sdk.installation_write_storage import InstallationWriteStorageWrapper
 from maxitor_plugin_sdk.references.model.protected_reference_core_entity import ProtectedReferenceCoreEntity
 from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionCoreEntity
 from maxitor_plugin_sdk.references.model.reference_decision_core_entity import ReferenceDecisionCoreEntity
@@ -20,6 +22,7 @@ if TYPE_CHECKING:
     from maxitor_plugin_sdk.references.storage.reference_owner_storage import ReferenceOwnerStorage
 
 OWNER_ENTITIES = (
+    InstallationSelectionCoreEntity,
     ReferenceAdmissionCoreEntity,
     ReferenceTargetCoreEntity,
     ProtectedReferenceCoreEntity,
@@ -37,6 +40,8 @@ class ReferenceOwnerStorageWrapper(SqlStorageWrapper):
     @classmethod
     def get_wrapper_class(cls) -> type["ReferenceOwnerStorageWrapper"]:
         return cls
+
+    lock_write_selection = InstallationWriteStorageWrapper.lock_write_selection
 
     async def reference_admission(self: SqlStorageWrapper, organization: UUID, installation: UUID | None = None) -> ReferenceAdmissionCoreEntity | None:
         return await cast("ReferenceOwnerStorage", self._connection_manager).reference_admission(organization, installation)

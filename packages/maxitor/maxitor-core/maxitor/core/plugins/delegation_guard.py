@@ -25,7 +25,7 @@ def check_image(installed: Iterable[Distribution]) -> None:
 
 
 class DelegationGuard:
-    """Only the core can accept a delegation. Ordinary requests still reach the provider's authenticator."""
+    """Recheck plugin callers at the core before dispatch. The provider still verifies the signature."""
 
     def __init__(self, app: Any, plugin: str, release: str, gateway: str):
         self.app = app
@@ -65,11 +65,13 @@ class DelegationGuard:
             _, encoded, _ = token.split(".")
             claims = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
             if not isinstance(claims, dict):
-                return "invalid"
+                raise ValueError("invalid claims")
         except (ValueError, UnicodeError):
             return "invalid"
         if "source" in claims or claims.get("purpose") in ("delegated", "reference-read"):
             return "delegated"
+        if claims.get("purpose") == "original" and "journal" not in claims:
+            return "original"
         if claims.get("purpose") in ("original", "host") or claims.get("sub") == "core:events":
             return "ordinary"
         return "invalid" if claims.get("iss") == "maxitor" and "org" in claims else "ordinary"
@@ -87,7 +89,7 @@ class DelegationGuard:
             return 401
         header = headers[0].decode("latin1")
         purpose = self.purpose(header)
-        if purpose != "delegated":
+        if purpose != "delegated" and not (purpose == "original" and body is None):
             return 200 if purpose == "ordinary" and body is None else 401
         if scope["type"] != "http":
             return 401

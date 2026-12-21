@@ -13,8 +13,14 @@ EditNoteAction — a member changes a note in their own draft, over the publishe
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
 from maxitor_plugin_sdk.events.event_record import organization_scope
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field
 
@@ -26,6 +32,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.logging import Channel
@@ -57,6 +64,7 @@ class EditNoteResult(BaseResult):
 @meta(description="Change a note in the member's own draft, over the published version they saw", domain=NotesDomain)
 @check_roles(MemberRole)
 @connection(NotesStorage, key=NOTES_CONNECTION_KEY, description="The plugin's own schema notes")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Verify the signed installation under the organization lock")
 class EditNoteAction(BaseAction[EditNoteParams, EditNoteResult]):
     """
     AI-CORE-BEGIN
@@ -82,16 +90,22 @@ class EditNoteAction(BaseAction[EditNoteParams, EditNoteResult]):
         _ = state
         storage = cast(NotesStorage, connections[NOTES_CONNECTION_KEY])
         organization_id = await member_organization_id(storage, ctx.get("user.organization"), ctx.get(Ctx.User.user_id))
-        changed_at, edit = await storage.edit_note(
-            organization_id=organization_id,
-            item_id=params.item_id,
-            note_id=params.note_id,
-            body=params.body,
-            base_body=params.base_body,
-            base_revision=params.base_revision,
-            editor_id=str(ctx.get(Ctx.User.user_id)),
-            operation=type(self).__name__,
-        )
+        async with storage.write_transaction():
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=UUID(organization_id),
+            ), {WRITE: storage})
+            changed_at, edit = await storage.edit_note(
+                organization_id=organization_id,
+                item_id=params.item_id,
+                note_id=params.note_id,
+                body=params.body,
+                base_body=params.base_body,
+                base_revision=params.base_revision,
+                editor_id=str(ctx.get(Ctx.User.user_id)),
+                operation=type(self).__name__,
+            )
+            if edit is None:
+                await storage.rollback()
         if edit is not None:
             with organization_scope(organization_id):
                 await box.info(

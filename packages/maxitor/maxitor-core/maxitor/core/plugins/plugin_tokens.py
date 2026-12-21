@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import uuid
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,6 +29,7 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from maxitor.core.errors import SignInRefusedError
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.references.reference_request import ReferenceRequest
 from maxitor_plugin_sdk.references.verified_reference_scope import VerifiedReferenceScope
 from maxitor_plugin_sdk.roles import CORE_ROLES
@@ -46,6 +49,28 @@ ISSUER = "maxitor"
 TOKEN_LIFETIME = timedelta(seconds=60)
 #: The claims a plugin token must carry.
 REQUIRED_CLAIMS = ["iss", "aud", "sub", "sid", "org", "roles", "iat", "exp"]
+
+
+@dataclass(frozen=True)
+class RemovalReviewFacts:
+    """Stable facts shared by removal preview and confirmation. No counts of business rows or queue cursors."""
+
+    account: str
+    session: str
+    tab: str
+    revision: int
+    membership: str
+    organization: str
+    installation: str
+    passport: str
+    name: str
+    release: str
+    state: str
+    selection: str
+    scope: tuple[tuple[str, str, str, bool], ...]
+    consequences: str
+    references: tuple[str, ...]
+    deliveries: tuple[tuple[str, str, int, int], ...]
 
 
 def _b64(data: bytes) -> str:
@@ -94,6 +119,14 @@ class PluginTokensController(BaseController):
         data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
         return hashlib.sha256(self._private.sign(b"journal-review/" + data)).hexdigest()
 
+    def removal_proof(self, identity: str, facts: RemovalReviewFacts) -> str:
+        """Sign one review under a distinct purpose with the existing controller key."""
+        return self.change_proof(["remove", identity, asdict(facts)])
+
+    def matches_removal_proof(self, current: str, consumed: str) -> bool:
+        """Compare a freshly computed marketplace proof with the exact consumed review."""
+        return bool(current and consumed.isascii() and hmac.compare_digest(current, consumed))
+
     def change_proof(self, plan: list[Any]) -> str:
         """Seal a tab's exact marketplace proposal separately from journal consent."""
         data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
@@ -108,6 +141,7 @@ class PluginTokensController(BaseController):
         roles: list[str],
         now: datetime,
         *,
+        authority: InstallationAuthority | None = None,
         tab: str | None = None,
         tab_revision: int = 0,
         journal: dict[str, str] | None = None,
@@ -121,6 +155,7 @@ class PluginTokensController(BaseController):
         """A token for the plugin ``audience``: the person or service, the organization and the roles, for 60 s."""
         claims = {
             "purpose": "delegated" if source else "original" if binding else "host",
+            **(authority.model_dump(mode="json") if authority else {}),
             **({"binding": binding, "edges": edges} if binding else {}),
             **({"source": source, "scope": scope} if source else {}),
             **({"reference": reference.model_dump(mode="json")} if reference else {}),
@@ -234,6 +269,7 @@ class PluginTokensController(BaseController):
             "roles": list(access.roles), "iat": issued, "exp": issued + 60, "purpose": "reference-read",
             "binding": self.review_proof([access.identity(owner), access.identity(recipient)]),
             "reference": binding.model_dump(mode="json"),
+            **access.authorities[recipient.installation].model_dump(mode="json"),
         }
         return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})
 
@@ -268,6 +304,7 @@ class PluginTokensController(BaseController):
         generation: str,
         receiver: str,
         grant: uuid.UUID | None = None,
+        authority: InstallationAuthority | None = None,
     ) -> str:
         """Bind the one-minute service credential to one recipient and one organization."""
         issued = int(datetime.now(UTC).timestamp())
@@ -285,6 +322,10 @@ class PluginTokensController(BaseController):
             "exp": issued + 60,
             "sid": str(uuid.uuid4()),
         }
+        if authority is not None:
+            if authority.organization_id != organization or str(authority.release) != release:
+                raise ValueError("inconsistent delivery recipient")
+            claims.update(authority.model_dump(mode="json"))
         if grant is not None:
             claims["grant"] = str(grant)
         return jwt.encode(claims, self._private, algorithm="EdDSA", headers={"kid": self.kid})

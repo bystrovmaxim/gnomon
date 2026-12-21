@@ -12,6 +12,11 @@ from sqlalchemy.dialects.postgresql import dialect
 from sqlalchemy.schema import AddConstraint, CreateIndex, CreateTable, SetColumnComment, SetTableComment
 
 _DIALECT = dialect()  # type: ignore[no-untyped-call]  # SQLAlchemy exposes an untyped dialect constructor.
+# Catalog type names let the installer compare the manifest with pg_type without parsing DDL.
+_CATALOG_TYPES = {
+    "UUID": "uuid", "TEXT": "text", "INTEGER": "int4", "BIGINT": "int8", "BOOLEAN": "bool",
+    "TIMESTAMP WITH TIME ZONE": "timestamptz",
+}
 COMMON = ("reference_admission_states", "reference_admissions")
 OWNER = (
     "protected_reference_states", "reference_outcome_codes", "reference_reason_codes",
@@ -79,6 +84,9 @@ def compile_manifest() -> list[dict[str, Any]]:
             comments.append(f"COMMENT ON INDEX {index.name} IS '{description}'")
         result.append({
             "name": table.name, "roles": roles, "objects": sorted(objects), "columns": list(table.columns.keys()),
+            "kinds": [_CATALOG_TYPES[c.type.compile(dialect=_DIALECT)] for c in table.columns],
+            "primary_key": list(table.primary_key.columns.keys()),
+            "parents": sorted({fk.referred_table.name for fk in table.foreign_key_constraints}),
             "create": create, "keys": keys, "comments": comments, "seed": seed,
             "insert": not seed and table.name != "reference_admissions", "update": UPDATES.get(table.name, []),
         })

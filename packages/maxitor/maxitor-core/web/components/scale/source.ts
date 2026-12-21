@@ -30,8 +30,9 @@ export function callParameters(scope: Record<string, string>, query: Record<stri
   return { ...own, ...scope };
 }
 
-async function ask(url: string): Promise<unknown> {
-  const answer = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+async function ask(url: string, installation?: string | null): Promise<unknown> {
+  const answer = await fetch(url, { cache: "no-store", credentials: "same-origin",
+    headers: installation ? {"x-maxitor-installation": installation} : undefined });
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
   return answer.json();
 }
@@ -40,19 +41,20 @@ async function ask(url: string): Promise<unknown> {
  * The history of a plugin's page through the gateway. The milestones and the card get the node's path parameters
  * only: a page's filters narrow its notes and bars, never its milestones.
  */
-export function gatewaySource(owner: string, code: string, history: PageHistory, scope: Record<string, string>, query: Record<string, string>): HistorySource {
+export function gatewaySource(owner: string, code: string, history: PageHistory, scope: Record<string, string>, query: Record<string, string>, installation?: string | null): HistorySource {
   const base = `/p/${encodeURIComponent(owner)}/api/${encodeURIComponent(code)}/history`;
   const url = (action: string, params: Record<string, string>) => `${base}/${encodeURIComponent(action)}?${new URLSearchParams(params).toString()}`;
   const params = callParameters(scope, query);
+  const read = (action: string, args: Record<string, string>) => ask(url(action, args), installation);
   const barsAction = history.bars ?? history.read;
   return {
-    key: BarCache.keyOf(owner, code, barsAction ?? "", params),
+    key: BarCache.keyOf(owner, code, barsAction ?? "", installation ? { ...params, _installation: installation } : params),
     bars: barsAction
-      ? async (from, to, width) => barsOf(await ask(url(barsAction, { ...params, from_at: from, to_at: to, width: String(width) })))
+      ? async (from, to, width) => barsOf(await read(barsAction, { ...params, from_at: from, to_at: to, width: String(width) }))
       : null,
-    milestones: history.milestones ? async (from, to) => ask(url(history.milestones as string, { ...scope, from_at: from, to_at: to })) : null,
+    milestones: history.milestones ? async (from, to) => read(history.milestones as string, { ...scope, from_at: from, to_at: to }) : null,
     card: history.card
-      ? async (id, at) => blocksOf(await ask(url(history.card as string, { ...scope, id, ...(at ? { at } : {}) })))
+      ? async (id, at) => blocksOf(await read(history.card as string, { ...scope, id, ...(at ? { at } : {}) }))
       : null,
   };
 }

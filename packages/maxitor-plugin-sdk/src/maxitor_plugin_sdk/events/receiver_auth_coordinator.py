@@ -14,6 +14,7 @@ from maxitor_plugin_sdk.events.delivery_user import DeliveryUser
 from maxitor_plugin_sdk.events.events_role import EventsRole
 from maxitor_plugin_sdk.events.journal_approval import JournalApproval
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 
 
 def verify_delivery(
@@ -43,7 +44,7 @@ def verify_delivery(
         if grant is None:
             raise ValueError("missing active journal approval")
         expected["grant"] = str(grant)
-    required = {*expected, "organization_id", "iat", "exp", "sid"}
+    required = {*expected, *InstallationAuthority.model_fields, "iat", "exp", "sid"}
     try:
         kid = jwt.get_unverified_header(token)["kid"]
         (key,) = [
@@ -66,7 +67,7 @@ def verify_delivery(
             or not 0 < claims["exp"] - claims["iat"] <= 60
         ):
             raise ValueError
-        verified_org = UUID(str(claims["organization_id"]))
+        verified_org = InstallationAuthority.from_claims(claims).organization_id
         if str(verified_org) != claims["organization_id"] or (
             organization is not None and verified_org != organization
         ):
@@ -154,6 +155,7 @@ class ReceiverAuthCoordinator(BaseCoordinator):
                 user_id="core:events",
                 session_id=claims["sid"],
                 roles=(EventsRole,),
+                installation=InstallationAuthority.from_claims(claims),
                 organization=code,
                 organization_id=claims["organization_id"],
                 receiver=self.receiver,

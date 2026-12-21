@@ -25,6 +25,7 @@ type Pop = HeaderMenu | null;
 export function TopRow({
   presence,
   owner,
+  installation,
   account,
   current,
   path,
@@ -36,6 +37,7 @@ export function TopRow({
 }: {
   presence: Presence & {observePreview: (surface: Surface, value: FormPreview | null) => void; observeShell: (update: ShellView) => void; takeLead: () => void; command: (target: string | null) => void};
   owner: string | null;
+  installation?: string | null;
   account: Me;
   current: { code: string; name: string; isAdmin: boolean; mayInvite: boolean };
   /** The entered levels of the panel, the deepest last, and the open page: the crumbs of the top row. */
@@ -217,7 +219,7 @@ export function TopRow({
               </div>
               {person.away ? <div className="mx-menu-item">Reconnecting…</div>
                 : person.id === presence.self ? null
-                : presence.self && presence.followSupported ? <FollowOffer key={JSON.stringify([current.code, owner, person.id])} owner={owner} organization={current.code} busy={busy} onFollow={() => void prepare(person.id, "probe")} />
+                : presence.self && presence.followSupported ? <FollowOffer key={JSON.stringify([current.code, owner, installation, person.id])} owner={owner} installation={installation} organization={current.code} busy={busy} onFollow={() => void prepare(person.id, "probe")} />
                 : <div className="mx-menu-item" role="status">{presence.followSupported === false ? "This server does not support following." : "Connecting…"}</div>}
             </div>
           ) : null}
@@ -280,7 +282,8 @@ export function TopRow({
 
 
 // Check only when a person opens a card. The core rechecks access and the contract on Follow.
-function FollowOffer({ owner, organization, busy, onFollow }: {
+function FollowOffer({ owner, installation, organization, busy, onFollow }: {
+  installation?: string | null;
   owner: string | null;
   organization: string;
   busy: boolean;
@@ -294,6 +297,7 @@ function FollowOffer({ owner, organization, busy, onFollow }: {
     async function check(name: string) {
       try {
         const reply = await fetch(`/p/${encodeURIComponent(name)}/api/${encodeURIComponent(organization)}/follow-contract`, {
+          headers: installation ? {"x-maxitor-installation": installation} : undefined,
           cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]), redirect: "error",
         });
         let next: typeof status = "unavailable";
@@ -309,7 +313,7 @@ function FollowOffer({ owner, organization, busy, onFollow }: {
     }
     void check(plugin);
     return () => controller.abort();
-  }, [plugin, organization]);
+  }, [plugin, organization, installation]);
 
   if (status === "ready") return <button type="button" className="mx-menu-item" disabled={busy} onClick={onFollow}>Follow</button>;
   const message = status === "checking" ? "Checking whether you can follow…"

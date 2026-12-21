@@ -235,6 +235,74 @@ class PluginEventStorage(CoreStorage):
             channel=AssociationOne(id=row["channel_code"]), level=AssociationOne(id=row["level_code"]),
         )
 
+    async def removal_event_losses(
+        self: PluginEventStorage | PluginRegistryStorage, organization: UUID, provider: UUID,
+    ) -> list[PluginEventPeriodCoreEntity]:
+        """Include every outstanding revocation even after the same authority was granted again."""
+        rows = await self._fetch(
+            """SELECT id,subscriber_organization_plugin_id,revoked_at FROM plugin_event_periods
+               WHERE organization_id=$1 AND provider_organization_plugin_id=$2
+                 AND revoked_at IS NOT NULL AND reconciled_at IS NULL ORDER BY id""",
+            (organization, provider),
+        )
+        return [
+            PluginEventPeriodCoreEntity.partial(
+                id=row["id"], organization_id=organization, provider=AssociationOne(id=str(provider)),
+                subscriber=AssociationOne(id=str(row["subscriber_organization_plugin_id"])),
+                revoked_at=row["revoked_at"], reconciled_at=None,
+            )
+            for row in rows
+        ]
+
+    async def removed_event_recipients(
+        self: PluginEventStorage | PluginRegistryStorage, after: tuple[UUID, UUID] | None, limit: int,
+    ) -> list[tuple[OrganizationCoreEntity, EventInstallationCoreEntity, PluginCoreEntity]]:
+        """Page by installation identity, preserving the original subscriber interval after reinstallation."""
+        rows = await self._fetch(
+            """WITH RECURSIVE departed AS (
+                 SELECT r.organization_id,r.id,h.valid_from_at,h.plugin_version_id,
+                        g.id AS grant_id,g.generation
+                 FROM organization_plugin_versions r
+                 JOIN LATERAL (
+                    SELECT v.valid_from_at,v.valid_to_at,v.plugin_version_id
+                    FROM organization_plugin_versions v
+                    WHERE v.organization_id=r.organization_id AND v.id=r.id AND v.state='enabled'
+                      AND v.valid_to_at <= r.valid_from_at ORDER BY v.valid_to_at DESC LIMIT 1
+                 ) h ON true
+                 LEFT JOIN organization_journal_grants g ON g.organization_id=r.organization_id
+                      AND g.organization_plugin_id=r.id AND g.ended_at=h.valid_to_at
+                 WHERE r.state='removing' AND ($1::uuid IS NULL OR (r.organization_id,r.id)>($1,$2::uuid))
+                   AND (g.id IS NOT NULL OR EXISTS (
+                        SELECT FROM plugin_event_subscriptions s WHERE s.plugin_version_id=h.plugin_version_id))
+                 ORDER BY r.organization_id,r.id LIMIT $3
+               ), contiguous AS (
+                 SELECT organization_id,id,valid_from_at FROM departed
+                 UNION ALL
+                 SELECT t.organization_id,t.id,v.valid_from_at FROM contiguous t
+                 JOIN organization_plugin_versions v ON v.organization_id=t.organization_id AND v.id=t.id
+                   AND v.valid_to_at=t.valid_from_at AND v.valid_from_at<t.valid_from_at AND v.state='enabled'
+               ), starts AS (
+                 SELECT organization_id,id,min(valid_from_at) AS since FROM contiguous GROUP BY organization_id,id
+               )
+               SELECT d.organization_id,d.id,v.plugin_id,p.passport_id,d.grant_id,d.generation,s.since
+               FROM departed d JOIN starts s USING(organization_id,id)
+               JOIN plugin_version v ON v.id=d.plugin_version_id JOIN plugin p ON p.id=v.plugin_id
+               ORDER BY d.organization_id,d.id""",
+            (after[0] if after else None, after[1] if after else None, limit),
+        )
+        result = []
+        for row in rows:
+            approval = None
+            if row["grant_id"]:
+                grant = OrganizationJournalGrantCoreEntity.partial(id=row["grant_id"], generation=row["generation"])
+                approval = AssociationOne[OrganizationJournalGrantCoreEntity](id=grant.id, entity=grant)
+            result.append((
+                OrganizationCoreEntity.partial(id=str(row["organization_id"])),
+                EventInstallationCoreEntity.partial(id=row["id"], since=row["since"], grant=approval),
+                PluginCoreEntity.partial(id=str(row["plugin_id"]), passport_id=row["passport_id"]),
+            ))
+        return result
+
     async def unsettled_event_losses(
         self: PluginEventStorage | PluginRegistryStorage, organization: UUID | None = None, subscriber: str | None = None,
     ) -> list[tuple[PluginEventPeriodCoreEntity, PluginCoreEntity]]:

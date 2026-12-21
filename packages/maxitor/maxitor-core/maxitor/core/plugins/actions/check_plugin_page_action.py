@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, cast
 from urllib.parse import quote, unquote
+from uuid import UUID
 
 from maxitor.core.errors import OrganizationNotFoundError, PluginNotRunningError
 from maxitor.core.plugins.actions.read_plugin_access_action import LiveAccessResult
@@ -35,6 +36,7 @@ class PageCheckParams(BaseParams):
     session: str
     page: str = Field(min_length=1, max_length=2048)
     source: str | None = None
+    installations: dict[str, UUID] = Field(default_factory=dict, description="Original owners of scoped page objects")
 
 
 class PageCheckResult(BaseResult):
@@ -102,6 +104,12 @@ class CheckPluginPageAction(BaseAction[PageCheckParams, PageCheckResult]):
                         if ancestor.each_key:
                             chain.append((ancestor, scope))
                         ancestor = visible.get(ancestor.parent)
+                    for name in {owner, *(entry.owner for entry, _ in chain)} - {"core"}:
+                        bound = params.installations.get(name)
+                        if bound is not None and str(bound) != params.access.named(name).installation:
+                            raise OrganizationNotFoundError("not_found")
+                        if scope and name in params.access.reinstalled and bound is None:
+                            raise OrganizationNotFoundError("not_found")
                     lookups.extend(reversed(chain))
                     break
             else:
@@ -127,6 +135,7 @@ class CheckPluginPageAction(BaseAction[PageCheckParams, PageCheckResult]):
                 params.code,
                 list(params.access.roles),
                 datetime.now(UTC),
+                authority=params.access.authorities[owner.installation],
             )
             if not await instance_in_list(process.address, token, node, scope, params.code):
                 raise OrganizationNotFoundError("not_found")

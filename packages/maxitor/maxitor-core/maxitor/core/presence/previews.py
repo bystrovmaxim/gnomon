@@ -96,7 +96,7 @@ async def readable_previews(
     origin = await store.organization_for(member["code"], source.account)
     if not origin or origin["id"] != member["id"]:
         return {}
-    if await readable_page(check, origin, source.account, source.session, page) != page:
+    if await readable_page(check, origin, source.account, source.session, page, query) != page:
         return {}
     for pane, preview in previews.items():
         if pane == "header":

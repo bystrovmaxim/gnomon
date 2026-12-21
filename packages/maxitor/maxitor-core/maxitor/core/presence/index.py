@@ -79,6 +79,7 @@ class PresenceIndex:
         key = tab.organization, tab.account
         changed = page_name != tab.page or query != tab.query
         if changed or channel.view != view:
+            tab.removal_review = None
             self.pointers.leave(channel.binding)
             tab.cameras.clear()
             tab.shell = {}
@@ -155,6 +156,7 @@ class PresenceIndex:
                     socket.send_volatile("follow_state", {"type": "following_changed"})
 
     def advance_write_version(self, binding: str) -> None:
+        self.tabs[binding].removal_review = None
         self.tabs[binding].handover_revision = 0
         self.tabs[binding].handover_leader = None
         self.write_versions[binding] = self.write_versions.get(binding, 0) + 1

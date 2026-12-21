@@ -2,7 +2,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { changedReserved, checkWrite } from "../src/shell/address.ts";
+import { changedReserved, checkWrite, frameInstallations } from "../src/shell/address.ts";
+
+test("optimistic routing keeps the captured installations private and leaves other parameters behind", () => {
+  const current = new URLSearchParams("_installation_board=first&_installation_catalog=list&_side=b&view=table");
+  const change = { view: "list" };
+  assert.deepEqual(frameInstallations(change, current), { view: "list", _installation_board: "first", _installation_catalog: "list" });
+  assert.deepEqual(change, { view: "list" });
+  assert.throws(() => checkWrite({ _installation_board: "second" }, change, false), /_installation_board/);
+});
 
 test("a write of the page's own names goes on", () => {
   assert.equal(checkWrite({ view: "table", layer: "events" }, {}, false), true);

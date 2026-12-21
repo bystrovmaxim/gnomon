@@ -15,6 +15,7 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.references.reference_bindings_controller import BINDINGS, ReferenceBindingsController
 from maxitor_plugin_sdk.references.reference_body import ReferenceBody
 from maxitor_plugin_sdk.references.reference_provider import ReferenceProvider
@@ -44,7 +45,7 @@ class AuthorizeReferenceResult(BaseResult):
 class AuthorizeReferenceAction(BaseAction[AuthorizeReferenceParams, AuthorizeReferenceResult]):
     @result_instance("provider", ReferenceProvider, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Require an active direct use before contacting the owner's public route")
-    @context_requires("user.organization", "user.credential")
+    @context_requires("user.organization", "user.credential", "user.installation")
     async def provider_aspect(self, params: AuthorizeReferenceParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         bindings = cast(ReferenceBindingsController, connections[BINDINGS])
         edit = params.edit
@@ -52,7 +53,13 @@ class AuthorizeReferenceAction(BaseAction[AuthorizeReferenceParams, AuthorizeRef
             raise ReferenceRefusalError("not_found", 404)
         gateway = cast(ReferenceGateway, connections[REFERENCE_GATEWAY])
         current = await gateway.discover(str(ctx.get("user.organization")), cast(SecretStr, ctx.get("user.credential")), edit.owner)
-        if params.provider is not None and current != params.provider:
+        authority = ctx.get("user.installation")
+        if (
+            not isinstance(authority, InstallationAuthority)
+            or current.organization_id != authority.organization_id
+            or current.consumer_organization_plugin_id != authority.installation_id
+            or (params.provider is not None and current != params.provider)
+        ):
             raise ReferenceRefusalError("not_found", 404)
         return {"provider": current}
 
