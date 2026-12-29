@@ -195,3 +195,16 @@ The administrator in a writable Atlas tab submitted the exact name, passport, in
 - The configured worker test observed four pauses of 7 ms with 3, 2, 1 and 0 records left, each outside a transaction. The first pickup recorded no takeover. The original requester was resolved from the installation history even after a rename. Reinstall and ordinary Drop remain distinct.
 - The typed logger captured the original start, two actual Alpha resumptions and one terminal event for each organization in their respective tests. The installer used the core graph and existing sender. As with other unoffered core events, subscribers receive only organization journal metadata. The operator and installation remain in authorized history and typed core facts. An unavailable intake produced the existing writer alarm without undoing completion.
 - The 26 installer checks, 11 worker cases, two HTTP start cases, 39 history/page cases, 139 related deployment, reference, storage and extension cases and 20 targeted integration cases passed, with overlaps. Eleven earlier tests exposed the need to keep strict unlock checking scoped to removal claims. Five isolated scheduling controls and five history or install controls failed just their intended cases. Omitting the final probe failed the late-row case with the other ten worker cases passing. The worker and batch PostgreSQL selections passed on the completed fixture.
+
+## Phase 4 · Private confirmation, dependencies and status
+
+Clean npm install, TypeScript, 26 removal tests and 7 administration tests passed. Both production asset checks passed. The 22 fixture names match the approved preview.
+
+| Approved states | Production surface and check |
+| --- | --- |
+| installed, details, checking, readonly, denied | PluginsPage, DetailsPanel and PluginRemovalDialog. Installed opens first. Only enabled and disabled rows offer a review. Loading and lost authority have no submission. Follow has no private sheet. |
+| required, protected, pending, unavailable, delivery, changed | RemovalEffects and PluginRemovalDialog. Required consumers include disabled rows. Hidden references disclose no object or count. Release and delivery obligations are distinct. Obsolete reviews discard the proof. |
+| confirm, ready, disabled, subscriber, long | PluginRemovalDialog, exact name gate and removalScope. Blank local input, no automatic submission. Managed, external, mixed and backup boundaries, saved pages and closing deliveries. |
+| removing, resumed, unknown, removed, market, fresh | PluginRemovalStatus, installed rows and independent marketplace decisions. A verified completion differs from a zero awaiting verification or a failed installation dropped. Lost replies use the original installation ID. |
+
+Four interaction tests cover Escape and Follow, a late preview, double confirmation with a stale review, and simultaneous optional and recipient effects. Negative control: defaulting a missing remaining count to zero failed only the unknown case in the 22-state selection. Restoring nullable progress passed. Browser evidence is reserved for the pushed commit.

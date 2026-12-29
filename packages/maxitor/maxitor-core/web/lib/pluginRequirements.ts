@@ -30,8 +30,8 @@ export function pageText(reason: string) {
   return reasons[reason] ?? "Hidden";
 }
 
-export function selectionKey(items: {passport_id: string; version: string; state: string}[]) {
-  return JSON.stringify(items.map(row => [row.passport_id, row.version, row.state]));
+export function selectionKey(items: {installation_id?: string; passport_id: string; version: string; state: string}[]) {
+  return JSON.stringify(items.map(row => [row.passport_id, row.version, row.state, row.installation_id]));
 }
 
 

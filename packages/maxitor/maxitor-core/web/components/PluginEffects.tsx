@@ -1,4 +1,4 @@
-import type { EventEffect, EventSubscription, PluginEffect, PluginPreview, ReferenceUse } from "@/app/plugins";
+import type { EventEffect, EventSubscription, PluginEffect, PluginPreview, ReferenceUse, RemovalPreview } from "@/app/plugins";
 import { Icon } from "@/components/marks";
 import { effectCount, permission, permissionChange, ruleStatus, sourceName } from "@/lib/eventAccess";
 import { effectStatus, pageText } from "@/lib/pluginRequirements";
@@ -125,4 +125,64 @@ export function EventEffects({ effects, queued, titles }: {
       </section>;
     })}
   </section>;
+}
+
+const obstacles: Record<string, [string, string]> = {
+  needed_by: ["Required by another plugin", "A required connection also applies while the other plugin is disabled."],
+  dependency_cycle: ["Dependencies need attention", "Resolve the dependency cycle first."],
+  reference_in_use: ["A protected link is still in use", "Remove the link in the plugin that uses it. Disabling either plugin keeps the link active."],
+  reference_release_pending: ["Waiting for confirmation", "A plugin still needs to confirm the release of a link. Check again after it does."],
+  reference_unverified: ["Link status unavailable", "Maxitor could not verify the links. Try again when the plugins are available."],
+  pending_events: ["Pending deliveries", "Other plugins still need events from this installation. Review delivery before trying again."],
+  events_unavailable: ["Delivery status unavailable", "Check again when event delivery is available."],
+  storage_unverified: ["Storage ownership unclear", "Ask the operator to verify all versions of this installation."],
+  storage_unavailable: ["Storage status unavailable", "The installer could not inspect all versions. Try again later."],
+  removal_unavailable: ["Removal unavailable", "Maxitor could not verify that removal can proceed. Check again later."],
+};
+
+/** Only public effects of the review belong here. No object names or counts from protected references. */
+export function RemovalEffects({ plan, passport, titles, blockers }: {
+  plan: RemovalPreview; passport: string; titles: ReadonlyMap<string, string>; blockers: string[];
+}) {
+  const impact = plan.removal;
+  const facts: [string, string][] = [];
+  const name = (id: string) => sourceName(id, titles);
+  const events = (count: number) => count + (count === 1 ? " event" : " events");
+  for (const peer of impact.required_by) {
+    facts.push([peer.title, peer.state + " · Requires " + impact.title]);
+  }
+  for (const id of plan.blocked) {
+    if (!impact.required_by.some(peer => peer.passport_id === id)) facts.push([name(id), "Requires " + impact.title]);
+  }
+  for (const effect of plan.event_effects) {
+    if (effect.subscriber === passport || blockers.includes("events_unavailable")) continue;
+    if (effect.affected) {
+      facts.push([name(effect.subscriber), "Waiting · " + events(effect.affected - effect.in_flight) +
+        ". Awaiting confirmation · " + events(effect.in_flight) + "."]);
+    } else if (effect.writer === passport && effect.before_kind !== "none" && effect.after_kind === "none") {
+      facts.push([name(effect.subscriber), "New " + impact.title + " events will stop. Saved results will stay."]);
+    }
+  }
+  if (impact.closing_deliveries && !blockers.includes("events_unavailable")) {
+    const total = impact.closing_deliveries;
+    facts.push(["This subscriber", total + (total === 1 ? " pending delivery" : " pending deliveries") +
+      " will close." + (impact.closing_in_flight ? " Already in progress · " + events(impact.closing_in_flight) + " may still finish." : "")]);
+  }
+  for (const link of impact.lost_calls) {
+    if (link.consumer !== passport) facts.push([name(link.consumer), "Calls to " + name(link.provider) + " will stop."]);
+  }
+  for (const page of impact.lost_pages) facts.push([name(page.owner), page.title + " will disappear."]);
+  for (const page of impact.surviving_pages) facts.push([name(page.owner), page.title + " will stay available."]);
+  if (!blockers.length && !facts.length) return null;
+  return <>
+    {blockers.map(reason => {
+      const [heading, text] = obstacles[reason] ?? obstacles.removal_unavailable;
+      return <div key={reason} className="alert warn" role="alert">
+        <Icon.alert /><div><strong>{heading}</strong><p>{text}</p></div>
+      </div>;
+    })}
+    {!blockers.length && <h3>What else changes</h3>}
+    {!!facts.length && <dl className="consequences">{facts.map(([title, text], index) =>
+      <div key={index}><dt>{title}</dt><dd>{text}</dd></div>)}</dl>}
+  </>;
 }
