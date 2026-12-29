@@ -108,7 +108,15 @@ async function prepare(browser, setup, size, contexts, folder) {
     assert.equal(createHash("sha256").update(readFileSync(plugin.path)).digest("hex"), plugin.sha256);
     assert.match(plugin.shortName, /^(reference_projects|reference_tasks|optional_observer)_[0-9a-f]{10}$/);
   }
-  return { owner, deputy, admin, panel, size, phone, viewport, code, headers, projects, tasks, observer,
+  // Keep a single route through consecutive scenarios. A pending request always finishes with its original handler.
+  const actions = { handle: null };
+  await admin.route("**/*", route => {
+    const request = route.request();
+    if (actions.handle && request.method() === "POST" && request.headers()["next-action"])
+      return actions.handle(route);
+    return route.continue();
+  });
+  return { owner, deputy, admin, panel, size, phone, viewport, code, headers, projects, tasks, observer, actions,
     beta: setup.codes.beta, evidence: setup.evidence, seen: new Map() };
 }
 
@@ -196,8 +204,6 @@ async function publish(org, title) {
 async function withResponses(org, adjust, exercise) {
   let changed = 0;
   async function intercept(route) {
-    const request = route.request();
-    if (request.method() !== "POST" || !request.headers()["next-action"]) return route.continue();
     const response = await route.fetch();
     const body = await response.text();
     const lines = body.split("\n").map(line => {
@@ -210,13 +216,37 @@ async function withResponses(org, adjust, exercise) {
     });
     await route.fulfill({ response, body: lines.join("\n") });
   }
-  await org.admin.route("**/*", intercept);
+  org.actions.handle = intercept;
   try {
     await exercise();
     assert(changed, "The controlled response never reached the panel");
   } finally {
-    await org.admin.unroute("**/*", intercept);
+    org.actions.handle = null;
   }
+}
+
+async function controlledSheet(org, name) {
+  const mode = "controlled response";
+  const dialog = sheet(org);
+  const scrolls = await dialog.evaluate(card => {
+    const box = card.closest(".mx-dialog");
+    box.scrollTop = 0;
+    return box.scrollHeight > box.clientHeight + 1;
+  });
+  const delivery = name === "delivery-panel";
+  if (scrolls) await record(org, delivery ? name + "-summary" : name, mode);
+  const visible = await dialog.evaluate(card => {
+    const box = card.closest(".mx-dialog");
+    box.scrollTop = box.scrollHeight;
+    const { top, bottom } = box.getBoundingClientRect();
+    const controls = [...card.querySelectorAll(":scope > .ft button")];
+    return controls.length === 2 && controls.every(button => {
+      const area = button.getBoundingClientRect();
+      return area.height > 0 && area.top >= top - 1 && area.bottom <= bottom + 1;
+    });
+  });
+  assert(visible, name + " actions were cut off");
+  await record(org, scrolls && !delivery ? name + "-actions" : name, mode);
 }
 
 async function presentations(org) {
@@ -231,6 +261,13 @@ async function presentations(org) {
   for (const [name, refusal, text] of cases) {
     const plugin = name === "subscriber" ? org.observer : notes;
     await withResponses(org, data => {
+      if (name === "delivery" && Array.isArray(data.queues)) {
+        data.queues = [{ organization: org.code, writer: notes.id, subscriber: org.observer.id,
+          depth: 2, position: 1, age: 5, attempts: 1, in_flight: true, can_skip: false,
+          event: "ItemAddedEvent", event_id: "00000000-0000-4000-8000-000000000001",
+          next_retry: new Date().toISOString(), error: null, alarms: [] }];
+        return true;
+      }
       const impact = data.removal;
       if (!impact || impact.name !== plugin.shortName) return false;
       if (refusal) {
@@ -258,12 +295,16 @@ async function presentations(org) {
         const scope = await sheet(org).locator(".scope").innerText();
         assert.match(scope, /Backups are untouched.*plugin owner handles external data/);
         if (name !== "subscriber") assert.doesNotMatch(scope, /start empty/);
+        await readyToRemove(org, plugin);
       }
-      await record(org, name, "controlled response");
+      await controlledSheet(org, name);
       if (name === "delivery") {
         await button(sheet(org), "Review delivery").press("Enter");
-        await sheet(org).locator(".plugin-access").getByText("Event delivery", { exact: true }).waitFor();
-        await record(org, "delivery-panel", "controlled response");
+        const delivery = sheet(org).locator(".plugin-access");
+        await delivery.getByText("Event delivery", { exact: true }).waitFor();
+        await delivery.getByText("Optional observer · 2 pending", { exact: true }).waitFor();
+        await delivery.getByText("Awaiting reply", { exact: true }).waitFor();
+        await controlledSheet(org, "delivery-panel");
       }
       await cancel(org);
     });
@@ -283,10 +324,10 @@ async function presentations(org) {
     await search.fill("Notes");
     await open(org, long);
     await readyToRemove(org, long);
-    await record(org, "long", "controlled response");
+    await controlledSheet(org, "long");
     if (org.phone) {
       await org.admin.setViewportSize({ width: 320, height: 640 });
-      await record(org, "long-320", "controlled response");
+      await controlledSheet(org, "long-320");
       await org.admin.setViewportSize(org.viewport);
     }
     await cancel(org);
@@ -302,13 +343,13 @@ async function confirmation(org) {
   let paused = false;
   async function check(route) {
     const request = route.request();
-    if (request.headers()["next-action"] && request.postData()?.includes(org.original.installation_id)) {
+    if (request.postData()?.includes(org.original.installation_id)) {
       paused = true;
       await release.promise;
     }
     await route.continue();
   }
-  await org.admin.route("**/*", check);
+  org.actions.handle = check;
   try {
     await review(org).press("Enter");
     await sheet(org).getByText("Checking removal", { exact: true }).waitFor();
@@ -317,7 +358,7 @@ async function confirmation(org) {
     await record(org, "checking", "live with delayed response");
   } finally {
     release.resolve();
-    await org.admin.unroute("**/*", check);
+    org.actions.handle = null;
   }
   await exact(org).waitFor();
   assert.equal(await exact(org).inputValue(), "");
@@ -362,6 +403,10 @@ async function readerModes(org) {
       await page.goto(settings(org.code) + "?" + query);
       const views = mode === "side_by_side" ? 2 : 1;
       for (let index = 0; index < views; index++) {
+        if (org.phone && views === 2) {
+          const flip = page.locator(".mx-half.phone-shown .mx-flip");
+          await flip.getByRole("radio", { name: index ? "B" : "A" }).click();
+        }
         const view = panel.nth(index);
         await view.locator(".admin-history-notice").waitFor();
         assert.equal(await button(view, "Review removal").count(), 0);
@@ -386,7 +431,8 @@ async function readerModes(org) {
       await page.getByRole("group", { name: "People on this page" }).getByRole("button", { name: /Anna Morozova/ }).click();
     }
     await button(page.getByRole("group", { name: "Anna Morozova", exact: true }), "Follow").click();
-    await page.locator(".mx-follow-status").waitFor();
+    const following = org.phone ? button(page, "Following Anna Morozova · actions") : page.locator(".mx-follow-status");
+    await following.waitFor();
     await details(org);
     const copy = panel.locator(".plugin-profile[inert]");
     await copy.waitFor();
@@ -406,7 +452,7 @@ async function readerModes(org) {
     await button(page, org.phone ? "Following Anna Morozova · actions" : "Stop").click();
     if (org.phone) await button(page.getByRole("dialog", { name: "Following Anna Morozova" }), "Stop following").click();
     await button(page, "Stop following").click();
-    await page.locator(".mx-follow-status").waitFor({ state: "hidden" });
+    await following.waitFor({ state: "hidden" });
     assert(!leaked);
   } finally {
     await page.close();
@@ -433,6 +479,10 @@ async function denied(org) {
     });
     await sheet(org).waitFor({ state: "hidden" });
     assert.equal((await read(org.deputy, plugins(org.code))).installed.find(row => row.passport_id === notes.id).state, "enabled");
+    await until("The expired administrator still sees Settings", async () =>
+      await org.admin.getByText("Choose a section in the tree", { exact: true }).isVisible() ||
+      await org.admin.getByText("No such page", { exact: true }).isVisible() ||
+      await org.panel.getByText(/No such page|Administration access lost/).first().isVisible());
     await record(org, "denied");
   } finally {
     await mark(true);
@@ -499,7 +549,11 @@ async function protectedLink(org) {
   assert(!(await sheet(org).innerText()).includes(items[0].target.key));
   await record(org, "protected");
   await cancel(org);
-  const released = await post(org.owner, api + "/references/detach", { ...fields, operation_id: randomUUID() }, org.headers);
+  const saved = (await read(org.owner, api + "/items")).items.find(row => row.source.lifetime === task.source.lifetime);
+  const attached = saved.slots.find(entry => entry.slot.id === slot.slot.id);
+  assert.deepEqual(attached.target, items[0].target);
+  const released = await post(org.owner, api + "/references/detach",
+    { ...fields, slot: attached.slot, operation_id: randomUUID() }, org.headers);
   assert.equal(released.outcome, "saved");
   await open(org);
   await until("The previous link never released", async () => {
@@ -510,6 +564,19 @@ async function protectedLink(org) {
   });
   assert.equal(await exact(org).inputValue(), "");
   await cancel(org);
+}
+
+async function showOnCanvas(org, target) {
+  if (!org.phone) return target.scrollIntoViewIfNeeded();
+  const canvas = await org.panel.locator(".mx-canvas").boundingBox();
+  const middle = canvas.y + canvas.height / 2;
+  const offset = async () => {
+    const rect = await target.boundingBox();
+    return rect.y + rect.height / 2 - middle;
+  };
+  await org.admin.mouse.move(canvas.x + 12, middle);
+  await org.admin.mouse.wheel(0, await offset());
+  await until("The plugin control did not clear the toolbars", async () => Math.abs(await offset()) < 50);
 }
 
 async function removeNotes(org) {
@@ -527,7 +594,7 @@ async function removeNotes(org) {
   let accepted = false;
   async function loseReply(route) {
     const request = route.request();
-    if (!request.headers()["next-action"] || !request.postData()?.includes(original.installation_id))
+    if (!request.postData()?.includes(original.installation_id))
       return route.continue();
     confirmations++;
     const response = await route.fetch();
@@ -539,14 +606,14 @@ async function removeNotes(org) {
   const row = panel.locator('.prow[data-room-anchor="plugins:' + original.installation_id + '"]');
   control(org, "pause-before-batch");
   try {
-    await admin.route("**/*", loseReply);
+    org.actions.handle = loseReply;
     try {
       await exact(org).press("Enter");
       await until("Expected the original acceptance to commit", () => accepted);
       await row.locator(".stt.removing").waitFor();
       assert.equal(confirmations, 1);
     } finally {
-      await admin.unroute("**/*", loseReply);
+      org.actions.handle = null;
     }
     await dismiss(admin);
     await row.scrollIntoViewIfNeeded();
@@ -568,20 +635,32 @@ async function removeNotes(org) {
     control(org, "release-worker");
   }
   await row.locator(".stt.removed").waitFor({ timeout: 90_000 });
-  await row.scrollIntoViewIfNeeded();
+  const notice = panel.locator(".plugin-completion");
+  await notice.getByText("Notes removed", { exact: true }).waitFor();
+  await notice.scrollIntoViewIfNeeded();
+  if (org.phone) await record(org, "removed-confirmation");
+  await showOnCanvas(org, row);
   await row.getByText(/Removed from Alpha by Anna Morozova/).waitFor();
   assert(await row.locator("time").getAttribute("datetime"));
   await record(org, "removed");
-  await button(row, "Open the marketplace").press("Enter");
+  const market = button(row, "Open the marketplace");
+  if (org.phone) await market.tap();
+  else await market.press("Enter");
   await panel.getByRole("radio", { name: /Marketplace/, checked: true }).waitFor();
   const card = panel.locator(".mcard").filter({ has: button(panel, "Notes") });
   await button(card, "Install").waitFor();
-  await card.scrollIntoViewIfNeeded();
+  const reinstall = button(card, "Install");
+  await showOnCanvas(org, card);
   await record(org, "market");
-  await button(card, "Install").press("Enter");
+  if (org.phone) await reinstall.tap();
+  else await reinstall.press("Enter");
   await panel.getByText(/new installation in Alpha/).waitFor();
   await button(panel, "Install Notes").press("Enter");
   await installed(panel, "Notes").locator(".stt.enabled").waitFor({ timeout: 120_000 });
+  await notice.getByText("Notes installed", { exact: true }).waitFor();
+  await dismiss(admin);
+  await showOnCanvas(org, installed(panel, "Notes"));
+  await record(org, "fresh");
   await row.locator(".stt.removed").waitFor();
   const replacement = await listed(org, notes);
   assert.notEqual(replacement.installation_id, original.installation_id);
@@ -595,8 +674,6 @@ async function removeNotes(org) {
   await until("The new Notes backend did not start", async () => (await request(replacement.installation_id)).ok());
   assert.deepEqual((await (await request(replacement.installation_id)).json()).entries, []);
   assert.deepEqual((await read(org.owner, notesAPI(org.beta) + "/lists/list_items")).entries, before.entries);
-  await dismiss(admin);
-  await record(org, "fresh");
   await old.goto(link);
   await old.getByText("No such page", { exact: true }).waitFor();
   assert.equal(await old.locator('iframe.mx-panel-frame[src*="/p/notes/"]').count(), 0);
@@ -609,14 +686,14 @@ async function removeNotes(org) {
 }
 
 async function removeDisabledNotes(org, installation) {
-  // The new copy is empty. A count of zero still needs an independent completion check.
+  // The fresh copy contains only a service row. Its deletion still needs an independent completion check.
   await change(org, notes, false);
   await open(org);
   await sheet(org).getByText(/The plugin is disabled/).waitFor();
   await readyToRemove(org, notes);
   await record(org, "disabled-notes");
   const row = org.panel.locator('.prow[data-room-anchor="plugins:' + installation + '"]');
-  control(org, "pause-before-batch");
+  control(org, "pause-after-first-batch");
   try {
     await confirm(org).press("Enter");
     await row.locator(".stt.removing").waitFor();
@@ -689,7 +766,11 @@ export async function checkRemoval(browser, base) {
     const contexts = [];
     try {
       const org = await prepare(browser, setup, size, contexts, folder);
-      results[size] = await journey(org);
+      try {
+        results[size] = await journey(org);
+      } finally {
+        await org.admin.unrouteAll({ behavior: "wait" });
+      }
     } finally {
       await Promise.all(contexts.map(context => context.close()));
       rmSync(folder, { recursive: true, force: true });

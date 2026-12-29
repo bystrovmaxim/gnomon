@@ -254,6 +254,26 @@ test("removed — verified history names the requester and completion time, ordi
   assert.doesNotMatch(dropped, /erased|Alex Morgan/);
 });
 
+test("completion notices require a verified transition for the same installation", () => {
+  const pending = { installed: [{ ...row, state: "removing" as const, removal: history }], removed: [] };
+  const done = { installed: [], removed: [completed] };
+  const fresh = { ...row, installation_id: "new" };
+  const installing = { ...done, installed: [{ ...fresh, state: "installing" as const }] };
+  const enabled = { ...done, installed: [fresh] };
+  assert.deepEqual(policy.removalNotice(pending, done), { title: "Notes", state: "removed" });
+  assert.deepEqual(policy.removalNotice(installing, enabled), { title: "Notes", state: "installed" });
+  assert.deepEqual(policy.removalNotice(done, enabled), { title: "Notes", state: "installed" });
+  assert.deepEqual(policy.removalNotice({ installed: [row], removed: [] }, done), { title: "Notes", state: "removed" });
+  assert.equal(policy.removalNotice(done, done), null);
+  assert.equal(policy.removalNotice({ installed: [], removed: [] }, enabled), null);
+  assert.equal(policy.removalNotice(enabled, enabled), null);
+  assert.equal(policy.removalNotice(pending, { installed: [], removed: [{ ...completed, removal: null }] }), null);
+  assert.equal(policy.removalNotice(pending, { installed: [], removed: [{ ...completed, removal: history }] }), null);
+  assert.equal(policy.removalNotice(pending, { installed: [], removed: [{ ...completed, installation_id: "elsewhere" }] }), null);
+  assert.equal(policy.removalNotice(installing, { installed: [fresh], removed: [] }), null);
+  assert.equal(policy.removalNotice(installing, { installed: [row], removed: [completed] }), null);
+});
+
 test("market — keep the separate marketplace and existing install operation after completion", async () => {
   assert.equal(pluginTab("market"), "market");
   assert.equal(removable(completed), false);

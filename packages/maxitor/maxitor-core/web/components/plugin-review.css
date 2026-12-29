@@ -1,4 +1,8 @@
 /* Plugin information shares the same hierarchy in the catalog, details and installation review. */
+.marketplace-page .plugin-completion { align-items: flex-start; overflow-wrap: anywhere; }
+.marketplace-page .plugin-completion svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.marketplace-page .plugin-completion p { margin: 3px 0 0; }
+
 .marketplace-page .grid .by,
 .plugin-install-heading .by {
   color: var(--muted);

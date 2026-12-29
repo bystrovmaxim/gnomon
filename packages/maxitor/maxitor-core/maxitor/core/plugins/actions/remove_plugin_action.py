@@ -23,7 +23,6 @@ from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     InspectPluginChangeAction,
     InspectResult,
 )
-from maxitor.core.plugins.actions.inspect_removal_scope_action import InspectRemovalScopeParams
 from maxitor.core.plugins.actions.request_install_action import PluginStateResult
 from maxitor.core.plugins.actions.review_plugin_removal_action import (
     ReviewPluginRemovalAction,
@@ -33,6 +32,7 @@ from maxitor.core.plugins.plugin_removal_started_event import PluginRemovalStart
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.removal_inspection_controller import REMOVAL_INSPECTION, RemovalInspectionController
+from maxitor.core.plugins.removal_scope_request import RemovalScopeRequest
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.presence.registry import PRESENCE_CONNECTION_KEY, PresenceRegistryController
 from maxitor.core.roles import AccountRole
@@ -81,7 +81,7 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
     @result_instance("identity", str, required=True)  # type: ignore[untyped-decorator]
-    @result_instance("request", InspectRemovalScopeParams, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("request", RemovalScopeRequest, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Consume the review first and identify the complete set of admission keys")
     async def admission_aspect(
         self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections,
@@ -100,7 +100,7 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
             peers = await box.run(CheckReferenceChangeAction, CheckReferenceChangeParams(
                 organization=UUID(org), operation="remove", selections=plan.selections, candidate=plan.candidate,
             ))
-        return {"identity": check.identity, "request": InspectRemovalScopeParams(
+        return {"identity": check.identity, "request": RemovalScopeRequest(
             organization=UUID(org), installation=params.installation_id, release=UUID(selected["version_id"]),
             operation_id=uuid4(), participants=tuple(UUID(key) for key in peers.participants),
         )}
@@ -116,7 +116,7 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         presence = cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY])
         inspector = cast(RemovalInspectionController, connections[REMOVAL_INSPECTION])
-        request = cast(InspectRemovalScopeParams, state["request"])
+        request = cast(RemovalScopeRequest, state["request"])
         org, operation, keys = request.organization, request.operation_id, request.participants
         account = str(ctx.get(Ctx.User.user_id))
         tab = (str(org), account, str(ctx.get(Ctx.User.session_id)), str(ctx.get("user.review_tab")), int(ctx.get("user.review_revision")))

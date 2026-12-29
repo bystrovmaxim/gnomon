@@ -221,7 +221,8 @@ async def _dispatch(
             _, identity, organization, installations = command
             rows = await _progress(machine, connections, organization, installations, pending, progress_capacity)
             return PROGRESS_RESPONSE.dump_json(("progress", identity, rows))
-        operation, params = command
+        operation, request = command
+        params = InspectRemovalScopeParams.model_validate(request.model_dump())
         if (not params.guard_pid or params.expected_epochs or not params.participants
                 or len(set(params.participants)) != len(params.participants)):
             raise ValueError("invalid maintenance request")

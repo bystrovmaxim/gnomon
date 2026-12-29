@@ -41,7 +41,7 @@ import { pluginTab } from "./administration/compare";
 import { Tile } from "./PluginTile";
 import { PluginRemovalDialog } from "./PluginRemovalDialog";
 import { PluginRemovalStatus } from "./PluginRemovalStatus";
-import { removable } from "@/lib/plugin-removal";
+import { removable, removalNotice } from "@/lib/plugin-removal";
 import type { Refusal } from "@/lib/core";
 
 const MAX_WHEEL = 50 * 1024 * 1024;
@@ -154,6 +154,23 @@ function ExtensionRequirements({ requirements }: { requirements: ExtensionRequir
 
 function fitsExtensions(items: ExtensionRequirement[]) {
   return items.every((item) => item.status === "compatible");
+}
+
+function RemovalNotice({ listing, orgName }: { listing: Listing; orgName: string }) {
+  const last = useRef(listing);
+  const [notice, setNotice] = useState<ReturnType<typeof removalNotice>>(null);
+  useEffect(() => {
+    if (listing === last.current) return;
+    setNotice(removalNotice(last.current, listing));
+    last.current = listing;
+  }, [listing]);
+  if (!notice) return null;
+  return <div className="alert ok plugin-completion" role="status">
+    <Icon.check /><div><strong>{notice.title} {notice.state}</strong>
+      <p>{notice.state === "removed" ? `A new installation in ${orgName} will start with empty Maxitor-managed storage.` :
+        "This installation started with empty Maxitor-managed storage."}</p>
+    </div>
+  </div>;
 }
 
 export function PluginsPage({ code, orgName, initial: first }: { code: string; orgName: string; initial: Listing }) {
@@ -453,10 +470,12 @@ export function PluginsPage({ code, orgName, initial: first }: { code: string; o
       <div className="inner">
         <label className="search">
           <Icon.search />
-          <input type="search" placeholder="Search plugins by name, id or description" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search plugins" />
+          <input type="search" placeholder="Search plugins" title="Search plugins by name, id or description" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search plugins" />
           {query ? <Button type="button" variant="icon" className="clr" aria-label="Clear the search" onClick={() => setQuery("")}><Icon.x /></Button> : null}
         </label>
         {failure ? <div className="alert bad"><Icon.alert /><div>{failure}</div></div> : null}
+        {tab === "installed" && !following && !failure &&
+          <RemovalNotice key={JSON.stringify([code, query])} listing={listing} orgName={orgName} />}
         <div id="plugin-list">{body}</div>
       </div>
       {panel && !dialog && <DetailsPanel key={panelId ?? panel.passport_id} onRefresh={reload} titles={titles} installedTitles={installedTitles} code={code} onChanged={onChanged} details={panel} orgName={orgName}

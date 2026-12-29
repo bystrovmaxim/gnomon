@@ -1,5 +1,30 @@
 import type { Installed, Listing, Outcome, RemovalImpact, RemovalPreview, RemovalReceipt } from "@/app/plugins";
 
+type VisiblePlugins = Pick<Listing, "installed" | "removed">;
+
+/** Only an observed transition with a verified removal belongs in the success banner. */
+export function removalNotice(previous: VisiblePlugins, current: VisiblePlugins) {
+  const prior = new Map(previous.installed.map(item => [item.installation_id, item]));
+  const erased = new Map<string, string>();
+  for (const item of current.removed) {
+    if (!item.removal?.completed_at) continue;
+    const before = prior.get(item.installation_id);
+    if (before?.passport_id === item.passport_id && (before.state === "removing" || removable(before)))
+      return { title: item.title, state: "removed" } as const;
+    erased.set(item.passport_id, item.installation_id);
+  }
+  for (const item of current.installed) {
+    const old = erased.get(item.passport_id);
+    if (item.state !== "enabled" || !old || item.installation_id === old) continue;
+    const before = prior.get(item.installation_id);
+    // Warm packages can finish before the first poll sees an installing row.
+    if (before ? before.state === "installing" && before.passport_id === item.passport_id :
+      previous.removed.some(row => row.installation_id === old && row.removal?.completed_at))
+      return { title: item.title, state: "installed" } as const;
+  }
+  return null;
+}
+
 export function removable(row: Installed) {
   return row.state === "enabled" || row.state === "disabled";
 }

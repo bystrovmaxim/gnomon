@@ -476,7 +476,7 @@ async def check_private_read(core, store, org, dsn, reader):
             result = await client.inspect(request)
             assert result is not None and result.verified and len(result.releases) == 1, result
             assert result.releases[0].wheel_digest == digest
-            assert not result.bindings and password not in result.model_dump_json()
+            assert not hasattr(result, "bindings") and password not in result.model_dump_json()
             assert result.epochs == ((installation, 1),)
             assert result.inventories[0].participant.installation_id == installation
             async with store.removal_session(org, request.operation_id, (installation,)) as held:

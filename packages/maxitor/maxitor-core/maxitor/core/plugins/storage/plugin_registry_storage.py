@@ -18,7 +18,6 @@ from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity impor
 from maxitor.core.datamodel.plugins.removal_table_core_entity import RemovalTableCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
-from maxitor.core.extension_api.delivery import DEPLOYMENT_LOCK, LIFECYCLE_LOCK
 from maxitor.core.plugins.ddl import build_statements, literal, version_grants
 from maxitor.core.plugins.entities import (
     OrganizationPluginCoreEntity,
@@ -45,6 +44,8 @@ from maxitor.core.plugins.tree_builder import Node
 from maxitor.core.plugins.wheel import WheelContents
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
+from maxitor.core.storage.deployment_guard import DEPLOYMENT_LOCK
+from maxitor.core.storage.organization_lifecycle_guard import LIFECYCLE_LOCK
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
 
 from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany

@@ -12,13 +12,14 @@ from maxitor.core.plugins.entities import OrganizationPluginCoreEntity
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.removal_reference_binding import RemovalReferenceBinding
+from maxitor.core.plugins.removal_scope_report import RemovalScopeReport
+from maxitor.core.plugins.removal_scope_request import RemovalScopeRequest
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.verified_removal_release import VerifiedRemovalRelease
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
-from maxitor_plugin_sdk.references.reference_inventory import ReferenceInventory
 from maxitor_plugin_sdk.references.reference_participant import ReferenceParticipant
 from pydantic import Field
 
@@ -33,22 +34,13 @@ from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
 
 
-class InspectRemovalScopeParams(BaseParams):
-    organization: UUID = Field(description="Organization under review")
-    installation: UUID = Field(description="Stable installation identity")
-    release: UUID = Field(description="Currently selected release")
-    operation_id: UUID = Field(description="Correlation identity for this observation")
-    accepted: bool = Field(default=False, description="Reconcile a frozen removal instead of preparing a review")
-    participants: tuple[UUID, ...] = Field(default=(), description="Affected installation IDs in this organization")
-    expected_epochs: tuple[tuple[UUID, int], ...] = Field(default=(), description="Admissions acquired for this operation")
-    guard_pid: int | None = Field(default=None, gt=0, description="Dedicated registry backend for final inspection")
+class InspectRemovalScopeParams(RemovalScopeRequest, BaseParams):
     separate_releases: frozenset[UUID] = Field(
         default=frozenset(), exclude=True, repr=False, description="Reference stores bound by the installer only",
     )
 
 
-class InspectRemovalScopeResult(BaseResult):
-    operation_id: UUID = Field(description="Echo of the inspection identity")
+class InspectRemovalScopeResult(RemovalScopeReport, BaseResult):
     tables: tuple[RemovalTableCoreEntity, ...] = Field(default=(), exclude=True, repr=False, description="Local physical order")
     resumed: bool = Field(default=False, exclude=True, description="A takeover was recorded after the initial pickup")
     passport_id: str = Field(default="", exclude=True, description="Installer-verified plugin identity")
@@ -56,12 +48,6 @@ class InspectRemovalScopeResult(BaseResult):
     bindings: tuple[RemovalReferenceBinding, ...] = Field(
         default=(), exclude=True, repr=False, description="Installer-local connection choices",
     )
-    inventories: tuple[ReferenceInventory, ...] = Field(default=(), repr=False, description="Private paired SDK evidence")
-    epochs: tuple[tuple[UUID, int], ...] = Field(default=(), repr=False, description="Independent admission observations")
-    verified: bool = Field(description="Whether every relevant release is accounted for")
-    guarded_writes: bool = Field(default=False, description="All affected releases declare the installation write check")
-    worker_ready: bool = Field(default=False, description="Paired installer can resume accepted removals")
-    releases: tuple[VerifiedRemovalRelease, ...] = Field(default=(), description="Complete scope or no evidence")
 
 
 @meta(description="Verify ownership of every managed copy before accepting removal", domain=PluginsDomain)

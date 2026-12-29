@@ -13,11 +13,9 @@ from pathlib import Path
 from typing import Annotated, Literal, cast
 from uuid import UUID, uuid4
 
-from maxitor.core.plugins.actions.inspect_removal_scope_action import (
-    InspectRemovalScopeParams,
-    InspectRemovalScopeResult,
-)
-from maxitor.core.plugins.actions.read_removal_progress_action import ReadRemovalProgressResult
+from maxitor.core.plugins.removal_progress_report import RemovalProgressReport
+from maxitor.core.plugins.removal_scope_report import RemovalScopeReport
+from maxitor.core.plugins.removal_scope_request import RemovalScopeRequest
 from pydantic import Field, TypeAdapter
 
 from aoa.action_machine.intents.meta import meta
@@ -30,10 +28,11 @@ type AdmissionOperation = Literal["acquire", "recover"]
 type AdmissionEpochs = tuple[tuple[UUID, int], ...]
 PROGRESS_LIMIT = 64
 type ProgressIds = Annotated[tuple[UUID, ...], Field(min_length=1, max_length=PROGRESS_LIMIT)]
-type PrivateCommand = tuple[AdmissionOperation, InspectRemovalScopeParams] | tuple[Literal["progress"], UUID, UUID, ProgressIds]
+type PrivateCommand = tuple[AdmissionOperation, RemovalScopeRequest] | tuple[Literal["progress"], UUID, UUID, ProgressIds]
 PRIVATE_COMMAND = TypeAdapter(cast(type[PrivateCommand], PrivateCommand))
 ADMISSION_RESPONSE = TypeAdapter(tuple[AdmissionOperation, UUID, AdmissionEpochs])
-PROGRESS_RESPONSE = TypeAdapter(tuple[Literal["progress"], UUID, tuple[ReadRemovalProgressResult, ...]])
+type ProgressResponse = tuple[Literal["progress"], UUID, tuple[RemovalProgressReport, ...]]
+PROGRESS_RESPONSE = TypeAdapter(cast(type[ProgressResponse], ProgressResponse))
 
 
 @meta(description="The paired installer can inspect the managed copies of an installation")
@@ -96,13 +95,13 @@ class RemovalInspectionController(BaseController):
         except (OSError, ValueError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             return None
 
-    async def inspect(self, request: InspectRemovalScopeParams) -> InspectRemovalScopeResult | None:
+    async def inspect(self, request: RemovalScopeRequest) -> RemovalScopeReport | None:
         """Treat a missing, foreign, truncated or late response as unavailable evidence."""
         data = await self._exchange(request.model_dump_json().encode())
         if not data:
             return None
         try:
-            result = InspectRemovalScopeResult.model_validate_json(data)
+            result = RemovalScopeReport.model_validate_json(data)
         except ValueError:
             return None
         selected = {item.release for item in result.releases}
@@ -113,7 +112,7 @@ class RemovalInspectionController(BaseController):
             return result.model_copy(update={"worker_ready": False})
         return result
 
-    async def _admission(self, operation: AdmissionOperation, request: InspectRemovalScopeParams) -> AdmissionEpochs | None:
+    async def _admission(self, operation: AdmissionOperation, request: RemovalScopeRequest) -> AdmissionEpochs | None:
         if not request.guard_pid or request.expected_epochs or not request.participants:
             return None
         data = await self._exchange(PRIVATE_COMMAND.dump_json((operation, request)))
@@ -128,20 +127,20 @@ class RemovalInspectionController(BaseController):
             return None
         return epochs
 
-    async def acquire(self, request: InspectRemovalScopeParams) -> AdmissionEpochs | None:
+    async def acquire(self, request: RemovalScopeRequest) -> AdmissionEpochs | None:
         """Return the separate participants' held epochs, an empty tuple for managed only, or no proof."""
         return await self._admission("acquire", request)
 
-    async def recover(self, request: InspectRemovalScopeParams) -> bool:
+    async def recover(self, request: RemovalScopeRequest) -> bool:
         """After releasing the registry session, reopen only proven survivors of this operation."""
         return await self._admission("recover", request) == ()
 
     async def progress(
         self, organization: UUID, installations: tuple[UUID, ...],
-    ) -> dict[UUID, ReadRemovalProgressResult]:
+    ) -> dict[UUID, RemovalProgressReport]:
         """One bounded read for the visible installations. A missing or ambiguous observation stays unavailable."""
         results = {
-            key: ReadRemovalProgressResult(organization=organization, installation=key) for key in installations
+            key: RemovalProgressReport(organization=organization, installation=key) for key in installations
         }
         if not results or len(results) > PROGRESS_LIMIT:
             return results

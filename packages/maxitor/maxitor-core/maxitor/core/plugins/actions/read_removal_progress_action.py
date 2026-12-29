@@ -10,6 +10,7 @@ from maxitor.core.plugins.actions.inspect_removal_scope_action import (
 )
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.removal_progress_report import RemovalProgressReport
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
@@ -31,12 +32,8 @@ class ReadRemovalProgressParams(BaseParams):
     installation: UUID = Field(description="Exact installation with an accepted removal")
 
 
-class ReadRemovalProgressResult(BaseResult):
-    organization: UUID = Field(description="Organization owning the observation")
-    installation: UUID = Field(description="Requested stable installation identity")
-    available: bool = Field(default=False, description="A single snapshot covered the entire accepted scope")
-    remaining_records: int | None = Field(default=None, ge=0, description="Exact physical records left, if available")
-    resumed: bool = Field(default=False, description="Verified installation history contains a worker takeover")
+class ReadRemovalProgressResult(RemovalProgressReport, BaseResult):
+    """Publish a verified count for the selected installation."""
 
 
 @meta(description="Count the remaining records of one verified removal", domain=PluginsDomain)

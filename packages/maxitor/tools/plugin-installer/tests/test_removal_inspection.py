@@ -338,7 +338,8 @@ async def test_private_socket_only_accepts_bounded_read_contract(monkeypatch):
                 async with removal_listener(address, machine, connections):
                     pytest.fail("another listener replaced the owner")
             result = await client.inspect(request)
-            assert result == machine.run.return_value
+            assert result is not None
+            assert result.model_dump() == machine.run.return_value.model_dump()
             assert machine.run.await_args.args[0] == INSTALLER
             assert machine.run.await_args.args[2] == request
             assert machine.run.await_count == 1
@@ -576,7 +577,7 @@ async def test_separate_refusal_and_lost_hold_reply_reopen_in_reverse_order(sepa
             guarded = pair.request.model_copy(update={"expected_epochs": epochs})
             answer = await pair.client.inspect(guarded)
             assert answer and answer.worker_ready and answer.epochs == epochs
-            assert len(answer.inventories) == 2 and not answer.bindings
+            assert len(answer.inventories) == 2 and not hasattr(answer, "bindings")
             stale = await pair.client.inspect(guarded.model_copy(update={"expected_epochs": ((a, 1), (b, 2))}))
             assert stale and not stale.inventories and not stale.worker_ready
         pair.caller = False

@@ -102,7 +102,9 @@ def _control(action, size):
         raise ValueError("Missing or invalid private seed")
     pause = PRIVATE / "pause"
     unknown = PRIVATE / "unknown"
-    if action == "pause-before-batch":
+    if action in ("pause-before-batch", "pause-after-first-batch"):
+        if action == "pause-after-first-batch":
+            (PRIVATE / "skip-pickup").touch(exist_ok=False)
         pause.touch(exist_ok=False)
     elif action == "unknown-count":
         unknown.touch(exist_ok=False)
@@ -120,13 +122,14 @@ def _control(action, size):
     elif action == "release-worker":
         unknown.unlink(missing_ok=True)
         pause.unlink(missing_ok=True)
+        (PRIVATE / "skip-pickup").unlink(missing_ok=True)
     else:
         raise ValueError("Unknown stand control")
     print(json.dumps({"ok": True}))
 
 
 async def installer():
-    """Interrupt the real installer only after the claim commits and before its first deletion."""
+    """Pause only between committed transactions in the real installer."""
     from maxitor.core.plugins.storage.plugin_registry_storage import PluginRegistryStorage
     from maxitor.plugin_installer import loop, process
 
@@ -140,6 +143,9 @@ async def installer():
         async with claim(store):
             yield
         if not (PRIVATE / "pause").is_file():
+            return
+        if (PRIVATE / "skip-pickup").exists():
+            (PRIVATE / "skip-pickup").unlink()
             return
         (PRIVATE / "paused").touch()
         try:

@@ -13,14 +13,12 @@ from maxitor.core.plugins.actions.check_reference_change_action import (
     CheckReferenceChangeParams,
 )
 from maxitor.core.plugins.actions.inspect_plugin_change_action import InspectResult
-from maxitor.core.plugins.actions.inspect_removal_scope_action import (
-    InspectRemovalScopeParams,
-    InspectRemovalScopeResult,
-)
 from maxitor.core.plugins.actions.resolve_plugin_connections_action import Selection
 from maxitor.core.plugins.event_effect_schema import EventEffectSchema
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.removal_inspection_controller import REMOVAL_INSPECTION, RemovalInspectionController
+from maxitor.core.plugins.removal_scope_report import RemovalScopeReport
+from maxitor.core.plugins.removal_scope_request import RemovalScopeRequest
 from maxitor.core.plugins.tree_builder import visible
 from maxitor.core.plugins.verified_removal_release import VerifiedRemovalRelease
 from maxitor.core.roles import AccountRole
@@ -147,7 +145,7 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
     @result_instance("impact", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("scope", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("reasons", list, required=True)  # type: ignore[untyped-decorator]
-    @result_instance("observation", InspectRemovalScopeResult, required=False)  # type: ignore[untyped-decorator]
+    @result_instance("observation", RemovalScopeReport, required=False)  # type: ignore[untyped-decorator]
     @regular_aspect("Require a complete scope including the selected package and describe the storage boundary")
     async def storage_aspect(
         self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections
@@ -161,7 +159,7 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
                 candidate=params.plan.candidate,
             ))
             participants = tuple(UUID(key) for key in expected.participants)
-        request = InspectRemovalScopeParams(
+        request = RemovalScopeRequest(
             organization=params.organization, installation=params.installation, release=UUID(target.version_id),
             operation_id=params.operation_id, participants=participants, guard_pid=params.guard_pid,
             expected_epochs=params.expected_epochs,
@@ -205,7 +203,7 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
         self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> dict[str, Any]:
         reasons = list(cast(list[str], state["reasons"]))
-        answer = cast(InspectRemovalScopeResult | None, state["observation"])
+        answer = cast(RemovalScopeReport | None, state["observation"])
         participants: tuple[str, ...] = ()
         status = "clear"
         if any(s.references.version for s in params.plan.selections):
