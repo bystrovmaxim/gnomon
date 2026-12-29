@@ -169,27 +169,82 @@ async def _external(case):
     assert "dashboard" not in case.db
 
 
+async def _prepare_releases(case, old):
+    """Review both versions, then prove a draft can still be saved before confirmation."""
+    org, beta = case.organization_id, case.beta
+    assert case.releases["notes"] == beta.releases["notes"]
+    await _published(case)
+    await _published(beta)
+    await _volume(case)
+    plans = await _plans(case)
+    await case.upgrade_notes()
+    db = case.db["notes"]
+    assert db is not old and case.releases["notes"] != beta.releases["notes"]
+    item, note = await _published(case)
+    await _ambiguous(case, old)
+    review = await case.review()
+    assert review["review"] and not review["removal"]["reasons"], review["removal"]["reasons"]
+    await case.edit(item, note, "Edit after review", 2)
+    assert await db.fetchval(
+        "SELECT count(*) FROM note_change WHERE organization_id=$1 AND body='Edit after review'", org,
+    ) == 1
+    return plans, review
+
+
+async def _cutoff(case, old, before, original, review, grant):
+    """Stop writes to this installation before the first deletion. Keep Beta writable during cleanup."""
+    org, beta = case.organization_id, case.beta
+    db = case.db["notes"]
+    async with case.pause("after_batch") as between, case.pause("before_batch") as gate:
+        accepted = checked(await case.confirm(review, typed="notes"))
+        assert accepted == {"state": "removing"}
+        await case.scan()
+        await gate.reached()
+        assert not case.installer.log("batch")
+        assert all(_counts(rows)["item"] for rows in before)
+        for conn, rows in zip((old, db), before, strict=True):
+            assert await conn.fetchval("SELECT count(*) FROM item WHERE organization_id=$1", org) == rows["item"][0]
+        await _late(case, grant)
+        new = await case.request("notes", "POST", "/items", json={"title": "After cutoff"})
+        assert new.status_code in (401, 403, 404, 409), new.status_code
+        for operation in ("enable", "install", "cancel"):
+            refusal = await case.core_request("POST", "/api/v1/plugins/" + operation, json={
+                "code": case.code, "passport_id": case.host.passports["notes"], "review": review["review"],
+            })
+            assert refusal.status_code in (400, 403, 404, 409, 422)
+        assert await _snapshot(old, beta.organization_id) == original
+        (case.folder / "before_batch.reached").unlink()
+        await between.reached()
+        await beta.note()
+        kept = await _snapshot(old, beta.organization_id)
+        assert kept["note"][0] == original["note"][0] + 1
+        for table, (_, data) in original.items():
+            if data:
+                assert set(data.splitlines()).issubset(kept[table][1].splitlines()), table
+    return accepted, kept
+
+
+async def _reinstall(case, identity, old, grant, review):
+    await case.host.install("notes_next")
+    assert case.installations["notes"] != identity and case.db["notes"] is not old
+    await case.actor_headers()
+    assert (await case.confirm(review)).status_code == 409
+    await _late(case, grant)
+    await _fresh_home(case, identity)
+    listing = checked(await case.core_request("GET", f"/api/v1/organizations/{case.code}/plugins"))
+    assert [x["installation_id"] for x in listing["removed"]] == [str(identity)]
+    assert listing["removed"][0]["removal"]["remaining_records"] == 0
+    assert any(row["installation_id"] == str(case.installations["notes"]) for row in listing["installed"])
+    assert (await case.review())["review"]
+
+
 async def check(root, state):
     started = time.monotonic()
     async with scenario(root, state, "isolation") as case:
         org, beta = case.organization_id, case.beta
         old = case.db["notes"]
-        assert case.releases["notes"] == beta.releases["notes"]
-        await _published(case)
-        await _published(beta)
-        await _volume(case)
-        plans = await _plans(case)
-        await case.upgrade_notes()
+        plans, review = await _prepare_releases(case, old)
         db = case.db["notes"]
-        assert db is not old and case.releases["notes"] != beta.releases["notes"]
-        item, note = await _published(case)
-        await _ambiguous(case, old)
-        review = await case.review()
-        assert review["review"] and not review["removal"]["reasons"], review["removal"]["reasons"]
-        await case.edit(item, note, "Edit after review", 2)
-        assert await db.fetchval(
-            "SELECT count(*) FROM note_change WHERE organization_id=$1 AND body='Edit after review'", org,
-        ) == 1
         before = [await _snapshot(conn, org) for conn in (old, db)]
         assert all(rows["revision"][0] >= 2 and rows["note_change"][0] for rows in before)
         backup = case.folder / "before-removal.copy"
@@ -198,32 +253,7 @@ async def check(root, state):
         original = await _snapshot(old, beta.organization_id)
         identity = case.installations["notes"]
         grant = await _credential(case)
-        async with case.pause("after_batch") as between, case.pause("before_batch") as gate:
-            accepted = checked(await case.confirm(review, typed="notes"))
-            assert accepted == {"state": "removing"}
-            await case.scan()
-            await gate.reached()
-            assert not case.installer.log("batch")
-            assert all(_counts(rows)["item"] for rows in before)
-            for conn, rows in zip((old, db), before, strict=True):
-                assert await conn.fetchval("SELECT count(*) FROM item WHERE organization_id=$1", org) == rows["item"][0]
-            await _late(case, grant)
-            new = await case.request("notes", "POST", "/items", json={"title": "After cutoff"})
-            assert new.status_code in (401, 403, 404, 409), new.status_code
-            for operation in ("enable", "install", "cancel"):
-                refusal = await case.core_request("POST", "/api/v1/plugins/" + operation, json={
-                    "code": case.code, "passport_id": case.host.passports["notes"], "review": review["review"],
-                })
-                assert refusal.status_code in (400, 403, 404, 409, 422)
-            assert await _snapshot(old, beta.organization_id) == original
-            (case.folder / "before_batch.reached").unlink()
-            await between.reached()
-            await beta.note()
-            kept = await _snapshot(old, beta.organization_id)
-            assert kept["note"][0] == original["note"][0] + 1
-            for table, (_, data) in original.items():
-                if data:
-                    assert set(data.splitlines()).issubset(kept[table][1].splitlines()), table
+        accepted, kept = await _cutoff(case, old, before, original, review, grant)
         await case.wait(scan=False)
         after = [await _snapshot(conn, org) for conn in (old, db)]
         assert all(not any(_counts(rows).values()) for rows in after)
@@ -233,17 +263,7 @@ async def check(root, state):
         assert all(0 < batch["rows"] <= batch["limit"] for batch in batches)
         assert sum(batch["rows"] for batch in batches) == sum(sum(_counts(rows).values()) for rows in before)
         assert sum(batch["table"] == "item_versions" for batch in batches) >= 4
-        await case.host.install("notes_next")
-        assert case.installations["notes"] != identity and case.db["notes"] is not old
-        await case.actor_headers()
-        assert (await case.confirm(review)).status_code == 409
-        await _late(case, grant)
-        await _fresh_home(case, identity)
-        listing = checked(await case.core_request("GET", f"/api/v1/organizations/{case.code}/plugins"))
-        assert [x["installation_id"] for x in listing["removed"]] == [str(identity)]
-        assert listing["removed"][0]["removal"]["remaining_records"] == 0
-        assert any(row["installation_id"] == str(case.installations["notes"]) for row in listing["installed"])
-        assert (await case.review())["review"]
+        await _reinstall(case, identity, old, grant, review)
         await _external(case)
         assert await _snapshot(old, beta.organization_id) == kept
         return {

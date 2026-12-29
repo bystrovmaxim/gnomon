@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Callable
 from hashlib import sha256
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -98,6 +99,22 @@ class CheckPendingEventsAction(BaseAction[CheckPendingEventsParams, CheckPending
                 targets[subscriber] = (target.passport_id,)
         return {"plan": plan, "targets": targets, "incomplete": False}
 
+    @cast(Callable[[Any], Any], result_instance("plan", PlanEventChangeResult, required=True))
+    @cast(Callable[[Any], Any], result_instance("incomplete", bool, required=True))
+    @cast(Callable[[Any], Any], result_instance("targets", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("coverage", dict, required=True))
+    @regular_aspect("Group surviving declarations and permission periods by affected subscriber")
+    async def coverage_aspect(self, params: CheckPendingEventsParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        plan = cast(PlanEventChangeResult, state["plan"])
+        targets = cast(dict[str, tuple[str, ...]], state["targets"])
+        coverage: dict[str, tuple[list[str], set[UUID]]] = {key: ([], set()) for key in targets}
+        for rule in plan.after.rules:
+            if rule.subscriber_key in targets and rule.matches:
+                declarations, periods = coverage[rule.subscriber_key]
+                declarations.append(rule.declaration)
+                periods.update(m.period_id for m in rule.matches if m.period_id)
+        return {"plan": plan, "incomplete": state["incomplete"], "targets": targets, "coverage": coverage}
+
     @result_instance("plan", PlanEventChangeResult, required=True)  # type: ignore[untyped-decorator]
     @result_instance("incomplete", bool, required=True)  # type: ignore[untyped-decorator]
     @result_instance("requests", list, required=True)  # type: ignore[untyped-decorator]
@@ -107,6 +124,7 @@ class CheckPendingEventsAction(BaseAction[CheckPendingEventsParams, CheckPending
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         plan = cast(PlanEventChangeResult, state["plan"])
         targets = cast(dict[str, tuple[str, ...]], state["targets"])
+        coverage = cast(dict[str, tuple[list[str], set[UUID]]], state["coverage"])
         selected = {s.passport_id: s for s in params.selections}
         selected[params.candidate.passport_id] = params.candidate
         requests = []
@@ -129,18 +147,25 @@ class CheckPendingEventsAction(BaseAction[CheckPendingEventsParams, CheckPending
             declarations = [json.dumps(rule.declaration(), sort_keys=True)
                             for rule in await store.event_rules(member.version_id, None)
                             if not writers or rule.writer_key in writers]
-            periods: set[UUID] = set()
-            for rule in plan.after.rules:
-                if rule.subscriber_key == key and rule.matches:
-                    declarations.append(rule.declaration)
-                    periods.update(m.period_id for m in rule.matches if m.period_id)
+            surviving, periods = coverage[key]
+            declarations.extend(surviving)
             optional = tuple(d.passport_id for d in member.needs if d.provider_name and d.passport_id in member.event_writers)
             requests.append(PendingParams(
                 organization=params.organization, subscriber=key, since=period.since, rules=tuple(declarations),
                 grant=UUID(member.generation) if member.generation else None, journal=journal, writers=writers,
                 optional_writers=optional, periods=tuple(sorted(periods)),
             ))
+        return {"plan": plan, "requests": requests, "incomplete": incomplete}
+
+    @cast(Callable[[Any], Any], result_instance("plan", PlanEventChangeResult, required=True))
+    @cast(Callable[[Any], Any], result_instance("incomplete", bool, required=True))
+    @cast(Callable[[Any], Any], result_instance("requests", list, required=True))
+    @regular_aspect("Append the departing subscriber's whole queue after requests for surviving recipients")
+    async def departing_aspect(self, params: CheckPendingEventsParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        requests = list(cast(list[PendingParams], state["requests"]))
+        incomplete = bool(state["incomplete"])
         if params.operation == "remove":
+            store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
             departing = next(s for s in params.selections if s.installation == params.candidate.installation)
             if departing.state == "enabled" and (departing.event_writers or departing.generation):
                 try:
@@ -151,7 +176,7 @@ class CheckPendingEventsAction(BaseAction[CheckPendingEventsParams, CheckPending
                     requests.append(PendingParams(
                         organization=params.organization, subscriber=departing.passport_id, since=period.since, rules=(),
                     ))
-        return {"plan": plan, "requests": requests, "incomplete": incomplete}
+        return {"plan": state["plan"], "requests": requests, "incomplete": incomplete}
 
     @result_instance("plan", PlanEventChangeResult, required=True)  # type: ignore[untyped-decorator]
     @result_instance("deferred", tuple, required=True)  # type: ignore[untyped-decorator]

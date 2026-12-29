@@ -1,33 +1,27 @@
 """Exercise both sides of protected links and event queues before and after a confirmed removal."""
 
 import json
-from unittest.mock import patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-from fixtures_events import offered
-from maxitor.core.extension_api.delivery import TargetResult
-from maxitor.core.extensions.event_intake import INTAKE, IntakeUnavailableError
-from maxitor.core.plugins.actions.reconcile_event_periods_action import ReconcileEventPeriodsAction, ReconcileParams
-from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
-from maxitor_plugin_sdk.events.identity import identity
-from maxitor_plugin_sdk.events.intake_client import IntakeClient
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
-from optional_receiver import GENERATION
-from worker_fixture import Worker
 
 from .failures.optional_queue import drain, held, outcomes, positions
 from .optional_build import OBSERVER
-from .optional_operations import _authority
-from .optional_transport import observer_request
 from .reference_case import checked
 from .reference_failures import CALENDAR
 from .reference_maintenance import _hold, _resume
 from .reference_races import TASKS, interrupt, protections, schedule
-from .reference_server import machine
 from .removal_controls import scenario
+from .removal_deliveries import (
+    JOURNAL_NAME,
+    OBSERVER_NAME,
+    Deliveries,
+    approve_journal,
+    interrupt_notification,
+    journal_generation,
+    reconcile,
+)
 
-OBSERVER_NAME = "optional_observer"
-JOURNAL_NAME = "event_log"
 PROJECTS = "reference_projects"
 
 
@@ -94,48 +88,6 @@ async def links(root, state):
         return ["owner", "consumer", "release pending", "settled", "independent calendar", "held", "hidden"]
 
 
-class Deliveries:
-    """Forward signed requests unchanged, pausing replies only after the actual observer has committed."""
-
-    subscriber = OBSERVER
-
-    def __init__(self, case):
-        self.case = case
-        self.conn = case.host.admin
-
-    def worker(self, handler):
-        return Worker(self.case.db_info, handler, resolve=self.resolve)
-
-    async def resolve(self, target):
-        reply = await self.case.service.delivery(GENERATION, target.model_dump(mode="json"))
-        return TargetResult.model_validate(checked(reply))
-
-    async def receive(self, request):
-        assert request.url.path.startswith("/p/optional_observer/api/atlas/")
-        return await observer_request(
-            self.case.root, variant="standalone", release=str(self.case.releases[OBSERVER_NAME]),
-            dsn=self.case.host.dsn[OBSERVER_NAME], jwks=self.case.delivery_tokens.jwks(), method=request.method,
-            path=request.url.path, authorization=request.headers["authorization"], content=request.content.decode(),
-        )
-
-    async def count(self):
-        return await self.case.db[OBSERVER_NAME].fetchval(
-            "SELECT observed_count FROM observation_counts WHERE organization_id=$1", self.case.organization_id,
-        ) or 0
-
-    async def submit(self, *, renamed=False):
-        if renamed:
-            row = offered("ItemRenamedEvent", fields=dict(item_id=str(uuid4()), old_title="Old", new_title="New"))
-        else:
-            row = offered("ItemAddedEvent", fields=dict(item_id=str(uuid4()), title="Test"))
-        row["id"], row["written_at"] = identity()
-        row["organization_id"] = str(self.case.organization_id)
-        async with IntakeClient(self.case.origin, self.case.host.secrets["notes"]) as client:
-            response = await client.submit([row])
-            assert checked(response)["results"] == [{"id": row["id"], "status": "accepted"}]
-        return row
-
-
 async def sender(root, state):
     async with scenario(root, state, "sender", plugins=("notes", OBSERVER_NAME), beta=(), recovery=False) as case:
         events = Deliveries(case)
@@ -167,51 +119,43 @@ async def sender(root, state):
         return {"behind_head": 1, "awaiting_acknowledgement": 1, "saved": 2}
 
 
-async def approve_journal(case):
-    """Authorize this release separately each time, using its current marketplace decision."""
-    info = await case.offer(JOURNAL_NAME)
-    page = f"/api/v1/organizations/{case.code}/plugins/{JOURNAL_ID}"
-    details = checked(await case.core_request("GET", page))
-    access = details["event_access"]
-    assert access["journal"] and access["review"] and not access["generation"]
-    body = dict(
-        code=case.code, installation=access["installation"], version_id=access["version_id"],
-        digest=details["sha256"], review=access["review"], confirmed=True,
-    )
-    granted = checked(await case.core_request("POST", "/api/v1/plugins/events/journal/grant", json=body))
-    assert granted["state"] == "installing"
-    for field, value in info.items():
-        getattr(case.host, field)[JOURNAL_NAME] = value
-    case.installations[JOURNAL_NAME] = UUID(access["installation"])
-    await case.wait(JOURNAL_NAME, state="enabled")
+async def replace_observer(case, events, original, closed, grant):
+    """The replacement starts empty, with its own delivery period. The journal keeps its grant."""
+    await case.wait(OBSERVER_NAME)
     await case.actor_headers()
-    assert await journal_generation(case) == UUID(granted["generation"])
-    return UUID(granted["generation"])
+    assert await case.host.install(OBSERVER_NAME) != original
+    assert await events.count() == 0
+    new = await events.submit()
+    current = await outcomes(events, ["ineligible", "ineligible", None])
+    assert current[-1]["event_id"] == new["id"]
+    assert current[-1]["enabled_since"] != closed[0]["enabled_since"]
+    for _ in range(2):
+        await reconcile(case)
+        assert await positions(events) == current
+        assert await journal_generation(case) == grant
+        await outcomes(events, [None, None], subscriber=JOURNAL_ID)
 
 
-async def journal_generation(case):
-    grant = await case.host.registry.journal_access(str(case.organization_id))
-    return grant.generation if grant else None
-
-
-async def reconcile(case):
-    result = await machine().run(
-        _authority(), ReconcileEventPeriodsAction(), ReconcileParams(activating=True),
-        {REGISTRY: case.host.registry, INTAKE: case.intake},
-    )
-    assert not result.retry
-
-
-async def interrupt_notification(case, name, count, attempts):
-    plan = await case.review(name)
-    impact = plan["removal"]
-    assert plan["review"] and not plan["pending_events"], (name, plan["refusal"], impact["reasons"], plan["pending_events"])
-    closing = impact["closing_deliveries"], impact["closing_in_flight"]
-    assert closing == (count, attempts), (name, closing)
-    with patch.object(case.intake, "ended", side_effect=IntakeUnavailableError("events_unavailable")) as lost:
-        assert checked(await case.confirm(plan, name))["state"] == "removing"
-        lost.assert_awaited_once()
-        assert lost.await_args.args[:2] == (case.organization_id, case.host.passports[name])
+async def replace_journal(case, events, journal, grant):
+    """Reject late work for the old grant while preserving current observer positions."""
+    await interrupt_notification(case, JOURNAL_NAME, 2, 0)
+    assert not await journal_generation(case)
+    await case.wait(JOURNAL_NAME)
+    await case.actor_headers()
+    replacement = await approve_journal(case)
+    assert case.installations[JOURNAL_NAME] != journal and replacement != grant
+    fresh = await events.submit(renamed=True)
+    continuing = await outcomes(events, ["ineligible", "ineligible", None, None])
+    before = await outcomes(events, [None, None, None], subscriber=JOURNAL_ID)
+    assert [row["grant_generation"] for row in before] == [grant, grant, replacement]
+    assert before[-1]["event_id"] == fresh["id"]
+    await reconcile(case)
+    settled = await outcomes(events, ["ineligible", "ineligible", None], subscriber=JOURNAL_ID)
+    assert settled[-1]["grant_generation"] == replacement
+    await reconcile(case)
+    assert await positions(events, subscriber=JOURNAL_ID) == settled
+    assert await positions(events) == continuing
+    assert await journal_generation(case) == replacement
 
 
 async def recipients(root, state):
@@ -235,38 +179,8 @@ async def recipients(root, state):
             assert await positions(events, subscriber=JOURNAL_ID) == saved
         assert late.result().status == "idle"
         assert await positions(events) == closed
-        await case.wait(OBSERVER_NAME)
-        await case.actor_headers()
-        assert await case.host.install(OBSERVER_NAME) != original
-        assert await events.count() == 0
-        new = await events.submit()
-        current = await outcomes(events, ["ineligible", "ineligible", None])
-        assert current[-1]["event_id"] == new["id"]
-        assert current[-1]["enabled_since"] != closed[0]["enabled_since"]
-        for _ in range(2):
-            await reconcile(case)
-            assert await positions(events) == current
-            assert await journal_generation(case) == grant
-            await outcomes(events, [None, None], subscriber=JOURNAL_ID)
-
-        await interrupt_notification(case, JOURNAL_NAME, 2, 0)
-        assert not await journal_generation(case)
-        await case.wait(JOURNAL_NAME)
-        await case.actor_headers()
-        replacement = await approve_journal(case)
-        assert case.installations[JOURNAL_NAME] != journal and replacement != grant
-        fresh = await events.submit(renamed=True)
-        continuing = await outcomes(events, ["ineligible", "ineligible", None, None])
-        before = await outcomes(events, [None, None, None], subscriber=JOURNAL_ID)
-        assert [row["grant_generation"] for row in before] == [grant, grant, replacement]
-        assert before[-1]["event_id"] == fresh["id"]
-        await reconcile(case)
-        settled = await outcomes(events, ["ineligible", "ineligible", None], subscriber=JOURNAL_ID)
-        assert settled[-1]["grant_generation"] == replacement
-        await reconcile(case)
-        assert await positions(events, subscriber=JOURNAL_ID) == settled
-        assert await positions(events) == continuing
-        assert await journal_generation(case) == replacement
+        await replace_observer(case, events, original, closed, grant)
+        await replace_journal(case, events, journal, grant)
         return {"observer_closed": 2, "journal_closed": 2, "late_reply": "ignored", "new_approval": True}
 
 

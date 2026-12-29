@@ -54,6 +54,14 @@ def _create(table: Table) -> str:
     return statement
 
 
+def _foreign_keys(table: Table) -> list[str]:
+    """Record both ends of each relationship in the catalog's column order."""
+    return sorted(
+        f"{','.join(fk.columns.keys())}->{fk.referred_table.name}:{','.join(e.column.name for e in fk.elements)}"
+        for fk in table.foreign_key_constraints
+    )
+
+
 def compile_manifest() -> list[dict[str, Any]]:
     """Resolve local foreign keys together, keeping table definitions independent."""
     metadata = MetaData()
@@ -87,10 +95,7 @@ def compile_manifest() -> list[dict[str, Any]]:
             "kinds": [_CATALOG_TYPES[c.type.compile(dialect=_DIALECT)] for c in table.columns],
             "primary_key": list(table.primary_key.columns.keys()),
             "parents": sorted({fk.referred_table.name for fk in table.foreign_key_constraints}),
-            "foreign_keys": sorted(
-                f"{','.join(fk.columns.keys())}->{fk.referred_table.name}:{','.join(e.column.name for e in fk.elements)}"
-                for fk in table.foreign_key_constraints
-            ),
+            "foreign_keys": _foreign_keys(table),
             "create": create, "keys": keys, "comments": comments, "seed": seed,
             "insert": not seed and table.name != "reference_admissions", "update": UPDATES.get(table.name, []),
         })

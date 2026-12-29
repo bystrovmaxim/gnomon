@@ -18,11 +18,7 @@ DRIVERS = {
 }
 
 
-def verify(report):
-    """Report only a complete successful run. No skipped case can stand in for observed behavior."""
-    assert set(report) == set(DRIVERS)
-    rows = {name: result["actual"] for name, result in report.items()}
-    review = rows["review"]
+def verify_review(review):
     assert set(review) == {"authority", "connections", "failed"}
     assert all(review["authority"][key] is True for key in (
         "cancelled", "exact_name", "wrong_organization", "wrong_tab", "follow", "revocation", "disabled", "accepted_once",
@@ -34,14 +30,18 @@ def verify(report):
     assert review["failed"] == {
         "installing": "needed_by", "failed": "review_available", "replay": "stale_review", "drop": "history_only",
     }
-    obligations = rows["obligations"]
+
+
+def verify_obligations(obligations):
     assert set(obligations) == {"links", "sender", "recipients"}
     assert set(obligations["links"]) >= {"owner", "consumer", "release pending", "settled", "independent calendar", "held", "hidden"}
     assert obligations["sender"] == {"behind_head": 1, "awaiting_acknowledgement": 1, "saved": 2}
     recipients = obligations["recipients"]
     assert recipients["new_approval"] and recipients["late_reply"] == "ignored"
     assert recipients["observer_closed"] == recipients["journal_closed"] == 2
-    isolated = rows["isolation"]
+
+
+def verify_isolation(isolated):
     assert isolated["identical_sources"] > 0 and isolated["ambiguous"] == "storage_unverified"
     assert len(isolated["before"]) == len(isolated["after"]) == 2
     assert all(any(row.values()) for row in isolated["before"]) and all(not any(row.values()) for row in isolated["after"])
@@ -49,7 +49,9 @@ def verify(report):
     assert isolated["fresh_installation"] and isolated["stale_confirmation"] == 409
     assert isolated["matching_keys"] == 2501 and isolated["confirmation"] == {"state": "removing"}
     assert isolated["batches"] and set(isolated["plans"]) == {"lookup", "count", "history", "foreign_key"}
-    recovered = rows["recovery"]
+
+
+def verify_recovery(recovered):
     assert recovered["interruptions"] == ["before_batch", "within_batch", "before_finish"]
     assert set(recovered["restarts"]) == {"core", "installer", "postgres"}
     assert [r["outcome"] for r in recovered["claim_results"]] == ["busy", "removed"]
@@ -59,6 +61,16 @@ def verify(report):
         "RemovePluginAction", "RemovalPickup", "RemovalTakeover", "RemovalTakeover", "RemovalTakeover", "CompletePluginRemovalAction",
     ]
     assert recovered["batches"] and not any(recovered["after"].values())
+
+
+def verify(report):
+    """Report only a complete successful run. No skipped case can stand in for observed behavior."""
+    assert set(report) == set(DRIVERS)
+    rows = {name: result["actual"] for name, result in report.items()}
+    verify_review(rows["review"])
+    verify_obligations(rows["obligations"])
+    verify_isolation(rows["isolation"])
+    verify_recovery(rows["recovery"])
     text = json.dumps(report, allow_nan=False)
     if re.search(r"postgres(?:ql)?://|https?://|/tmp/|[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", text, re.I):
         raise ValueError("The removal report must omit credentials, paths and private identifiers")

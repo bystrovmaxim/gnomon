@@ -113,7 +113,7 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
             )
             receiver = access.named(params.plugin)
             expected = access.authorities[receiver.installation].model_dump(mode="json")
-            if any(claims.get(name) != value for name, value in expected.items()):
+            if not expected.items() <= claims.items():
                 raise SignInRefusedError("unauthorized")
             matches = [s for s in access.selections if s.installation == str(binding.owner_organization_plugin_id)]
             if len(matches) != 1:

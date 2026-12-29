@@ -240,4 +240,10 @@ A second participant followed the published instructions against a new disposabl
 
 The first independent proxy request after reinstall exposed an omission in the guide. The private gateway needs the new page's installation binding. The [gateway instructions](../../docs/plugins/core-api.md#gateway) now explain it. Missing and stale bindings returned 404. With the new binding, `GET /p/notes/api/atlas/lists/list_items` returned HTTP 200 `{"entries":[],"next":null}`. The former publication and draft were absent even at their prior moment. The author identified every distinct verified managed version and the external owner's responsibility. The operator retained the hold when evidence was missing and identified the trusted artifacts needed for recovery. Both disposable stands were stopped.
 
+## Pull request checks
+
+The first packaging check caught installer actions leaking into the web graph through shared response types. Their wire schemas now stand alone. The rebuilt graphs passed the action ownership test. The browser fixture now includes the removal policy module used by the shared client.
+
+The Follow exercise caught a separate layout bug. A private sheet could resize the observer’s inert profile even when all input stayed private. The panel now marks the entire dialog private. In a two-account diagnostic the profile stayed 882 × 650 on desktop and 375 × 449 on a phone, rounded to the nearest pixel. The browser exercise compares both dimensions to the profile before confirmation within one pixel. Removing the flag caused exactly one failure among the 27 focused web tests.
+
 The local browser status, dedicated desktop and phone evidence and PR CI belong to the exact pushed commit. They are reported on the pull request.

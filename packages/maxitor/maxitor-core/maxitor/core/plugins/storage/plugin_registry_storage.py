@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
@@ -15,7 +14,6 @@ from maxitor.core.datamodel.plugins.event_installation import EventInstallationC
 from maxitor.core.datamodel.plugins.plugin_event_period_core_entity import PluginEventPeriodCoreEntity
 from maxitor.core.datamodel.plugins.plugin_event_subscription import PluginEventSubscriptionCoreEntity
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
-from maxitor.core.datamodel.plugins.removal_table_core_entity import RemovalTableCoreEntity
 from maxitor.core.entities import OrganizationCoreEntity, UserCoreEntity
 from maxitor.core.errors import CoreRefusalError, OrganizationNotFoundError
 from maxitor.core.plugins.ddl import build_statements, literal, version_grants
@@ -28,14 +26,18 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginReferenceTargetCoreEntity,
     PluginReferenceUseCoreEntity,
-    PluginRemovalScopeCoreEntity,
     PluginVersionCoreEntity,
     PluginVersionLifecycle,
 )
 from maxitor.core.plugins.event_registry import declaration_rows
-from maxitor.core.plugins.removal_target import RemovalTarget
 from maxitor.core.plugins.schema_name import schema_name_of
-from maxitor.core.plugins.storage import registry_handover
+from maxitor.core.plugins.storage import (
+    registry_handover,
+    registry_removal_history,
+    registry_removal_inventory,
+    registry_removal_session,
+    registry_removal_worker,
+)
 from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
 from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS, PluginEventStorage
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
@@ -44,8 +46,6 @@ from maxitor.core.plugins.tree_builder import Node
 from maxitor.core.plugins.wheel import WheelContents
 from maxitor.core.schemas import CoreSchemas, identifier
 from maxitor.core.storage.core_storage import CoreStorage
-from maxitor.core.storage.deployment_guard import DEPLOYMENT_LOCK
-from maxitor.core.storage.organization_lifecycle_guard import LIFECYCLE_LOCK
 from maxitor_plugin_sdk.plugin_schema import PluginSchema
 
 from aoa.action_machine.domain import AssociationMany, AssociationOne, CompositeMany
@@ -84,6 +84,29 @@ class PluginRegistryStorage(PostgresStorage):
         return PluginRegistryStorageWrapper
 
     # Share the existing statements, never a storage instance, transaction or connection.
+    removal_session = registry_removal_session.removal_session
+    verify_removal_guards = registry_removal_session.verify_removal_guards
+    removal_transaction = registry_removal_session.removal_transaction
+    removal_snapshot = registry_removal_inventory.removal_snapshot
+    removal_releases = registry_removal_inventory.removal_releases
+    removal_layout = registry_removal_inventory.removal_layout
+    populated_tables = registry_removal_inventory.populated_tables
+    removal_candidates = registry_removal_worker.removal_candidates
+    removal_passports = registry_removal_worker.removal_passports
+    removal_claim = registry_removal_worker.removal_claim
+    verify_worker_claim = registry_removal_worker.verify_worker_claim
+    claim_transaction = registry_removal_worker.claim_transaction
+    record_removal = registry_removal_worker.record_removal
+    lock_removal = registry_removal_worker.lock_removal
+    removal_batch_sql = staticmethod(registry_removal_worker.removal_batch_sql)
+    delete_removal_rows = registry_removal_worker.delete_removal_rows
+    has_removal_rows = registry_removal_worker.has_removal_rows
+    count_removal_rows = registry_removal_worker.count_removal_rows
+    preceding_installations = registry_removal_history.preceding_installations
+    removal_installation = registry_removal_history.removal_installation
+    installation_intervals = registry_removal_history.installation_intervals
+    removal_scopes = registry_removal_history.removal_scopes
+    insert_removal_scope = registry_removal_history.insert_removal_scope
     activate_references = registry_handover.activate_references
     reference_versions = registry_handover.reference_versions
     reference_gates = registry_handover.reference_gates
@@ -171,89 +194,7 @@ class PluginRegistryStorage(PostgresStorage):
     @property
     def removal_pid(self) -> int:
         """Identify the exact backend holding the admission keys for the private reader."""
-        owner = self._removal_owner
-        if not owner or self._require_connection().get_server_pid() != owner[3]:
-            raise ValueError("unbound removal backend")
-        return owner[3]
-
-    @asynccontextmanager
-    async def removal_session(
-        self, organization: UUID, operation: UUID, installations: tuple[UUID, ...], *, timeout: float = 4,
-    ) -> AsyncIterator[PluginRegistryStorage]:
-        """Pin one fresh, unpooled session across private reads and the final transaction."""
-        if not self._removal_dsn or len(set(installations)) != len(installations) or self._removal_owner:
-            raise ValueError("invalid removal binding")
-        keys = tuple(sorted(installations))
-        session = PluginRegistryStorage(
-            connection_params=self._removal_dsn, schemas=self._schemas, selection_link=self._selection_link,
-        )
-        identities = [f"admission:{organization}:{key}" for key in keys]
-        identities.append(f"removal:{organization}:{operation}")
-        try:
-            async with asyncio.timeout(timeout):
-                await session.open()
-                conn = session._require_connection()
-                await conn.execute(f"SET search_path TO {self._schemas.search_path('plugins')}")
-                await conn.execute("SELECT pg_advisory_lock_shared($1,$2)", *DEPLOYMENT_LOCK)
-                await conn.execute("SELECT pg_advisory_lock($1,hashtext($2))", LIFECYCLE_LOCK, str(organization))
-                for identity in identities:
-                    await conn.execute("SELECT pg_advisory_lock(hashtextextended($1,0))", identity)
-                session._removal_owner = (organization, operation, keys, conn.get_server_pid())
-            try:
-                yield session
-            finally:
-                session._removal_owner = None
-                if not conn.is_closed() and not conn.is_in_transaction():
-                    for identity in reversed(identities):
-                        await conn.execute("SELECT pg_advisory_unlock(hashtextextended($1,0))", identity)
-                    await conn.execute("SELECT pg_advisory_unlock($1,hashtext($2))", LIFECYCLE_LOCK, str(organization))
-                    await conn.execute("SELECT pg_advisory_unlock_shared($1,$2)", *DEPLOYMENT_LOCK)
-        finally:
-            # Closing the dedicated backend also releases a partial acquisition on timeout.
-            await session.close()
-
-    async def verify_removal_guards(
-        self, organization: UUID, operation: UUID, installations: tuple[UUID, ...], pid: int,
-    ) -> None:
-        """Check all caller-owned keys on this database before admitting an irreversible transition."""
-        identities = [f"admission:{organization}:{key}" for key in installations]
-        identities.append(f"removal:{organization}:{operation}")
-        verified = await self._fetchval(
-            """WITH held AS (
-                 SELECT classid::bigint AS hi,objid::bigint AS lo,objsubid,mode FROM pg_locks
-                 WHERE pid=$6 AND locktype='advisory' AND granted
-                   AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
-               )
-               SELECT EXISTS(SELECT FROM held WHERE objsubid=2 AND hi=$1 AND lo=$2 AND mode='ShareLock')
-                 AND EXISTS(SELECT FROM held WHERE objsubid=2 AND hi=$3 AND lo=(hashtext($4)::bigint & 4294967295)
-                             AND mode='ExclusiveLock')
-                 AND NOT EXISTS (
-                   SELECT FROM unnest($5::text[]) k WHERE NOT EXISTS (
-                     SELECT FROM held WHERE objsubid=1 AND mode='ExclusiveLock'
-                       AND hi=((hashtextextended(k,0) >> 32) & 4294967295)
-                       AND lo=(hashtextextended(k,0) & 4294967295)))""",
-            (*DEPLOYMENT_LOCK, LIFECYCLE_LOCK, str(organization), identities, pid),
-        )
-        if not verified:
-            raise ValueError("lost removal guards")
-
-    @asynccontextmanager
-    async def removal_transaction(
-        self, organization: UUID, operation: UUID, installations: tuple[UUID, ...], *, timeout: float = 4,
-    ) -> AsyncIterator[datetime]:
-        """Recheck the session locks and acquire the ordinary organization write lock last."""
-        if self._removal_owner != (organization, operation, tuple(sorted(installations)), self.removal_pid):
-            raise ValueError("changed removal participants")
-        conn = self._require_connection()
-        if conn.is_in_transaction():
-            raise ValueError("nested removal transaction")
-        async with self.transaction():
-            async with asyncio.timeout(timeout):
-                await self.verify_removal_guards(organization, operation, installations, self.removal_pid)
-                changed = await self.organization_lock(str(organization))
-            yield changed
-            if self._require_connection() is not conn or self.removal_pid != conn.get_server_pid():
-                raise ValueError("changed removal backend")
+        return registry_removal_session.removal_pid(self)
 
     # A normal loss and a revocation both close coverage at the organization change time.
     # Only revocation leaves work for the reconciler, even if the same scope reopens first.
@@ -518,358 +459,6 @@ class PluginRegistryStorage(PostgresStorage):
             sha256=row["sha256"],
             schema_name=schema,
             plugin=AssociationOne(id=plugin, entity=parent),
-        )
-
-    async def preceding_installations(
-        self, organization: UUID, plugin: str, installation: UUID
-    ) -> list[OrganizationPluginCoreEntity]:
-        """Include prior removals, failed Drops and any competing owner for the exact organization."""
-        rows = await self._fetch(
-            """SELECT id::text,state,created_at,updated_at FROM organization_plugin
-               WHERE organization_id=$1 AND plugin_id=$2::text::uuid AND id<>$3 ORDER BY created_at,id""",
-            (organization, plugin, installation),
-        )
-        return [
-            OrganizationPluginCoreEntity.partial(
-                id=row["id"], state=OrganizationPluginLifecycle(row["state"]),
-                created_at=row["created_at"], updated_at=row["updated_at"],
-            )
-            for row in rows
-        ]
-
-    @asynccontextmanager
-    async def removal_snapshot(self) -> AsyncIterator[None]:
-        """Keep placement, history and physical evidence on one read-only snapshot."""
-        async with self.transaction():
-            await self._execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY", ())
-            yield
-
-    async def removal_releases(self, plugin: str) -> list[PluginVersionCoreEntity]:
-        """Include withdrawn deployments and incomplete metadata for the owning plugin."""
-        rows = await self._fetch(
-            """SELECT p.id::text AS owner,p.name,p.passport_id,v.id::text,v.version,v.sha256,v.state,
-                      v.schema_name,v.database_user,v.deployed_at
-               FROM plugin_version v JOIN plugin p ON p.id=v.plugin_id
-               WHERE p.id=$1::text::uuid AND (v.deployed_at IS NOT NULL OR v.schema_name IS NOT NULL
-                      OR v.database_user IS NOT NULL) ORDER BY v.id""",
-            (plugin,),
-        )
-        return [
-            PluginVersionCoreEntity.partial(
-                id=row["id"], version=row["version"], sha256=row["sha256"], state=PluginVersionLifecycle(row["state"]),
-                schema_name=row["schema_name"], database_user=row["database_user"], deployed_at=row["deployed_at"],
-                plugin=AssociationOne(id=row["owner"], entity=PluginCoreEntity.partial(
-                    id=row["owner"], name=row["name"], passport_id=row["passport_id"],
-                )),
-            )
-            for row in rows
-        ]
-
-    async def removal_layout(self, release: UUID) -> tuple[RemovalTableCoreEntity, ...]:
-        """Read catalog facts through the installer login, using the registered namespace and role."""
-        rows = await self._fetch(
-            """SELECT c.relname AS id,n.nspname AS namespace,
-                      ARRAY(SELECT concat(
-                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
-                                   FROM unnest(fk.conkey) WITH ORDINALITY AS k(num,pos)
-                                   JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num),
-                                  '->', parent.relname, ':',
-                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
-                                   FROM unnest(fk.confkey) WITH ORDINALITY AS k(num,pos)
-                                   JOIN pg_attribute a ON a.attrelid=parent.oid AND a.attnum=k.num))
-                            FROM pg_constraint fk JOIN pg_class parent ON parent.oid=fk.confrelid
-                            WHERE fk.conrelid=c.oid AND fk.contype='f' AND parent.relnamespace=n.oid
-                            ORDER BY 1) AS foreign_keys,
-                      ARRAY(SELECT concat(
-                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
-                                   FROM unnest(fk.conkey) WITH ORDINALITY AS k(num,pos)
-                                   JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num),
-                                  '->', parent.relname, ':',
-                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
-                                   FROM unnest(fk.confkey) WITH ORDINALITY AS k(num,pos)
-                                   JOIN pg_attribute a ON a.attrelid=parent.oid AND a.attnum=k.num))
-                            FROM pg_constraint fk JOIN pg_class parent ON parent.oid=fk.confrelid
-                            WHERE fk.conrelid=c.oid AND fk.contype='f' AND parent.relnamespace<>n.oid
-                            ORDER BY 1) AS core_keys,
-                      ARRAY(SELECT a.attname FROM pg_attribute a WHERE a.attrelid=c.oid
-                            AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum) AS columns,
-                      ARRAY(SELECT typ.typname FROM pg_attribute a JOIN pg_type typ ON typ.oid=a.atttypid
-                            WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-                            AND typ.typnamespace='pg_catalog'::regnamespace ORDER BY a.attnum) AS kinds,
-                      ARRAY(SELECT a.attname FROM pg_attribute a
-                            WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-                            AND NOT has_table_privilege(deployment.oid,c.oid,'UPDATE')
-                            AND has_column_privilege(deployment.oid,c.oid,a.attnum,'UPDATE')
-                            ORDER BY a.attname) AS update_columns,
-                      ARRAY(SELECT a.attname FROM pg_index i
-                            CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(num,pos)
-                            JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.num
-                            WHERE i.indrelid=c.oid AND i.indisprimary AND k.pos<=i.indnkeyatts ORDER BY k.pos) AS primary_key,
-                      ARRAY(SELECT DISTINCT parent.relname FROM pg_constraint fk
-                            JOIN pg_class parent ON parent.oid=fk.confrelid
-                            WHERE fk.conrelid=c.oid AND fk.contype='f' AND parent.relnamespace=n.oid
-                            ORDER BY parent.relname) AS parents,
-                      EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid AND i.indisprimary AND i.indisvalid
-                             AND i.indisready AND i.indpred IS NULL) AS indexed,
-                      (c.relkind='r' AND n.nspowner='maxitor_installer'::regrole AND c.relowner=n.nspowner
-                       AND deployment.rolcanlogin AND NOT deployment.rolsuper AND NOT deployment.rolcreaterole
-                       AND pg_has_role(deployment.oid,'maxitor_plugin','MEMBER')
-                       AND has_schema_privilege(deployment.oid,n.oid,'USAGE')) AS owned,
-                      (NOT c.relrowsecurity AND NOT c.relispartition AND NOT c.relhassubclass
-                       AND NOT EXISTS(SELECT 1 FROM pg_trigger tr WHERE tr.tgrelid=c.oid AND NOT tr.tgisinternal)
-                       AND NOT EXISTS(SELECT 1 FROM pg_constraint fk JOIN pg_class parent ON parent.oid=fk.confrelid
-                                      JOIN pg_namespace pn ON pn.oid=parent.relnamespace
-                                      WHERE fk.conrelid=c.oid AND fk.contype='f' AND pn.oid<>n.oid
-                                      AND (pn.nspname<>$2 OR fk.confdeltype<>'r' OR NOT fk.convalidated))
-                       AND NOT EXISTS(SELECT 1 FROM pg_constraint fk JOIN pg_class child ON child.oid=fk.conrelid
-                                      WHERE fk.confrelid=c.oid AND fk.contype='f'
-                                      AND (child.relnamespace<>n.oid OR fk.confdeltype NOT IN ('a','r')
-                                           OR NOT fk.convalidated))) AS restricted,
-                      ARRAY(SELECT privilege FROM unnest(ARRAY['DELETE','INSERT','SELECT','TRUNCATE','UPDATE']) privilege
-                            WHERE has_table_privilege(deployment.oid,c.oid,privilege) ORDER BY privilege) AS rights,
-                      ARRAY(SELECT concat_ws(':',a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,
-                                             a.attgenerated,has_column_privilege(deployment.oid,c.oid,a.attnum,'UPDATE'))
-                            FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum)
-                      || ARRAY(SELECT pg_get_constraintdef(k.oid) FROM pg_constraint k
-                               WHERE k.conrelid=c.oid ORDER BY k.conname)
-                      || ARRAY(SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i
-                               WHERE i.indrelid=c.oid AND i.indisvalid ORDER BY 1) AS definition,
-                      NOT EXISTS(
-                          SELECT 1 FROM pg_constraint fk WHERE fk.contype='f' AND fk.confrelid=c.oid
-                          AND NOT EXISTS(SELECT 1 FROM pg_index ix WHERE ix.indrelid=fk.conrelid
-                                         AND ix.indisvalid AND ix.indisready AND ix.indpred IS NULL
-                                         AND ix.indkey[0]=fk.conkey[1])) AS foreign_access
-               FROM plugin_version v
-               JOIN pg_namespace n ON n.nspname=v.schema_name
-               JOIN pg_roles deployment ON deployment.rolname=v.database_user
-               JOIN pg_class c ON c.relnamespace=n.oid AND c.relkind IN ('r','p','f','m','v')
-               WHERE current_user='maxitor_installer' AND v.id=$1 ORDER BY c.relname""",
-            (release, self._schemas.organization),
-        )
-        return tuple(RemovalTableCoreEntity(**row) for row in rows)
-
-    async def populated_tables(
-        self, organization: UUID, release: PluginVersionCoreEntity, tables: tuple[str, ...]
-    ) -> list[RemovalTableCoreEntity]:
-        """Probe one organization in each reviewed table without returning its rows."""
-        if not tables:
-            return []
-        namespace = release.schema_name
-        owner = release.plugin.entity
-        if owner is None or not namespace or namespace != schema_name_of(owner.name, release.version):
-            raise ValueError("unverified release namespace")
-        probes = [
-            f"SELECT {literal(name)}::text AS id WHERE EXISTS (SELECT 1 FROM "
-            f"{identifier(namespace)}.{identifier(name)} WHERE organization_id=$1)"
-            for name in tables
-        ]
-        rows = await self._fetch(" UNION ALL ".join(probes), (organization,))
-        return [RemovalTableCoreEntity.partial(id=row["id"]) for row in rows]
-
-    async def removal_candidates(self) -> list[OrganizationPluginCoreEntity]:
-        """List unfinished work without a claim or a durable polling cursor."""
-        rows = await self._fetch(
-            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text
-               FROM organization_plugin WHERE state='removing' ORDER BY updated_at,id""", (),
-        )
-        return [OrganizationPluginCoreEntity.partial(**row) for row in rows]
-
-    async def removal_passports(self, plugins: tuple[UUID, ...]) -> list[PluginCoreEntity]:
-        rows = await self._fetch(
-            "SELECT id::text,passport_id FROM plugin WHERE id=ANY($1::uuid[])", (plugins,),
-        )
-        return [PluginCoreEntity.partial(**row) for row in rows]
-
-    @asynccontextmanager
-    async def removal_claim(self, organization: UUID, plugin: UUID) -> AsyncIterator[PluginRegistryStorage | None]:
-        """Use an unpooled per-call connection. Its session, not a row, owns the pair across commits."""
-        if self._pool is not None or self._worker_backend is not None:
-            raise ValueError("removal requires a dedicated connection")
-        await self.open()
-        conn = self._require_connection()
-        if conn.is_in_transaction():
-            raise ValueError("removal cannot inherit an open transaction")
-        key = f"plugin-removal:{organization}:{plugin}"
-        try:
-            await self._execute(f"SET search_path TO {self._schemas.search_path('plugins')}", ())
-            if not await self.try_hold(key):
-                yield None
-                return
-            self._worker_backend = (conn.get_server_pid(), key)
-            try:
-                yield self
-            finally:
-                self._worker_backend = None
-                if not conn.is_closed() and not conn.is_in_transaction() and self._require_connection() is conn:
-                    await self.release(key, verify=True)
-        except BaseException:
-            # Close even if cancellation raced the lock acknowledgement or the unlock failed.
-            if not conn.is_closed():
-                conn.terminate()
-            raise
-
-    async def verify_worker_claim(self) -> None:
-        """A live connection alone is insufficient if a session-level hold was released."""
-        conn = self._require_connection()
-        owner = self._worker_backend
-        if not owner or conn.is_closed() or owner[0] != conn.get_server_pid():
-            raise ValueError("missing removal claim")
-        held = await self._fetchval(
-            """SELECT EXISTS (
-                 SELECT 1 FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock'
-                   AND pid=pg_backend_pid() AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
-                   AND objsubid=1 AND classid::bigint=((hashtext($1)::bigint >> 32) & 4294967295)
-                   AND objid::bigint=(hashtext($1)::bigint & 4294967295)
-               )""", (owner[1],),
-        )
-        if held is not True:
-            raise ValueError("lost removal claim")
-
-    @asynccontextmanager
-    async def claim_transaction(self) -> AsyncIterator[None]:
-        """Never replace a lost claim by acquiring another connection inside a running job."""
-        conn = self._require_connection()
-        if conn.is_closed() or conn.is_in_transaction():
-            raise ValueError("missing removal claim")
-        async with self.transaction():
-            await self.verify_worker_claim()
-            yield
-            if self._require_connection() is not conn:
-                raise ValueError("lost removal claim")
-            await self.verify_worker_claim()
-
-    async def record_removal(
-        self, target: RemovalTarget, at: datetime, operation: str, *, complete: bool = False,
-    ) -> None:
-        """Write a system version. Only a verified finalization changes state."""
-        values: dict[str, Any] = {"updated_at": at}
-        if complete:
-            values.update(state="removed", reason=None)
-        await self.update(
-            "organization_plugin",
-            {"organization_id": str(target.organization), "id": str(target.installation)},
-            values, at, None, operation,
-        )
-
-    async def lock_removal(self, organization: UUID) -> datetime:
-        """Acquire the transaction-scoped deployment and organization guards in lifecycle order."""
-        await self.deployment_guard(organization=str(organization))
-        return await self.organization_lock(str(organization))
-
-    @staticmethod
-    def removal_batch_sql(table: RemovalTableCoreEntity) -> str:
-        """Bind only the tenant and the limit. The validated catalog supplies the complete key."""
-        if not table.namespace or not table.primary_key or table.primary_key[0] != "organization_id":
-            raise ValueError("unscoped removal table")
-        relation = f"{identifier(table.namespace)}.{identifier(table.id)}"
-        keys = tuple(identifier(key) for key in table.primary_key)
-        columns = ", ".join(keys)
-        predicate = " AND ".join(f"t.{key}=k.{key}" for key in keys)
-        return (
-            f"WITH keys AS MATERIALIZED (SELECT {columns} FROM {relation} WHERE organization_id=$1 "
-            f"ORDER BY {columns} LIMIT $2 FOR UPDATE), "
-            f"deleted AS (DELETE FROM {relation} t USING keys k WHERE t.organization_id=$1 AND {predicate} RETURNING 1) "
-            "SELECT (SELECT count(*) FROM keys) AS selected, (SELECT count(*) FROM deleted) AS deleted"
-        )
-
-    async def delete_removal_rows(self, organization: UUID, table: RemovalTableCoreEntity, limit: int) -> int:
-        """Delete at most one batch inside the installer's current transaction."""
-        if limit < 1 or not self._require_connection().is_in_transaction():
-            raise ValueError("bounded removal transaction required")
-        row = await self._fetchrow(self.removal_batch_sql(table), (organization, limit))
-        if not row or row["selected"] != row["deleted"] or not 0 < row["deleted"] <= limit:
-            raise ValueError("inconsistent removal count")
-        return int(row["deleted"])
-
-    async def has_removal_rows(self, organization: UUID, table: RemovalTableCoreEntity) -> bool:
-        """Check the verified organization-leading index without enumerating rows."""
-        relation = f"{identifier(table.namespace)}.{identifier(table.id)}"
-        present = await self._fetchval(f"SELECT EXISTS (SELECT 1 FROM {relation} WHERE organization_id=$1)", (organization,))
-        if not isinstance(present, bool):
-            raise ValueError("incomplete removal probe")
-        return present
-
-    async def count_removal_rows(self, organization: UUID, tables: tuple[RemovalTableCoreEntity, ...]) -> int:
-        """Read a complete count from the caller's consistent snapshot. Empty verified sets contribute zero."""
-        total = 0
-        for table in tables:
-            relation = f"{identifier(table.namespace)}.{identifier(table.id)}"
-            amount = await self._fetchval(f"SELECT count(*) FROM {relation} WHERE organization_id=$1", (organization,))
-            if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
-                raise ValueError("incomplete removal count")
-            total += amount
-        return total
-
-    async def removal_installation(
-        self, organization: UUID, installation: UUID
-    ) -> OrganizationPluginCoreEntity | None:
-        """Resolve the exact installation, including disabled, in-progress and historical rows."""
-        row = await self._fetchrow(
-            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,
-                      state,installed_by::text,created_at,updated_at
-               FROM organization_plugin WHERE organization_id=$1 AND id=$2""",
-            (organization, installation),
-        )
-        if row is None:
-            return None
-        return OrganizationPluginCoreEntity.partial(
-            id=row["id"], organization_id=row["organization_id"], plugin_id=row["plugin_id"],
-            plugin_version_id=row["plugin_version_id"], state=OrganizationPluginLifecycle(row["state"]),
-            installed_by=row["installed_by"], created_at=row["created_at"], updated_at=row["updated_at"],
-        )
-
-    async def installation_intervals(
-        self, organization: UUID, installation: UUID
-    ) -> list[OrganizationPluginCoreEntity]:
-        """Keep every interval, including repeated selections of the same release."""
-        rows = await self._fetch(
-            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,state,
-                      installed_by::text,created_at,updated_at,valid_from_at,valid_to_at,operation,author_id::text
-               FROM organization_plugin_versions
-               WHERE organization_id=$1 AND id=$2 ORDER BY valid_from_at""",
-            (organization, installation),
-        )
-        return [
-            OrganizationPluginCoreEntity.partial(
-                id=row["id"], organization_id=row["organization_id"], plugin_id=row["plugin_id"],
-                plugin_version_id=row["plugin_version_id"], state=OrganizationPluginLifecycle(row["state"]),
-                installed_by=row["installed_by"], created_at=row["created_at"], updated_at=row["updated_at"],
-                valid_from_at=row["valid_from_at"], valid_to_at=row["valid_to_at"], operation=row["operation"],
-                author=AssociationOne(id=row["author_id"]) if row["author_id"] is not None else None,
-            )
-            for row in rows
-        ]
-
-    async def removal_scopes(
-        self, organization: UUID, installation: UUID
-    ) -> list[PluginRemovalScopeCoreEntity]:
-        """Return the accepted set separately from the mutable marketplace selection."""
-        rows = await self._fetch(
-            """SELECT id,organization_id,organization_plugin_id,plugin_version_id,
-                      wheel_digest,layout_digest,created_at,updated_at
-               FROM plugin_removal_scopes WHERE organization_id=$1 AND organization_plugin_id=$2
-               ORDER BY plugin_version_id""",
-            (organization, installation),
-        )
-        return [
-            PluginRemovalScopeCoreEntity(
-                id=row["id"], organization_id=row["organization_id"],
-                installation=AssociationOne(id=str(row["organization_plugin_id"])),
-                plugin_version=AssociationOne(id=str(row["plugin_version_id"])),
-                wheel_digest=row["wheel_digest"], layout_digest=row["layout_digest"],
-                created_at=row["created_at"], updated_at=row["updated_at"],
-            )
-            for row in rows
-        ]
-
-    async def insert_removal_scope(self, scope: PluginRemovalScopeCoreEntity) -> None:
-        """Append one verified release on the caller's acceptance transaction."""
-        await self._execute(
-            """INSERT INTO plugin_removal_scopes
-                  (id,organization_id,organization_plugin_id,plugin_version_id,wheel_digest,layout_digest,created_at)
-               VALUES ($1,$2,$3,$4,$5,$6,$7)""",
-            (scope.id, scope.organization_id, UUID(str(scope.installation.id)), UUID(str(scope.plugin_version.id)),
-             scope.wheel_digest, scope.layout_digest, scope.created_at),
         )
 
     async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:

@@ -338,13 +338,14 @@ function sheet(actions: Record<string, unknown>) {
       titles: new Map([[passport, "Notes"], ["tasks", "Tasks"]]), onClose: () => closed++, onAccepted: () => accepted++ });
     if (!dialog) return null;
     const portal = dialog.type(dialog.props);
-    portal.type(portal.props);
+    const window = portal.type(portal.props);
     const children = dialog.props.children;
     const find = (node: any, match: (node: any) => boolean): any => {
       if (Array.isArray(node)) return node.map(child => find(child, match)).find(Boolean);
       return !node?.props ? null : match(node) ? node.props : find(node.props.children, match);
     };
     return {
+      surface: find(window, node => node.props.role === "dialog"),
       markup: renderToStaticMarkup(children),
       input: find(children, node => node.type === "input"),
       submit: find(children, node => node.props.variant === "danger"),
@@ -367,6 +368,7 @@ test("Escape discards the private input, Follow has neither a sheet nor a reques
   assert.match(dialog.render()!.markup, /Checking removal/);
   await flush();
   const initial = dialog.render()!;
+  assert.equal(initial.surface["data-follow-private"], "");
   assert.equal(initial.input.value, "");
   assert.equal(initial.input["data-follow-private"], "");
   assert.equal(initial.input.autoComplete, "off");

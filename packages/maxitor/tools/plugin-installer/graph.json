@@ -7726,6 +7726,69 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:coverage",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:coverage",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:incomplete",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:incomplete",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:plan",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:plan",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:targets",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:targets",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:incomplete",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:incomplete",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:plan",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:plan",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:requests",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:requests",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect|@result_checker|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect:answers",
       "is_dag": false,
       "properties": {},
@@ -7868,6 +7931,24 @@
       "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
       "target_id": "maxitor.core.plugins.actions.plan_event_change_action.PlanEventChangeAction",
       "type": "@depends"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@regular_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@regular_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction",
+      "target_id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect",
+      "type": "@regular_aspect"
     },
     {
       "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction|@regular_aspect|maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
@@ -8023,6 +8104,33 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:affected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:affected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:links",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:links",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:reason",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:reason",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:compatibility_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:compatibility_aspect:affected",
       "is_dag": false,
       "properties": {},
@@ -8113,15 +8221,6 @@
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:affected",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect",
-      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:affected",
-      "type": "@result_checker"
-    },
-    {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:links",
       "is_dag": false,
       "properties": {},
@@ -8131,12 +8230,66 @@
       "type": "@result_checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:participants",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:participants",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:reason",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect",
       "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:reason",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:selected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:selected",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:participants",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:participants",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:reason",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:reason",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:records",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:records",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect|@result_checker|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:releasing",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:releasing",
       "type": "@result_checker"
     },
     {
@@ -8156,6 +8309,15 @@
       "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction",
       "target_id": "maxitor.core.roles.AccountRole",
       "type": "@check_roles"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction|@regular_aspect|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect",
+      "type": "@regular_aspect"
     },
     {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction|@regular_aspect|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:compatibility_aspect",
@@ -8209,6 +8371,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction",
       "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction|@regular_aspect|maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction",
+      "target_id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
       "type": "@regular_aspect"
     },
     {
@@ -9295,39 +9466,165 @@
       "type": "field"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:cutoff",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:bindings",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:cutoff",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:bindings",
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:origin",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:guarded_writes",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:origin",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:guarded_writes",
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:selection",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:history",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:selection",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:history",
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:used",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:used",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:used",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:bindings",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:bindings",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:guarded_writes",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:guarded_writes",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:history",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:history",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:used",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:used",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:bindings",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:bindings",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:cutoff",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:cutoff",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:deployments",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:deployments",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:guarded_writes",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:guarded_writes",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:passport_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:passport_id",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:used",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:used",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect:cutoff",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect:cutoff",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect:observed",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect:observed",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:history",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:used",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:history",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:bindings",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:bindings",
       "type": "@result_checker"
     },
     {
@@ -9340,39 +9637,48 @@
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:observed",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:guarded_writes",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:observed",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:guarded_writes",
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:cutoff",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:passport_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:passport_id",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:physical",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:physical",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:verified",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:verified",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:history",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:cutoff",
-      "type": "@result_checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:origin",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:origin",
-      "type": "@result_checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:selection",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:selection",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:history",
       "type": "@result_checker"
     },
     {
@@ -9385,48 +9691,21 @@
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:bindings",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:history",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:bindings",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:history",
       "type": "@result_checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:cutoff",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:participants",
       "is_dag": false,
       "properties": {},
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:cutoff",
-      "type": "@result_checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:guarded_writes",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:guarded_writes",
-      "type": "@result_checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:origin",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:origin",
-      "type": "@result_checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:selection",
-      "is_dag": false,
-      "properties": {},
-      "relationship": "Composition",
-      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
-      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:selection",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:participants",
       "type": "@result_checker"
     },
     {
@@ -9436,6 +9715,24 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
       "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:used",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect:history",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect:history",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect|@result_checker|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect:used",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect:used",
       "type": "@result_checker"
     },
     {
@@ -9484,6 +9781,42 @@
       "type": "@depends"
     },
     {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction|@regular_aspect|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction|@regular_aspect|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction|@regular_aspect|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction|@regular_aspect|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect",
+      "type": "@regular_aspect"
+    },
+    {
       "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction|@regular_aspect|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
       "is_dag": false,
       "properties": {},
@@ -9517,6 +9850,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction",
       "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction|@regular_aspect|maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction",
+      "target_id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect",
       "type": "@regular_aspect"
     },
     {
@@ -11643,6 +11985,60 @@
       "type": "@result_checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:blocked",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:blocked",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:cycle",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:cycle",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:edges",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:edges",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:graph",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:graph",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:navigation",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:navigation",
+      "type": "@result_checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:selected",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:selected",
+      "type": "@result_checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:order_aspect|@result_checker|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:order_aspect:blocked",
       "is_dag": false,
       "properties": {},
@@ -11766,6 +12162,15 @@
       "relationship": "Composition",
       "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction",
       "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:graph_aspect",
+      "type": "@regular_aspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction|@regular_aspect|maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction",
+      "target_id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
       "type": "@regular_aspect"
     },
     {
@@ -34725,6 +35130,106 @@
       "type": "Action"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect",
+      "label": "coverage_aspect",
+      "properties": {
+        "description": "Group surviving declarations and permission periods by affected subscriber"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:coverage",
+      "label": "coverage",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:incomplete",
+      "label": "incomplete",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:plan",
+      "label": "plan",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:coverage_aspect:targets",
+      "label": "targets",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect",
+      "label": "departing_aspect",
+      "properties": {
+        "description": "Append the departing subscriber's whole queue after requests for surviving recipients"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:incomplete",
+      "label": "incomplete",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:plan",
+      "label": "plan",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:departing_aspect:requests",
+      "label": "requests",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_pending_events_action.CheckPendingEventsAction:inspect_aspect",
       "label": "inspect_aspect",
       "properties": {
@@ -35007,6 +35512,50 @@
       "type": "Action"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect",
+      "label": "affected_aspect",
+      "properties": {
+        "description": "Expand removal to connected peers and identify each affected installation once"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:affected",
+      "label": "affected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:links",
+      "label": "links",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:affected_aspect:reason",
+      "label": "reason",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:compatibility_aspect",
       "label": "compatibility_aspect",
       "properties": {
@@ -35126,7 +35675,7 @@
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:obligations_aspect",
       "label": "obligations_aspect",
       "properties": {
-        "description": "Pair owner and consumer observations and attribute outstanding steps to exact generations"
+        "description": "Pair owner protections with consumer attachments and pending attempts by generation"
       },
       "type": "RegularAspect"
     },
@@ -35175,8 +35724,8 @@
       "type": "RegularAspect"
     },
     {
-      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:affected",
-      "label": "affected",
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:links",
+      "label": "links",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -35187,8 +35736,8 @@
       "type": "Checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:links",
-      "label": "links",
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:participants",
+      "label": "participants",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -35211,12 +35760,80 @@
       "type": "Checker"
     },
     {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:peers_aspect:selected",
+      "label": "selected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:preflight_summary",
       "label": "preflight_summary",
       "properties": {
         "description": "Separate departing obligations from verified links between survivors"
       },
       "type": "SummaryAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect",
+      "label": "records_aspect",
+      "properties": {
+        "description": "Verify each participant's links and attribute local operations to observed generations"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:participants",
+      "label": "participants",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:reason",
+      "label": "reason",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:records",
+      "label": "records",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeAction:records_aspect:releasing",
+      "label": "releasing",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.check_reference_change_action.CheckReferenceChangeParams",
@@ -35972,15 +36589,139 @@
       "type": "Action"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
-      "label": "history_aspect",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect",
+      "label": "admissions_aspect",
       "properties": {
-        "description": "Reconcile the selected release with every contiguous interval and committed switch"
+        "description": "Check managed admission epochs and require separate holds for a guarded inspection"
       },
       "type": "RegularAspect"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:cutoff",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:bindings",
+      "label": "bindings",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:guarded_writes",
+      "label": "guarded_writes",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:history",
+      "label": "history",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:admissions_aspect:used",
+      "label": "used",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect",
+      "label": "credentials_aspect",
+      "properties": {
+        "description": "Derive reference roles and database logins from the reviewed wheels"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:bindings",
+      "label": "bindings",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:guarded_writes",
+      "label": "guarded_writes",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:history",
+      "label": "history",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:credentials_aspect:used",
+      "label": "used",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect",
+      "label": "deployments_aspect",
+      "properties": {
+        "description": "Reconcile each deployment with the original authority, first use and immutable wheel"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:bindings",
+      "label": "bindings",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:cutoff",
       "label": "cutoff",
       "properties": {
         "TypeChecker": "Instance",
@@ -35992,8 +36733,8 @@
       "type": "Checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:origin",
-      "label": "origin",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:deployments",
+      "label": "deployments",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -36004,20 +36745,84 @@
       "type": "Checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:selection",
-      "label": "selection",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:guarded_writes",
+      "label": "guarded_writes",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
         "opaque": false,
-        "required": false,
+        "required": true,
         "value_check": null
       },
       "type": "Checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:used",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:passport_id",
+      "label": "passport_id",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:deployments_aspect:used",
       "label": "used",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect",
+      "label": "gates_aspect",
+      "properties": {
+        "description": "Check ownership of each admission gate and reserve its deletion until every other table is empty"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect:cutoff",
+      "label": "cutoff",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:gates_aspect:observed",
+      "label": "observed",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect",
+      "label": "history_aspect",
+      "properties": {
+        "description": "Reconcile the selected deployment with the original request and the open installation interval"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:history_aspect:history",
+      "label": "history",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -36039,9 +36844,21 @@
       "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect",
       "label": "layout_aspect",
       "properties": {
-        "description": "Compare reviewed packages with every deployed copy and reconstruct their deletion order"
+        "description": "Validate every physical layout and reject organization rows outside the installation history"
       },
       "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:bindings",
+      "label": "bindings",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:cutoff",
@@ -36056,8 +36873,44 @@
       "type": "Checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:observed",
-      "label": "observed",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:guarded_writes",
+      "label": "guarded_writes",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:passport_id",
+      "label": "passport_id",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:physical",
+      "label": "physical",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:layout_aspect:verified",
+      "label": "verified",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -36076,37 +36929,13 @@
       "type": "RegularAspect"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:cutoff",
-      "label": "cutoff",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:history",
+      "label": "history",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
         "opaque": false,
         "required": true,
-        "value_check": null
-      },
-      "type": "Checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:origin",
-      "label": "origin",
-      "properties": {
-        "TypeChecker": "Instance",
-        "no_none": false,
-        "opaque": false,
-        "required": true,
-        "value_check": null
-      },
-      "type": "Checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:ownership_aspect:selection",
-      "label": "selection",
-      "properties": {
-        "TypeChecker": "Instance",
-        "no_none": false,
-        "opaque": false,
-        "required": false,
         "value_check": null
       },
       "type": "Checker"
@@ -36127,13 +36956,13 @@
       "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect",
       "label": "participants_aspect",
       "properties": {
-        "description": "Resolve participant logins from reviewed releases independently of running processes"
+        "description": "Match every participant and caller-supplied epoch to a selected deployment"
       },
       "type": "RegularAspect"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:bindings",
-      "label": "bindings",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:history",
+      "label": "history",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
@@ -36144,55 +36973,51 @@
       "type": "Checker"
     },
     {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:cutoff",
-      "label": "cutoff",
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:participants",
+      "label": "participants",
       "properties": {
         "TypeChecker": "Instance",
         "no_none": false,
         "opaque": false,
         "required": true,
-        "value_check": null
-      },
-      "type": "Checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:guarded_writes",
-      "label": "guarded_writes",
-      "properties": {
-        "TypeChecker": "Instance",
-        "no_none": false,
-        "opaque": false,
-        "required": true,
-        "value_check": null
-      },
-      "type": "Checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:origin",
-      "label": "origin",
-      "properties": {
-        "TypeChecker": "Instance",
-        "no_none": false,
-        "opaque": false,
-        "required": true,
-        "value_check": null
-      },
-      "type": "Checker"
-    },
-    {
-      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:selection",
-      "label": "selection",
-      "properties": {
-        "TypeChecker": "Instance",
-        "no_none": false,
-        "opaque": false,
-        "required": false,
         "value_check": null
       },
       "type": "Checker"
     },
     {
       "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:participants_aspect:used",
+      "label": "used",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect",
+      "label": "transitions_aspect",
+      "properties": {
+        "description": "Check contiguous transitions and record the first use of each release across handovers"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect:history",
+      "label": "history",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.inspect_removal_scope_action.InspectRemovalScopeAction:transitions_aspect:used",
       "label": "used",
       "properties": {
         "TypeChecker": "Instance",
@@ -38229,6 +39054,86 @@
     },
     {
       "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:graph_aspect:selected",
+      "label": "selected",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect",
+      "label": "navigation_aspect",
+      "properties": {
+        "description": "Keep only dependencies that contribute to navigation order"
+      },
+      "type": "RegularAspect"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:blocked",
+      "label": "blocked",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:cycle",
+      "label": "cycle",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:edges",
+      "label": "edges",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:graph",
+      "label": "graph",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:navigation",
+      "label": "navigation",
+      "properties": {
+        "TypeChecker": "Instance",
+        "no_none": false,
+        "opaque": false,
+        "required": true,
+        "value_check": null
+      },
+      "type": "Checker"
+    },
+    {
+      "id": "maxitor.core.plugins.actions.resolve_plugin_connections_action.ResolvePluginConnectionsAction:navigation_aspect:selected",
       "label": "selected",
       "properties": {
         "TypeChecker": "Instance",

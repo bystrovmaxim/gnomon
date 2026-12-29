@@ -230,6 +230,32 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
     @result_instance("edges", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("cycle", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("blocked", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selected", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("graph", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("navigation", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Keep only dependencies that contribute to navigation order")
+    async def navigation_aspect(
+        self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections,
+    ) -> dict[str, Any]:
+        graph = cast(dict[str, set[str]], state["graph"])
+        selected = cast(dict[str, Selection], state["selected"])
+        # An optional API with no attached nodes must not reorder the organization's roots.
+        navigation = {}
+        for key, targets in graph.items():
+            consumer = selected[key]
+            parents = {node.parent.partition(":")[0] for node in consumer.nodes}
+            navigation[key] = {
+                d.passport_id for d in consumer.needs
+                if d.passport_id in targets and (not d.provider_name or d.provider_name in parents)
+            }
+        return {
+            "selected": selected, "graph": graph, "navigation": navigation,
+            "edges": state["edges"], "blocked": state["blocked"], "cycle": state["cycle"],
+        }
+
+    @result_instance("edges", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("cycle", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("blocked", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("ordered", list, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Order visible owners and bind optional attachment namespaces to their exact eligible provider")
     async def order_aspect(self, params: ConnectionParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
@@ -244,15 +270,7 @@ class ResolvePluginConnectionsAction(BaseAction[ConnectionParams, ConnectionDeci
                 for k, s in selected.items()
                 if s.state == "enabled" and s.approved and s.compatible
             ]
-            # An optional API with no attached nodes must not reorder the organization's roots.
-            navigation = {}
-            for key, targets in graph.items():
-                consumer = selected[key]
-                parents = {node.parent.partition(":")[0] for node in consumer.nodes}
-                navigation[key] = {
-                    d.passport_id for d in consumer.needs
-                    if d.passport_id in targets and (not d.provider_name or d.provider_name in parents)
-                }
+            navigation = cast(dict[str, set[str]], state["navigation"])
             for row in dependency_order(enabled, navigation):
                 consumer = selected[row["passport_id"]]
                 direct = graph.get(consumer.passport_id, set())

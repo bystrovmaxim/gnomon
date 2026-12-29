@@ -2,12 +2,14 @@
 
 import importlib
 from datetime import UTC, datetime
+from uuid import uuid4
 
 import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 
 from tests.events_host import reference_build
 
@@ -23,15 +25,22 @@ async def test_follow_is_a_member_read_and_host_authority_is_limited_to_the_cont
     prefix = fixture.PREFIX.format(organization="atlas")
     route = prefix + "/follow-contract"
 
+    authority = InstallationAuthority(
+        organization_id=uuid4(), installation_id=uuid4(), release=uuid4(), enabled_since=datetime.now(UTC),
+    )
+
     def headers(*, organization="atlas", role="member", **claims):
         token = signer.issue(fixture.PASSPORT["id"], "reader", "session", organization, [role], datetime.now(UTC), **claims)
         return {"authorization": "Bearer " + token}
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plugin") as client:
-        for actor in (headers(binding="browser"), headers()):
+        for actor in (headers(binding="browser", authority=authority), headers()):
             response = await client.get(route, headers=actor)
             assert response.status_code == 200, response.text
             assert response.json() == {"version": 1}
-        for denied in ({}, headers(organization="other"), headers(role="service"), headers(source="other", scope=route)):
+        for denied in (
+            {}, headers(binding="browser"), headers(organization="other"), headers(role="service"),
+            headers(source="other", scope=route, authority=authority),
+        ):
             assert (await client.get(route, headers=denied)).status_code in (401, 403, 404)
         assert (await client.get(prefix + "/items", headers=headers())).status_code in (401, 403, 404)

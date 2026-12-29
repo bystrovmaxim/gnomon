@@ -156,6 +156,102 @@ async def interrupted(worker, count):
             await asyncio.sleep(0.1)
 
 
+async def interrupt_pickup(case, original, open_gate):
+    """Keep the original worker claim throughout a core restart and competing discovery."""
+    worker, rival = case.installer, case.competitor
+    async with case.pause("before_batch") as pickup:
+        await case.scan()
+        await pickup.reached()
+        (owner,) = await owners(case)
+        assert owner["xact_start"] is None
+        initial = await status(case)
+        assert initial["remaining_records"] == sum(original[0].values()) and not initial["resumed"]
+        (case.folder / "count.offline").touch()
+        try:
+            assert (await status(case))["remaining_records"] is None
+        finally:
+            (case.folder / "count.offline").unlink()
+        # Restart the HTTP service without releasing the installer's pinned advisory lock.
+        await case.core_stack.aclose()
+        await case.start_core()
+        assert (await owners(case))[0]["pid"] == owner["pid"]
+        await rival.start()
+        assert await claim_result(rival) == "busy"
+        await rival.stop()
+        operations = [r["operation"] for r in await history(case)]
+        assert operations == ["RemovePluginAction", "RemovalPickup"], operations
+        # Startup quarantines the formerly selected release even though this installer could not claim it.
+        held_gate = await admission(case)
+        assert held_gate["id"] == open_gate["id"] and held_gate["reference_admission_state"] == "held"
+        assert held_gate["admission_epoch"] == open_gate["admission_epoch"] + 1 and held_gate["maintenance_operation_id"]
+        protected = await snapshot(case)
+        assert original[0] == protected[0]
+        assert {name for name, value in protected[1].items() if original[1][name] != value} == {"reference_admissions"}
+        assert (await owners(case))[0]["pid"] == owner["pid"]
+        await worker.stop()
+    assert not await owners(case)
+    assert (await status(case))["remaining_records"] is None
+    return initial, protected
+
+
+async def reject_changed_layout(case, protected):
+    worker = case.installer
+    # An extra table makes scope uncertain. The new installer may inspect but cannot erase or record a takeover.
+    await case.db["notes"].execute("CREATE TABLE unexpected_removal_copy (id uuid PRIMARY KEY, organization_id uuid)")
+    try:
+        await worker.start()
+        fault = await interrupted(worker, 1)
+        assert fault in ("ValueError", "ActionError", "ActionExecutionError"), fault
+        assert len(await history(case)) == 2 and not await owners(case)
+    finally:
+        await case.db["notes"].execute("DROP TABLE unexpected_removal_copy")
+    assert await snapshot(case) == protected
+
+
+async def interrupt_deletion(case, protected):
+    worker = case.installer
+    async with case.pause("within_batch") as deleting:
+        await case.scan()
+        await deleting.reached()
+        (owner,) = await owners(case)
+        assert owner["xact_start"] and await snapshot(case) == protected
+        await restart_database(case)
+        assert await snapshot(case) == protected and not await owners(case)
+    await interrupted(worker, 2)
+
+
+async def interrupt_completion(case):
+    worker = case.installer
+    async with case.pause("before_finish") as finishing:
+        await case.scan()
+        await finishing.reached()
+        current = await status(case)
+        assert current["remaining_records"] == 0 and current["resumed"] and current["completed_at"] is None
+        assert not any((await snapshot(case))[0].values())
+        await worker.stop()
+    assert not await owners(case)
+    await worker.start()
+    assert await claim_result(worker) == "removed"
+    await case.wait(scan=False)
+
+
+async def verify_history(case, accepted, initial):
+    completed = await history(case)
+    assert [r["operation"] for r in completed] == [
+        "RemovePluginAction", "RemovalPickup", "RemovalTakeover", "RemovalTakeover", "RemovalTakeover", "CompletePluginRemovalAction",
+    ]
+    assert all(r["author_id"] is None for r in completed[1:])
+    assert all(left["valid_to_at"] == right["valid_from_at"] for left, right in pairwise(completed))
+    final = await status(case, "removed")
+    assert final["requested_by"] == initial["requested_by"] == "admin"
+    assert datetime.fromisoformat(final["requested_at"]) == accepted["valid_from_at"]
+    assert datetime.fromisoformat(final["completed_at"]) == completed[-1]["valid_from_at"]
+    assert final["remaining_records"] == 0 and final["resumed"]
+    await stale_finalizer(case)
+    assert completed == await history(case) and not await owners(case)
+    return completed
+
+
 async def check(root, state):
     async with scenario(root, state, "recovery") as case:
         await case.note()
@@ -168,81 +264,12 @@ async def check(root, state):
         (accepted,) = await history(case)
         assert accepted["author_id"] == case.host.accounts["admin"]
         assert accepted["operation"] == "RemovePluginAction"
+        initial, protected = await interrupt_pickup(case, original, open_gate)
+        await reject_changed_layout(case, protected)
+        await interrupt_deletion(case, protected)
+        await interrupt_completion(case)
+        completed = await verify_history(case, accepted, initial)
         worker, rival = case.installer, case.competitor
-        async with case.pause("before_batch") as pickup:
-            await case.scan()
-            await pickup.reached()
-            (owner,) = await owners(case)
-            assert owner["xact_start"] is None
-            initial = await status(case)
-            assert initial["remaining_records"] == sum(original[0].values()) and not initial["resumed"]
-            (case.folder / "count.offline").touch()
-            try:
-                assert (await status(case))["remaining_records"] is None
-            finally:
-                (case.folder / "count.offline").unlink()
-            # Restart the HTTP service without releasing the installer's pinned advisory lock.
-            await case.core_stack.aclose()
-            await case.start_core()
-            assert (await owners(case))[0]["pid"] == owner["pid"]
-            await rival.start()
-            assert await claim_result(rival) == "busy"
-            await rival.stop()
-            operations = [r["operation"] for r in await history(case)]
-            assert operations == ["RemovePluginAction", "RemovalPickup"], operations
-            # Startup quarantines the formerly selected release even though this installer could not claim it.
-            held_gate = await admission(case)
-            assert held_gate["id"] == open_gate["id"] and held_gate["reference_admission_state"] == "held"
-            assert held_gate["admission_epoch"] == open_gate["admission_epoch"] + 1 and held_gate["maintenance_operation_id"]
-            protected = await snapshot(case)
-            assert original[0] == protected[0]
-            assert {name for name, value in protected[1].items() if original[1][name] != value} == {"reference_admissions"}
-            assert (await owners(case))[0]["pid"] == owner["pid"]
-            await worker.stop()
-        assert not await owners(case)
-        assert (await status(case))["remaining_records"] is None
-        # An extra table makes scope uncertain. The new installer may inspect but cannot erase or record a takeover.
-        await case.db["notes"].execute("CREATE TABLE unexpected_removal_copy (id uuid PRIMARY KEY, organization_id uuid)")
-        try:
-            await worker.start()
-            fault = await interrupted(worker, 1)
-            assert fault in ("ValueError", "ActionError", "ActionExecutionError"), fault
-            assert len(await history(case)) == 2 and not await owners(case)
-        finally:
-            await case.db["notes"].execute("DROP TABLE unexpected_removal_copy")
-        assert await snapshot(case) == protected
-        async with case.pause("within_batch") as deleting:
-            await case.scan()
-            await deleting.reached()
-            (owner,) = await owners(case)
-            assert owner["xact_start"] and await snapshot(case) == protected
-            await restart_database(case)
-            assert await snapshot(case) == protected and not await owners(case)
-        await interrupted(worker, 2)
-        async with case.pause("before_finish") as finishing:
-            await case.scan()
-            await finishing.reached()
-            current = await status(case)
-            assert current["remaining_records"] == 0 and current["resumed"] and current["completed_at"] is None
-            assert not any((await snapshot(case))[0].values())
-            await worker.stop()
-        assert not await owners(case)
-        await worker.start()
-        assert await claim_result(worker) == "removed"
-        await case.wait(scan=False)
-        completed = await history(case)
-        assert [r["operation"] for r in completed] == [
-            "RemovePluginAction", "RemovalPickup", "RemovalTakeover", "RemovalTakeover", "RemovalTakeover", "CompletePluginRemovalAction",
-        ]
-        assert all(r["author_id"] is None for r in completed[1:])
-        assert all(left["valid_to_at"] == right["valid_from_at"] for left, right in pairwise(completed))
-        final = await status(case, "removed")
-        assert final["requested_by"] == initial["requested_by"] == "admin"
-        assert datetime.fromisoformat(final["requested_at"]) == accepted["valid_from_at"]
-        assert datetime.fromisoformat(final["completed_at"]) == completed[-1]["valid_from_at"]
-        assert final["remaining_records"] == 0 and final["resumed"]
-        await stale_finalizer(case)
-        assert completed == await history(case) and not await owners(case)
         assert await snapshot(case.beta) == beta
         after, _ = await snapshot(case)
         batches = worker.log("batch")

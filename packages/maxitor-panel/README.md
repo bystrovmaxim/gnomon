@@ -159,6 +159,8 @@ Pages using `MaxitorCanvas` participate in camera following automatically. The c
 
 The frame uses `@maxitor/panel/windows` to observe its own panel document and draw a passive window stack. A normal `Dialog`, HTML dialog, open popover, ARIA dialog, menu, tooltip or listbox participates automatically. An installed older build needs no socket client or new callback. The renderer keeps the original pane coordinates, the scroll position and the controls' geometry when the viewer resizes. A smaller viewport clips the scene. A record dialog with a local renderer continues reading the viewer’s permitted data.
 
+For a private confirmation use `<Dialog followPrivate title={title} onClose={close}>…</Dialog>`. This excludes the entire window from Follow, including its position and size. Marking an individual input private excludes just that input.
+
 For a custom surface, identify the window and any public captions explicitly.
 
 ```tsx

@@ -78,9 +78,10 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
                 reason = "reference_contract_lost"
         return {"members": members, "reason": reason}
 
-    @result_instance("affected", dict, required=True)  # type: ignore[untyped-decorator]
-    @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
-    @cast(Callable[[Any], Any], result_instance("links", list))
+    @cast(Callable[[Any], Any], result_instance("selected", dict, required=True))
+    @cast(Callable[[Any], Any], result_instance("participants", set, required=True))
+    @cast(Callable[[Any], Any], result_instance("reason", str, required=True))
+    @cast(Callable[[Any], Any], result_instance("links", list, required=True))
     @regular_aspect("Collect all direct uses touching the proposed installation in declaration order")
     async def peers_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         members = cast(dict[str, Selection], state["members"])
@@ -98,6 +99,15 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
                     continue
                 participants.update((consumer.passport_id, use.owner))
                 links.append((consumer, selected.get(use.owner), needs.get(use.owner), use))
+        return {"selected": selected, "participants": participants, "reason": state["reason"], "links": links}
+
+    @result_instance("affected", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
+    @cast(Callable[[Any], Any], result_instance("links", list, required=True))
+    @regular_aspect("Expand removal to connected peers and identify each affected installation once")
+    async def affected_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        selected = cast(dict[str, Selection], state["selected"])
+        participants = set(cast(set[str], state["participants"]))
         if params.operation == "remove":
             # A shared peer can also have links to surviving installations. Verify both ends
             # of those links before deciding which obligations belong to the departing party.
@@ -115,7 +125,7 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
         affected = {s.installation: s for key, s in selected.items() if key in participants and s.references.version}
         if len(affected) != sum(1 for s in selected.values() if s.passport_id in participants and s.references.version):
             raise ValueError("ambiguous reference installation")
-        return {"affected": affected, "reason": state["reason"], "links": links}
+        return {"affected": affected, "reason": state["reason"], "links": state["links"]}
 
     @cast(Callable[[Any], Any], result_instance("affected", dict))
     @cast(Callable[[Any], Any], result_instance("reason", str))
@@ -144,9 +154,7 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
     @result_instance("affected", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Verify a complete observation of every selected participant before inspecting obligations")
-    async def evidence_aspect(
-        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def evidence_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         affected = cast(dict[str, Selection], state["affected"])
         reason = cast(str, state["reason"])
         if params.operation in ("remove", "remove_organization"):
@@ -170,26 +178,25 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
                 reason = "reference_unverified"
         return {"affected": affected, "reason": reason}
 
-    @result_instance("participants", tuple, required=True)  # type: ignore[untyped-decorator]
-    @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
-    @result_instance("obligations", list, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Pair owner and consumer observations and attribute outstanding steps to exact generations")
-    async def obligations_aspect(
-        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    @cast(Callable[[Any], Any], result_instance("participants", tuple, required=True))
+    @cast(Callable[[Any], Any], result_instance("reason", str, required=True))
+    @cast(Callable[[Any], Any], result_instance("records", tuple, required=True))
+    @cast(Callable[[Any], Any], result_instance("releasing", set, required=True))
+    @regular_aspect("Verify each participant's links and attribute local operations to observed generations")
+    async def records_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         affected = cast(dict[str, Selection], state["affected"])
         reason = cast(str, state["reason"])
         participants = tuple(sorted(affected))
-        obligations: list[tuple[ReferenceLinkEvidence, bool, bool]] = []
         if reason or params.operation not in ("remove", "remove_organization"):
-            return {"reason": reason, "participants": participants, "obligations": obligations}
-        invalid = {"reason": "reference_unverified", "participants": participants, "obligations": []}
+            return {"reason": reason, "participants": participants, "records": (), "releasing": set()}
+        invalid = {"reason": "reference_unverified", "participants": participants, "records": (), "releasing": set()}
+        releasing: set[UUID] = set()
         protected: dict[UUID, ReferenceLinkEvidence] = {}
         attached: dict[UUID, ReferenceLinkEvidence] = {}
         pending: dict[UUID, ReferenceLinkEvidence] = {}
-        releasing: set[UUID] = set()
         for inventory in params.inventories:
             party = inventory.participant.installation_id
+            # One side cannot use its peer's observation to justify a local operation.
             local = set()
             for records, destination in (
                 (inventory.protections, protected), (inventory.attachments, attached), (inventory.pending_links, pending),
@@ -199,36 +206,50 @@ class CheckReferenceChangeAction(BaseAction[CheckReferenceChangeParams, CheckRef
                     consumer = affected.get(str(link.consumer))
                     wrong_side = party != (link.owner if destination is protected else link.consumer)
                     duplicate = wrong_side or link.generation in destination
-                    if (not owner or not consumer or duplicate
-                            or link.target.type not in owner.references.targets
-                            or not any(use.owner == owner.passport_id and use.target == link.target.type
-                                       and use.source == link.source.type and use.relation == link.relation
-                                       for use in consumer.references.uses)):
+                    if not owner or not consumer or duplicate or link.target.type not in owner.references.targets:
+                        return invalid
+                    declared = (owner.passport_id, link.target.type, link.source.type, link.relation)
+                    if not any((use.owner, use.target, use.source, use.relation) == declared for use in consumer.references.uses):
                         return invalid
                     destination[link.generation] = link
                     local.add(link.generation)
             generations = dict(inventory.pending_generations)
-            if (set(inventory.live) - local or set(inventory.releases) - local
-                    or len(generations) != len(inventory.pending_generations)
-                    or set(generations.values()) - local or generations.keys() - set(inventory.pending)):
+            referenced = set(inventory.live).union(inventory.releases, generations.values())
+            if (referenced - local or len(generations) != len(inventory.pending_generations)
+                    or generations.keys() - set(inventory.pending)):
                 return invalid
             if set(inventory.pending) - generations.keys():
                 # Legacy evidence cannot prove which endpoint an unfinished operation touches.
                 reason = "reference_in_use"
             releasing.update(inventory.releases)
+        return {"reason": reason, "participants": participants, "records": (protected, attached, pending), "releasing": releasing}
+
+    @result_instance("participants", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reason", str, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("obligations", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Pair owner protections with consumer attachments and pending attempts by generation")
+    async def obligations_aspect(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        participants = state["participants"]
+        reason = cast(str, state["reason"])
+        records = cast(tuple[dict[UUID, ReferenceLinkEvidence], ...], state["records"])
+        if not records:
+            return {"reason": reason, "participants": participants, "obligations": []}
+        # Even a legacy refusal still needs pairing. A mismatched generation invalidates
+        # the evidence, and a release in progress has its own, more specific refusal.
+        protected, attached, pending = records
+        releasing = cast(set[UUID], state["releasing"])
+        obligations: list[tuple[ReferenceLinkEvidence, bool, bool]] = []
         for generation in protected.keys() | attached.keys() | pending.keys():
             saved, protection, attempt = attached.get(generation), protected.get(generation), pending.get(generation)
             record = saved or protection or attempt
             invalid_attachment = saved and (attempt or saved != protection)
             if not record or invalid_attachment or (attempt and protection and attempt != protection):
-                return invalid
+                return {"reason": "reference_unverified", "participants": participants, "obligations": []}
             obligations.append((record, generation in releasing, bool(saved or attempt)))
         return {"reason": reason, "participants": participants, "obligations": obligations}
 
     @summary_aspect("Separate departing obligations from verified links between survivors")
-    async def preflight_summary(
-        self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> CheckReferenceChangeResult:
+    async def preflight_summary(self, params: CheckReferenceChangeParams, state: BaseState, box: ToolsBox, connections: Connections) -> CheckReferenceChangeResult:
         participants = cast(tuple[str, ...], state["participants"])
         reason = cast(str, state["reason"])
         endpoint = UUID(params.candidate.installation) if params.candidate and params.operation == "remove" else None

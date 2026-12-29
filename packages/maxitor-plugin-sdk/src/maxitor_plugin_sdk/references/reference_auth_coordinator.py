@@ -36,6 +36,15 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             ),
         )
 
+    @staticmethod
+    def _verify_principal(claims: dict[str, Any], binding: VerifiedReferenceScope) -> None:
+        """Only the calling service may settle a reservation. Member reads use a person’s identity."""
+        if binding.purpose in SETTLEMENT:
+            if (claims["roles"], claims["sub"]) != (["service"], "plugin:" + claims["source"]):
+                raise ValueError
+        elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(("core:", "plugin:")):
+            raise ValueError
+
     async def process(self, request_data: Any) -> Context | None:
         import jwt  # pylint: disable=import-outside-toplevel
 
@@ -61,22 +70,17 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             if (claims["iss"], claims["aud"], claims["org"], claims["purpose"]) != audience:
                 raise ValueError
             principal = (self.release, context.user.user_id, context.user.session_id)
-            if (
-                (str(recipient), claims["sub"], claims["sid"]) != principal
-                or (installation.release, installation.organization_id, installation.installation_id)
-                != (recipient, binding.organization_id, identity)
-            ):
+            selection = (installation.release, installation.organization_id, installation.installation_id)
+            if (str(recipient), claims["sub"], claims["sid"]) != principal:
+                raise ValueError
+            if selection != (recipient, binding.organization_id, identity):
                 raise ValueError
             # Require two integer JSON timestamps. Booleans can pass isinstance(value, int).
             if {type(claims["iat"]), type(claims["exp"])} != {int} or not 0 < claims["exp"] - claims["iat"] <= 60:
                 raise ValueError
             if {"receiver", "journal"} & claims.keys() or internal != ("source" not in claims):
                 raise ValueError
-            if binding.purpose in SETTLEMENT:
-                if (claims["roles"], claims["sub"]) != (["service"], "plugin:" + claims["source"]):
-                    raise ValueError
-            elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(("core:", "plugin:")):
-                raise ValueError
+            self._verify_principal(claims, binding)
             raw = request.scope["raw_path"].decode("ascii")
             query = request.scope["query_string"].decode("ascii")
             plugin = raw.split("/")[2]

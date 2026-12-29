@@ -437,10 +437,22 @@ async function readerModes(org) {
     const copy = panel.locator(".plugin-profile[inert]");
     await copy.waitFor();
     assert(await copy.locator("button").filter({ hasText: "Review removal" }).isDisabled());
+    const overview = copy.locator(".plugin-overview");
+    await overview.evaluate(el => el.ownerDocument.fonts.ready.then(() => undefined));
+    const profileSize = await overview.boundingBox();
+    assert(profileSize && profileSize.height > 120, "The observer needs a readable profile");
+    async function checkProfile() {
+      const area = await overview.boundingBox();
+      assert(area && Math.abs(area.height - profileSize.height) <= 1 && Math.abs(area.width - profileSize.width) <= 1,
+        "The private confirmation changed the observer's profile size");
+    }
     await review(org).press("Enter");
     await exact(org).fill(sentinel);
     await sheet(org).getByText("Enter the exact name shown above.").waitFor();
+    assert(await sheet(org).evaluate(el => el.closest('[role="dialog"]').hasAttribute("data-follow-private")));
+    await checkProfile();
     await record(org, "readonly", "live", page);
+    await checkProfile();
     assert.equal(await panel.locator(".plugin-removal, input#confirm").count(), 0);
     assert(!(await panel.locator("body").innerText()).includes(sentinel));
     assert(!leaked && !org.admin.url().includes(sentinel));

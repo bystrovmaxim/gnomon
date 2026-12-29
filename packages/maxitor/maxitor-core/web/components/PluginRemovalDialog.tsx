@@ -107,7 +107,7 @@ export function PluginRemovalDialog({ code, orgName, row, titles, readOnly, onCl
     if (failure === "access" || failure === "unknown") onRefresh?.();
     onClose();
   };
-  return <AdminDialog title={title} onClose={close}>
+  return <AdminDialog title={title} onClose={close} followPrivate>
     <section className="dlg sheet plugin-removal" data-private="" data-follow-private="" tabIndex={-1}
       onKeyDown={keepFocus} aria-busy={pending} ref={focusSheet}>
       <div className="grab" />

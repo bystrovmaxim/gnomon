@@ -106,10 +106,9 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
     @result_instance("target", Selection, required=True)  # type: ignore[untyped-decorator]
     @result_instance("impact", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("reasons", list, required=True)  # type: ignore[untyped-decorator]
-    @regular_aspect("Name every mandatory consumer and distinguish lost attachments from surviving pages")
-    async def consequences_aspect(
-        self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    @result_instance("selected", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Match the target and name every mandatory consumer and disconnected call")
+    async def dependencies_aspect(self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         plan = params.plan
         selected = {s.passport_id: s for s in plan.selections}
         candidate = plan.candidate
@@ -123,6 +122,23 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
         blockers = tuple(RequiredConsumer(key, selected[key].title, selected[key].state) for key in plan.proposed.blocked)
         calls = tuple(LostCall(e.before.consumer, e.before.provider) for e in plan.effects
                       if e.before.reason == "connected" and e.after.reason != "connected")
+        impact = {
+            "organization": params.organization_name, "installation_id": params.installation, "name": target.name,
+            "title": target.title, "state": target.state, "required_by": blockers, "lost_calls": calls,
+        }
+        reasons = ["needed_by"] if blockers else []
+        if plan.proposed.cycle:
+            reasons.append("dependency_cycle")
+        return {"target": target, "selected": selected, "impact": impact, "reasons": reasons}
+
+    @result_instance("target", Selection, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("impact", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reasons", list, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Distinguish lost attachments from surviving pages of the same affected plugins")
+    async def pages_aspect(self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
+        plan = params.plan
+        target = cast(Selection, state["target"])
+        selected = cast(dict[str, Selection], state["selected"])
         roles = frozenset(("member", "administrator"))
         after = {n.full_name for n in visible(plan.proposed.visible, roles)}
         pages = [AffectedPage(n.full_name, n.title or n.full_name, n.owner)
@@ -131,15 +147,8 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
         affected = {page.owner for page in lost}
         affected.update(selected[e.before.consumer].name for e in plan.effects if e.before.consumer != target.passport_id)
         kept = tuple(page for page in pages if page.id in after and page.owner in affected)
-        impact = {
-            "organization": params.organization_name, "installation_id": params.installation, "name": target.name,
-            "title": target.title, "state": target.state, "required_by": blockers, "lost_calls": calls,
-            "lost_pages": lost, "surviving_pages": kept,
-        }
-        reasons = ["needed_by"] if blockers else []
-        if plan.proposed.cycle:
-            reasons.append("dependency_cycle")
-        return {"target": target, "impact": impact, "reasons": reasons}
+        impact = {**cast(dict[str, Any], state["impact"]), "lost_pages": lost, "surviving_pages": kept}
+        return {"target": target, "impact": impact, "reasons": state["reasons"]}
 
     @result_instance("target", Selection, required=True)  # type: ignore[untyped-decorator]
     @result_instance("impact", dict, required=True)  # type: ignore[untyped-decorator]
@@ -147,9 +156,7 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
     @result_instance("reasons", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("observation", RemovalScopeReport, required=False)  # type: ignore[untyped-decorator]
     @regular_aspect("Require a complete scope including the selected package and describe the storage boundary")
-    async def storage_aspect(
-        self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def storage_aspect(self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         inspector = cast(RemovalInspectionController, connections[REMOVAL_INSPECTION])
         target = cast(Selection, state["target"])
         participants: tuple[UUID, ...] = ()
@@ -199,9 +206,7 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
     @result_instance("reasons", list, required=True)  # type: ignore[untyped-decorator]
     @result_instance("participants", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Keep protected objects private and refuse missing participant evidence")
-    async def references_aspect(
-        self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> dict[str, Any]:
+    async def references_aspect(self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         reasons = list(cast(list[str], state["reasons"]))
         answer = cast(RemovalScopeReport | None, state["observation"])
         participants: tuple[str, ...] = ()
@@ -226,9 +231,7 @@ class ReviewPluginRemovalAction(BaseAction[ReviewPluginRemovalParams, ReviewPlug
                 "participants": participants}
 
     @summary_aspect("Separate continuing subscribers' blockers from work that would close with the recipient")
-    async def delivery_summary(
-        self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections
-    ) -> ReviewPluginRemovalResult:
+    async def delivery_summary(self, params: ReviewPluginRemovalParams, state: BaseState, box: ToolsBox, connections: Connections) -> ReviewPluginRemovalResult:
         reasons = list(cast(list[str], state["reasons"]))
         target = cast(Selection, state["target"])
         intake = cast(EventIntakeController, connections[INTAKE])

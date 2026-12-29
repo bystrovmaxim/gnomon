@@ -17,6 +17,7 @@ from maxitor.core.plugins.actions.check_reference_change_action import (
 )
 from maxitor.core.plugins.actions.inspect_plugin_change_action import (
     ChangeEffectSchema,
+    InspectionOperation,
     InspectParams,
     InspectPluginChangeAction,
     InspectResult,
@@ -99,7 +100,10 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
         _ = box
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
-    @regular_aspect("Require an exact installation only for a removal review")
+    @result_instance("adding", bool, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("approval", bool, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("operation", str, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Classify the change and require an exact installation only for a removal review")
     async def operation_aspect(
         self, params: PreviewParams, state: BaseState, box: ToolsBox, connections: Connections,
     ) -> dict[str, Any]:
@@ -107,20 +111,29 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
             raise ConflictError("stale_review")
         if params.operation == "revoke" and params.passport_id != JOURNAL_ID:
             raise ConflictError("stale_review")
-        return {}
+        adding = params.operation in ("install", "retry", "enable")
+        approval = adding and params.passport_id == JOURNAL_ID
+        return {"adding": adding, "approval": approval, "operation": "grant" if approval else params.operation}
 
     @result_instance("release", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("plan", InspectResult, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Check the candidate and resolve both sides inside one guarded snapshot")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab", "user.review_revision")
     async def guarded_aspect(self, params: PreviewParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
-        _ = state
+        adding, approval = bool(state["adding"]), bool(state["approval"])
         store = registry(connections)
         async with store.read_period(params.code) as org:
             user = await administered(connections, params.code, str(ctx.get(Ctx.User.user_id)))
             row = await store.plugin_for(org, params.passport_id)
             if user["id"] != org or not row:
                 raise OrganizationNotFoundError("not_found")
+            expected = {
+                "install": None,
+                "retry": "failed",
+                "enable": "disabled",
+                "disable": "enabled",
+                "revoke": "enabled",
+            }
             identity = membership = ""
             if params.operation == "remove":
                 if row["row_id"] != str(params.installation_id):
@@ -137,17 +150,8 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                     org, account, str(ctx.get(Ctx.User.session_id)), str(ctx.get("user.review_tab")),
                     int(ctx.get("user.review_revision")), row["row_id"],
                 )
-            expected = {
-                "install": None,
-                "retry": "failed",
-                "enable": "disabled",
-                "disable": "enabled",
-                "revoke": "enabled",
-            }
-            if params.operation != "remove" and row["row_state"] != expected[params.operation]:
+            elif row["row_state"] != expected[params.operation]:
                 raise ConflictError("stale_review")
-            adding = params.operation in ("install", "retry", "enable")
-            approval = adding and params.passport_id == JOURNAL_ID
             refusal = None
             if adding and (row["version_state"] != "active" or (
                 params.operation == "install" and row["plugin_state"] != "listed"
@@ -169,7 +173,7 @@ class PreviewPluginChangeAction(BaseAction[PreviewParams, PreviewResult]):
                 plan = await box.run(
                     InspectPluginChangeAction,
                     InspectParams(
-                        organization=org, target=row["version_id"], operation="grant" if approval else params.operation,
+                        organization=org, target=row["version_id"], operation=cast(InspectionOperation, state["operation"]),
                         installation_id=params.installation_id,
                     ),
                     {REGISTRY: store, INTAKE: connections[INTAKE], PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},

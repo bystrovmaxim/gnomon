@@ -153,6 +153,16 @@ Refresh the list by installation ID, including after a lost response. Never repl
 
 Acceptance closes the departing receiver's pending positions and access, including its journal approval. Late replies cannot advance a replacement installation. Reinstalling a journal requires fresh approval. The core records `PluginRemovalStartedEvent`, `PluginRemovalResumedEvent` on takeover and `PluginRemovedEvent` on completion. They are internal lifecycle facts. Use the installation list for progress.
 
+### Guard a write in the same transaction
+
+The SDK module `installation_authority` reads `InstallationAuthority` from a verified bearer. It records the organization, installation, release and the start of the uninterrupted enabled period. Keep these original values with deferred work. Never replace them with a fresh selection when retrying.
+
+In `installation_writes_domain`, `InstallationWritesDomain` exposes the check in `check_installation_write_action`. Call `CheckInstallationWriteAction` with `CheckInstallationWriteParams` for the target organization and, when available, the local installation ID. A successful `CheckInstallationWriteResult` contains the verified installation ID. An absent, disabled or different selection denies the write.
+
+The `installation_write_storage` module supplies `InstallationWriteStorage` and `InstallationWriteStorageWrapper`. They use the existing write transaction to lock and read the selection as an `InstallationSelectionCoreEntity` from `installation_selection_core_entity`. Keep that transaction open through the mutation. A check on another connection cannot protect this write.
+
+For a plugin with protected references, `plugin_schema.reference_inventory(roles)` returns one `ReferenceTableShape` per selected SDK table. The installer uses the columns, types, key and parent relationships to verify the physical tables before deletion.
+
 ## Gateway
 
 After a reinstall, open the plugin from the current navigation tree. Each replacement has a new installation ID even when its name and version are unchanged. The shell binds object links to the original page and list owners with reserved `_installation_<name>` query parameters. The panel preserves these bindings across navigation. Leave them to the shell.
@@ -413,6 +423,10 @@ Use the version’s `MAXITOR_PLUGIN_DSN` and the functions below through its sea
 | Apply a calendar filter | `date_bounds.parse(value, today)` gives inclusive date bounds. `within(moment, bounds)` tests a timestamp. `resolve(bound, end, today)` resolves a single edge. `shift(day, n, unit)` and `period_edge(day, unit, end)` handle moving periods. An absent bound is open. Keep a filter day distinct from an exact historical instant. |
 
 ## Page and address
+
+`frameInstallations(query, current)` in `@maxitor/panel/address` retains the shell’s current `_installation_<name>` values when the page changes its query. Use the panel router for navigation. A bookmark for a removed installation cannot silently address a replacement.
+
+For an entire dialog that must remain private, pass `followPrivate` to `Dialog`. Follow omits the window and its dimensions. This keeps another administrator’s read-only profile at its own size during confirmation.
 
 Import from [@maxitor/panel](../../packages/maxitor-panel/src/index.ts) unless a subpath is named. Hooks run in client components inside the document. See [the tree](tutorial/07-a-place-in-the-tree.md) and [the page](tutorial/08-the-page.md).
 

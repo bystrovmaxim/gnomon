@@ -81,14 +81,15 @@ class ChangeEffectSchema(BaseSchema):
     after: OptionalDependencySchema = Field(description="Relationship after activation")
 
 
+InspectionOperation = Literal["catalog", "install", "enable", "retry", "disable", "grant", "revoke", "remove"]
+
+
 class InspectParams(BaseParams):
     organization: str = Field(description="Guarded organization")
     offers: tuple[str, ...] = Field(default=(), description="Visible releases not yet selected")
     target: str = Field(default="", description="Exact release for an operation")
     installation_id: UUID | None = Field(default=None, description="Exact installation required for removal")
-    operation: Literal["catalog", "install", "enable", "retry", "disable", "grant", "revoke", "remove"] = Field(
-        description="Review purpose"
-    )
+    operation: InspectionOperation = Field(description="Review purpose")
     confirmation: str | None = Field(
         default=None, description="Absent on preview, supplied or empty on ordinary writes", repr=False
     )

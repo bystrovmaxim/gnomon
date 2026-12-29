@@ -75,17 +75,13 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
 
     @access_decide("Require active administration in the organization identified by the address")
     @context_requires(Ctx.User.user_id)
-    async def administrator_access_decide(
-        self, params: RemovalConfirmationParams, box: ToolsBox, connections: Connections, ctx: ContextView,
-    ) -> Verdict:
+    async def administrator_access_decide(self, params: RemovalConfirmationParams, box: ToolsBox, connections: Connections, ctx: ContextView) -> Verdict:
         return await administrator_verdict(connections, params.code, str(ctx.get(Ctx.User.user_id)))
 
     @result_instance("identity", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("request", RemovalScopeRequest, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Consume the review first and identify the complete set of admission keys")
-    async def admission_aspect(
-        self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections,
-    ) -> dict[str, Any]:
+    async def admission_aspect(self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         async with store.read_period(params.code) as org:
             check = await box.run(CheckRemovalReviewAction, params, {
@@ -110,9 +106,7 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
     @result_instance("changed", datetime, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Hold the admission session through inspection and the atomic publication of the cutoff")
     @context_requires(Ctx.User.user_id, Ctx.User.session_id, "user.review_tab", "user.review_revision")
-    async def acceptance_aspect(
-        self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView,
-    ) -> dict[str, Any]:
+    async def acceptance_aspect(self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> dict[str, Any]:
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         presence = cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY])
         inspector = cast(RemovalInspectionController, connections[REMOVAL_INSPECTION])
@@ -157,7 +151,7 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
                         params.name, params.passport_id,
                     ):
                         raise ConflictError("stale_review")
-                    if (current.selections != plan.selections or current.prepared != plan.prepared
+                    if ((current.selections, current.prepared) != (plan.selections, plan.prepared)
                             or current.proposed.blocked or current.proposed.cycle):
                         raise ConflictError("stale_review")
                     await box.run(BindRemovalReviewAction, BindRemovalReviewParams(
@@ -190,9 +184,7 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
     @summary_aspect("Invalidate grants after commit and notify only the original recipient")
     @emits(PluginRemovalStartedEvent)
     @context_requires(Ctx.User.user_id)
-    async def removal_summary(
-        self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView,
-    ) -> PluginStateResult:
+    async def removal_summary(self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView) -> PluginStateResult:
         cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(str(state["organization"]))
         intake = cast(EventIntakeController, connections[INTAKE])
         current = cast(InspectResult, state["committed"])

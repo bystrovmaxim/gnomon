@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Outcomes](spec.md#measurable-outcomes) · [Review](contracts/administration.md) · [Admission](contracts/admission.md) · [Cleanup](contracts/cleanup.md)
 
-This guide defines the checks to add during implementation. The removal test files, the host group `removal` and the browser selection `--removal` are planned additions. The baseline at 78ae017d cannot run them. Run each phase's checks once when its code is ready. Record the commit, package versions, test selections, negative controls and observed results separately.
+The `removal` group exercises the packaged services. The `--removal` browser selection covers the approved Settings screens on a separate disposable stand. Record the commit, package versions, test selections, negative controls and observed results separately.
 
 ## Prepare
 
@@ -18,7 +18,7 @@ export HOST="$CORE/tests/events_host/stand.py"
 
 ## Focused checks
 
-Use the corresponding row of commands in its phase. Extend existing suites where indicated. Run the new database cases on the project's disposable PostgreSQL fixtures.
+Run each phase’s commands from the repository root in Bash or Zsh. The database cases use disposable PostgreSQL fixtures.
 
 | Phase | Test boundary | Required observation |
 | --- | --- | --- |
@@ -29,12 +29,12 @@ Use the corresponding row of commands in its phase. Extend existing suites where
 
 ```bash
 # Phase 1
-uv run --frozen --extra dev pytest "$CORE/tests/test_plugin_removal_admission.py" \
-  "$CORE/tests/test_plugins_marketplace.py" "$CORE/tests/test_plugins_tokens.py" \
-  "$CORE/tests/test_reference_lifecycle.py" "$CORE/tests/test_optional_event_admission.py" \
-  "$CORE/tests/test_migration.py"
-uv run --frozen --extra dev pytest "$INSTALLER/tests/test_removal_inspection.py"
-uv run --frozen --extra dev pytest packages/maxitor-plugin-sdk/tests/test_reference_schema.py
+uv run --frozen --extra dev pytest "$CORE"/tests/test_plugin_removal_{admission,acceptance,decisions,preflight}.py \
+  "$CORE"/tests/test_removal_{dependencies,isolation,references,event_admission,migration}.py \
+  "$CORE"/tests/test_{plugins_marketplace,plugins_tokens,reference_follow,reference_lifecycle,optional_event_admission,migration}.py
+uv run --frozen --extra dev pytest "$INSTALLER"/tests/test_removal_{inspection,layout,separate,socket}.py
+uv run --frozen --extra dev pytest packages/maxitor-plugin-sdk/tests/test_reference_{schema,owner_schema}.py
+uv run --frozen --extra dev pytest packages/maxitor-plugin-template/tests/test_item_installation.py
 uv run --frozen --extra dev python "$CORE/tests/removal_registry_postgres.py"
 
 # Phase 2
@@ -43,7 +43,7 @@ uv run --frozen --extra dev pytest "$CORE/tests/test_plugin_removal_batches.py" 
 
 # Phase 3
 uv run --frozen --extra dev pytest "$INSTALLER/tests/test_loop.py" \
-  "$INSTALLER/tests/test_removal.py" "$CORE/tests/test_plugin_removal_completion.py"
+  "$INSTALLER/tests/test_removal.py" "$CORE"/tests/test_plugin_removal_{completion,history,reactivation}.py
 
 # Phase 4
 (cd "$CORE/web" && npm ci && npm run typecheck && node --experimental-strip-types --test tests/plugin-removal.test.ts)
@@ -55,7 +55,7 @@ For each new invariant, temporarily break the specific production check in an is
 
 ## Packaged exercise · Phase 5
 
-Extend the [existing host](../../packages/maxitor/maxitor-core/tests/events_host/stand.py) with the removal group. Bind both optional and reference fixtures, prepare two compatible Notes releases, and start the real core, installer, events extension and plugins. Keep test controls private to this host. Install through ordinary marketplace actions and use authenticated writable tabs. Use a fresh installation for each destructive case.
+Run the removal group on the [event test host](../../packages/maxitor/maxitor-core/tests/events_host/stand.py). Bind both optional and reference fixtures, prepare two compatible Notes releases, and start the real core, installer, events extension and plugins. Keep test controls private to this host. Install through ordinary marketplace actions and use authenticated writable tabs. Use a fresh installation for each destructive case.
 
 ```bash
 export RUN_DIR="$(mktemp -d)"
@@ -104,7 +104,7 @@ export MAXITOR_STAND_OUTBOX="$PWD/.core-stand/outbox"
 node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --removal
 ```
 
-As Alpha's administrator, open Settings → Plugins → Installed → Notes → Details, review removal, verify Alpha and the exact declared name, type `notes` and confirm. Expect the [committed response](contracts/administration.md#confirm), disappearance from navigation, visible progress, then a single historical entry with requester and completion time. Check that Beta still opens its copy. Repeat from the disabled state. Inspect each nested dialog, long text and 320 × 640 layout. Exercise keyboard-only input, Escape, return focus, past and comparison modes, Follow, expired authority and lost responses. Check that observers never receive the input or action. Stop the foreground stand, then run `bash scripts/core-stand.sh down` with the original exports.
+As Alpha's administrator, open Settings → Plugins → Installed → Notes → Details, review removal, verify Alpha and the exact declared name, type `notes` and confirm. Expect the [committed response](contracts/administration.md#confirm), disappearance from navigation, visible progress, then a single historical entry with requester and completion time. Check that Beta still opens its copy. Repeat from the disabled state. Inspect each nested dialog, long text and 320 × 640 layout. Exercise keyboard-only input, Escape, return focus, past and comparison modes, Follow, expired authority and lost responses. Check that observers never receive the input or action and that the private sheet leaves the observer’s profile at its original size. Stop the foreground stand, then run `bash scripts/core-stand.sh down` with the original exports.
 
 ## Documentation exercise · SC-008
 
