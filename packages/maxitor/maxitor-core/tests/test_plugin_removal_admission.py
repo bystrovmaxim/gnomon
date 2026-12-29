@@ -533,6 +533,11 @@ def test_accept_removal_once_on_the_original_tab_without_deleting_rows(accepting
         assert [v["operation"] for v in versions].count("RemovePluginAction") == 1
         assert w.client.post(REMOVE, headers=headers, json=valid).status_code == 409
         assert len(w.plugins.scopes) == 1
+        event, = (value for _, value in w.logger.lines if type(value).__name__ == "PluginRemovalStartedEvent")
+        assert event.organization_id == target["organization_id"] and event.installation_id == target["id"]
+        assert event.passport_id == "org.catalog" and event.occurred_at == scope.created_at.isoformat()
+        started, = (v for v in versions if v["operation"] == "RemovePluginAction")
+        assert event.account_id == started["author_id"]
 
 
 def test_accept_removal_rolls_back_after_writing_scope_and_spends_the_review(accepting):

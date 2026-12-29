@@ -9,6 +9,7 @@ The installer's loop: on start and then every period, take up the queue and fini
     MoveFrontendGenerationAction ──► for each enabled version without a build for this core: BuildFrontendAction
                                  └─► MoveFrontendGenerationAction again: the site moves once all are built
     the database refuses the connection ──► ReportConnectionRefusedAction, and the next round tries again
+    independently, TakeUpRemovalsAction ──► two workers running RunPluginRemovalAction
 
 Every step is an action of the domain plugins run by the machine with the installer's own context; there is no
 route. A row another installer holds is left to it; a failed row records its reason and the loop goes on.
@@ -17,25 +18,30 @@ route. A row another installer holds is left to it; a failed row records its rea
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Mapping
+from time import monotonic
 from typing import Any
+from uuid import UUID
 
 from maxitor.core.plugins.actions.build_frontend_action import BuildFrontendAction, BuildParams
 from maxitor.core.plugins.actions.check_version_action import CheckParams, CheckVersionAction
 from maxitor.core.plugins.actions.deploy_and_install_action import DeployAndInstallAction, DeployParams
 from maxitor.core.plugins.actions.move_frontend_generation_action import MoveFrontendGenerationAction, MoveParams
 from maxitor.core.plugins.actions.report_connection_refused_action import RefusedParams, ReportConnectionRefusedAction
+from maxitor.core.plugins.actions.run_plugin_removal_action import RunPluginRemovalAction, RunPluginRemovalParams
 from maxitor.core.plugins.actions.take_up_pending_action import TakeUpParams, TakeUpPendingAction
-from maxitor.core.plugins.installer_role import InstallerRole
+from maxitor.core.plugins.actions.take_up_removals_action import TakeUpRemovalsAction, TakeUpRemovalsParams
+from maxitor.core.plugins.removal_target import RemovalTarget
+from maxitor.plugin_installer.installer_context import INSTALLER, installer_context
+from maxitor.plugin_installer.settings import InstallerSettings
 
 from aoa.action_machine.context.context import Context
-from aoa.action_machine.context.user_info import UserInfo
 from aoa.action_machine.exceptions.handle_error import HandleError
 from aoa.action_machine.resources.connection_scope import connection_scope
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
 
-#: The context every installer action runs in: the installer, never a person.
-INSTALLER = Context(user=UserInfo(user_id="plugin-installer", roles=(InstallerRole,)))
+__all__ = ("INSTALLER", "declared", "one_round", "run_action", "run_forever", "run_removals", "upgrade_round")
 
 
 def declared(action: type[Any], connections: Mapping[str, Any]) -> dict[str, Any]:
@@ -43,10 +49,12 @@ def declared(action: type[Any], connections: Mapping[str, Any]) -> dict[str, Any
     return {info.key: connections[info.key] for info in getattr(action, "_connection_info", [])}
 
 
-async def run_action(machine: ActionProductMachine, connections: Mapping[str, Any], action: Any, params: Any) -> Any:
+async def run_action(
+    machine: ActionProductMachine, connections: Mapping[str, Any], action: Any, params: Any, *, context: Context = INSTALLER,
+) -> Any:
     """Run one action with the connections it declares, each opened for this call and closed after it."""
     async with connection_scope(declared(type(action), connections)) as resolved:
-        return await machine.run(INSTALLER, action, params, resolved)
+        return await machine.run(context, action, params, resolved)
 
 
 async def one_round(machine: ActionProductMachine, connections: Mapping[str, Any], *, started: bool) -> int:
@@ -87,3 +95,50 @@ async def run_forever(machine: ActionProductMachine, connections: Mapping[str, A
             # The storage could not be opened: nothing was taken up, and the next round tries again, still as a start.
             await run_action(machine, connections, ReportConnectionRefusedAction(), RefusedParams(reason=str(error)[:500]))
         await asyncio.sleep(period_seconds)
+
+
+async def run_removals(
+    machine: ActionProductMachine, connections: Mapping[str, Any], settings: InstallerSettings, ready: asyncio.Event,
+) -> None:
+    """Scan on startup and each minute. A pair stays scheduled until its worker releases it."""
+    context = installer_context(settings)
+    queue: asyncio.Queue[RemovalTarget] = asyncio.Queue()
+    scheduled: set[tuple[UUID, UUID]] = set()
+
+    async def worker() -> None:
+        while True:
+            target = await queue.get()
+            try:
+                await run_action(
+                    machine, connections, RunPluginRemovalAction(), RunPluginRemovalParams(target=target), context=context,
+                )
+            except Exception as error:
+                logging.getLogger(__name__).warning("Removal stopped until the next scan (%s)", type(error).__name__)
+            finally:
+                scheduled.discard((target.organization, target.plugin))
+                queue.task_done()
+
+    try:
+        async with asyncio.TaskGroup() as workers:
+            for _ in range(2):
+                workers.create_task(worker())
+            while True:
+                started = monotonic()
+                try:
+                    async with asyncio.timeout(60):
+                        pending = await run_action(
+                            machine, connections, TakeUpRemovalsAction(), TakeUpRemovalsParams(), context=context,
+                        )
+                except Exception as error:
+                    ready.clear()
+                    logging.getLogger(__name__).warning("Removal discovery unavailable (%s)", type(error).__name__)
+                else:
+                    for target in pending.targets:
+                        key = (target.organization, target.plugin)
+                        if key not in scheduled:
+                            scheduled.add(key)
+                            queue.put_nowait(target)
+                    ready.set()
+                await asyncio.sleep(max(0.0, 60 - (monotonic() - started)))
+    finally:
+        ready.clear()

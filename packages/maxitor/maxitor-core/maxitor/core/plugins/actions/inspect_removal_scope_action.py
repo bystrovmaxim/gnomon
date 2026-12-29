@@ -1,6 +1,5 @@
 """Inspect a guarded registry snapshot without starting cleanup or writing review state."""
 
-from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
 from typing import Any, Literal, cast
@@ -12,6 +11,7 @@ from maxitor.core.plugins.core_keys import core_keys
 from maxitor.core.plugins.entities import OrganizationPluginCoreEntity
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.removal_reference_binding import RemovalReferenceBinding
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
@@ -46,17 +46,11 @@ class InspectRemovalScopeParams(BaseParams):
     )
 
 
-@dataclass(frozen=True)
-class RemovalReferenceBinding:
-    participant: ReferenceParticipant
-    namespace: str | None
-    epoch: int
-
-
 class InspectRemovalScopeResult(BaseResult):
     operation_id: UUID = Field(description="Echo of the inspection identity")
     tables: tuple[RemovalTableCoreEntity, ...] = Field(default=(), exclude=True, repr=False, description="Local physical order")
     resumed: bool = Field(default=False, exclude=True, description="A takeover was recorded after the initial pickup")
+    passport_id: str = Field(default="", exclude=True, description="Installer-verified plugin identity")
     picked_up: bool = Field(default=False, exclude=True, description="A first pickup was recorded")
     bindings: tuple[RemovalReferenceBinding, ...] = Field(
         default=(), exclude=True, repr=False, description="Installer-local connection choices",
@@ -231,11 +225,13 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
         guarded_writes = cast(bool, state["guarded_writes"])
         verified = []
         physical: list[RemovalTableCoreEntity] = []
+        passport_id = ""
         for release in releases:
             owner = release.plugin.entity
             if (owner is None or release.plugin.id != current.plugin_id or release.deployed_at is None
                     or (release.id in used and release.deployed_at > used[release.id])):
                 break
+            passport_id = owner.passport_id
             contents = wheels.contents(release.sha256)
             passport = contents.passport
             if (passport.get("name"), passport.get("id"), passport.get("version")) != (
@@ -278,7 +274,7 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
         else:
             if len(verified) == len(used) and {str(item.release) for item in verified} == used.keys():
                 result = InspectRemovalScopeResult(
-                    tables=tuple(t for t in physical if t.id != "reference_admissions")
+                    passport_id=passport_id, tables=tuple(t for t in physical if t.id != "reference_admissions")
                     + tuple(t for t in physical if t.id == "reference_admissions"),
                     operation_id=params.operation_id, verified=True, releases=tuple(verified), guarded_writes=guarded_writes,
                     bindings=cast(tuple[RemovalReferenceBinding, ...], state["bindings"]),

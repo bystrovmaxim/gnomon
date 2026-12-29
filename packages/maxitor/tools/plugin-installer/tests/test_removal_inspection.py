@@ -401,9 +401,9 @@ def separate_pair(monkeypatch, tmp_path):
         InspectRemovalScopeAction,
         InspectRemovalScopeParams,
         InspectRemovalScopeResult,
-        RemovalReferenceBinding,
     )
     from maxitor.core.plugins.removal_inspection_controller import RemovalInspectionController
+    from maxitor.core.plugins.removal_reference_binding import RemovalReferenceBinding
     from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
     from maxitor.core.plugins.storage.plugin_runtime_storage import PluginRuntimeStorage
     from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage

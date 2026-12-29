@@ -36,6 +36,7 @@ from maxitor.core.plugins.entities import (
     PluginProcessCoreEntity,
     PluginVersionCoreEntity,
 )
+from maxitor.core.plugins.removal_target import RemovalTarget
 from maxitor.core.plugins.storage.plugin_event_storage import PluginEventStorage
 from maxitor_plugin_sdk.extensions.release import Release as ExtensionRelease
 from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionCoreEntity
@@ -138,6 +139,11 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
         self, organization: UUID, release: PluginVersionCoreEntity, tables: tuple[str, ...]
     ) -> list[RemovalTableCoreEntity]:
         return await self._reader.populated_tables(organization, release, tables)
+
+    async def record_removal(
+        self, target: RemovalTarget, at: datetime, operation: str, *, complete: bool = False,
+    ) -> None:
+        await self._reader.record_removal(target, at, operation, complete=complete)
 
     async def lock_removal(self, organization: UUID) -> datetime:
         return await self._reader.lock_removal(organization)

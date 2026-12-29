@@ -29,6 +29,7 @@ from maxitor.core.plugins.actions.review_plugin_removal_action import (
     ReviewPluginRemovalAction,
     ReviewPluginRemovalParams,
 )
+from maxitor.core.plugins.plugin_removal_started_event import PluginRemovalStartedEvent
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.removal_inspection_controller import REMOVAL_INSPECTION, RemovalInspectionController
@@ -48,7 +49,9 @@ from aoa.action_machine.intents.checkers import result_instance
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
 from aoa.action_machine.intents.depends import UseCase, depends
+from aoa.action_machine.intents.emits import emits
 from aoa.action_machine.intents.meta import meta
+from aoa.action_machine.logging import Channel
 from aoa.action_machine.model import BaseAction, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
@@ -185,8 +188,10 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
         return {"organization": str(org), "committed": current, "changed": changed}
 
     @summary_aspect("Invalidate grants after commit and notify only the original recipient")
+    @emits(PluginRemovalStartedEvent)
+    @context_requires(Ctx.User.user_id)
     async def removal_summary(
-        self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections,
+        self, params: RemovalConfirmationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView,
     ) -> PluginStateResult:
         cast(PresenceRegistryController, connections[PRESENCE_CONNECTION_KEY]).invalidate(str(state["organization"]))
         intake = cast(EventIntakeController, connections[INTAKE])
@@ -199,4 +204,12 @@ class RemovePluginAction(BaseAction[RemovalConfirmationParams, PluginStateResult
                     await intake.ended(UUID(str(state["organization"])), params.passport_id, delivery.since, generation)
                 except IntakeUnavailableError:
                     logging.getLogger(__name__).warning("The committed removal will be reconciled on intake recovery")
+        await box.info(
+            Channel.business, "Removal of {%var.passport_id} accepted in {%var.organization_id}",
+            PluginRemovalStartedEvent(
+                organization_id=str(state["organization"]), installation_id=str(params.installation_id),
+                passport_id=params.passport_id, account_id=str(ctx.get(Ctx.User.user_id)),
+                occurred_at=cast(datetime, state["changed"]).isoformat(),
+            ),
+        )
         return PluginStateResult(state="removing")

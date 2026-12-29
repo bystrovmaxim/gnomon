@@ -38,8 +38,9 @@ from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, Plugi
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY
-from maxitor.plugin_installer.loop import INSTALLER
-from maxitor.plugin_installer.reference_backend import ReferenceBackend, RemovalReferenceHolds
+from maxitor.plugin_installer.installer_context import INSTALLER
+from maxitor.plugin_installer.reference_backend import ReferenceBackend
+from maxitor.plugin_installer.removal_reference_holds import RemovalReferenceHolds
 from maxitor_plugin_sdk.references.reference_domain_inventory import ReferenceDomainInventoryParams
 
 from aoa.action_machine.exceptions.handle_error import HandleError
@@ -264,7 +265,7 @@ def _clear_stale_socket(address: Path) -> None:
 @asynccontextmanager
 async def removal_listener(
     address: Path | None, machine: ActionProductMachine, connections: Mapping[str, Any],
-    *, separate: Mapping[UUID, ReferenceBackend] | None = None, worker_ready: bool = False,
+    *, separate: Mapping[UUID, ReferenceBackend] | None = None, worker_ready: bool | asyncio.Event = False,
 ) -> AsyncIterator[None]:
     """Start one listener for an explicitly paired host directory. No plugin receives this path."""
     if address is None:
@@ -287,7 +288,8 @@ async def removal_listener(
                 if not RemovalInspectionController.trusted_peer(writer):
                     return
                 data = await reader.readuntil(b"\n")
-                reply = await _dispatch(data, machine, connections, external, worker_ready, capacity, pending, progress_capacity)
+                ready = worker_ready.is_set() if isinstance(worker_ready, asyncio.Event) else worker_ready
+                reply = await _dispatch(data, machine, connections, external, ready, capacity, pending, progress_capacity)
                 if len(reply) <= RESPONSE_LIMIT:
                     writer.write(reply + b"\n")
                     await writer.drain()

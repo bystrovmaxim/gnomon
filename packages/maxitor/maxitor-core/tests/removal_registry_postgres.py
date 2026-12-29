@@ -6,7 +6,8 @@ import json
 import secrets
 import sys
 from argparse import ArgumentParser
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, asynccontextmanager
+from itertools import pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -84,7 +85,7 @@ async def seed(core):
     return alpha, beta, installation, old, current
 
 
-async def exercise(cluster, upgrade, *, batch=False):
+async def exercise(cluster, upgrade, *, batch=False, worker=False):
     schemas = CoreSchemas()
     async with AsyncExitStack() as stack:
         async def connect(url):
@@ -134,6 +135,9 @@ async def exercise(cluster, upgrade, *, batch=False):
         else:
             keys = await seed(core)
         alpha, beta, installation, old, current = keys
+        if worker:
+            await check_workers(core, installer, admin, urls, schemas, alpha, beta)
+            return
         if batch:
             await check_batches(core, installer, urls["installer"], schemas, alpha, beta)
             return
@@ -527,7 +531,7 @@ async def batch_releases(core, store, wheels, alpha, beta):
     """Deploy two reviewed wheels and keep Alpha's uninterrupted handover in the registry."""
     from maxitor.core.plugins.removal_target import RemovalTarget
 
-    actor = await core.fetchval('SELECT id FROM "user" WHERE organization_id=$1', alpha)
+    actor, requester = await core.fetchrow('SELECT id,account_id FROM "user" WHERE organization_id=$1', alpha)
     plugin, installation = uuid4(), uuid4()
     old, current = sorted((uuid4(), uuid4()))
     target = RemovalTarget(alpha, plugin, installation, current, "run.aoa.maxitor.notes")
@@ -588,10 +592,10 @@ async def batch_releases(core, store, wheels, alpha, beta):
                          ($1,$2,$3,$5,'ControlledHandoverAction','enabled',$6,now()+interval '2 us',NULL,now(),now()+interval '2 us')""",
                 org, installed, plugin, old, current, actor,
             )
-    return target, actor, password
+    return target, requester, password
 
 
-async def accept_batches(core, store, machine, connections, target, actor):
+async def accept_batches(core, store, machine, connections, target, requester):
     """Freeze the actual reviewed layouts and the exact installation transition as one fixture transaction."""
     from maxitor.core.plugins.actions.inspect_removal_scope_action import InspectRemovalScopeAction
 
@@ -627,14 +631,14 @@ async def accept_batches(core, store, machine, connections, target, actor):
             """INSERT INTO organization_plugin_versions
                (organization_id,id,plugin_id,plugin_version_id,operation,state,installed_by,valid_from_at,created_at,updated_at,author_id)
                SELECT organization_id,id,plugin_id,plugin_version_id,'RemovePluginAction',state,installed_by,now(),created_at,now(),$3
-               FROM organization_plugin WHERE organization_id=$1 AND id=$2""", org, installed, actor,
+               FROM organization_plugin WHERE organization_id=$1 AND id=$2""", org, installed, requester,
         )
     return review.tables
 
 
-async def batch_rows(installer, alpha, beta):
-    """One id has 2,501 adjacent revisions. Beta reuses the same id, times and complete child key."""
-    for namespace, size in zip(BATCH_NAMES, (80000, 2501), strict=True):
+async def batch_rows(installer, alpha, beta, *, revisions=2501, sizes=(80000, 2501)):
+    """Beta reuses the same id, adjacent revision times and complete child key."""
+    for namespace, size in zip(BATCH_NAMES, sizes, strict=True):
         for org, count in ((beta, size), (alpha, 1)):
             await installer.execute(
                 f"""INSERT INTO {namespace}.note(organization_id,id,body,created_at)
@@ -646,9 +650,9 @@ async def batch_rows(installer, alpha, beta):
             )
             await installer.execute(
                 f"""INSERT INTO {namespace}.note_versions(organization_id,id,valid_from_at,valid_to_at,operation,body,created_at)
-                    SELECT $1,md5((CASE WHEN i<=2501 THEN 1 ELSE i END)::text)::uuid,t,t+interval '1 second','edit','v',t
+                    SELECT $1,md5((CASE WHEN i<=$3 THEN 1 ELSE i END)::text)::uuid,t,t+interval '1 second','edit','v',t
                     FROM (SELECT i,timestamptz '2023-01-01 UTC'+i*interval '1 second' t FROM generate_series(1,$2::integer) i) s""",
-                org, max(2501, count),
+                org, max(revisions, count), revisions,
             )
         for name in ("note", "note_tag", "note_versions"):
             await installer.execute(f"VACUUM ANALYZE {namespace}.{name}")
@@ -740,13 +744,13 @@ async def check_batches(core, installer, dsn, schemas, alpha, beta):
         await store.open()
         stack.push_async_callback(store.close)
         connections = {REGISTRY: PluginRegistryStorageWrapper(store), WHEELS_CONNECTION_KEY: wheels}
-        target, actor, password = await batch_releases(core, store, wheels, alpha, beta)
+        target, requester, password = await batch_releases(core, store, wheels, alpha, beta)
         writer = await asyncpg.connect(dsn, user="plg_notes_0_4_1", password=password)
         stack.push_async_callback(writer.close)
         assert await writer.fetchval("SELECT current_user") == "plg_notes_0_4_1"
         await batch_rows(installer, alpha, beta)
         kept = await kept_rows(installer, beta)
-        tables = await accept_batches(core, store, machine, connections, target, actor)
+        tables = await accept_batches(core, store, machine, connections, target, requester)
 
         async def progress(expected):
             async with store.removal_snapshot():
@@ -809,9 +813,286 @@ async def check_batches(core, installer, dsn, schemas, alpha, beta):
         print("Owner rollback, Beta, backup and concurrent commits passed")
 
 
+async def worker_history(core, target):
+    return await core.fetch(
+        """SELECT operation,author_id,valid_from_at,valid_to_at,state
+           FROM organization_plugin_versions WHERE organization_id=$1 AND id=$2 AND state IN ('removing','removed')
+           ORDER BY valid_from_at""", target.organization, target.installation,
+    )
+
+
+async def prepare_workers(core, installer, store, machine, connections, alpha, beta):
+    """Two live organizations share both releases, including their keys. Give each a separately accepted scope."""
+    from dataclasses import replace
+
+    target, requester, _ = await batch_releases(core, store, connections[WHEELS_CONNECTION_KEY], alpha, beta)
+    other = await core.fetchval("SELECT id FROM organization_plugin WHERE organization_id=$1 AND plugin_id=$2", beta, target.plugin)
+    peer = replace(target, installation=other, organization=beta)
+    version = """INSERT INTO user_versions
+                 (organization_id,id,account_id,name,is_admin,status,created_at,updated_at,operation,valid_from_at)
+                 SELECT organization_id,id,account_id,name,is_admin,status,created_at,updated_at,'Fixture',coalesce(updated_at,created_at)
+                 FROM "user" WHERE account_id=$1"""
+    await core.execute(version, requester)
+    await batch_rows(installer, alpha, beta, revisions=5, sizes=(1, 1))
+    tables = await accept_batches(core, store, machine, connections, target, requester)
+    assert await accept_batches(core, store, machine, connections, peer, requester) == tables
+    # The current display name must not replace the historical requester's.
+    async with core.transaction():
+        await core.execute("UPDATE user_versions SET valid_to_at=now() WHERE account_id=$1", requester)
+        await core.execute("""UPDATE "user" SET name='Renamed', updated_at=now() WHERE account_id=$1""", requester)
+        await core.execute(version, requester)
+    # Test-only barriers on the registry, leaving the reviewed plugin schemas intact.
+    await core.execute(
+        f"""CREATE FUNCTION pause_removal_history() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.organization_id='{alpha}'::uuid THEN
+                    IF NEW.operation='RemovalPickup' THEN
+                        PERFORM pg_advisory_xact_lock(94045,1);
+                    ELSIF NEW.operation='CompletePluginRemovalAction' THEN
+                        PERFORM pg_advisory_xact_lock(94045,2);
+                    END IF;
+                END IF;
+                RETURN NEW;
+            END $$;
+            CREATE TRIGGER pause_removal BEFORE INSERT ON organization_plugin_versions
+                FOR EACH ROW EXECUTE FUNCTION pause_removal_history()"""
+    )
+    return target, peer, tables, requester
+
+
+@asynccontextmanager
+async def interrupted_worker(admin, blocker, target, run, stage):
+    """Wait for this fixture's installer to block at an exact SQL boundary. Disconnect that session alone."""
+    async with blocker.transaction():
+        if stage == "batch":
+            assert await blocker.fetchval(
+                """SELECT 1 FROM notes_0_4_0.note_versions
+                   WHERE organization_id=$1 AND valid_from_at=timestamptz '2023-01-01 00:00:04 UTC' FOR UPDATE""",
+                target.organization,
+            )
+        else:
+            barrier = {"pickup": 1, "completion": 2}[stage]
+            await blocker.execute("SELECT pg_advisory_xact_lock(94045,$1)", barrier)
+        task = asyncio.create_task(run(target))
+        try:
+            async with asyncio.timeout(12):
+                while True:
+                    if task.done():
+                        pytest.fail(f"worker stopped before {stage}: {await task}")
+                    sessions = await admin.fetch(
+                        """SELECT pid FROM pg_stat_activity WHERE usename='maxitor_installer' AND datname=current_database()
+                           AND $1=ANY(pg_blocking_pids(pid))""", blocker.get_server_pid(),
+                    )
+                    if sessions:
+                        break
+                    await asyncio.sleep(0.01)
+            (row,) = sessions
+            yield
+            assert await admin.fetchval("SELECT pg_terminate_backend($1,5000)", row["pid"])
+            with pytest.raises((ConnectionError, HandleError, asyncpg.PostgresError, asyncpg.InterfaceError)):
+                await asyncio.wait_for(task, 4)
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+async def completed_worker(core, viewer, target, requester, takeovers):
+    """Compare the durable transitions with the historical installation shown to the administrator."""
+    history = await worker_history(core, target)
+    expected = ["RemovePluginAction", "RemovalPickup", *(["RemovalTakeover"] * takeovers), "CompletePluginRemovalAction"]
+    assert [row["operation"] for row in history] == expected
+    assert history[0]["author_id"] == requester and all(row["author_id"] is None for row in history[1:])
+    assert all(left["valid_to_at"] == right["valid_from_at"] for left, right in pairwise(history))
+    assert history[-1]["valid_to_at"] is None and history[-1]["state"] == "removed"
+    rows = await viewer.installed(str(target.organization), "")
+    (row,) = [item for item in rows if item["row_id"] == str(target.installation)]
+    assert row["state"] == "removed" and row["requested_by"] == "Admin"
+    assert row["requested_at"] == history[0]["valid_from_at"] and row["completed_at"] == history[-1]["valid_from_at"]
+    assert row["resumed"] is bool(takeovers)
+    print("history", [(r["operation"], r["valid_from_at"].isoformat()) for r in history])
+    return history
+
+
+async def lost_worker_claim(store, dsn, schemas, target, peer, child):
+    """A session that dropped the key must roll back, even with its original backend still alive."""
+    claimant = PluginRegistryStorage(connection_params=dsn, schemas=schemas)
+    try:
+        checked = False
+        with pytest.raises(ValueError, match="no longer holds"):
+            async with claimant.removal_claim(target.organization, target.plugin) as held:
+                assert held is not None
+                async with held.claim_transaction():
+                    first = await held._fetchval("SELECT pg_backend_pid()")
+                async with store.removal_claim(target.organization, target.plugin) as busy:
+                    assert busy is None
+                async with store.removal_claim(peer.organization, peer.plugin) as independent:
+                    assert independent is not None
+                    async with independent.claim_transaction():
+                        assert await independent._fetchval("SELECT pg_backend_pid()") != first
+                with pytest.raises(ValueError):
+                    async with held.claim_transaction():
+                        assert await held._fetchval("SELECT pg_backend_pid()") == first
+                        assert await held.delete_removal_rows(target.organization, child, 1) == 1
+                        await held._execute("SELECT pg_advisory_unlock_all()")
+                with pytest.raises(ValueError):
+                    async with held.claim_transaction():
+                        pytest.fail("worker no longer holds the pair")
+                checked = True
+        assert checked and claimant._require_connection().is_closed()
+        async with store.removal_snapshot():
+            assert await store.count_removal_rows(target.organization, (child,)) == 1
+    finally:
+        await claimant.close()
+    print("Lost advisory key rolled back the pending deletion and refused the next transaction")
+
+
+async def check_workers(core, installer, admin, urls, schemas, alpha, beta):
+    """Use production discovery and run actions with a fresh installer connection for every competing call."""
+    from maxitor.core.plugins.actions.run_plugin_removal_action import RunPluginRemovalAction, RunPluginRemovalParams
+    from maxitor.core.plugins.actions.take_up_removals_action import TakeUpRemovalsAction, TakeUpRemovalsParams
+    from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
+    from maxitor.plugin_installer.installer_context import installer_context
+    from maxitor.plugin_installer.loop import run_action
+    from maxitor.plugin_installer.settings import InstallerSettings
+
+    from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
+    from aoa.action_machine.logging.log_coordinator import LogCoordinator
+    from aoa.action_machine.resources import PerCallConnection
+    from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
+    from tests.fakes import KeptLogger
+
+    # Capture typed events without printing installation identifiers to the stand log.
+    log = KeptLogger()
+    machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator(), log_coordinator=LogCoordinator(loggers=[log]))
+    settings = InstallerSettings(dsn=urls["installer"], schemas=schemas, removal_batch_size=2, removal_pause_ms=15)
+    context = installer_context(settings)
+    async with AsyncExitStack() as stack:
+        store = PluginRegistryStorage(connection_params=settings.dsn, schemas=schemas)
+        viewer = PluginRegistryStorage(connection_params=urls["core"], schemas=schemas)
+        for connection in (store, viewer):
+            await connection.open()
+            stack.push_async_callback(connection.close)
+        directory = stack.enter_context(TemporaryDirectory())
+        wheels = WheelStorage(Path(directory) / "wheels")
+        target, peer, tables, requester = await prepare_workers(
+            core, installer, store, machine, {REGISTRY: PluginRegistryStorageWrapper(store), WHEELS_CONNECTION_KEY: wheels},
+            alpha, beta,
+        )
+        connections = {
+            REGISTRY: PerCallConnection(
+                factory=lambda: PluginRegistryStorage(connection_params=settings.dsn, schemas=schemas),
+                finalize=lambda registry: registry.close(),
+            ),
+            WHEELS_CONNECTION_KEY: wheels,
+        }
+
+        async def run(item):
+            result = await run_action(
+                machine, connections, RunPluginRemovalAction(), RunPluginRemovalParams(target=item), context=context,
+            )
+            return result.outcome
+
+        async def scan(*expected):
+            result = await run_action(
+                machine, connections, TakeUpRemovalsAction(), TakeUpRemovalsParams(), context=context,
+            )
+            found = [item for item in result.targets if item.plugin == target.plugin]
+            assert len(found) == len(expected) and set(found) == set(expected)
+
+        async def progress(item, amount, *operations):
+            async with store.removal_snapshot():
+                assert await store.count_removal_rows(item.organization, tables) == amount
+            history = await worker_history(core, item)
+            assert [row["operation"] for row in history] == ["RemovePluginAction", *operations]
+
+        await lost_worker_claim(store, settings.dsn, schemas, target, peer, tables[1])
+        await scan(target, peer)
+        await scan(target, peer)
+        await progress(target, 14)
+        await progress(peer, 14)
+        async with interrupted_worker(admin, installer, target, run, "pickup"):
+            async with asyncio.timeout(3):
+                assert await run(target) == "busy"
+                await scan(target, peer)
+            async with asyncio.timeout(12):
+                assert await run(peer) == "removed"
+            await progress(target, 14)
+            await progress(peer, 0, "RemovalPickup", "CompletePluginRemovalAction")
+            completed = await completed_worker(core, viewer, peer, requester, 0)
+            assert log.events() == ["PluginRemovedEvent"]
+            assert log.lines[0][1].installation_id == str(peer.installation)
+            assert log.lines[0][1].occurred_at == completed[-1]["valid_from_at"].isoformat()
+        await scan(target)
+        await progress(target, 14)
+        print("First pickup rolled back, Beta completed during Alpha contention")
+
+        # A child and the first two revisions committed. The fourth revision pins the next batch.
+        async with interrupted_worker(admin, installer, target, run, "batch"):
+            await progress(target, 11, "RemovalPickup")
+            async with asyncio.timeout(3):
+                assert await run(target) == "busy"
+                await scan(target)
+        await progress(target, 11, "RemovalPickup")
+        assert log.events() == ["PluginRemovedEvent"]
+        print("Lost installer retained 11 of 14 records after two committed batches")
+
+        async with interrupted_worker(admin, installer, target, run, "completion"):
+            await progress(target, 0, "RemovalPickup", "RemovalTakeover")
+            async with asyncio.timeout(3):
+                assert await run(target) == "busy"
+                await scan(target)
+        await progress(target, 0, "RemovalPickup", "RemovalTakeover")
+        await scan(target)
+        assert log.events() == ["PluginRemovedEvent", "PluginRemovalResumedEvent"]
+        # Even with no rows left, a changed prior deployment must not authorize completion.
+        await installer.execute("CREATE INDEX fixture_layout_change ON notes_0_4_0.note(body)")
+        try:
+            with pytest.raises((ValueError, HandleError)):
+                await run(target)
+            await progress(target, 0, "RemovalPickup", "RemovalTakeover")
+        finally:
+            await installer.execute("DROP INDEX notes_0_4_0.fixture_layout_change")
+        # Re-read physical presence even after a previous worker observed zero.
+        await installer.execute(
+            """INSERT INTO notes_0_4_0.note(organization_id,id,body,created_at)
+               VALUES($1,gen_random_uuid(),'late fixture',now())""", alpha,
+        )
+        assert await run(target) == "removed"
+        await progress(target, 0, "RemovalPickup", "RemovalTakeover", "RemovalTakeover", "CompletePluginRemovalAction")
+        terminal = await completed_worker(core, viewer, target, requester, 2)
+        await scan()
+        assert await run(target) == "stale"
+        # A delayed candidate cannot select the fresh row or erase its same-key object.
+        await core.execute(
+            """INSERT INTO organization_plugin(organization_id,id,plugin_id,plugin_version_id,state,installed_by,created_at)
+               SELECT organization_id,gen_random_uuid(),plugin_id,plugin_version_id,'enabled',installed_by,now()
+               FROM organization_plugin WHERE organization_id=$1 AND id=$2""", alpha, target.installation,
+        )
+        await installer.execute(
+            """INSERT INTO notes_0_4_1.note(organization_id,id,body,created_at)
+               VALUES($1,md5('1')::uuid,'replacement',now())""", alpha,
+        )
+        assert await run(target) == "stale"
+        await scan()
+        assert await worker_history(core, target) == terminal
+        assert await installer.fetchval(
+            "SELECT count(*) FROM notes_0_4_1.note WHERE organization_id=$1 AND body='replacement'", alpha,
+        ) == 1
+        assert log.events() == [
+            "PluginRemovedEvent", "PluginRemovalResumedEvent", "PluginRemovalResumedEvent", "PluginRemovedEvent",
+        ]
+        for (_, event), row in zip(log.lines[1:], terminal[2:], strict=True):
+            assert event.organization_id == str(alpha) and event.installation_id == str(target.installation)
+            assert event.occurred_at == row["valid_from_at"].isoformat()
+        print("Interrupted finalization recovered, one completion and no stale replay")
+
+
 async def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--batch", action="store_true", help="Run only the isolated physical batch and query plan case")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--batch", action="store_true", help="Run only the isolated physical batch and query plan case")
+    selection.add_argument("--worker", action="store_true", help="Run only the installer competition and recovery case")
     args = parser.parse_args()
     local_only()
     previous = sorted(p for p in MIGRATION.parent.glob("*.sql") if p.name < "0016_")
@@ -819,10 +1100,11 @@ async def main():
     assert MIGRATION.is_file(), MIGRATION.name
     with TemporaryDirectory() as directory:
         state = claim(Path(directory))
-        if args.batch:
-            with isolated(state, "batch") as (_, url):
-                await exercise(url, False, batch=True)
-            print("batch removal registry passed")
+        if args.batch or args.worker:
+            mode = "batch" if args.batch else "worker"
+            with isolated(state, mode) as (_, url):
+                await exercise(url, False, batch=args.batch, worker=args.worker)
+            print(f"{mode} removal registry passed")
             return
         for mode in ("fresh", "upgrade"):
             with isolated(state, mode) as (_, url):

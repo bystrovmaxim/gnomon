@@ -2,12 +2,14 @@
 """
 The installer's process: its connections, built once from its settings, and its loop.
 
-Every connection is declared here in place: the installer's storage per call from one pool as maxitor_installer,
-the wheel store and the environment files over their directories, the frontends' builds over Docker.
+The installer uses one pool for ordinary work and a dedicated connection for each cleanup claim.
+The wheel store and environment files live in their own directories. Frontends build over Docker.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from pathlib import Path
 from typing import Any, cast
 
@@ -29,7 +31,7 @@ from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, Plugi
 from maxitor.core.plugins.storage.plugin_runtime_storage import RUNTIME_CONNECTION_KEY, PluginRuntimeStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.wheel import read_wheel
-from maxitor.plugin_installer.loop import run_action, run_forever
+from maxitor.plugin_installer.loop import run_action, run_forever, run_removals
 from maxitor.plugin_installer.reference_backend import PRIVATE, ReferenceBackend
 from maxitor.plugin_installer.removal_inspection import removal_listener
 from maxitor.plugin_installer.settings import InstallerSettings
@@ -39,6 +41,7 @@ from maxitor_plugin_sdk.references.actions.recover_reference_admission_action im
 )
 from packageurl import PackageURL
 
+from aoa.action_machine.exceptions.handle_error import HandleError
 from aoa.action_machine.resources import PerCallConnection
 from aoa.action_machine.resources.postgres import PostgresPool
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
@@ -48,7 +51,9 @@ def connections_of(settings: InstallerSettings, pool: PostgresPool) -> dict[str,
     """The installer's connections, declared in place."""
     return {
         REGISTRY: PerCallConnection(
-            factory=lambda: PluginRegistryStorage(pool=pool, schemas=settings.schemas, selection_link=settings.extensions_dir),
+            factory=lambda: PluginRegistryStorage(
+                pool=pool, schemas=settings.schemas, selection_link=settings.extensions_dir, removal_dsn=settings.dsn,
+            ),
             finalize=lambda storage: cast(PluginRegistryStorage, storage).close(),
         ),
         DEPLOY_CONNECTION_KEY: PerCallConnection(
@@ -104,12 +109,39 @@ async def run(
     """Open the pool and run the loop until the process is stopped."""
     settings = settings or InstallerSettings.from_environment()
     writer = core_machine(settings.writer, machine=machine)
-    async with writer, PostgresPool(settings.dsn, min_size=1, max_size=4) as pool:
+    async with writer, PostgresPool(settings.dsn, min_size=0, max_size=6) as pool:
         connections = connections_of(settings, pool)
-        if not await recover_references(writer.machine, connections, restore):
+        while True:
+            try:
+                recovered = await recover_references(writer.machine, connections, restore)
+                break
+            except HandleError:
+                if restore is not None:
+                    raise
+                logging.getLogger(__name__).warning("Database unavailable during installer startup, retrying in one minute")
+                await asyncio.sleep(60)
+        if not recovered:
             raise ValueError("reference restoration remains held")
-        async with removal_listener(settings.removal_socket, writer.machine, connections):
-            await run_forever(writer.machine, connections, settings.period_seconds)
+        removals = {
+            REGISTRY: PerCallConnection(
+                factory=lambda: PluginRegistryStorage(
+                    connection_params={
+                        "dsn": settings.dsn, "server_settings": {"search_path": settings.schemas.search_path("plugins")},
+                    },
+                    schemas=settings.schemas, selection_link=settings.extensions_dir, removal_dsn=settings.dsn,
+                ),
+                finalize=lambda store: cast(PluginRegistryStorage, store).close(),
+            ),
+            WHEELS_CONNECTION_KEY: connections[WHEELS_CONNECTION_KEY],
+        }
+        ready = asyncio.Event()
+        async with removal_listener(settings.removal_socket, writer.machine, connections, worker_ready=ready), asyncio.TaskGroup() as tasks:
+            discovery = tasks.create_task(run_removals(writer.machine, removals, settings, ready))
+            try:
+                await run_forever(writer.machine, connections, settings.period_seconds)
+            finally:
+                ready.clear()
+                discovery.cancel()
 
 
 async def add_version(purl: str, sha256: str, settings: InstallerSettings | None = None, *, machine: ActionProductMachine | None = None) -> str:

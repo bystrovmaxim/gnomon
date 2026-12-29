@@ -32,6 +32,9 @@ from maxitor.core.plugins.events import (
     VersionDeployedEvent,
     VersionRejectedEvent,
 )
+from maxitor.core.plugins.plugin_removal_resumed_event import PluginRemovalResumedEvent
+from maxitor.core.plugins.plugin_removal_started_event import PluginRemovalStartedEvent
+from maxitor.core.plugins.plugin_removed_event import PluginRemovedEvent
 
 from aoa.action_machine.domain import BaseDomain
 
@@ -48,6 +51,9 @@ class PluginsDomain(BaseDomain):
         VersionDeployedEvent,
         DeploySkippedEvent,
         PluginInstalledEvent,
+        PluginRemovalStartedEvent,
+        PluginRemovalResumedEvent,
+        PluginRemovedEvent,
         PluginDisabledEvent,
         PluginEnabledEvent,
         FailedInstallDroppedEvent,

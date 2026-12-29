@@ -34,6 +34,7 @@ from maxitor.core.plugins.entities import (
     PluginVersionLifecycle,
 )
 from maxitor.core.plugins.event_registry import declaration_rows
+from maxitor.core.plugins.removal_target import RemovalTarget
 from maxitor.core.plugins.schema_name import schema_name_of
 from maxitor.core.plugins.storage import registry_handover
 from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
@@ -74,6 +75,7 @@ class PluginRegistryStorage(PostgresStorage):
         self._schemas = schemas or CoreSchemas()
         self._selection_link = selection_link
         self._removal_dsn = removal_dsn or connection.get("connection_params")
+        self._worker_backend: tuple[int, str] | None = None
         self._removal_owner: tuple[UUID, UUID, tuple[UUID, ...], int] | None = None
 
     @classmethod
@@ -663,6 +665,91 @@ class PluginRegistryStorage(PostgresStorage):
         rows = await self._fetch(" UNION ALL ".join(probes), (organization,))
         return [RemovalTableCoreEntity.partial(id=row["id"]) for row in rows]
 
+    async def removal_candidates(self) -> list[OrganizationPluginCoreEntity]:
+        """List unfinished work without a claim or a durable polling cursor."""
+        rows = await self._fetch(
+            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text
+               FROM organization_plugin WHERE state='removing' ORDER BY updated_at,id""", (),
+        )
+        return [OrganizationPluginCoreEntity.partial(**row) for row in rows]
+
+    async def removal_passports(self, plugins: tuple[UUID, ...]) -> list[PluginCoreEntity]:
+        rows = await self._fetch(
+            "SELECT id::text,passport_id FROM plugin WHERE id=ANY($1::uuid[])", (plugins,),
+        )
+        return [PluginCoreEntity.partial(**row) for row in rows]
+
+    @asynccontextmanager
+    async def removal_claim(self, organization: UUID, plugin: UUID) -> AsyncIterator[PluginRegistryStorage | None]:
+        """Use an unpooled per-call connection. Its session, not a row, owns the pair across commits."""
+        if self._pool is not None or self._worker_backend is not None:
+            raise ValueError("removal requires a dedicated connection")
+        await self.open()
+        conn = self._require_connection()
+        if conn.is_in_transaction():
+            raise ValueError("removal cannot inherit an open transaction")
+        key = f"plugin-removal:{organization}:{plugin}"
+        try:
+            await self._execute(f"SET search_path TO {self._schemas.search_path('plugins')}", ())
+            if not await self.try_hold(key):
+                yield None
+                return
+            self._worker_backend = (conn.get_server_pid(), key)
+            try:
+                yield self
+            finally:
+                self._worker_backend = None
+                if not conn.is_closed() and not conn.is_in_transaction() and self._require_connection() is conn:
+                    await self.release(key, verify=True)
+        except BaseException:
+            # Close even if cancellation raced the lock acknowledgement or the unlock failed.
+            if not conn.is_closed():
+                conn.terminate()
+            raise
+
+    async def verify_worker_claim(self) -> None:
+        """A live connection alone is insufficient if a session-level hold was released."""
+        conn = self._require_connection()
+        owner = self._worker_backend
+        if not owner or conn.is_closed() or owner[0] != conn.get_server_pid():
+            raise ValueError("missing removal claim")
+        held = await self._fetchval(
+            """SELECT EXISTS (
+                 SELECT 1 FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock'
+                   AND pid=pg_backend_pid() AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+                   AND objsubid=1 AND classid::bigint=((hashtext($1)::bigint >> 32) & 4294967295)
+                   AND objid::bigint=(hashtext($1)::bigint & 4294967295)
+               )""", (owner[1],),
+        )
+        if held is not True:
+            raise ValueError("lost removal claim")
+
+    @asynccontextmanager
+    async def claim_transaction(self) -> AsyncIterator[None]:
+        """Never replace a lost claim by acquiring another connection inside a running job."""
+        conn = self._require_connection()
+        if conn.is_closed() or conn.is_in_transaction():
+            raise ValueError("missing removal claim")
+        async with self.transaction():
+            await self.verify_worker_claim()
+            yield
+            if self._require_connection() is not conn:
+                raise ValueError("lost removal claim")
+            await self.verify_worker_claim()
+
+    async def record_removal(
+        self, target: RemovalTarget, at: datetime, operation: str, *, complete: bool = False,
+    ) -> None:
+        """Write a system version. Only a verified finalization changes state."""
+        values: dict[str, Any] = {"updated_at": at}
+        if complete:
+            values.update(state="removed", reason=None)
+        await self.update(
+            "organization_plugin",
+            {"organization_id": str(target.organization), "id": str(target.installation)},
+            values, at, None, operation,
+        )
+
     async def lock_removal(self, organization: UUID) -> datetime:
         """Acquire the transaction-scoped deployment and organization guards in lifecycle order."""
         await self.deployment_guard(organization=str(organization))
@@ -786,13 +873,13 @@ class PluginRegistryStorage(PostgresStorage):
 
     async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
         row = await self._fetchrow(
-            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at
+            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at,state
                FROM organization_plugin WHERE organization_id=$1 AND id=$2 AND state='enabled'""",
             (organization, installation),
         )
         if not row:
             raise ValueError("installation unavailable")
-        return OrganizationPluginCoreEntity.partial(**row)
+        return OrganizationPluginCoreEntity.partial(**{**row, "state": OrganizationPluginLifecycle(row["state"])})
 
     async def update(
         self,

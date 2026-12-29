@@ -153,13 +153,13 @@ class MemoryPluginsStorage(MemoryEventReadings, MemoryRegistryReadings, PluginsS
         ):
             raise UniqueRowError("organization_plugin_one_live")
         self.tables[table].append(dict(row))
-        self.versions[PLUGIN_VERSIONED[table][0]].append({**row, "valid_from_at": changed_at, "operation": operation})
+        self.versions[PLUGIN_VERSIONED[table][0]].append({**row, "valid_from_at": changed_at, "operation": operation, "author_id": author})
 
     async def update(self, table: str, key: Any, changes: Any, changed_at: datetime, author: str | None, operation: str) -> None:
         for row in self.tables[table]:
             if all(row[k] == v for k, v in key.items()):
                 row.update(changes)
-                self.versions[PLUGIN_VERSIONED[table][0]].append({**row, "valid_from_at": changed_at, "operation": operation})
+                self.versions[PLUGIN_VERSIONED[table][0]].append({**row, "valid_from_at": changed_at, "operation": operation, "author_id": author})
 
     # ── the readings ──────────────────────────────────────────────────────────
 

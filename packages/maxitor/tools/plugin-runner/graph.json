@@ -8732,6 +8732,123 @@
       "type": "field"
     },
     {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent|field|maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:installation_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:installation_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent|field|maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:occurred_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:occurred_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent|field|maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:organization_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:organization_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent|field|maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:passport_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:passport_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent|field|maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:account_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:account_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent|field|maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:installation_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:installation_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent|field|maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:occurred_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:occurred_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent|field|maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:organization_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:organization_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent|field|maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:passport_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:passport_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent|field|maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:installation_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:installation_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent|field|maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:occurred_at",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:occurred_at",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent|field|maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:organization_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:organization_id",
+      "type": "field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent|field|maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:passport_id",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Composition",
+      "source_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
+      "target_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:passport_id",
+      "type": "field"
+    },
+    {
       "id": "maxitor.core.plugins.plugins_domain.PluginsDomain|application|aoa.action_machine.application.application.Application",
       "is_dag": true,
       "properties": {},
@@ -8981,6 +9098,33 @@
       "relationship": "Aggregation",
       "source_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
       "target_id": "maxitor.core.plugins.events.VersionRejectedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor.core.plugins.plugins_domain.PluginsDomain|domain_event|maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "target_id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor.core.plugins.plugins_domain.PluginsDomain|domain_event|maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "target_id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "type": "domain_event"
+    },
+    {
+      "id": "maxitor.core.plugins.plugins_domain.PluginsDomain|domain_event|maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
+      "is_dag": false,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor.core.plugins.plugins_domain.PluginsDomain",
+      "target_id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
       "type": "domain_event"
     },
     {
@@ -28081,6 +28225,287 @@
         "description": "Builds a deployed version's Docker images and starts, watches and stops its containers"
       },
       "type": "Resource"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent",
+      "label": "PluginRemovalResumedEvent",
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "Another worker took over an interrupted removal.",
+          "properties": {
+            "installation_id": {
+              "description": "Exact installation recorded in the registry",
+              "title": "Installation Id",
+              "type": "string"
+            },
+            "occurred_at": {
+              "description": "UTC operation time in the installation history",
+              "title": "Occurred At",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "Organization that owned the installation",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "Plugin passport identity",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "installation_id",
+            "passport_id",
+            "occurred_at"
+          ],
+          "title": "PluginRemovalResumedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PluginRemovalResumedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:installation_id",
+      "label": "installation_id",
+      "properties": {
+        "description": "Exact installation recorded in the registry",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:occurred_at",
+      "label": "occurred_at",
+      "properties": {
+        "description": "UTC operation time in the installation history",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:organization_id",
+      "label": "organization_id",
+      "properties": {
+        "description": "Organization that owned the installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_resumed_event.PluginRemovalResumedEvent:passport_id",
+      "label": "passport_id",
+      "properties": {
+        "description": "Plugin passport identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent",
+      "label": "PluginRemovalStartedEvent",
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "An administrator committed the installation cutoff.",
+          "properties": {
+            "account_id": {
+              "description": "Administrator who accepted the removal",
+              "title": "Account Id",
+              "type": "string"
+            },
+            "installation_id": {
+              "description": "Exact installation recorded in the registry",
+              "title": "Installation Id",
+              "type": "string"
+            },
+            "occurred_at": {
+              "description": "UTC operation time in the installation history",
+              "title": "Occurred At",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "Organization that owned the installation",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "Plugin passport identity",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "installation_id",
+            "passport_id",
+            "occurred_at",
+            "account_id"
+          ],
+          "title": "PluginRemovalStartedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PluginRemovalStartedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:account_id",
+      "label": "account_id",
+      "properties": {
+        "description": "Administrator who accepted the removal",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:installation_id",
+      "label": "installation_id",
+      "properties": {
+        "description": "Exact installation recorded in the registry",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:occurred_at",
+      "label": "occurred_at",
+      "properties": {
+        "description": "UTC operation time in the installation history",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:organization_id",
+      "label": "organization_id",
+      "properties": {
+        "description": "Organization that owned the installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removal_started_event.PluginRemovalStartedEvent:passport_id",
+      "label": "passport_id",
+      "properties": {
+        "description": "Plugin passport identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent",
+      "label": "PluginRemovedEvent",
+      "properties": {
+        "organization": "organization_id",
+        "pairs": [],
+        "payload": {
+          "additionalProperties": false,
+          "description": "The installer verified absence in every accepted deployment.",
+          "properties": {
+            "installation_id": {
+              "description": "Exact installation recorded in the registry",
+              "title": "Installation Id",
+              "type": "string"
+            },
+            "occurred_at": {
+              "description": "UTC operation time in the installation history",
+              "title": "Occurred At",
+              "type": "string"
+            },
+            "organization_id": {
+              "description": "Organization that owned the installation",
+              "title": "Organization Id",
+              "type": "string"
+            },
+            "passport_id": {
+              "description": "Plugin passport identity",
+              "title": "Passport Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "organization_id",
+            "installation_id",
+            "passport_id",
+            "occurred_at"
+          ],
+          "title": "PluginRemovedEvent",
+          "type": "object"
+        },
+        "qualified_name": "core:PluginRemovedEvent"
+      },
+      "type": "Event"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:installation_id",
+      "label": "installation_id",
+      "properties": {
+        "description": "Exact installation recorded in the registry",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:occurred_at",
+      "label": "occurred_at",
+      "properties": {
+        "description": "UTC operation time in the installation history",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:organization_id",
+      "label": "organization_id",
+      "properties": {
+        "description": "Organization that owned the installation",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
+    },
+    {
+      "id": "maxitor.core.plugins.plugin_removed_event.PluginRemovedEvent:passport_id",
+      "label": "passport_id",
+      "properties": {
+        "description": "Plugin passport identity",
+        "entity_schema": false,
+        "json_schema_value": false,
+        "required": true
+      },
+      "type": "Field"
     },
     {
       "id": "maxitor.core.plugins.plugins_domain.PluginsDomain",

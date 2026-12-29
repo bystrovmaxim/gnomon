@@ -520,7 +520,7 @@ async def test_removal_reads_open_gate_on_the_exact_guard_backend(database, tmp_
 
 
 async def test_removal_separate_stores_unwind_and_recover_with_exact_admission(database, tmp_path, monkeypatch):
-    from maxitor.plugin_installer.reference_backend import RemovalReferenceHolds
+    from maxitor.plugin_installer.removal_reference_holds import RemovalReferenceHolds
 
     first = await removal_backend(database, tmp_path, OWNER, "isolated_catalog", separate=True)
     second = await removal_backend(database, tmp_path, CONSUMER, "isolated_board", separate=True)

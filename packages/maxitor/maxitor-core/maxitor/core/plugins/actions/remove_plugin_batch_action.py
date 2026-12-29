@@ -1,12 +1,11 @@
 """Delete at most one table's first batch under the caller's claimed installer transaction."""
 
 from typing import Any, cast
-from uuid import uuid4
 
 from maxitor.core.datamodel.plugins.removal_table_core_entity import RemovalTableCoreEntity
-from maxitor.core.plugins.actions.inspect_removal_scope_action import (
-    InspectRemovalScopeAction,
-    InspectRemovalScopeParams,
+from maxitor.core.plugins.actions.verify_removal_target_action import (
+    VerifyRemovalTargetAction,
+    VerifyRemovalTargetParams,
 )
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -40,25 +39,16 @@ class RemovePluginBatchResult(BaseResult):
 @check_roles(InstallerRole)
 @connection(PluginRegistryStorageWrapper, key=REGISTRY, description="Worker's pinned transaction")
 @connection(WheelStorage, key=WHEELS_CONNECTION_KEY, description="Review the accepted release packages again")
-@depends(InspectRemovalScopeAction, mode=UseCase.include, description="Require unchanged scope and physical keys")
+@depends(VerifyRemovalTargetAction, mode=UseCase.include, description="Require unchanged scope and physical keys")
 class RemovePluginBatchAction(BaseAction[RemovePluginBatchParams, RemovePluginBatchResult]):
     @result_instance("tables", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Revalidate the claimed installation and frozen physical order under both guards")
     async def inventory_aspect(
         self, params: RemovePluginBatchParams, state: BaseState, box: ToolsBox, connections: Connections,
     ) -> dict[str, Any]:
-        target = params.target
-        store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
-        await store.lock_removal(target.organization)
-        selected = await store.removal_installation(target.organization, target.installation)
-        if selected is None or selected.plugin_id != str(target.plugin):
+        review = await box.run(VerifyRemovalTargetAction, VerifyRemovalTargetParams(target=params.target), connections)
+        if not review.current:
             raise ValueError("stale removal candidate")
-        review = await box.run(InspectRemovalScopeAction, InspectRemovalScopeParams(
-            organization=target.organization, installation=target.installation, release=target.release,
-            accepted=True, operation_id=uuid4(),
-        ), connections)
-        if not review.verified:
-            raise ValueError("removal evidence changed")
         return {"tables": review.tables}
 
     @summary_aspect("Restart from the first remaining record without a persistent cursor")

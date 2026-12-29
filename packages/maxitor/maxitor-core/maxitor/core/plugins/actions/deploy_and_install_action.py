@@ -27,6 +27,10 @@ from maxitor.core.plugins.actions.admit_requirements import admit
 from maxitor.core.plugins.actions.apply_event_periods_action import ApplyEventPeriodsAction, ApplyEventPeriodsParams
 from maxitor.core.plugins.actions.check_event_inventory_action import CheckEventInventoryAction, EventInventoryParams
 from maxitor.core.plugins.actions.review_plugin_change_action import ReviewChangeParams, ReviewPluginChangeAction
+from maxitor.core.plugins.actions.verify_install_destination_action import (
+    VerifyInstallDestinationAction,
+    VerifyInstallDestinationParams,
+)
 from maxitor.core.plugins.core_keys import CoreKeysError, core_keys
 from maxitor.core.plugins.events import (
     DeployFailedEvent,
@@ -67,13 +71,12 @@ class FrontendNotBuiltError(ValueError):
     """The version's frontend has no built build for the running core version; the message says why."""
 
 
-def frontend_problem(build: dict[str, Any] | None, core: str) -> str | None:
-    """Why a version cannot be deployed for want of its frontend's build, or ``None`` when it is built."""
+def require_frontend(build: dict[str, Any] | None, core: str) -> None:
+    """Require a completed frontend build for the current core."""
     if build is None or build["state"] == "building":
-        return f"the frontend is not built for the core {core}"
+        raise FrontendNotBuiltError(f"the frontend is not built for the core {core}")
     if build["state"] == "failed":
-        return f"the frontend could not be built for the core {core}: {build['error']}"
-    return None
+        raise FrontendNotBuiltError(f"the frontend could not be built for the core {core}: {build['error']}")
 
 
 class DeployParams(BaseParams):
@@ -96,6 +99,7 @@ class DeployResult(BaseResult):
 @meta(description="Deploy an install's version if it is not deployed yet, and enable the plugin", domain=PluginsDomain)
 @depends(ApplyEventPeriodsAction, mode=UseCase.extend, description="Publish coverage on the same selection transaction")
 @check_roles(InstallerRole)
+@depends(VerifyInstallDestinationAction, mode=UseCase.extend, description="Check for data from an earlier installation")
 @depends(CheckEventInventoryAction, mode=UseCase.extend, description="Check the reviewed event declarations")
 @depends(
     ReviewPluginChangeAction,
@@ -169,19 +173,19 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     await store.fail_installation(params.organization_id, params.row_id, reason, operation)
                     return {"attempt": {"outcome": "failed", "row": row, "reason": reason}}
                 core = core_version()
-                if problem := frontend_problem(await store.build(version.id, core), core):
-                    raise FrontendNotBuiltError(problem)
+                require_frontend(await store.build(version.id, core), core)
                 schema_name = schema_name_of(version.plugin.entity.name, version.version)
                 built = version.deployed_at is None and version.schema_name is None
                 # A reused deployment still needs the original, digest-checked contract for this organization.
                 contents = cast(WheelStorage, connections[WHEELS_CONNECTION_KEY]).contents(version.sha256)
+                database = contents.passport.get("database")
+                plugin_schema = contents.plugin_schema(include_receipts=True)
+                keys = core_keys(contents.file(database.get("foreign_keys") if database else None), plugin_schema)
                 if built:
                     service_key = secrets.token_urlsafe(32)
                     user, password = "", ""
-                    if database := contents.passport.get("database"):
+                    if database:
                         user, password = f"plg_{schema_name}", secrets.token_urlsafe(32)
-                        plugin_schema = contents.plugin_schema(include_receipts=True)
-                        keys = core_keys(contents.file(database.get("foreign_keys")), plugin_schema)
                         await store.build_version(schema_name, user, scram_verifier(password), plugin_schema, keys)
                     cleanup.callback(runtime.remove_env, schema_name)
                     runtime.write_env(schema_name, user, password, service_key)
@@ -201,6 +205,14 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                         operation,
                     )
                 changed = await store.organization_lock(params.organization_id)
+                if not built:
+                    destination = await box.run(VerifyInstallDestinationAction, VerifyInstallDestinationParams(
+                        release=UUID(version.id), expected_namespace=schema_name if database else None,
+                        namespace=version.schema_name, login=version.database_user,
+                        declaration=plugin_schema, external=keys,
+                    ), {REGISTRY: store})
+                    if await store.populated_tables(UUID(params.organization_id), version, destination.tables):
+                        raise ValueError("could not verify an empty installation destination")
                 review = await box.run(
                     ReviewPluginChangeAction,
                     ReviewChangeParams(
@@ -214,10 +226,8 @@ class DeployAndInstallAction(BaseAction[DeployParams, DeployResult]):
                     {REGISTRY: store},
                 )
                 if contents.references.version is not None:
-                    if not built and version.schema_name != schema_name:
-                        raise ValueError("unexpected reference schema")
                     await store.activate_references(
-                        schema_name, contents.plugin_schema().reference_roles, params.organization_id, params.row_id, changed,
+                        schema_name, plugin_schema.reference_roles, params.organization_id, params.row_id, changed,
                     )
                 await store.update(
                     "organization_plugin",

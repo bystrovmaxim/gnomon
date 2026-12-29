@@ -170,6 +170,17 @@ class World:
         ]
 
     def answer(self, query: str, params: tuple[Any, ...]) -> Any:
+        if "AS foreign_keys" in query:
+            from tests.test_plugins_ddl import _catalog
+
+            schema = self.store.contents(self.sha).plugin_schema(include_receipts=True)
+            return [
+                dict(
+                    row.model_dump(), namespace=self.deployed,
+                    core_keys=("organization_id,writer_id->user:organization_id,id",) if row.id == "note" else (),
+                )
+                for row in _catalog(schema).values()
+            ]
         if "AS registry_period" in query:
             return self.periods()
         if "AS protected" in query:
@@ -184,7 +195,7 @@ class World:
         if "FROM plugin_version v JOIN plugin p" in query:
             return {"id": VERSION, "plugin_id": "p1", "version": "0.4.0", "purl": "pkg:pypi/maxitor-notes@0.4.0",
                     "sha256": self.sha, "state": "active", "reason": None, "core_range": ">=4,<5",
-                    "schema_name": self.deployed, "database_user": None, "passport_id": "run.aoa.maxitor.notes",
+                    "schema_name": self.deployed, "database_user": f"plg_{self.deployed}" if self.deployed else None, "passport_id": "run.aoa.maxitor.notes",
                     "name": "notes", "title": "Notes", "owner_organization_id": None}
         if "FROM plugin_build" in query:
             return self.build

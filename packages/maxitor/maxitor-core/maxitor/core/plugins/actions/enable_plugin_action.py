@@ -110,6 +110,11 @@ class EnablePluginAction(BaseAction[ChangeParams, PluginStateResult]):
                 )
             except TreeRefusedError as error:
                 raise ConflictError("navigation", detail=error.reason) from None
+            if not any(
+                selection.installation == row["row_id"] and selection.version_id == row["version_id"]
+                and selection.state == "disabled" for selection in review.selections
+            ):
+                raise ConflictError("stale_review")
             if review.proposed.blocked:
                 raise ConflictError("dependency_disabled", dependencies=list(review.proposed.blocked))
             if review.proposed.cycle:

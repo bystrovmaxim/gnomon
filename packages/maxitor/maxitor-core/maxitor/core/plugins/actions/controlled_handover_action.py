@@ -74,6 +74,10 @@ class ControlledHandoverAction(BaseAction[HandoverParams, HandoverResult]):
             await store.deployment_guard()
             await store.lifecycle_guard(str(params.organization), exclusive=False)
             current = await store.handover_installation(params.organization, params.installation)
+            if (current.organization_id, current.id, current.state.current_state) != (
+                str(params.organization), str(params.installation), "enabled",
+            ):
+                raise ValueError("installation unavailable")
             target = await store.handover_version(params.target, current.plugin_id)
             if target.sha256 != params.digest:
                 raise ValueError("target changed")
