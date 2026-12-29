@@ -3,10 +3,10 @@ id: io.test.reference-projects
 name: reference_projects
 title: Projects
 description: Share a project brief with everyone on the team.
-version: 1.0.0
+version: 1.1.0
 sdk: 2
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 backend:
   app: reference_projects.app:create_app
@@ -17,7 +17,7 @@ database:
   schema: reference_projects/schema.yaml
 dependencies:
   - id: io.github.bystrovmaxim.notes
-    version: ">=0.22,<1"
+    version: ">=0.23,<1"
     source:
       pip: maxitor-plugin-template
 references:

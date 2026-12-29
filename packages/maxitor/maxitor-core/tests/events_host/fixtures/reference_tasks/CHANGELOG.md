@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-29 18:01
+
+### Changed
+
+Tasks checks the original installation before saving a task or changing its attachments. Resolve protected links before removing either participant. Use Maxitor 4.28 and SDK 2.5. The optional Notes connection accepts releases from 0.23 in the supported range.
+
 ## 1.0.0 — 2026-12-20 23:47
 
 ### Added

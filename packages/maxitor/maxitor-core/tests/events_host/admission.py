@@ -290,7 +290,7 @@ def optional_cli(root):
     installed = fixture_file(root, sdk.relative_to(root)).read_text().splitlines()
     (sdk_wheel,) = (root / "bundle").glob("maxitor_plugin_sdk-*.whl")
     sdk_version = sdk_wheel.name.split("-")[1]
-    assert sdk_version == "2.4.0" and f"Version: {sdk_version}" in installed
+    assert sdk_version == "2.5.0" and f"Version: {sdk_version}" in installed
 
     def verify(project, catalogs, code):
         args = [tool, "plugin", "check", project, "--core", current, "--extension", "events=" + version]

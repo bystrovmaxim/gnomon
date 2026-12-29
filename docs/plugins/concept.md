@@ -15,8 +15,9 @@ In short: a plugin is a Python package (pip or a ready wheel) that carries a pas
 | **core contract** | everything a plugin relies on in the core: tree nodes, the panel and presence protocols, the shell and its controls, style tokens, the sign-in token, the core's functions for time, watermark and membership |
 | **plugin** | a package that installs into the core and adds data, actions and pages |
 | **passport** | the file `maxitor-plugin.yaml` in a plugin's package: who it is and what it needs |
-| **installer** | the core's process `maxitor-plugin-installer`: it checks versions and deploys them; removing is bystrovmaxim/gnomon#94 |
+| **installer** | the `maxitor-plugin-installer` process that checks and deploys releases, verifies storage and carries out accepted removals |
 | **installer role** | the database role `maxitor_installer`, whose password only the installer's process holds |
+| **installation** | one organization’s use of a plugin, identified by a UUID that survives upgrades. Reinstalling creates a new UUID. |
 | **version user** | the database role `plg_<name>_<x>_<y>_<z>` of one deployed version, used by the plugin alone |
 | **gateway** | the site's entrance: it takes every request and hands it to the core or a plugin |
 | **frame** | what is always on screen: the navigation tree on the left, the core's row at the top, the right panel; only the core draws it |
@@ -69,15 +70,15 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-Maxitor 4.27.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
+Maxitor 4.28.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.27.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
-| Maxitor 4.27.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
-| Maxitor 4.27.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
+| Maxitor 4.28.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
+| Maxitor 4.28.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
+| Maxitor 4.28.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
 
 In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
 
@@ -161,7 +162,7 @@ The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.ya
 ```yaml
 passport: 2
 id: maxitor
-version: 4.27.0
+version: 4.28.0
 reads:
   plugin-passport: [3, 4, 5, 6, 7]
   plugin-schema: [1]
@@ -197,7 +198,7 @@ Every edge of the graph is **an identifier and a version range**, as a pip requi
 
 A range is read by the rules of PEP 440 by one library — `packaging.specifiers`, the one pip uses. Nothing parses ranges by hand.
 
-**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Formats 5, 6 and 7 require SDK 2. Protected references require `maxitor-plugin-sdk>=2.4,<3`. The plugin must also satisfy `requires.maxitor` and every file format check.
+**Each plugin uses its own SDK.** The plugin chooses one major from `plugin_sdk_majors`. Formats 3 and 4 allow SDK 1 or 2 on this core. Formats 5, 6 and 7 require SDK 2. Protected references require `maxitor-plugin-sdk>=2.4,<3`. For [guarded writes](#guarding-writes), use `maxitor-plugin-sdk>=2.5,<3` with `requires.maxitor` set to `>=4.28,<5`. The plugin must also satisfy `requires.maxitor` and every file format check.
 
 ### 3.3. One compatibility check
 
@@ -301,7 +302,7 @@ All data is in one PostgreSQL database (16 or newer). The core is in three schem
 |---|---|---|
 | `maxitor_core` | the core's web process and its migrations | owns `platform`, `organization` and `plugins`, writes to them; cannot create a role or a schema |
 | `maxitor_installer` | the installer's process only | `CREATEROLE` and `CREATE` on the database: creates each version's user and schema, owns the version's tables, moves the rows of `plugins` through their states |
-| `maxitor_plugin` | nobody directly — a group | `EXECUTE` on the core's five functions (section 5.4); every version's user is its member |
+| `maxitor_plugin` | group for deployment logins | `EXECUTE` on the [core functions](#54-what-a-plugin-needs-of-the-core), including the check for the calling deployment |
 | `plg_<name>_<x>_<y>_<z>` | the version's processes | `USAGE` on its schema, `SELECT, INSERT, UPDATE, DELETE` on its tables, membership of `maxitor_plugin` — nothing else: no DDL, no other schema, nothing in `public` |
 
 A version is deployed once for all of Maxitor, in one transaction: the user (with a SCRAM verifier computed by the installer, so the plain password never reaches the database), the schema, the tables, the keys to the core, the rights. The plain password goes only into `<plugins runtime>/<schema>/plugin.env`, readable by its owner only; the version's process starts with it (bystrovmaxim/gnomon#75). The next organization on the same version builds nothing.
@@ -353,7 +354,7 @@ A key into a dependency's tables would tie one version's schema to another. The 
 
 ### 5.4. What a plugin needs of the core
 
-A plugin's backend works with the database through **its own resource**, connected as its version's user: one connection per call, writing and reading only its own schema. What it needs of the core it gets from five `SECURITY DEFINER` functions of the schema `organization`, each with a fixed `search_path`; `maxitor-plugin-sdk` builds the SQL that calls them (`maxitor_plugin_sdk.core_functions`):
+A plugin’s backend connects as its version’s user through its own resource. The SDK calls these `SECURITY DEFINER` functions in the organization schema. Each has a fixed `search_path`.
 
 | Function | Answer |
 |---|---|
@@ -362,12 +363,34 @@ A plugin's backend works with the database through **its own resource**, connect
 | `is_member(organization, account)` | whether the account has an active user there now |
 | `member_organization(code, account)` | the organization of an address when the account is active there; NULL otherwise |
 | `member_name(organization, account, at)` | the account's user's name in the organization at a moment |
+| `plugin_write_selection(organization)` | the enabled installation, release, state and start of the uninterrupted enabled period for the calling deployment login in that organization |
 
 **A transaction does not cross schemas of different owners.** An action that needs to change both the core's data and the plugin's makes two changes with two times: its own through its resource, the core's through the core's action over HTTP. A dependency's data comes the same way, through its actions. The organization's lock is still one: advisory locks are shared by every role of one database.
 
+#### Guarding writes
+
+Maxitor 4.28.0 and SDK 2.5.0 let a plugin reject a write that waited while its installation was removed. [Notes 0.23.0](../../packages/maxitor-plugin-template/pyproject.toml) shows the complete setup.
+
+1. After verifying the bearer and its organization, use `InstallationAuthority.from_claims` to keep the signed `organization_id`, `installation_id`, `release` and `enabled_since` in `user.installation`. Never reconstruct them from a later lookup.
+2. Expose the SDK’s `lock_write_selection` on the [storage resource](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage.py) and [wrapper](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage_wrapper.py). Include [CheckInstallationWriteAction](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/check_installation_write_action.py) in every managed write transaction before the first change. It takes the organization lock and then reads the selection in a fresh statement. Missing authority or a mismatch aborts the write.
+3. Cover member edits, delegated and service calls, background work, protected references and event receipts. Use the SDK’s reference admission checks. For events, run `ClaimEventAction` in the receiver’s transaction and apply the effect only when `apply` is true. Commit the receipt and effect together.
+4. Test a delayed write across disable and re-enable, removal and reinstall. Verify that neither data nor receipts change under the old credential. Check that a second organization on the same release can still write.
+
+Declare the guarantee in `pyproject.toml` once all write paths enforce it. Use the passport’s short name as the key in both groups.
+
+```toml
+[project.entry-points."maxitor.plugins"]
+notes = "maxitor_notes"
+
+[project.entry-points."maxitor.installation_writes"]
+notes = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
+```
+
+The installer reads the declaration from each reviewed wheel. It cannot verify the plugin’s implementation from metadata. Removal stays unavailable if any release in scope or required reference participant lacks the declaration, including an earlier release of this installation.
+
 ### 5.5. The plugin registry
 
-The core's domain `plugins` keeps the marketplace and the plugins of each organization: a plugin (`id` from its passport, `name`, title, owner — none for a public plugin, an organization for a private one), its versions (purl, `sha256`, core range, state, and once deployed its schema and user), their dependencies and navigation sections, and a plugin in an organization (its version, its state, who installed it). Every table is versioned: the marketplace's under the plugin's lock, an organization's rows under its lock. The installer's process is the only one that checks and deploys; the page Settings → Plugins of an organization's administrator only asks.
+The `plugins` domain tracks the marketplace, releases, dependencies, navigation and each organization’s installations. The core records changes to an installation in `organization_plugin_versions`. When the core accepts removal, it also records the exact releases and their wheel and layout digests in `plugin_removal_scopes`. The installer verifies that evidence before it deletes any data.
 
 ## 6. One site
 
@@ -410,6 +433,10 @@ export default {
   "sub": "user:7f3c…",
   "sid": "…",
   "org": "acme",
+  "organization_id": "72f6e1d3-83ae-4770-a1b7-374c66addbfd",
+  "installation_id": "60aee756-8136-4638-8278-756c6e4a95ed",
+  "release": "bad1b813-248a-4617-99ad-660965278b23",
+  "enabled_since": "2026-10-01T10:00:00Z",
   "roles": ["member"],
   "iat": 1794211200,
   "exp": 1794211260
@@ -897,7 +924,7 @@ What isolation gives:
 - a plugin with a bug, or broken into on the server, **reads and writes only its own version's schema** and does not touch, or even see, the data of the core or of other plugins;
 - it has no passwords of other roles, no token signing key and no sessions of people: its container holds only its own environment file, and it cannot read another version's file or the core's processes;
 - its Python dependencies do not break anyone else's;
-- removing it from an organization (bystrovmaxim/gnomon#94) deletes only that organization's rows in its schema.
+- [removing an installation](#removing) erases the organization’s verified rows across all managed releases of that installation.
 
 What isolation does not give — and this must be known when installing a plugin:
 
@@ -909,7 +936,7 @@ The conclusion: **a plugin is installed only if its author is trusted.** Isolati
 
 ## 10. The lifecycle
 
-An organization's administrator manages its plugins on the page Settings → Plugins (`/w/<code>/core/settings/plugins`); the page only asks, and the installer's process does the work on its next round, every minute, so a crash of either leaves nothing stuck.
+An organization’s administrator manages its plugins in **Settings → Plugins** at `/w/<code>/core/settings/plugins`. The core accepts changes to the installation. The installer deploys releases and resumes pending cleanup at startup and on its minute scan.
 
 ### The marketplace
 
@@ -921,11 +948,15 @@ A **private plugin** belongs to one organization and no other sees it. Its admin
 
 ```text
 installing ──▶ enabled ⇄ disabled
-     └──▶ failed ──retry──▶ installing
-              └────────────▶ removed
+     └──▶ failed ──Retry──▶ installing
+              └────Drop───▶ removed
+
+enabled or disabled ──Remove──▶ removing ──verified empty──▶ removed
 ```
 
 A missing required plugin or incompatible prerequisite blocks the request. For each optional relationship, review the current connection and pages beside their proposed state. The administrator can cancel with no change. A stale confirmation requires a fresh preview. The installer rechecks the selection before activating a queued release. A failed attempt leaves the earlier selection intact. An organization can have at most one live installation per plugin.
+
+**Drop** closes a failed attempt that never activated. Its entry remains in the installation history. **Disable** keeps the installation, its managed data and its protections for later use. **Remove** permanently erases managed business data and all its versions. The core retains the installation record.
 
 ### Reviewing event subscriptions
 
@@ -939,7 +970,22 @@ Disabling hides the plugin's sections and preserves its data. The core names any
 
 ### Removing
 
-Removing a plugin from an organization — in batches, in the background, resumed after a crash — is bystrovmaxim/gnomon#94. The schema and its user stay: other organizations run the version.
+In **Settings → Plugins → Installed**, open **Details → Review removal** for an enabled or disabled installation. Check the organization, plugin, release and data coverage. For Notes in Alpha, type `notes` exactly and choose **Remove permanently**. You can cancel until the core accepts. The input and confirmation stay private to the administrator’s current writable tab. History, comparison and Follow views are read-only.
+
+| What the review finds | What to do |
+|---|---|
+| A plugin requires this one | Wait for a queued installation or ongoing removal to finish. Remove each installed dependent first, including disabled ones. A failed or removed dependent no longer blocks. |
+| An optional connection ends | Check which calls and pages disappear. Other plugins keep their own pages, records and saved results. |
+| A protected link involves either endpoint | Detach it in the consumer and wait for confirmation. A reservation, pending release or uncertain outcome holds both endpoints. Use [reference recovery](protected-references.md) if needed. Links between surviving plugins remain in place. |
+| A continuing subscriber would lose deliveries | Review delivery, including work behind the first event and attempts awaiting acknowledgement. Resolve the queue separately. Removal never skips an event for you. |
+| The departing plugin is a subscriber | Review how many deliveries will close. Attempts already in progress may finish. Its authorization period and any journal approval it holds end on acceptance. Other subscribers keep their own approvals and results. |
+| Storage or access cannot be verified | Keep the installation in place. Ask the operator to restore the missing evidence and review again. |
+
+A refusal leaves the installation, grants and data unchanged. After resolving a blocker, start a fresh review. The core checks authority, the exact installation and the consequences again at confirmation. If the reply is lost, check **Installed** before taking any further action.
+
+Once `removing` appears, access has ended and cleanup cannot be cancelled. The installer [erases managed data across releases](versioned-storage.md#permanent-removal-of-one-installation). In a mixed installation it clears only the Maxitor-managed part. Backups stay untouched and the plugin owner handles external data, including for a plugin with no managed tables.
+
+**Removed** records the original requester and completion time. If the marketplace still offers the plugin, a new installation starts with empty managed storage. Old object links, open tabs and signed credentials cannot authorize access to it, even when the release and record keys are the same.
 
 The core's upgrade passes the same compatibility check (section 3.3) against every installed plugin and refuses if one of them is incompatible with the new version. How an organization moves to another version of a plugin it runs is not decided yet.
 
@@ -947,7 +993,7 @@ The core's upgrade passes the same compatibility check (section 3.3) against eve
 
 ```text
 acme-maxitor-notes/
-    pyproject.toml              # package name, version, Python libraries, the entry point maxitor.plugins
+    pyproject.toml              # package metadata, maxitor.plugins and maxitor.installation_writes
     src/acme_notes/
         maxitor-plugin.yaml
         app.py
@@ -990,7 +1036,7 @@ acme-maxitor-notes/
 
 ## 12. Example: the plugin "Notes"
 
-The plugin keeps its own items, like folders, and notes on them; it needs nothing but the core. The plugin template in this package is this example.
+This example shows a small Notes plugin. The [published template](../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) also declares the events extension and protected note targets.
 
 **1. The skeleton.**
 
@@ -1034,40 +1080,25 @@ foreign_keys:
     to:   { schema: core, table: user, columns: [organization_id, account_id] }
 ```
 
-**4. The resource and the actions.** The resource takes its change time and watermark from the core's functions through `maxitor_plugin_sdk.core_functions` (section 5.4) and writes a row and its version; the actions call the resource. A sketch:
+**4. The resource and the actions.** [AddNoteAction](../../packages/maxitor-plugin-template/src/maxitor_notes/actions/add_note_action.py) checks membership and access to the item. Its summary resolves the organization from the verified address. It includes the [installation check](#guarding-writes) as a declared dependency and passes its own transaction to the SDK.
 
 ```python
-@meta("Items and their notes, in the plugin's own schema.")
-@entities(Note)
-class NotesStorage(PostgresStorage):
-    async def add(self, change: Change, note: Note) -> None:
-        await versioning.insert_row(self, change, "note", note)
-
-    async def list_for_item(self, organization: str, item_id: str, moment: str) -> list[Note]:
-        return await versioning.select_at(
-            self, Note, "note_versions", organization=organization, moment=moment, where={"item_id": item_id}
-        )
+async with storage.write_transaction():
+    await box.run(
+        CheckInstallationWriteAction,
+        CheckInstallationWriteParams(organization_id=UUID(organization_id)),
+        {WRITE: storage},
+    )
+    changed_at = await storage.add_note_change(
+        organization_id=organization_id,
+        item_id=params.item_id,
+        person_id=str(ctx.get(Ctx.User.user_id)),
+        body=params.body,
+        operation=type(self).__name__,
+    )
 ```
 
-```python
-@meta("Adds a note to an item.", domain=NotesDomain)
-@check_roles(MemberRole)
-class AddNoteAction(BaseAction[AddNoteParams, ChangeResult]):
-    @access_decide("Refuse a person who is not a member of the organization of the address, and an item that is not one of it.")
-    @context_requires("user.user_id", "user.organization")
-    async def item_access_decide(self, params, box, connections, ctx) -> Verdict:
-        return await membership.item_access(connections.notes, ctx.get("user.organization"), ctx.get("user.user_id"), params.item_id)
-
-    @summary_aspect("Writes the note and returns the change time.")
-    @context_requires("user.user_id", "user.organization")
-    async def write_summary(self, params, state, box, connections, ctx):
-        organization_id = await membership.member_organization_id(connections.notes, ctx.get("user.organization"), ctx.get("user.user_id"))
-        async with versioning.change(connections.notes, organization_id, ctx.get("user.user_id")) as change:
-            await change.resource.add(change, Note.new(params.item_id, params.body))
-        return ChangeResult(changed_at=change.changed_at)
-```
-
-`user.organization` is the organization of the address (`/p/notes/api/<organization>/notes`): the plugin's auth coordinator takes it from the path the gateway has already checked and puts it into the context beside the token's person, so a write and a read are bound to it alike. `item_access_decide` checks it again, and that the item is one of the organization's now, and answers `Allowed()` or `FORBIDDEN_OBJECT` (6.6): one answer for an item that does not exist and one of another organization. The role is already checked by `@check_roles`, so the step decides only about the organization and the item. The summary looks the organization's `id` up again, because the decision passes no state on. `versioning.change` takes the organization's lock, issues the time, hands out the resource inside the transaction and, after the commit, returns `changed_at` — all by section 3 of versioned storage.
+The resource stores the draft and its version together. If the check refuses the request, the transaction rolls back. The action emits the event only after commit.
 
 **5. Tree nodes.** In `navigation.yaml` — the section "Notes" in the root of the tree, under it the list node `item` whose instances come from the action `list_items`, and under every item its two pages: "Draft" (`page: /items/{item_id}`) and "Published" (`page: /items/{item_id}/published`), as in section 7.2 — the tree only. The page's controls and its history are its own (sections 7.8, 7.9): Draft gives the State filter and its changes, Published gives the Authors filter and reads its writers from the action `list_note_authors`. `maxitor plugin check` checks every `{item_id}` against the list node above it.
 
@@ -1133,12 +1164,12 @@ Starts the core with an empty database, installs the plugin from its sources by 
 **8. Checking and building.**
 
 ```bash
-maxitor plugin check . --core 4.27.0
-maxitor plugin build . --core 4.27.0
+maxitor plugin check . --core 4.28.0
+maxitor plugin build . --core 4.28.0
 uv build --wheel
 ```
 
-Run these commands from the project root with Maxitor 4.27.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.28.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 
@@ -1160,7 +1191,7 @@ Run these commands from the project root with Maxitor 4.27.0 installed. The chec
 12. A plugin's backend and frontend run in unprivileged Docker containers of their own version, with limits and a network of their own; Python runs in the version's own image.
 13. A plugin's data is in its version's schema `<name>_<x>_<y>_<z>` of the shared database, under its version's user `plg_<name>_<x>_<y>_<z>`, which reads and writes only that schema; a plugin without a `database` section gets neither a schema nor a user.
 14. A plugin carries no SQL and no migrations: it declares its tables in `schema.yaml`, and the core builds every table except the mechanics with its version table.
-15. A database plugin uses the five public functions for change time, watermark, membership, the organization of an address and member names. It calls other services through the [core API](core-api.md).
+15. A database plugin uses the [core functions](#54-what-a-plugin-needs-of-the-core) for time, membership and write admission. It calls other services through the [core API](core-api.md).
 16. Only the installer's process holds the password of `maxitor_installer`; the core's web process never does.
 17. A key to the core is only `RESTRICT`, only by a declaration in `foreign-keys.yaml`, only to what the core offers; the installer creates it. Keys to other plugins are refused.
 18. A transaction does not cross schemas of different owners; a change in two schemas is two changes glued by an action.
@@ -1194,7 +1225,7 @@ Code breaks — a test catches it, each of these:
 9. the plugin's backend refuses a token with someone else's `aud`, with `HS256`, or expired;
 10. the session cookie does not reach the plugin's process;
 11. a call through the gateway into a plugin that is not a direct dependency is refused;
-12. removing a plugin is refused while plugins depend on it, and otherwise changes not a single row of the core;
+12. removal erases only the selected installation’s managed records and versions. Other organizations retain access and the core keeps the installation history.
 13. a `navigation.yaml` with `attach` to a plugin that is not a dependency, an undefined `{parameter}`, a repeated `key` in a scope or equal `page` templates fails the tree build, and the operation is undone;
 14. a plugin's node cannot hide, rename or move a node of the core: the schema lets no such field through;
 15. a list that does not answer in one plugin does not break the rest of the tree;
@@ -1210,7 +1241,7 @@ Code breaks — a test catches it, each of these:
 25. a gesture on the canvas of two different plugins moves and zooms them alike: the handler is one;
 26. a plugin whose `navigation` format is not in the core's `reads`, or whose `requires.maxitor` does not include the core's version, is not installed, and the refusal names both versions;
 27. two plugins that need incompatible ranges of a third are not installed together, and the refusal names both requirements;
-28. an upgrade of the core or of a plugin after which a dependent plugin falls out of its range is refused; removing a plugin others depend on is refused;
+28. upgrades must satisfy dependent version ranges. Removal waits for all required dependents, protected links and deliveries that would lose authorization.
 29. a plugin with an SDK of another major version than the core's is not enabled;
 30. the installer, `maxitor plugin check` and the core's upgrade give the same answer on the same set: the function is one;
 31. a request to an organization the person does not belong to is answered `404` by the gateway and reaches no action; the same call made straight to a plugin's backend is refused by its `@access_decide` with `FORBIDDEN_OBJECT`, and no aspect runs;

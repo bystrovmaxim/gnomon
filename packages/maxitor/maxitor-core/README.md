@@ -40,6 +40,14 @@ An organization's administrator finds them in Settings at the foot of the organi
 
 A plugin without a database receives its service key without a version schema, database login or DSN. A plugin using Maxitor storage declares its tables in `schema.yaml`, and the installer builds each version once — the schema `<name>_<x>_<y>_<z>`, the user `plg_<name>_<x>_<y>_<z>`, the tables with their version tables, the rights. The user sees nothing but its schema and reaches the core through five functions of the schema `organization`. Every line the domain writes is a typed event. The concept is in [plugins](../../../docs/plugins/concept.md); the addresses in [contracts/actions.md](../../../specs/073-plugin-marketplace/contracts/actions.md).
 
+### Permanently remove a plugin
+
+In the current organization open **Settings → Plugins → Installed → Details** and review removal. Check the organization, package and data boundary. Disable preserves the installation for later use. Drop applies to a failed installation. Permanent removal applies to an enabled or disabled installation and erases its managed records across all verified releases, including drafts and revisions. Backups and external records stay with their owners.
+
+Resolve required dependencies, protected links and deliveries owed to continuing recipients before reviewing again. The administrator types the exact declared name in a private, live tab. Acceptance immediately closes access. The installer verifies and deletes batches, resumes interrupted work and records completion once. After a lost response, refresh the installation by ID. Unknown progress means a count could not be verified. Even zero can still mean verification is running. History retains the requester and completion time. A new copy starts with empty managed data and a new identity.
+
+See the [administration API](../../../docs/plugins/core-api.md#remove-one-installation) for requests, errors, late acknowledgements and history fields. Configure the [private inspection channel and worker](../tools/plugin-installer/README.md#pair-the-core-and-installer) before offering removal.
+
 ### Optional connections in a workspace
 
 Maxitor reads the enabled releases in one organization, resolves each direct dependency and shows the pages the current person can open. When a parent or a required item key disappears, its attached pages disappear with it. A compatible provider can still serve an authorized API call. Standalone pages remain in place. Restoring the parent restores the declared branch.

@@ -1,10 +1,10 @@
 # maxitor-plugin-installer
 
-**The process that checks Maxitor plugin versions and deploys them.** It is the only holder of the password of the database role `maxitor_installer`, which may create a role and a schema; the core's web process, which faces the internet, never knows it.
+**The installer checks plugin versions, deploys them and finishes removals accepted by the core.** Give only the installer the `maxitor_installer` database credential through `MAXITOR_INSTALLER_DSN` in its private service environment. The web process keeps its own database role and needs no access to plugin tables.
 
 ```bash
-pip install "maxitor[plugin-installer]"
-MAXITOR_INSTALLER_DSN=postgresql://maxitor_installer:…@db/maxitor maxitor-plugin-installer run
+pip install "maxitor[plugin-installer]==4.28.0"
+maxitor-plugin-installer run
 ```
 
 ## What it does
@@ -16,7 +16,7 @@ On start and then every minute it takes up its queue, running the actions of the
 
 3. **The upgrade round** (`MoveFrontendGenerationAction`): every enabled version without a build for the running core version is built, one at a time, while the site keeps serving the builds of the core version in `plugins.frontend_generation`; once every one is built, the serving version moves to the running core in one transaction, and the runner restarts each frontend on its new image. A failed build holds the move and is built again an hour later.
 
-The builds work in `MAXITOR_PLUGIN_BUILDS` (`.core-stand/builds` by default): the sources, npm's cache and the image's files of each version. Each row is claimed, so two installers never work on one row; a row a stopped installer left is taken up when one starts. A refused database connection is written as a critical event and tried again the next round. Every line is a typed event of the domain `plugins`.
+The builds use `MAXITOR_PLUGIN_BUILDS` (`.core-stand/builds` by default) for the sources, npm cache and image files of each version. Each installer claims a row before working on it. A new process picks up work left by a stopped installer. The ordinary loop reports a refused database connection as a critical event and retries the next round. [Removal](#removing-an-organization-plugin) runs on its own schedule.
 
 ## Optional dependencies
 
@@ -26,9 +26,42 @@ A plugin can be installed on its own. The core checks the provider's full passpo
 
 Before activation the installer compares both sides of each affected connection with the state at the start of the attempt. A disabled required provider can count as installed when the request enters the queue. It must be enabled for activation. If the selection or approval changed during the build, resolve the conflict and retry. A retry starts a new review period. The [approval view](../../maxitor-core/schema/plugins/README.md#optional-plugin-declarations) lets the installer check continuity without reading the underlying grants.
 
+## Removing an organization plugin
+
+An administrator reviews one installation in **Settings → Plugins → Installed → Details**. Review changes nothing. The core ends access when it accepts the confirmation. That decision is permanent even if the reply `{"state":"removing"}` is lost. The installer erases that organization's managed records across all verified releases, including drafts, revisions, event receipts and reference records. Other organizations can keep using the same deployment. Shared dictionaries, schemas, logins, marketplace packages, core history and backups remain. The plugin owner handles data in external stores.
+
+### Pair the core and installer
+
+1. Deploy Maxitor 4.28.0 with installer 1.11.0 and SDK 2.5.0. Run `maxitor-core migrate` through [0016_plugin_removal.sql](../../maxitor-core/maxitor/core/migrations/plugins/0016_plugin_removal.sql). Match the database, schema names, wheel store and extension selection in both services. Keep the exact reviewed wheels, including older versions.
+2. Set `MAXITOR_REMOVAL_SOCKET` in both services to the same private Unix socket, for example `/run/maxitor/removal/inspect.sock`. The [listener](maxitor/plugin_installer/removal_inspection.py) requires a real owner-only directory (`0700`), creates the socket (`0600`) and allows one listener per address. On Linux and macOS both ends verify the same effective OS user ID. Isolate service files and environments so the core cannot read the installer credentials or deployment secrets. Never mount this socket in plugin containers.
+3. Start the installer and core. The first successful discovery scan enables the worker readiness check. The core asks for a read-only review and progress over the socket. Confirmation can also request admission holds for separate reference stores. The socket accepts no deletion command. Without a working connection, new reviews cannot authorize removal. The installer can still finish previously accepted work.
+
+If review returns `storage_unavailable`, check the processes, socket path, owner and permissions. For `storage_unverified`, check installation history, reviewed wheel digests, deployed roles, tables, keys and indexes for every copy. For `removal_unavailable`, check discovery, affected reference participants and the reviewed wheels' `maxitor.installation_writes` declarations. Each writer must check the original installation in its write transaction. An older copy lacking that protection can prevent removal even after an upgrade. Never edit a wheel or its declaration to bypass this check. Once the cause is resolved, request a new review.
+
+### Track and recover one installation
+
+Use the [organization plugin list](../../../../docs/plugins/core-api.md) at `GET /api/v1/organizations/{code}/plugins`. Find the original `installation_id` in `installed` or `removed`. If it is already `removing` or `removed`, do not submit again.
+
+| What you see | What to check |
+|---|---|
+| `removal.remaining_records` is a number | It counts physical rows across all accepted copies. A live row and its revisions count separately. Zero while `removing` still awaits final verification. |
+| `remaining_records` is `null` | A complete count was unavailable. Check the socket and database, then refresh. Work may still be advancing. |
+| `removal.resumed` is true | A worker took over an interrupted run. Verify the original `requested_by` and `requested_at` remain unchanged. |
+| `removed` with `removal.completed_at` | The final transaction verified all copies empty. Expect one historical entry for that installation. A reinstall gets a new identity and starts with empty managed data. |
+
+Two [workers](maxitor/plugin_installer/loop.py) share a queue scanned at startup and every 60 seconds, independently of builds. One PostgreSQL session claims each organization and plugin pair. A competing worker skips a busy pair. Each transaction deletes a bounded batch from one table. The pause follows the commit, with the organization lock released.
+
+After an interruption restore connectivity and restart the installer if stopped. A lost session rolls back its open batch. The next owner checks the original installation and every accepted layout again, then continues from the rows left. Restarting the core alone leaves a healthy worker running. In installation history, expect one `RemovePluginAction`, one `RemovalPickup`, a `RemovalTakeover` for each actual resumption and one `CompletePluginRemovalAction`. A missing event notification is not grounds to repeat a removal.
+
+If work stays in `removing`, look for `Removal discovery unavailable` or `Removal stopped until the next scan` in installer logs. Compare the deployment with the original release and storage evidence. Restore missing artifacts from a trusted source. If ownership or layout remains uncertain, leave the installation inaccessible and escalate with the installation ID and operation times. Never alter history, erase rows by hand or force completion. There is no public execute, resume or cancel command.
+
+### Separate reference stores
+
+A host using separate reference stores must supply a trusted [ReferenceBackend](maxitor/plugin_installer/reference_backend.py) for each affected release. Keep its private deployment directory persistent, including `plugin.env` and any `.removal-<operation>.json` records. After a lost reply or restart, [recovery](maxitor/plugin_installer/removal_reference_holds.py) checks the registry decision, release, installation, operation and hold epoch before reopening eligible survivors. Leave ambiguous holds in place and recover the missing evidence. The [reservation repair API](#disablement-and-repair) cannot release a maintenance hold.
+
 ## Protected reference maintenance
 
-Maxitor 4.27.0, installer 1.10.0, runner 1.4.8 and SDK 2.4.0 support [format 7 references](../../../../docs/plugins/protected-references.md). The installer validates the wheel, its declared database schema and its owner and consumer declarations. It builds the SDK tables for those roles when deploying a version. Each organization gets its own admission. A new consumer needs no migration in an owner that already provides the target type.
+Maxitor 4.28.0, installer 1.11.0, runner 1.4.9 and SDK 2.5.0 support [format 7 references](../../../../docs/plugins/protected-references.md). The installer validates the wheel, its declared database schema and its owner and consumer declarations. It builds the SDK tables for those roles when deploying a version. Each organization gets its own admission. A new consumer needs no migration in an owner that already provides the target type.
 
 The ordinary loop installs reviewed releases. A handover of populated data or a restore needs private host bindings. The host must keep affected writers under control throughout these steps. The public installer CLI does not accept arbitrary database inventories or a force-release option.
 
@@ -48,9 +81,10 @@ Keep a trusted `ReferenceInventory` checkpoint outside the database being restor
 
 ### Disablement and repair
 
-Disablement preserves data and pending work. A required enabled consumer can block disabling its provider. An optional consumer can keep its independent features while disconnected. Re-enable the selected plugins and verify access before retrying. The destructive preflight only checks whether removal is safe. It refuses live uses, pending work and incomplete or stale inventory. Physical removal of an installed plugin or its organization data remains separate work in [#94](https://github.com/bystrovmaxim/gnomon/issues/94).
+Disablement preserves data and pending work. A required enabled consumer can block disabling its provider. An optional consumer can keep its independent features while disconnected. [Removal](#removing-an-organization-plugin) also checks disabled participants. Resolve live uses through the owning application, let pending releases settle and obtain fresh inventory before reviewing again.
 
 For a single stuck reservation use the [scoped inspection and repair API](../../../../docs/plugins/core-api.md#inspect-and-repair-a-reservation). Grant `MAXITOR_REFERENCE_OPERATORS` on the core for the specific organization, administrator and operations. Retry an exhausted step or redeliver the original consumer's proven cancellation. Keep protection in place when the evidence is missing, stale or still live. The installer has no authority to infer cancellation from elapsed time.
+
 ## Event subscribers and version changes
 
 When a version declares a database and a subscription or journal, [deployment](../../maxitor-core/maxitor/core/plugins/actions/deploy_and_install_action.py) automatically adds the SDK receipt tables. A version without a database receives only its service key. Its deployment timestamp identifies readiness.
@@ -153,7 +187,7 @@ files. Never remove a generation still in use.
 
 ### Protecting installed plugins
 
-Run `maxitor-core migrate` through `plugins/0010_plugin_extension_requirements.sql`
+Run `maxitor-core migrate` through `plugins/0016_plugin_removal.sql`
 before using this installer. Give the worker and the core the same stable
 `MAXITOR_EXTENSIONS_DIR` link. They follow the link again when a plugin changes
 state. Keep the link and the public lock readable throughout a release change.
@@ -181,7 +215,10 @@ releases fit. Failed, removed and merely offered versions never block setup.
 | `MAXITOR_WHEEL_STORE` | The directory of wheels, kept by `sha256`; shared with the core. |
 | `MAXITOR_PLUGIN_RUNTIME` | Where each deployed version's environment file is written. |
 | `MAXITOR_WHEEL_MAX_BYTES`, `MAXITOR_WHEEL_TIMEOUT_SECONDS` | A wheel's size and download time limits: 50 MB and 60 s. |
-| `MAXITOR_INSTALLER_PERIOD_SECONDS` | How often it takes up its queue: 60 s. |
+| `MAXITOR_INSTALLER_PERIOD_SECONDS` | Ordinary install and build polling interval. Defaults to 60 seconds. Removal discovery runs on a separate 60-second timer. |
+| `MAXITOR_REMOVAL_SOCKET` | Private socket shared with the core. Unset by default. See [pairing](#pair-the-core-and-installer). |
+| `MAXITOR_REMOVAL_BATCH_SIZE` | Maximum physical records deleted per transaction from one table. Positive integer, default `1000`. |
+| `MAXITOR_REMOVAL_PAUSE_MS` | Delay after a nonempty committed batch. Nonnegative integer in milliseconds, default `50`. Set `0` for no delay. |
 | `MAXITOR_SCHEMA_ORGANIZATION`, `MAXITOR_SCHEMA_PLUGINS`, `MAXITOR_SCHEMA_EXTENSIONS` | The schemas' names when they are not the logical ones. |
 
 The roles `maxitor_installer` and `maxitor_plugin` are created once by the administrator's [`bootstrap.sql`](../../maxitor-core/maxitor/core/bootstrap.sql). Running it all locally: [Run Maxitor core locally](../../../../docs/how-to/run-the-core-locally.md).

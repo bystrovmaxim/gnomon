@@ -271,6 +271,18 @@ def test_reference_migration_runs_once_outside_the_browser_and_packaging_jobs() 
         assert not any("events_host.stand" in step.command or "check-references.mjs" in step.command for step in steps)
 
 
+def test_removal_postgres_cases_run_once_and_private_journeys_stay_separate() -> None:
+    runner = _runner()
+    path = "packages/maxitor/maxitor-core/tests/removal_registry_postgres.py"
+    assert (REPO_ROOT / path).is_file()
+    for where in ("local", "ci"):
+        steps = runner._select(runner.STEPS, where, False, None, "packaging")
+        cases = [step.command.partition(path)[2].strip() for step in steps if path in step.command]
+        assert sorted(cases) == ["", "--batch", "--worker"]
+        assert not any("events_host/stand.py" in step.command or "check-removal.mjs" in step.command for step in steps)
+        assert not any(path in step.command for step in runner._select(runner.STEPS, where, True, None, None))
+
+
 def test_maxitors_build_waits_out_the_client_build() -> None:
     """Maxitor's sdist packs the client folder, so the two never overlap when one selection holds both."""
     runner = _runner()

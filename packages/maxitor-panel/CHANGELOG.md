@@ -1,5 +1,11 @@
 # Changelog of @maxitor/panel
 
+## 0.20.0 — 2026-12-29 18:01
+
+### Changed
+
+The panel preserves the shell's `_installation_<name>` address fields during navigation. A page left open before removal cannot silently start editing the replacement installation. Open the replacement from the current navigation tree. Plugins using the panel router inherit this behavior with Maxitor 4.28.
+
 ## 0.19.0 — 2026-12-18 06:20
 
 ### Added

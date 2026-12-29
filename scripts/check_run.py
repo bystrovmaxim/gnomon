@@ -346,6 +346,14 @@ STEPS: tuple[Step, ...] = (
         "tests",
     ),
     *(
+        _after_fix(
+            f"Plugin removal on PostgreSQL 16 {case}",
+            f"uv run --extra dev python packages/maxitor/maxitor-core/tests/removal_registry_postgres.py{flag}",
+            "tests",
+        )
+        for case, flag in (("registry", ""), ("batches", " --batch"), ("recovery", " --worker"))
+    ),
+    *(
         Step(
             f"Pytest {package}",
             f"uv run --extra dev pytest packages/{package}/tests/ -v",

@@ -6,6 +6,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 |---|---|
 | Show an action result to the current person | [Notifications](#notifications) |
 | Know whether my plugin can run | [Installation and compatibility](#installation-and-compatibility) |
+| Remove an installed plugin and track completion | [Review, confirm and handle refusals](#remove-one-installation) |
 | Authenticate a request or call a dependency | [Gateway](#gateway) |
 | Check an optional integration or handle a disappearing item | [Discover a connection](#discover-a-connection) |
 | Keep another plugin’s object available | [Protected references](#protected-reference-requests) |
@@ -18,7 +19,7 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.27.0, `maxitor-plugin-sdk` 2.4.0 and `@maxitor/panel` 0.19.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.28.0, `maxitor-plugin-sdk` 2.5.0 and `@maxitor/panel` 0.20.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -52,7 +53,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Maxitor 4.27.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.28.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 
@@ -98,7 +99,65 @@ For detailed diagnostics the checker uses `retired_node`, `passport_role_problem
 
 Use [passport 7](compatibility.md#protected-references) with SDK 2.4 for protected references. In `plugin_schema`, `with_references` attaches the declared roles to the validated business schema. The installer reads `reference_layout` for the expected columns, `reference_statements` for the ordered definitions and `reference_permissions` for the exact runtime privileges. Keep the SDK's reserved tables out of plugin migrations.
 
+## Remove one installation
+
+An administrator can permanently remove an enabled or disabled installation in the current organization. Use **Disable** to keep its data and **Drop** to dismiss a failed installation. The permanent operation erases the organization's managed rows in all verified releases of that installation, including drafts and revisions. It leaves other organizations, independent consumers' saved results, shared release infrastructure and backups intact. The plugin owner handles external data.
+
+### Review the effects
+
+Read `GET /api/v1/organizations/{code}/plugins` with the administrator's session. Copy the exact `installation_id` and `passport_id` from the selected installed row. On both POSTs use that session and the same live, writable tab's `x-maxitor-tab` and `x-maxitor-tab-revision` headers. A plugin token grants no removal rights. Keep confirmation private to the administrator. Follow, history and comparison views cannot submit it.
+
+Send `POST /api/v1/plugins/preview` with the current installation. The identifiers below illustrate a disposable organization.
+
+```json
+{"code":"atlas","passport_id":"io.github.bystrovmaxim.notes","installation_id":"05bf47b7-44b2-45ab-93aa-66982755de62","operation":"remove"}
+```
+
+Show the release and the returned `removal` information before collecting a decision.
+
+| Fields in `removal` | What to show |
+|---|---|
+| `organization`, `installation_id`, `title`, `name`, `state` | The organization and specific copy. Use the declared name for confirmation. |
+| `required_by`, `lost_calls`, `lost_pages`, `surviving_pages` | Required consumers block removal. Explain which optional connections and attached pages disappear and which pages stay available. |
+| `reference_status` | A verified `clear` permits this check to pass. An object in use, a pending release or an unverifiable participant blocks both sides. Show only the authorized details. |
+| `storage_status`, `managed`, `external`, `storage_notice` | Show the reviewed boundary. If the status is `unverified` or `unavailable`, coverage is unknown even if both flags are false. |
+| `closing_deliveries`, `closing_in_flight` | Count positions closed for this departing recipient. The second count is a subset of the first. |
+| `reasons` | All blockers in decision order. The top-level `refusal` gives the first one. A blocked review has an empty `review`. |
+
+The top-level `pending_events` counts deliveries owed to continuing recipients. In the packaged exercise the observer waited for one acknowledgement with a second Notes event queued behind it. The preview returned `pending_events=2` and no proof. After both acknowledgements, the observer retained both results and the administrator could review again.
+
+### Confirm and follow progress
+
+On a clear review have the administrator type the exact `name`, including case. Never trim, prefill, mirror to observers or persist the input. Send `POST /api/v1/plugins/remove` with the same identifiers, typed name and opaque one-use `review` returned above. Replace the placeholder with that value.
+
+```json
+{"code":"atlas","passport_id":"io.github.bystrovmaxim.notes","installation_id":"05bf47b7-44b2-45ab-93aa-66982755de62","name":"notes","review":"<review from preview>"}
+```
+
+The server commits the decision, closes live access and returns HTTP 200.
+
+```json
+{"state":"removing"}
+```
+
+Refresh the list by installation ID, including after a lost response. Never replay a confirmation against another copy. The installer continues in batches and can resume after a restart. Both `installed` and `removed` rows have an `installation_id`. An accepted removal adds `removal.requested_by`, `requested_at`, `completed_at`, `remaining_records` and `resumed`. A missing count means progress is unknown. A zero count still requires verification. Wait for `removed` with a completion time before installing a new, empty managed copy. Dropped failed installations have no removal details.
+
+| Result | Next step |
+|---|---|
+| Invalid input or `name_mismatch` | Correct the text in the current review. |
+| HTTP 409 with `dependency_cycle`, `needed_by`, `reference_in_use` or `reference_release_pending` | Resolve the named dependency or finish the [protected reference operation](#inspect-and-repair-a-reservation). Review again. |
+| HTTP 409 with `pending_events` | Restore delivery to continuing recipients or choose the separately authorized [skip](#review-and-recover-an-event-subscription). Obtain a new decision. |
+| `reference_unverified`, `events_unavailable`, `storage_unavailable`, `storage_unverified` or `removal_unavailable` | Have the operator restore the participant, [verified installation evidence or worker](../../packages/maxitor/tools/plugin-installer/README.md#track-and-recover-one-installation). Check again. |
+| HTTP 409 with `stale_review` or `not_removable` | Discard the input and proof. Reload the selected installation. Only start a new review on request. |
+| Lost session, tab or administrator access | Clear local intent and stop. Respect the ordinary access or absence response. |
+
+Acceptance closes the departing receiver's pending positions and access, including its journal approval. Late replies cannot advance a replacement installation. Reinstalling a journal requires fresh approval. The core records `PluginRemovalStartedEvent`, `PluginRemovalResumedEvent` on takeover and `PluginRemovedEvent` on completion. They are internal lifecycle facts. Use the installation list for progress.
+
 ## Gateway
+
+After a reinstall, open the plugin from the current navigation tree. Each replacement has a new installation ID even when its name and version are unchanged. The shell binds object links to the original page and list owners with reserved `_installation_<name>` query parameters. The panel preserves these bindings across navigation. Leave them to the shell.
+
+For the private `POST /api/v1/gateway/pass` request, forward the captured `installations` map keyed by short name, for example `{"installations":{"notes":"05bf47b7-44b2-45ab-93aa-66982755de62"}}`. After a reinstall the backend request returns HTTP 404 if the binding is absent or points to a different copy. Never replace a stale binding with the latest ID on behalf of an old link, tab or write. Start a new view instead.
 
 The [Notes backend](tutorial/06-the-backend.md) shows token verification and the [server component](../../packages/maxitor-plugin-template/web/app/%5Borg%5D/notes/server.ts) shows the server-side read. The browser enters through Maxitor. Keep credentials server-side.
 
