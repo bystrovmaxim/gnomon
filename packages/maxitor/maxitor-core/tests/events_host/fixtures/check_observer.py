@@ -106,7 +106,7 @@ def optional(variant):
     link = "/p/optional_observer/api/atlas"
 
     with pytest.MonkeyPatch.context() as patch:
-        issuer = private_issuer(patch)
+        issuer = private_issuer(patch, dsn=dsn)
 
         def worker(receiver, *, code="atlas", organization=ATLAS):
             token = issuer.tokens.issue_delivery(
@@ -146,6 +146,11 @@ def optional(variant):
             assert client.get(birch, headers=issuer.reader(recipient, code="birch")).json() == {"count": 0}
             assert client.get(birch, headers=reader).status_code in (401, 403, 404)
             assert sql(dsn, "SELECT count(*) FROM observation_counts_versions") == len(rules)
+            late = worker(rules[0]["receiver"])
+            sql(dsn, "UPDATE active_writers SET installation_id=$1 WHERE organization_id=$2", uuid4(), UUID(ATLAS))
+            delivery = _delivery(rules[0], len(rules) + 1, payloads)
+            assert not client.post(link + rules[0]["receiver"], headers=late, json=delivery).is_success
+            assert sql(dsn, "SELECT saved_mark FROM event_receipt_marks") == len(rules)
         with TestClient(create_app(dsn, KEYS)) as restarted:
             result = restarted.get(link + "/result", headers=issuer.reader(recipient)).json()
             assert result == {"count": len(rules)}

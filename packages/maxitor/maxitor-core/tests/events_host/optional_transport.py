@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 import asyncpg
 import httpx
 from events_host import ORG
+from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS
 from maxitor_plugin_sdk.events.intake_client import IntakeClient
 from maxitor_plugin_sdk.plugin_schema import read_plugin_schema
 from optional_receiver import worker_service
@@ -19,6 +20,31 @@ from worker_fixture import Worker
 from .controls import Actor
 
 OBSERVER = "io.test.optional-observer"
+
+
+async def observer_request(root, *, variant, release, dsn, jwks, method, path, authorization, content=None):
+    """Send the signed request to the observer unpacked in this private stand."""
+    actor = Actor(
+        root,
+        "optional_receiver.py",
+        variant=variant,
+        release=release,
+        dsn=dsn,
+        jwks=jwks,
+        method=method,
+        path=path,
+        authorization=authorization,
+        content=content,
+    )
+    pending = asyncio.create_task(asyncio.to_thread(actor.wait))
+    try:
+        result = await asyncio.shield(pending)
+    except asyncio.CancelledError:
+        if actor.process.poll() is None:
+            actor.process.kill()
+        await asyncio.gather(pending, return_exceptions=True)
+        raise
+    return httpx.Response(result["status"], json=result["result"])
 
 
 class Transport:
@@ -62,31 +88,36 @@ class Transport:
 
     async def _request(self, method, path, authorization, content=None):
         variant, release = self.targets[path.split("/")[4]]
-        actor = Actor(
-            self.root,
-            "optional_receiver.py",
-            variant=variant,
-            release=release,
-            dsn=self.db["observer"],
-            jwks=self.resources["tokens"].jwks(),
-            method=method,
-            path=path,
-            authorization=authorization,
-            content=content,
+        return await observer_request(
+            self.root, variant=variant, release=release, dsn=self.db["observer"], jwks=self.resources["tokens"].jwks(),
+            method=method, path=path, authorization=authorization, content=content,
         )
-        pending = asyncio.create_task(asyncio.to_thread(actor.wait))
+
+    async def _mirror_selection(self, code):
+        """Only this legacy stand keeps the fixture plugin in a database separate from its registry."""
+        organization = UUID({"atlas": ATLAS, "birch": BIRCH}[code])
+        registry = await asyncpg.connect(self.db["postgres"])
         try:
-            result = await asyncio.shield(pending)
-        except asyncio.CancelledError:
-            if actor.process.poll() is None:
-                actor.process.kill()
-            await asyncio.gather(pending, return_exceptions=True)
-            raise
-        return httpx.Response(result["status"], json=result["result"])
+            selected = await registry.fetchrow(ENABLED_PERIODS + """
+                SELECT s.id, op.plugin_version_id, s.since
+                FROM starts s JOIN organization_plugin op ON op.organization_id=$1 AND op.id=s.id
+                JOIN plugin p ON p.id=op.plugin_id WHERE p.passport_id=$2""", organization, OBSERVER,
+            )
+        finally:
+            await registry.close()
+        plugin = await asyncpg.connect(self.db["observer"])
+        try:
+            async with plugin.transaction():
+                await plugin.execute("DELETE FROM active_writers WHERE organization_id=$1", organization)
+                if selected:
+                    await plugin.execute("INSERT INTO active_writers VALUES ($1,$2,$3,$4)", organization, *selected)
+        finally:
+            await plugin.close()
 
     async def receive(self, request):
         """Forward the actual worker credential and stored envelope unchanged."""
         assert request.url.path.startswith("/p/optional_observer/api/")
+        await self._mirror_selection(request.url.path.split("/")[4])
         return await self._request("POST", request.url.path, request.headers["authorization"], request.content.decode())
 
     async def count(self, organization=None):

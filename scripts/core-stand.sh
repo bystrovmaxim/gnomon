@@ -129,7 +129,9 @@ open(sys.argv[1], "wb").write(pem)
   say "Running the core's migrations as maxitor_core"
   (cd "$ROOT" && uv run --all-extras --all-packages maxitor-core migrate)
   [ -d "$WEB/node_modules" ] || (cd "$WEB" && npm ci --no-audit --no-fund)
-  local -a api_env installer_env runner_env
+  local -a api_env installer_env runner_env installer_command
+  local removal_helper="packages/maxitor/maxitor-core/tests/events_host/removal_browser_setup.py" removal_dir
+  installer_command=(.venv/bin/maxitor-plugin-installer run)
   local events_url="" role hash browser_seed="" reference_operators
   api_env=(env)
   installer_env=(env)
@@ -159,17 +161,27 @@ open(sys.argv[1], "wb").write(pem)
         packages/maxitor/maxitor-core/tests/events_host/reference_browser_setup.py "$CONTAINER" "$DB_PORT")"
       browser_seed="$EVENTS/private/reference-browser.json"
       api_env+=("MAXITOR_REFERENCE_OPERATORS=$reference_operators")
+    elif [[ "${1:-}" = events && "$CONTAINER" = maxitor-removal-94 && "${MAXITOR_STAND_MAIL:-outbox}" = outbox ]]; then
+      # Two test accounts and deterministic worker interruptions exist only on this private browser stand.
+      reference_operators="$(cd "$ROOT" && "${api_env[@]}" .venv/bin/python "$removal_helper" prepare "$DB_PORT")"
+      browser_seed="$EVENTS/private/removal-browser.json"
+      api_env+=("MAXITOR_REFERENCE_OPERATORS=$reference_operators")
+      installer_command=(.venv/bin/python "$removal_helper" installer)
     fi
   elif [ -e "$EVENTS/deployment/current" ]; then
     echo "Invalid events selection" >&2
     return 1
   fi
 
+  # Use a short owner-only path on hosts with a small Unix socket address limit.
+  removal_dir="$(mktemp -d /tmp/maxitor-rm.XXXXXXXX)"
+  api_env+=("MAXITOR_REMOVAL_SOCKET=$removal_dir/inspect.sock")
+  installer_env+=("MAXITOR_REMOVAL_SOCKET=$removal_dir/inspect.sock")
   say "The backend on 127.0.0.1:$API_PORT, the installer, the runner, the application on http://localhost:$WEB_PORT — Ctrl+C stops them"
   (cd "$ROOT" && exec "${api_env[@]}" .venv/bin/maxitor-core serve --port "$API_PORT") &
   local api=$!
   local worker="" installer="" runner="" web=""
-  trap 'kill "$api" ${worker:+"$worker"} ${installer:+"$installer"} ${runner:+"$runner"} ${web:+"$web"} 2>/dev/null || true; wait || true; if [ -n "$browser_seed" ]; then rm -f "$browser_seed"; fi' EXIT
+  trap 'kill "$api" ${worker:+"$worker"} ${installer:+"$installer"} ${runner:+"$runner"} ${web:+"$web"} 2>/dev/null || true; wait || true; if [ -n "$browser_seed" ]; then rm -f "$browser_seed"; fi; rm -f "$removal_dir/inspect.sock" "$removal_dir/inspect.lock"; rmdir "$removal_dir"' EXIT
   trap 'exit 0' INT TERM
   if [ -n "$events_url" ]; then
     wait_for_core "$api" "$events_url"
@@ -182,7 +194,7 @@ open(sys.argv[1], "wb").write(pem)
   (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" \
     "${installer_env[@]}" .venv/bin/python scripts/core_stand_events.py publish "$CONTAINER")
   (cd "$ROOT" && MAXITOR_CORE_DSN="" MAXITOR_INSTALLER_DSN="$installer_dsn" MAXITOR_INSTALLER_PERIOD_SECONDS=5 \
-    MAXITOR_PLUGIN_BUILDS="$STAND/builds" exec "${installer_env[@]}" .venv/bin/maxitor-plugin-installer run) &
+    MAXITOR_PLUGIN_BUILDS="$STAND/builds" exec "${installer_env[@]}" "${installer_command[@]}") &
   installer=$!
   (cd "$ROOT" && MAXITOR_PLUGIN_FIND_LINKS="$STAND/find-links" MAXITOR_PLUGIN_DB_ADDRESS="maxitor-db:5432" \
     MAXITOR_PLUGIN_DB_CONTAINER="$CONTAINER" MAXITOR_PLUGIN_GATEWAY_URL="http://host.docker.internal:$WEB_PORT" \

@@ -1,5 +1,6 @@
 """One receipt mark and one versioned counter per organization, shared by all declared sources."""
 
+from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from maxitor_plugin_sdk.core_functions import MEMBER_ORGANIZATION_SQL, change_ti
 from maxitor_plugin_sdk.events.event_receipt_mark_core_entity import EventReceiptMarkCoreEntity
 from maxitor_plugin_sdk.events.handled_event_core_entity import HandledEventCoreEntity
 from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
 from pydantic import Field
 
 from aoa.action_machine.domain import BaseCoreEntity, BaseDomain
@@ -31,8 +33,19 @@ class ObservationCountCoreEntity(BaseCoreEntity):
 
 
 @meta(description="Save each effect under the same transaction and mark as its receipt")
-@entities(ObservationCountCoreEntity, HandledEventCoreEntity, EventReceiptMarkCoreEntity)
+@entities(ObservationCountCoreEntity, HandledEventCoreEntity, EventReceiptMarkCoreEntity, InstallationSelectionCoreEntity)
 class ObservationStorage(HandledEventsStorage):
+    @asynccontextmanager
+    async def write_transaction(self):
+        await self.begin()
+        try:
+            yield
+            await self.commit()
+        except BaseException:
+            if self._in_transaction:
+                await self.rollback()
+            raise
+
     async def increment(self, organization: UUID) -> None:
         at = await self._fetchval(change_time_sql(("observation_counts_versions",)), (str(organization),))
         await self._execute(

@@ -365,6 +365,18 @@
       "type": "@connection"
     },
     {
+      "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventAction|@depends|maxitor_plugin_sdk.events.handled_events.ClaimEventAction",
+      "is_dag": true,
+      "properties": {
+        "description": "Claim the original delivery in the journal transaction",
+        "mode": "include"
+      },
+      "relationship": "Association",
+      "source_id": "maxitor_event_log.actions.organization_event_action.OrganizationEventAction",
+      "target_id": "maxitor_plugin_sdk.events.handled_events.ClaimEventAction",
+      "type": "@depends"
+    },
+    {
       "id": "maxitor_event_log.actions.organization_event_action.OrganizationEventAction|@summary_aspect|maxitor_event_log.actions.organization_event_action.OrganizationEventAction:event_summary",
       "is_dag": false,
       "properties": {},
@@ -802,6 +814,15 @@
       "relationship": "Aggregation",
       "source_id": "maxitor_event_log.storage.event_log_storage.EventLogStorage",
       "target_id": "maxitor_plugin_sdk.events.handled_event_core_entity.HandledEventCoreEntity",
+      "type": "resource_entity"
+    },
+    {
+      "id": "maxitor_event_log.storage.event_log_storage.EventLogStorage|resource_entity|maxitor_plugin_sdk.installation_selection_core_entity.InstallationSelectionCoreEntity",
+      "is_dag": true,
+      "properties": {},
+      "relationship": "Aggregation",
+      "source_id": "maxitor_event_log.storage.event_log_storage.EventLogStorage",
+      "target_id": "maxitor_plugin_sdk.installation_selection_core_entity.InstallationSelectionCoreEntity",
       "type": "resource_entity"
     },
     {

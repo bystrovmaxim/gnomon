@@ -22,6 +22,9 @@ dependencies = [
 [project.entry-points."maxitor.plugins"]
 event_log = "maxitor_event_log"
 
+[project.entry-points."maxitor.installation_writes"]
+event_log = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
+
 [tool.uv.sources]
 aoa-action-machine = { path = "../../external/aoa/packages/aoa-action-machine", editable = true }
 aoa-fastapi-adapter = { path = "../../external/aoa/packages/aoa-fastapi-adapter", editable = true }

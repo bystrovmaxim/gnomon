@@ -47,10 +47,10 @@ def relation(history, namespace="sample_1_0_0"):
 
 
 class Accepted:
-    def __init__(self):
+    def __init__(self, passport="org.sample"):
         org, plugin, installed, old, release = (uuid4() for _ in range(5))
         self.target = RemovalTarget(organization=org, plugin=plugin, installation=installed, release=release,
-                                    passport_id="org.sample")
+                                    passport_id=passport)
         self.registry = PluginRegistryStorage(connection_params="postgresql://unused")
         for method in (
             "removal_releases", "installation_intervals", "preceding_installations", "removal_layout", "removal_scopes",
@@ -70,7 +70,7 @@ class Accepted:
                 deployed_at=start, state=PluginVersionLifecycle("active"), schema_name=namespace, database_user="plg_" + namespace,
             ))
             contents[digest] = WheelContents("sample", version, {
-                "id": "org.sample", "name": "sample", "version": version, "database": {"schema": "schema.yaml"},
+                "id": passport, "name": "sample", "version": version, "database": {"schema": "schema.yaml"},
             }, {"schema.yaml": """schema: 1
 tables:
   items:
@@ -146,6 +146,23 @@ tables:
                 target=self.target, limit=limit,
             ), self.connections)
             return result.deleted
+
+
+@pytest.mark.parametrize(("journal", "grant", "verified"), [
+    (True, True, True), (True, False, False), (False, True, False), (False, False, True),
+])
+async def test_removal_requires_the_installation_action_for_the_reviewed_passport(journal, grant, verified):
+    from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+
+    case = Accepted(JOURNAL_ID if journal else "org.sample")
+    if grant:
+        case.history[0] = case.history[0].model_copy(update={"operation": "GrantJournalAction"})
+    target = case.target
+    plan = await case.machine.run(INSTALLER, InspectRemovalScopeAction(), InspectRemovalScopeParams(
+        organization=target.organization, installation=target.installation, release=target.release,
+        operation_id=uuid4(),
+    ), case.connections)
+    assert plan.verified is verified
 
 
 @pytest.fixture

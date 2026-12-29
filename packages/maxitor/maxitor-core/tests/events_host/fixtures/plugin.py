@@ -22,13 +22,13 @@ def notes(data, issuer, patch):
     offers = []
     dsn = data["dsn"]
     if data.get("pause"):
-        lock = NotesStorage.lock_mark
+        lock = NotesStorage.lock_write_selection
 
         async def pause(store, organization):
             Barrier(data["pause"]).block()
             return await lock(store, organization)
 
-        patch.setattr(NotesStorage, "lock_mark", pause)
+        patch.setattr(NotesStorage, "lock_write_selection", pause)
     if data.get("write"):
 
         async def submit(_client, rows):
@@ -191,7 +191,7 @@ def observer(data, issuer, patch):
 if __name__ == "__main__":
     data = json.loads(sys.stdin.readline())
     with pytest.MonkeyPatch.context() as patch:
-        server = private_issuer(patch)
+        server = private_issuer(patch, dsn=data.get("dsn"))
         result = {
             "notes": lambda: notes(data, server, patch),
             "observer": lambda: observer(data, server, patch),

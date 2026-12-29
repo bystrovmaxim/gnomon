@@ -6,7 +6,6 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
-from maxitor_plugin_sdk.events.handled_events import receive as commit
 
 
 def _mode(path):
@@ -20,7 +19,7 @@ def _path(organization):
     return Path("/tmp") / f"observer-{organization.hex}"
 
 
-async def receive(storage, organization, event, effect):
+async def before_claim(organization):
     """The receiver already verified the token and input. The receipt transaction has not started yet."""
     path = _path(organization)
     if _mode(path) == "hold":
@@ -36,7 +35,6 @@ async def receive(storage, organization, event, effect):
             entered.unlink(missing_ok=True)
     if _mode(path) == "fail":
         raise HTTPException(503, "Observer unavailable")
-    return await commit(storage, organization, event, effect)
 
 
 async def control(organization, command):

@@ -10,7 +10,7 @@ from plugin_issuer import INVITE, KEYS, NOTES, private_issuer
 
 data = json.loads(sys.stdin.readline())
 with pytest.MonkeyPatch.context() as patch:
-    issuer = private_issuer(patch)
+    issuer = private_issuer(patch, dsn=data.get("dsn"))
     with TestClient(create_app(data["dsn"], KEYS)) as client:
         for line in sys.stdin:
             row = json.loads(line)["row"]

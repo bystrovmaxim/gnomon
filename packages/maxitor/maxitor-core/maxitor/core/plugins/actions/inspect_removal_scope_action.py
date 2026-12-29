@@ -17,6 +17,7 @@ from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
 from maxitor.core.plugins.verified_removal_release import VerifiedRemovalRelease
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from maxitor_plugin_sdk.references.reference_inventory import ReferenceInventory
 from maxitor_plugin_sdk.references.reference_participant import ReferenceParticipant
 from pydantic import Field
@@ -73,6 +74,7 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
 
     @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selection", OrganizationPluginCoreEntity, required=False)  # type: ignore[untyped-decorator]
+    @result_instance("origin", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("used", dict, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Reconcile the selected release with every contiguous interval and committed switch")
     async def history_aspect(self, params: InspectRemovalScopeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
@@ -83,11 +85,11 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
         if (current is None or current.state.current_state not in allowed
                 or current.id != str(params.installation) or current.organization_id != str(params.organization)
                 or current.plugin_version_id != str(params.release)):
-            return {"selection": None, "used": {}, "cutoff": ()}
+            return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
         history = await store.installation_intervals(params.organization, params.installation)
         if (not history or history[0].state.current_state != "installing"
-                or history[0].operation != "RequestInstallAction" or history[0].valid_from_at != current.created_at):
-            return {"selection": None, "used": {}, "cutoff": ()}
+                or history[0].operation not in ("RequestInstallAction", "GrantJournalAction") or history[0].valid_from_at != current.created_at):
+            return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
         used: dict[str, datetime] = {}
         previous = None
         for row in history:
@@ -116,9 +118,10 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
             if (last.valid_to_at is None and last.plugin_version_id == current.plugin_version_id
                     and last.state.current_state == current.state.current_state and last.updated_at == current.updated_at):
                 cutoff = tuple(h for h in history if h.state.current_state == "removing")
-                return {"selection": current, "used": used, "cutoff": cutoff}
-        return {"selection": None, "used": {}, "cutoff": ()}
+                return {"selection": current, "origin": history[0].operation, "used": used, "cutoff": cutoff}
+        return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
 
+    @result_instance("origin", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("used", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selection", OrganizationPluginCoreEntity, required=False)  # type: ignore[untyped-decorator]
@@ -127,30 +130,31 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
         _ = box
         current = cast(OrganizationPluginCoreEntity | None, state["selection"])
         if current is None:
-            return {"selection": None, "used": {}, "cutoff": ()}
+            return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         earlier = await store.preceding_installations(params.organization, current.plugin_id, params.installation)
         for owner in earlier:
             if owner.state.current_state != "removed" or owner.updated_at is None or owner.updated_at >= current.created_at:
-                return {"selection": None, "used": {}, "cutoff": ()}
+                return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
             history = await store.installation_intervals(params.organization, UUID(owner.id))
             if (not history or history[0].valid_from_at != owner.created_at
                     or (history[-1].valid_to_at, history[-1].state.current_state, history[-1].valid_from_at)
                     != (None, "removed", owner.updated_at)
                     or any(left.valid_to_at != right.valid_from_at for left, right in pairwise(history))):
-                return {"selection": None, "used": {}, "cutoff": ()}
+                return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
             owned = {r.plugin_version_id for r in history if r.state.current_state in ("enabled", "disabled")}
             if owned:
                 settled = await store.removal_scopes(params.organization, UUID(owner.id))
                 if (len(history) < 2 or history[-2].state.current_state != "removing"
                         or {s.plugin_version.id for s in settled} != owned):
-                    return {"selection": None, "used": {}, "cutoff": ()}
+                    return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
             elif len(history) < 2 or history[-2].state.current_state != "failed":
-                return {"selection": None, "used": {}, "cutoff": ()}
-        return {"selection": current, "used": state["used"], "cutoff": state["cutoff"]}
+                return {"selection": None, "origin": "", "used": {}, "cutoff": ()}
+        return {"selection": current, "origin": state["origin"], "used": state["used"], "cutoff": state["cutoff"]}
 
     @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selection", OrganizationPluginCoreEntity, required=False)  # type: ignore[untyped-decorator]
+    @result_instance("origin", str, required=True)  # type: ignore[untyped-decorator]
     @result_instance("used", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("bindings", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("guarded_writes", bool, required=True)  # type: ignore[untyped-decorator]
@@ -205,7 +209,7 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
                 break
             bindings.append(RemovalReferenceBinding(party, namespace, epoch))
         complete = len(bindings) == len(params.participants)
-        return {"selection": state["selection"], "used": state["used"], "cutoff": state["cutoff"],
+        return {"selection": state["selection"], "origin": state["origin"], "used": state["used"], "cutoff": state["cutoff"],
                 "bindings": tuple(bindings) if complete else (), "guarded_writes": guarded_writes and complete}
 
     @result_instance("observed", InspectRemovalScopeResult, required=True)  # type: ignore[untyped-decorator]
@@ -234,8 +238,8 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
             passport_id = owner.passport_id
             contents = wheels.contents(release.sha256)
             passport = contents.passport
-            if (passport.get("name"), passport.get("id"), passport.get("version")) != (
-                owner.name, owner.passport_id, release.version
+            if (passport.get("name"), passport.get("id"), passport.get("version"), state["origin"]) != (
+                owner.name, passport_id, release.version, "GrantJournalAction" if passport_id == JOURNAL_ID else "RequestInstallAction"
             ):
                 break
             managed = "database" in passport

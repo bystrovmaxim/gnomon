@@ -19,6 +19,9 @@ dependencies = [
 [project.entry-points."maxitor.plugins"]
 optional_observer = "optional_observer"
 
+[project.entry-points."maxitor.installation_writes"]
+optional_observer = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
+
 [tool.hatch.build.targets.wheel]
 only-include = ["src/optional_observer", "web"]
 

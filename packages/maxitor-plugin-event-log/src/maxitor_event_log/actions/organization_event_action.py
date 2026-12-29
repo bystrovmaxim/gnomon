@@ -3,7 +3,7 @@
 from typing import cast
 from uuid import UUID
 
-from maxitor_plugin_sdk.events.handled_events import receive
+from maxitor_plugin_sdk.events.handled_events import RECEIPTS, ClaimEventAction, ClaimEventParams
 from maxitor_plugin_sdk.events.journal_event import JournalEvent
 from maxitor_plugin_sdk.events.journal_policy import PATH
 from maxitor_plugin_sdk.events.received_result import ReceivedResult
@@ -15,6 +15,7 @@ from aoa.action_machine.intents.access_control import FORBIDDEN_OBJECT
 from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseState
 from aoa.action_machine.resources import Connections
@@ -31,6 +32,7 @@ class OrganizationEventParams(JournalEvent, BaseParams):
 @meta(description="Record a reviewed organization event once", domain=EventLogDomain)
 @event_receiver
 @connection(EventLogStorage, key=JOURNAL, description="Journal results and receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the journal transaction")
 class OrganizationEventAction(BaseAction[OrganizationEventParams, ReceivedResult]):
     @summary_aspect("Save the first delivery and acknowledge only after commit")
     @context_requires("user.organization_id", "user.receiver")
@@ -42,7 +44,7 @@ class OrganizationEventAction(BaseAction[OrganizationEventParams, ReceivedResult
         connections: Connections,
         ctx: ContextView,
     ) -> ReceivedResult:
-        _ = state, box
+        _ = state
         if ctx.get("user.receiver") != PATH:
             raise AccessDenied(FORBIDDEN_OBJECT)
         organization = UUID(str(ctx.get("user.organization_id")))
@@ -58,4 +60,10 @@ class OrganizationEventAction(BaseAction[OrganizationEventParams, ReceivedResult
             level_code=params.level,
             fields=params.fields,
         )
-        return await receive(storage, organization, params, lambda: storage.record(entry, type(self).__name__))
+        async with storage.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=params,
+            ), {RECEIPTS: storage})
+            if claim.apply:
+                await storage.record(entry, type(self).__name__)
+        return ReceivedResult(id=params.id, received=True)
