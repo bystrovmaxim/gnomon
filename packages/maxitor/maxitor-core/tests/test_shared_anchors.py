@@ -113,3 +113,43 @@ def test_only_declared_fields_of_an_authorized_dialog_can_travel():
                    {"anchor": "dialog:methods"}, {"kind": "tooltip"}):
         with pytest.raises(ValidationError):
             CardAnchor.model_validate({**card, **change})
+
+
+async def test_plugin_dialog_follows_only_the_same_visible_installation() -> None:
+    from maxitor.core.presence.shared_anchors import readable_cards
+
+    world = World()
+    row: dict[str, str | None] = {"row_id": "first", "row_state": "enabled"}
+    world.plugins.plugin_for = AsyncMock(
+        side_effect=lambda org, passport: row if (org, passport) == ("alpha", "io.test.notes") else None
+    )
+    member = {"is_admin": True, "id": "alpha"}
+    page = "/core/settings/plugins"
+
+    async def shown(dialog, query=""):
+        cards = {"one": {"kind": "dialog", "anchor": "dialog:" + dialog}}
+        return await readable_cards(world.plugins, None, member, "viewer", "session", page, query, cards) == cards
+
+    assert await shown("details:io.test.notes:first")
+    assert await shown("disable:io.test.notes:first")
+    assert not await shown("details:io.test.notes")
+    assert not await shown("details:io.test.notes:first:other")
+    assert not await shown("remove:io.test.notes:first")
+    assert not await shown("details:io.test.notes:first", "at=2026-12-01T00:00:00Z")
+    row["row_state"] = "disabled"
+    assert await shown("details:io.test.notes:first")
+    assert await shown("enable:io.test.notes:first")
+    row["row_state"] = "removing"
+    assert not await shown("details:io.test.notes:first")
+    row.update(row_id=None, row_state=None)
+    assert await shown("details:io.test.notes:")
+    assert await shown("install:io.test.notes")
+    assert not await shown("details:io.test.notes:first")
+    assert not await shown("install:io.test.notes:first")
+    assert not await shown("details:io.test.private:")
+    row.update(row_id="second", row_state="enabled")
+    assert not await shown("details:io.test.notes:first")
+    assert not await shown("disable:io.test.notes:first")
+    assert await shown("details:io.test.notes:second")
+    member["is_admin"] = False
+    assert not await shown("details:io.test.notes:second")

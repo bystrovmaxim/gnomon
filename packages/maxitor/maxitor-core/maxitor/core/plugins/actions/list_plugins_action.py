@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
+from uuid import UUID
 
 from maxitor.core.errors import OrganizationNotFoundError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
@@ -29,6 +30,7 @@ from maxitor.core.plugins.actions.inspect_plugin_change_action import (
 )
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
 from maxitor.core.plugins.plugins_domain import PluginsDomain
+from maxitor.core.plugins.removal_inspection_controller import REMOVAL_INSPECTION, RemovalInspectionController
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.roles import AccountRole
 from pydantic import Field
@@ -64,8 +66,21 @@ class DependencySchema(BaseSchema):
     installed: bool = Field(description="Whether it is installed in the organization, enabled or disabled")
 
 
+class RemovalSchema(BaseSchema):
+    """One accepted removal, preserving the original decision even after a later installation."""
+
+    requested_by: str | None = Field(description="Administrator's display name at the time of the request, if known")
+    requested_at: datetime = Field(description="When the administrator committed removal")
+    completed_at: datetime | None = Field(description="When the installer verified and committed completion")
+    remaining_records: int | None = Field(ge=0, description="Remaining managed records, or unknown")
+    resumed: bool = Field(description="A worker took over an earlier run")
+
+
 class InstalledSchema(BaseSchema):
-    """A row of the Installed tab."""
+    """An installation keeps its identity when it moves into history."""
+
+    installation_id: str = Field(description="Stable identity of this installation across release changes")
+    removal: RemovalSchema | None = Field(default=None, description="History of an accepted removal, excluding Drops")
 
     passport_id: str = Field(description="The plugin's passport id")
     name: str = Field(description="The plugin's name")
@@ -129,6 +144,7 @@ class ListResult(BaseResult):
 
 @dataclass(frozen=True)
 class Catalog:
+    organization: UUID
     installed: list[dict[str, Any]]
     offered: list[dict[str, Any]]
     pending: list[dict[str, Any]]
@@ -143,6 +159,7 @@ class Catalog:
     domain=PluginsDomain,
 )
 @check_roles(AccountRole)
+@connection(RemovalInspectionController, key=REMOVAL_INSPECTION, description="Bounded progress for visible removals")
 @connection(EventIntakeController, key=INTAKE, description="Optional event change inspection")
 @connection(PluginTokensController, key=PLUGIN_TOKENS_CONNECTION_KEY, description="Review proposals for this release")
 @depends(
@@ -193,7 +210,41 @@ class ListPluginsAction(BaseAction[ListParams, ListResult]):
             requirements = await display_requirements(store, version_ids)
             for dependency in await store.dependencies(version_ids):
                 needs.setdefault(dependency["version_id"], []).append(dependency["passport_id"])
-        return {"catalog": Catalog(rows, offered, waiting, states, needs, requirements, inspection.optional)}
+        return {"catalog": Catalog(
+            UUID(organization["id"]), rows, offered, waiting, states, needs, requirements, inspection.optional,
+        )}
+
+    @result_instance("catalog", Catalog, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("removals", dict, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Read visible progress once after releasing the registry transaction")
+    async def progress_aspect(
+        self, params: ListParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = params, box
+        catalog = cast(Catalog, state["catalog"])
+        accepted = {
+            UUID(row["row_id"]): row for row in catalog.installed
+            if row.get("requested_at") and (row["state"] == "removing" or (row["state"] == "removed" and row.get("completed_at")))
+        }
+        pending = tuple(key for key, row in accepted.items() if row["state"] == "removing")
+        inspector = cast(RemovalInspectionController, connections[REMOVAL_INSPECTION])
+        try:
+            progress = await inspector.progress(catalog.organization, pending) if pending else {}
+        except (OSError, ValueError):
+            progress = {}
+        removals = {}
+        for key, row in accepted.items():
+            complete = row["state"] == "removed"
+            count = 0 if complete else None
+            result = progress.get(key)
+            if (not complete and result and result.available
+                    and result.organization == catalog.organization and result.installation == key):
+                count = result.remaining_records
+            removals[str(key)] = RemovalSchema(
+                requested_by=row["requested_by"], requested_at=row["requested_at"],
+                completed_at=row["completed_at"] if complete else None, remaining_records=count, resumed=row["resumed"],
+            )
+        return {"catalog": catalog, "removals": removals}
 
     @result_instance("catalog", Catalog, required=True)  # type: ignore[untyped-decorator]
     @result_instance("installed", list, required=True)  # type: ignore[untyped-decorator]
@@ -202,12 +253,14 @@ class ListPluginsAction(BaseAction[ListParams, ListResult]):
     async def installed_aspect(self, params: ListParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = params, box, connections
         catalog = cast(Catalog, state["catalog"])
+        removals = cast(dict[str, RemovalSchema], state["removals"])
         live: list[InstalledSchema] = []
         removed: list[InstalledSchema] = []
         for row in catalog.installed:
             key = row["version_id"]
             inactive = row["state"] == "removed"
             item = InstalledSchema(
+                installation_id=row["row_id"], removal=removals.get(row["row_id"]),
                 passport_id=row["passport_id"],
                 name=row["name"],
                 title=row["title"],

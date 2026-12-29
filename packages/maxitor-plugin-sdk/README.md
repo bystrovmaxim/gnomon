@@ -1,6 +1,6 @@
 # maxitor-plugin-sdk
 
-SDK 2.4.0 reads core passport 2 and plugin passports 3–7. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
+SDK 2.5.0 reads core passport 2 and plugin passports 3–7. The [publisher and receiver guide](../../docs/extensions/events/plugins.md) follows a committed change through `accepted` and `received`. Ordinary subscriptions select offered combinations. Handle new event names when using `events: any`. The approved journal gets all declared plugin fields. Action state, private credentials and rendered log lines stay out of delivery.
 
 File formats and compatibility checks for Maxitor, plugins and core extensions.
 
@@ -16,12 +16,18 @@ File formats and compatibility checks for Maxitor, plugins and core extensions.
 | `maxitor_plugin_sdk.follow_guard.FollowGuard` | After checking the signed token and its route organization, call `await guard.refusal(bearer, organization)` before a user mutation. Construct the guard with the trusted core JWKS URL and the plugin audience. A return value of `None` admits the tab to the action’s ordinary access checks. |
 | `maxitor_plugin_sdk.roles` | The core's roles a plugin's actions check: `MemberRole`, `AdministratorRole`, `ServiceRole`, and `CORE_ROLES` for a token coordinator's registry. A plugin declares no roles of its own; the check refuses a passport with `roles` and a node asking for anything but `member` or `administrator`. |
 
+## Guarding installation writes
+
+For a managed plugin on Maxitor 4.28, declare the SDK 2.5 [write guard](../../docs/plugins/concept.md#guarding-writes). Keep the original installation identity through the request, event or recovery step. Check it under the transaction lock on the same connection that saves the change. A later installation can reuse the organization and plugin name, but it has a new identity. A stale operation must stop before writing to it.
+
+Follow the [storage example](../../docs/plugins/versioned-storage.md) and [test removal](../../docs/plugins/tutorial/13-tests.md#test-organization-removal) against populated versions, drafts and receipts. External systems remain the author's responsibility.
+
 ## Protecting a published object
 
-[The full guide](../../docs/plugins/protected-references.md) follows a task attached to a published note, from declaration to recovery. Use [passport 7](src/maxitor_plugin_sdk/schemas/plugin-passport-7.schema.json), `sdk: 2`, `requires.maxitor: ">=4.27,<5"`, a package requirement within `maxitor-plugin-sdk>=2.4,<3` and a declared `database.schema`. A plugin may own targets, consume them or do both.
+[The full guide](../../docs/plugins/protected-references.md) follows a task attached to a published note, from declaration to recovery. Use [passport 7](src/maxitor_plugin_sdk/schemas/plugin-passport-7.schema.json), `sdk: 2`, `requires.maxitor: ">=4.28,<5"`, a package requirement within `maxitor-plugin-sdk>=2.5,<3` and a declared `database.schema`. A plugin may own targets, consume them or do both.
 
 - Declare `references.version: 1` and the public types in `targets`. A consumer declares a direct dependency and a `uses` entry with `owner`, `target`, `source` and `relation`. An optional dependency lets the plugin operate independently. A required dependency blocks installation when absent.
-- Use `reference_declarations` to read a validated document and `reference_status` to compare the consumer with a reviewed provider. The [working Python example](../../docs/plugins/protected-references.md#check-the-releases) shows `missing`, `undeclared` and `compatible`. Check wheel evidence with `maxitor plugin check . --core 4.27.0 --reference-owner "$NOTES_WHEEL"`. An otherwise valid optional use may remain inactive.
+- Use `reference_declarations` to read a validated document and `reference_status` to compare the consumer with a reviewed provider. The [working Python example](../../docs/plugins/protected-references.md#check-the-releases) shows `missing`, `undeclared` and `compatible`. Check wheel evidence with `maxitor plugin check . --core 4.28.0 --reference-owner "$NOTES_WHEEL"`. An otherwise valid optional use may remain inactive.
 - Bind [owner](src/maxitor_plugin_sdk/references/storage/reference_owner_storage.py) and [consumer](src/maxitor_plugin_sdk/references/storage/reference_consumer_storage.py) methods directly on the plugin's AOA PostgreSQL resource and matching wrapper. Keep each class in its own file. Use the [matching entity sets](../../docs/plugins/protected-references.md#bind-storage-once). Runtime bindings require the plugin's PostgreSQL dependencies. Passport checks work without an open database.
 - Register `register_reference_routes` with `ReferenceAuthCoordinator`. For an owner, guard publication and rollback with `GuardReferenceRemovalAction`. For a consumer, create [ReferenceBindings](src/maxitor_plugin_sdk/references/reference_bindings.py) and enter `bindings.lifespan()` inside the storage pool lifespan. The SDK handles reservation, confirmation, cancellation, release and restart. Business access and writes remain plugin actions.
 - Use `OpenSavedReferenceAction` to open a registered internal panel after checking the current reader and lifetime. Handle `reference_slot_conflict` by refreshing the slot. If the owner refuses deletion with `reference_in_use`, keep the draft and use the [reader-scoped lookup](../../docs/plugins/core-api.md#show-a-member-what-blocks-deletion).
@@ -107,16 +113,16 @@ It prints each problem and exits with 1, or prints nothing and exits with 0.
 
 ### Select the core for a project check
 
-Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.27.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the current format 7 Notes template.
+Use `maxitor[plugins]` for a compatibility decision in addition to file validation. From the repository root, with Maxitor 4.28.0 installed and the [test targets](../../docs/how-to/run-the-core-locally.md#run-a-core-extension) in `$RUN_DIR`, try the current format 7 Notes template.
 
 ```bash
 PROJECT=packages/maxitor-plugin-template
-maxitor plugin check "$PROJECT" --core 4.27.0 --extension events=1.4.0
+maxitor plugin check "$PROJECT" --core 4.28.0 --extension events=1.4.0
 maxitor plugin check "$PROJECT" --core 4.21.1 \
   --core-wheel "$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
 ```
 
-Expect `the plugin fits maxitor 4.27.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
+Expect `the plugin fits maxitor 4.28.0` from the installed build. SDK 2 rejects the 4.21.1 wheel with `passport must be format 2`. A different release without its wheel exits 2. A missing file or an incompatible target exits 1. Both author checks keep an explicit wheel authoritative even at the installed version. `maxitor plugin build` uses the installed core.
 
 ## Recording an organization event
 
@@ -139,7 +145,7 @@ The sender also reports [writer health](../../docs/extensions/events/index.md#di
 
 Maxitor 4.23.0 uses SDK 2. Its format 2 core passport lists `plugin_sdk_majors: [1, 2]`. A format 3 or 4 plugin can use either SDK in its own backend. An SDK 1.x plugin without `event-contract.json` remains usable with ordinary logging. The journal cannot recover events for that release. An SDK 2.x wheel includes the projection even when its public offer set is empty.
 
-Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json), 6 or 7 to declare events. All three support the core and required direct writers. Formats 6 and 7 also support [an optional direct writer](#checking-an-optional-event-source). Set `sdk: 2`. The format 5 example below uses `maxitor-plugin-sdk>=2.0,<3`. For format 7 use `maxitor-plugin-sdk>=2.4,<3`. The following fragment subscribes an observer to a direct writer.
+Use [plugin passport 5](src/maxitor_plugin_sdk/schemas/plugin-passport-5.schema.json), 6 or 7 to declare events. All three support the core and required direct writers. Formats 6 and 7 also support [an optional direct writer](#checking-an-optional-event-source). Set `sdk: 2`. The format 5 example below uses `maxitor-plugin-sdk>=2.0,<3`. For format 7 use `maxitor-plugin-sdk>=2.5,<3`. The following fragment subscribes an observer to a direct writer.
 
 ```yaml
 dependencies:
@@ -187,7 +193,7 @@ Only the reviewed `maxitor-plugin-event-log` package can request `events.journal
 
 Use the [receiver guide](../../docs/extensions/events/index.md#receive-one-event-safely) for the full flow. Wire [ReceiverAuthCoordinator](src/maxitor_plugin_sdk/events/receiver_auth_coordinator.py) into the delivery route with the expected recipient, runner-provided `MAXITOR_PLUGIN_RELEASE` and `MAXITOR_EVENTS_GENERATION`, declared path, core public keys and trusted organization lookup. The journal also supplies its current approval lookup. Apply [`@event_receiver`](src/maxitor_plugin_sdk/events/receiver_access.py) directly to the action class. It adds the role check and object access decision.
 
-For a PostgreSQL subscriber, the installer automatically adds `event_receipt_marks` and `handled_events` with [with_receipts](src/maxitor_plugin_sdk/plugin_schema.py). These names are reserved. Leave both tables out of `schema.yaml`. Use one [HandledEventsStorage](src/maxitor_plugin_sdk/events/handled_events_storage.py) resource for the local change and the receipt. Call [`await receive(storage, organization_id, delivery, effect)`](src/maxitor_plugin_sdk/events/handled_events.py) after authorization. The callback uses the same connection and leaves commit and rollback to the SDK. Receivers in one organization share the saved position across routes. A plugin using private storage must supply durable duplicate protection itself.
+For a PostgreSQL subscriber, the installer automatically adds `event_receipt_marks` and `handled_events` with [with_receipts](src/maxitor_plugin_sdk/plugin_schema.py). These names are reserved. Leave both tables out of `schema.yaml`. Use one [HandledEventsStorage](src/maxitor_plugin_sdk/events/handled_events_storage.py) resource for the local change and the receipt. In a guarded transaction use [ClaimEventAction](src/maxitor_plugin_sdk/events/handled_events.py) after authorization. Apply the effect only when the claim permits it and commit the receipt and effect together. See the [complete receiver example](../../docs/extensions/events/plugins.md#receive-one-event-safely). Receivers in one organization share the saved position across routes. A plugin using private storage must supply durable duplicate protection itself.
 
 With an active writer and its [handover](../../specs/091-plugin-events/contracts/delivery.md#upgrading-a-writer) enabled, wrap each affected write in `async with machine.handover.operation(str(organization_id))`. The [handover controller](src/maxitor_plugin_sdk/events/writer_handover.py) waits for operations in that organization to finish, then requires confirmation of outstanding submissions before the version switch.
 
@@ -197,7 +203,7 @@ The [Event Log package](../maxitor-plugin-event-log/README.md) alone uses the or
 
 ## Checking an optional plugin dependency
 
-Use [passport 6](src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) with SDK 2 and a core that lists 6 in `reads.plugin-passport`. For the current toolchain, use `maxitor-plugin-sdk>=2.4,<3`. This fragment declares a provider called `catalog` whose ID ends in `inventory`.
+Use [passport 6](src/maxitor_plugin_sdk/schemas/plugin-passport-6.schema.json) with SDK 2 and a core that lists 6 in `reads.plugin-passport`. For the current toolchain, use `maxitor-plugin-sdk>=2.5,<3`. This fragment declares a provider called `catalog` whose ID ends in `inventory`.
 
 ```yaml
 passport: 6
@@ -211,7 +217,7 @@ dependencies:
     optional: true
 ```
 
-Run `maxitor plugin check . --core 4.27.0` from the consumer project. An otherwise valid project passes with no provider present. Omit `source` or retain a valid locator as metadata. The checker never downloads an optional provider. Keep it out of Python dependencies. The checker uses the declared pip name and explicitly supplied local wheels to identify plugin distributions.
+Run `maxitor plugin check . --core 4.28.0` from the consumer project. An otherwise valid project passes with no provider present. Omit `source` or retain a valid locator as metadata. The checker never downloads an optional provider. Keep it out of Python dependencies. The checker uses the declared pip name and explicitly supplied local wheels to identify plugin distributions.
 
 Before serving a format 6 or 7 release, the runner also inspects installed distributions for a second `maxitor.plugins` entry point or plugin passport. This catches names that the offline checker could not identify. An erroneous Python requirement may already have fetched a package by that point. The [migration walkthrough](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#check-the-packages) checks source, wheel and a required variant against a local catalog.
 
@@ -224,11 +230,11 @@ Use passport 6 and SDK 2.3 or later to check an optional receiver. Target Maxito
 Follow [chapter 17](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider) to build the private examples and the Notes catalog. In that practice directory, compare the same standalone project twice.
 
 ```bash
-maxitor plugin check optional/standalone/project --core 4.27.0 --extension events=1.5.0
-maxitor plugin check optional/standalone/project --core 4.27.0 --extension events=1.5.0 --event-catalog catalog.json
+maxitor plugin check optional/standalone/project --core 4.28.0 --extension events=1.5.0
+maxitor plugin check optional/standalone/project --core 4.28.0 --extension events=1.5.0 --event-catalog catalog.json
 ```
 
-Both commands exit 0. Without Notes, both declarations are `pending`. With the verified Notes 0.22.0 wheel they are `compatible`. An undeclared writer, invalid receiver or missing required writer still fails. The mixed example also needs the separate `io.test.optional-writer` wheel. Supply `--event-catalog optional/writers.json` alongside the Notes catalog and enable that required writer before installing the mixed observer.
+Both commands exit 0. Without Notes, both declarations are `pending`. With the verified Notes 0.23.0 wheel they are `compatible`. An undeclared writer, invalid receiver or missing required writer still fails. The mixed example also needs the separate `io.test.optional-writer` wheel. Supply `--event-catalog optional/writers.json` alongside the Notes catalog and enable that required writer before installing the mixed observer.
 
 [`review_subscriptions()`](src/maxitor_plugin_sdk/events/subscription.py) returns a result per optional rule and known release. An `incompatible` rule explains its mismatch and stays inactive. Choose [separate rules](../../docs/plugins/tutorial/17-depending-on-another-plugin.md#choose-one-list-or-separate-rules) for independent features. Put names in one list when the receiver needs all of them from the same release. The entire list must match its public offers and field types.
 
@@ -288,7 +294,7 @@ from maxitor_plugin_sdk.core_target import select_core
 from maxitor_plugin_sdk.extensions.release import Release
 from maxitor_plugin_sdk.extensions.requirement import Requirement
 
-core = select_core("4.27.0").passport
+core = select_core("4.28.0").passport
 plugin = PluginPassport("org.example.tags", "1.4.0", ">=4.22,<5", 1,
                         {"plugin-passport": 4},
                         extension_requirements=(Requirement("probe", ">=1.0,<2"),))

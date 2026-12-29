@@ -133,6 +133,7 @@ class ServiceTokenAction(BaseAction[ServiceParams, ServiceResult]):
                     params.organization,
                     ["service"],
                     datetime.now(UTC),
+                    authority=access.authorities[identity.installation],
                     binding=tokens.review_proof(access.identity(identity)),
                     edges=tokens.review_proof(access.direct_periods(identity)),
                 )

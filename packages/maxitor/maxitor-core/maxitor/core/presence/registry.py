@@ -9,11 +9,12 @@ import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable
+from urllib.parse import parse_qs
 
 from maxitor.core.errors import ConflictError, NotAllowedError, OrganizationNotFoundError
 from maxitor.core.presence import commands
 from maxitor.core.presence.index import PresenceIndex
-from maxitor.core.presence.live import Channel, Tab
+from maxitor.core.presence.live import Channel, RemovalReview, Tab
 from maxitor.core.tokens import SESSION_LIMIT
 
 from aoa.action_machine.intents.meta import meta
@@ -39,7 +40,7 @@ class PresenceRegistryController(PresenceIndex, BaseController):
         self.limit = limit
         super().__init__(clock)
         self.revoked: set[str] = set()
-        self.page_access: Callable[[str, str, str, str], Awaitable[bool]] | None = None
+        self.page_access: Callable[[str, str, str, str, str], Awaitable[bool]] | None = None
         self._key = secrets.token_bytes(32)
 
     @classmethod
@@ -108,6 +109,7 @@ class PresenceRegistryController(PresenceIndex, BaseController):
                 page.watchers.discard(old)
         channel.binding = binding
         channel.attach_timeout.cancel()
+        tab.removal_review = None
         tab.socket, tab.until, tab.name = socket, 0, name
         if page := self.page_for(tab):
             page.watchers.add(socket)
@@ -131,6 +133,7 @@ class PresenceRegistryController(PresenceIndex, BaseController):
             self._prune(tab)
         self.pointers.leave(binding)
         tab.socket = None
+        tab.removal_review = None
         tab.clear_overlays()
         self.wake_followers(tab)
         key = tab.organization, tab.account
@@ -232,6 +235,47 @@ class PresenceRegistryController(PresenceIndex, BaseController):
             raise NotAllowedError("following_read_only")
         if self.write_versions.get(binding, 0) != version:
             raise NotAllowedError("stale_tab_revision")
+
+    def removal_tab(self, org: str, account: str, session: str, binding: str, revision: int) -> Tab:
+        """A removal decision requires an attached current view, including after any private inspection."""
+        self.require_write(org, account, session, binding, revision)
+        tab = self.tabs.get(binding)
+        if not tab or not tab.socket or not tab.page or (tab.organization, tab.account, tab.session) != (org, account, session):
+            raise NotAllowedError("tab_binding_required")
+        query = parse_qs(tab.query.lstrip("?"), keep_blank_values=True)
+        if "at" in query or "from" in query or any(mode != "one" for mode in query.get("mode", ())):
+            raise NotAllowedError("historical_read_only")
+        return tab
+
+    def begin_removal_review(
+        self, org: str, account: str, session: str, binding: str, revision: int, installation: str,
+    ) -> str:
+        """Supersede even a pending inspection in the same tab."""
+        tab = self.removal_tab(org, account, session, binding, revision)
+        identity = secrets.token_hex(32)
+        tab.removal_review = RemovalReview(revision, installation, identity, "")
+        return identity
+
+    def finish_removal_review(
+        self, org: str, account: str, session: str, binding: str, revision: int,
+        installation: str, identity: str, proof: str,
+    ) -> None:
+        tab = self.removal_tab(org, account, session, binding, revision)
+        if tab.removal_review != RemovalReview(revision, installation, identity, ""):
+            raise ConflictError("stale_review")
+        tab.removal_review = RemovalReview(revision, installation, identity, proof) if proof else None
+
+    def consume_removal_review(
+        self, org: str, account: str, session: str, binding: str, revision: int, installation: str, proof: str,
+    ) -> str:
+        """Compare and clear before yielding control to a competing confirmation."""
+        tab = self.removal_tab(org, account, session, binding, revision)
+        review = tab.removal_review
+        if (not review or review.revision != revision or review.installation != installation or not proof
+                or not hmac.compare_digest(review.proof, proof)):
+            raise ConflictError("stale_review")
+        tab.removal_review = None
+        return review.identity
 
     def command(self, socket: SocketChannelController, target: str | None, revision: int, request_id: str) -> None:
         commands.command(self, socket, target, revision, request_id)

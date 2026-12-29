@@ -19,7 +19,7 @@ A restored note with the same public key gets a new lifetime. Removing and reatt
 
 ### Declare each side
 
-Use Maxitor 4.27.0 or later in the 4.x series and `maxitor-plugin-sdk>=2.4,<3` in the backend package. Each participating wheel carries a format 7 passport, `sdk: 2` and its own `database.schema`. The installer adds the SDK tables specific to each role. Keep their names out of the plugin's schema. The fragments below show the relevant keys from real passports. Follow the links for complete files.
+Use Maxitor 4.28.0 or later in the 4.x series and `maxitor-plugin-sdk>=2.5,<3` in the backend package. Each participating wheel carries a format 7 passport, `sdk: 2` and its own `database.schema`. The installer adds the SDK tables specific to each role. Keep their names out of the plugin's schema. The fragments below show the relevant keys from real passports. Follow the links for complete files.
 
 The [Tasks package](../../packages/maxitor/maxitor-core/tests/events_host/fixtures/reference_tasks/pyproject.toml) uses Python 3.12 or later, `aoa-action-machine[postgres,jwt]` for runtime storage and tokens, the AOA FastAPI adapter and HTTPX. Keep each plugin in its own environment. A dependency in the passport never requires importing the other plugin's Python package.
 
@@ -32,7 +32,7 @@ id: io.github.bystrovmaxim.notes
 name: notes
 sdk: 2
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 dependencies:
   - extension: events
@@ -51,11 +51,11 @@ id: io.test.reference-tasks
 name: reference_tasks
 sdk: 2
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 dependencies:
   - id: io.github.bystrovmaxim.notes
-    version: ">=0.22,<1"
+    version: ">=0.23,<1"
     name: notes
     optional: true
 references:
@@ -77,11 +77,11 @@ id: io.test.reference-projects
 name: reference_projects
 sdk: 2
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 dependencies:
   - id: io.github.bystrovmaxim.notes
-    version: ">=0.22,<1"
+    version: ">=0.23,<1"
     source:
       pip: maxitor-plugin-template
 references:
@@ -102,11 +102,11 @@ id: io.test.reference-calendar
 name: reference_calendar
 sdk: 2
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 dependencies:
   - id: io.github.bystrovmaxim.notes
-    version: ">=0.22,<1"
+    version: ">=0.23,<1"
     name: notes
     optional: true
   - id: io.test.reference-tasks

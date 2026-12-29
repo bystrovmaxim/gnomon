@@ -14,6 +14,11 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references.actions.source_access_action import SourceAccessAction, SourceAccessParams
 from maxitor_plugin_sdk.references.model.reference_slot_core_entity import ReferenceSlotCoreEntity
 from maxitor_plugin_sdk.references.reference_bindings_controller import BINDINGS, ReferenceBindingsController
@@ -46,6 +51,7 @@ class LockReferenceSourceResult(BaseResult):
 @connection(ReferenceConsumerStorageWrapper, key=CONSUMER, description="Local source transaction")
 @connection(ReferenceBindingsController, key=BINDINGS, description="Declared sources")
 @depends(SourceAccessAction, mode=UseCase.include, description="Check current object access")
+@depends(CheckInstallationWriteAction, mode=UseCase.extend, description="Verify the signed installation under the organization lock")
 class LockReferenceSourceAction(BaseAction[LockReferenceSourceParams, LockReferenceSourceResult]):
     @result_instance("rows", tuple, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Enter local admission and require the observed lifetime before enumerating slots")
@@ -55,6 +61,10 @@ class LockReferenceSourceAction(BaseAction[LockReferenceSourceParams, LockRefere
         admission = await store.reference_admission(org, consumer)
         if not admission or admission.state.current_state != "open":
             raise ReferenceRefusalError("reference_unavailable", 409)
+        if params.purpose == "edit":
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=org, installation_id=consumer,
+            ), {WRITE: store})
         source = await store.reference_source(org, consumer, params.source.lifetime, lock=True)
         if not source or source.closed_at or (source.source_type, source.source_key) != (params.source.type, params.source.key):
             raise ReferenceRefusalError("not_found", 404)

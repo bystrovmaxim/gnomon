@@ -15,6 +15,12 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references.actions.cancel_reference_attempt_action import (
     CancelReferenceAttemptAction,
     CancelReferenceAttemptParams,
@@ -33,6 +39,7 @@ from maxitor_plugin_sdk.roles import ServiceRole
 
 
 class ReconcileReferenceParams(BaseParams):
+    installation: InstallationAuthority = Field(description="Authority of this internal service attempt at scheduling")
     organization_id: UUID = Field(description="Organization of a due operation")
     consumer_organization_plugin_id: UUID = Field(description="Local installation")
     operation_id: UUID = Field(description="Original request to reconcile")
@@ -51,6 +58,7 @@ class ReconcileReferenceResult(BaseResult):
 @connection(ReferenceGateway, key=REFERENCE_GATEWAY, description="Organization service transport")
 @depends(CancelReferenceAttemptAction, mode=UseCase.extend, description="Fence a lost first attempt against a concurrent save")
 @depends(ReadReferenceEvidenceAction, mode=UseCase.include, description="Read the exact committed outcome")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Check the scheduled installation on every transaction")
 class ReconcileReferenceAction(BaseAction[ReconcileReferenceParams, ReconcileReferenceResult]):
     @result_instance("claim", UUID, required=True)  # type: ignore[untyped-decorator]
     @result_instance("retries", int, required=True)  # type: ignore[untyped-decorator]
@@ -66,6 +74,9 @@ class ReconcileReferenceAction(BaseAction[ReconcileReferenceParams, ReconcileRef
             initial = await store.reference_operations(org, params.operation_id, generation=params.generation)
             if not admission or admission.state.current_state != "open" or not initial:
                 raise ReferenceRefusalError("reference_unavailable", 409)
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=org, installation_id=consumer,
+            ), {WRITE: store})
             slot_id = cast(UUID, initial[0].reference_slot.id)
             source_id = cast(UUID, initial[0].reference_slot.reference_source.id)
             source = await store.reference_source(org, consumer, source_id, lock=True)
@@ -190,6 +201,9 @@ class ReconcileReferenceAction(BaseAction[ReconcileReferenceParams, ReconcileRef
             admission = await store.reference_admission(params.organization_id, params.consumer_organization_plugin_id)
             if not admission or admission.state.current_state != "open":
                 raise ReferenceRefusalError("reference_unavailable", 409)
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=params.organization_id, installation_id=params.consumer_organization_plugin_id,
+            ), {WRITE: store})
             recorded = await store.acknowledge_reference_step(
                 params.organization_id, params.operation_id, step.id, cast(UUID, state["claim"]), error, due,
             )

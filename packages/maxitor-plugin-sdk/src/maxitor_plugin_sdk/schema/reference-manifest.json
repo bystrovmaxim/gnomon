@@ -15,6 +15,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "state"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_admission_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_admission_states_pk PRIMARY KEY (state)\n)",
     "keys": [],
     "comments": [
@@ -52,6 +63,26 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "uuid",
+      "int8",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_admission_states"
+    ],
+    "foreign_keys": [
+      "reference_admission_state->reference_admission_states:state"
+    ],
     "create": "CREATE TABLE reference_admissions (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\torganization_plugin_id UUID NOT NULL,\n\treference_admission_state TEXT NOT NULL,\n\tmaintenance_operation_id UUID NULL,\n\tadmission_epoch BIGINT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_admissions_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_admission_installation UNIQUE (organization_id, organization_plugin_id),\n\tCONSTRAINT reference_admission_hold CHECK (maintenance_operation_id IS NULL OR reference_admission_state = 'held'),\n\tCONSTRAINT reference_admission_epoch CHECK (admission_epoch >= 0)\n)",
     "keys": [
       "ALTER TABLE reference_admissions ADD CONSTRAINT reference_admission_state FOREIGN KEY(reference_admission_state) REFERENCES reference_admission_states (state) ON DELETE NO ACTION ON UPDATE NO ACTION"
@@ -87,6 +118,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "code"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_step_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_step_codes_pk PRIMARY KEY (code)\n)",
     "keys": [],
     "comments": [
@@ -115,6 +157,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "state"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE protected_reference_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT protected_reference_states_pk PRIMARY KEY (state)\n)",
     "keys": [],
     "comments": [
@@ -143,6 +196,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "code"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_outcome_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_outcome_codes_pk PRIMARY KEY (code)\n)",
     "keys": [],
     "comments": [
@@ -171,6 +235,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "code"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_reason_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_reason_codes_pk PRIMARY KEY (code)\n)",
     "keys": [],
     "comments": [
@@ -205,6 +280,22 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "timestamptz",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_targets (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\ttarget_type TEXT NOT NULL,\n\ttarget_key TEXT NOT NULL,\n\tclosed_at TIMESTAMP WITH TIME ZONE NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_targets_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT target_key_ascii CHECK (octet_length(target_key) BETWEEN 1 AND 128 AND octet_length(target_key) = char_length(target_key))\n)",
     "keys": [
       "CREATE UNIQUE INDEX reference_targets_live ON reference_targets (organization_id, owner_organization_plugin_id, target_type, target_key) WHERE closed_at IS NULL"
@@ -260,6 +351,35 @@
       "slot_key",
       "created_at",
       "updated_at"
+    ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "text",
+      "text",
+      "text",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "protected_reference_states",
+      "reference_targets"
+    ],
+    "foreign_keys": [
+      "organization_id,reference_target_id->reference_targets:organization_id,id",
+      "protected_reference_state->protected_reference_states:state"
     ],
     "create": "CREATE TABLE protected_references (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_target_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\treference_source_id UUID NOT NULL,\n\treference_slot_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\tprotected_reference_state TEXT NOT NULL,\n\tsource_type TEXT NOT NULL,\n\tsource_key TEXT NOT NULL,\n\trelation TEXT NOT NULL,\n\tslot_key TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT protected_references_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT protected_reference_generation UNIQUE (organization_id, consumer_organization_plugin_id, reference_attachment_id),\n\tCONSTRAINT source_key_ascii CHECK (octet_length(source_key) BETWEEN 1 AND 128 AND octet_length(source_key) = char_length(source_key)),\n\tCONSTRAINT slot_key_ascii CHECK (octet_length(slot_key) BETWEEN 1 AND 128 AND octet_length(slot_key) = char_length(slot_key))\n)",
     "keys": [
@@ -321,6 +441,31 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "text",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_outcome_codes",
+      "reference_step_codes"
+    ],
+    "foreign_keys": [
+      "reference_outcome_code->reference_outcome_codes:code",
+      "reference_step_code->reference_step_codes:code"
+    ],
     "create": "CREATE TABLE reference_decisions (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_step_code TEXT NOT NULL,\n\treference_outcome_code TEXT NOT NULL,\n\trequest_fingerprint TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_decisions_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_decision_request UNIQUE (organization_id, owner_organization_plugin_id, consumer_organization_plugin_id, reference_operation_id, reference_attachment_id, reference_step_code)\n)",
     "keys": [
       "ALTER TABLE reference_decisions ADD CONSTRAINT reference_outcome_code FOREIGN KEY(reference_outcome_code) REFERENCES reference_outcome_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
@@ -374,6 +519,34 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "text",
+      "text",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_outcome_codes",
+      "reference_reason_codes"
+    ],
+    "foreign_keys": [
+      "reference_outcome_code->reference_outcome_codes:code",
+      "reference_reason_code->reference_reason_codes:code"
+    ],
     "create": "CREATE TABLE reference_repair_attempts (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\tactor_id UUID NOT NULL,\n\tattempt_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_reason_code TEXT NOT NULL,\n\treference_outcome_code TEXT NOT NULL,\n\treason TEXT NOT NULL,\n\tobserved_decision TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_repair_attempts_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_repair_identity UNIQUE (organization_id, owner_organization_plugin_id, consumer_organization_plugin_id, attempt_id)\n)",
     "keys": [
       "ALTER TABLE reference_repair_attempts ADD CONSTRAINT reference_outcome_code FOREIGN KEY(reference_outcome_code) REFERENCES reference_outcome_codes (code) ON DELETE NO ACTION ON UPDATE NO ACTION",
@@ -415,6 +588,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "code"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_error_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_error_codes_pk PRIMARY KEY (code)\n)",
     "keys": [],
     "comments": [
@@ -443,6 +627,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "code"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_action_codes (\n\tcode TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_action_codes_pk PRIMARY KEY (code)\n)",
     "keys": [],
     "comments": [
@@ -471,6 +666,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "state"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_attachment_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_attachment_states_pk PRIMARY KEY (state)\n)",
     "keys": [],
     "comments": [
@@ -499,6 +705,17 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "text",
+      "bool",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "state"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_operation_states (\n\tstate TEXT NOT NULL,\n\tis_obsolete BOOLEAN NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_operation_states_pk PRIMARY KEY (state)\n)",
     "keys": [],
     "comments": [
@@ -533,6 +750,22 @@
       "created_at",
       "updated_at"
     ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "timestamptz",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [],
+    "foreign_keys": [],
     "create": "CREATE TABLE reference_sources (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\tconsumer_organization_plugin_id UUID NOT NULL,\n\tsource_type TEXT NOT NULL,\n\tsource_key TEXT NOT NULL,\n\tclosed_at TIMESTAMP WITH TIME ZONE NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_sources_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT source_key_ascii CHECK (octet_length(source_key) BETWEEN 1 AND 128 AND octet_length(source_key) = char_length(source_key))\n)",
     "keys": [
       "CREATE UNIQUE INDEX reference_sources_live ON reference_sources (organization_id, consumer_organization_plugin_id, source_type, source_key) WHERE closed_at IS NULL"
@@ -578,6 +811,26 @@
       "slot_version",
       "created_at",
       "updated_at"
+    ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "int8",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_sources"
+    ],
+    "foreign_keys": [
+      "organization_id,reference_source_id->reference_sources:organization_id,id"
     ],
     "create": "CREATE TABLE reference_slots (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_source_id UUID NOT NULL,\n\trelation TEXT NOT NULL,\n\tslot_key TEXT NOT NULL,\n\tslot_version BIGINT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_slots_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_slot_identity UNIQUE (organization_id, reference_source_id, relation, slot_key),\n\tCONSTRAINT slot_key_ascii CHECK (octet_length(slot_key) BETWEEN 1 AND 128 AND octet_length(slot_key) = char_length(slot_key)),\n\tCONSTRAINT reference_slot_version CHECK (slot_version >= 0)\n)",
     "keys": [
@@ -628,6 +881,31 @@
       "reference_attachment_state",
       "created_at",
       "updated_at"
+    ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "text",
+      "text",
+      "uuid",
+      "text",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_attachment_states",
+      "reference_slots"
+    ],
+    "foreign_keys": [
+      "organization_id,reference_slot_id->reference_slots:organization_id,id",
+      "reference_attachment_state->reference_attachment_states:state"
     ],
     "create": "CREATE TABLE reference_attachments (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_slot_id UUID NOT NULL,\n\towner_organization_plugin_id UUID NOT NULL,\n\towner_passport_id TEXT NOT NULL,\n\ttarget_type TEXT NOT NULL,\n\ttarget_key TEXT NOT NULL,\n\treference_target_id UUID NOT NULL,\n\treference_attachment_state TEXT NOT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_attachments_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_attachment_generation UNIQUE (organization_id, reference_slot_id, id),\n\tCONSTRAINT target_key_ascii CHECK (octet_length(target_key) BETWEEN 1 AND 128 AND octet_length(target_key) = char_length(target_key))\n)",
     "keys": [
@@ -698,6 +976,44 @@
       "resulting_slot_version",
       "created_at",
       "updated_at"
+    ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "uuid",
+      "uuid",
+      "text",
+      "int8",
+      "text",
+      "text",
+      "int4",
+      "timestamptz",
+      "text",
+      "uuid",
+      "int8",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_action_codes",
+      "reference_attachments",
+      "reference_error_codes",
+      "reference_operation_states",
+      "reference_slots"
+    ],
+    "foreign_keys": [
+      "last_error_code->reference_error_codes:code",
+      "organization_id,reference_slot_id,previous_reference_attachment_id->reference_attachments:organization_id,reference_slot_id,id",
+      "organization_id,reference_slot_id,subject_reference_attachment_id->reference_attachments:organization_id,reference_slot_id,id",
+      "organization_id,reference_slot_id->reference_slots:organization_id,id",
+      "reference_action_code->reference_action_codes:code",
+      "reference_operation_state->reference_operation_states:state"
     ],
     "create": "CREATE TABLE reference_operations (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_slot_id UUID NOT NULL,\n\torganization_code TEXT NOT NULL,\n\tsubject_reference_attachment_id UUID NOT NULL,\n\tprevious_reference_attachment_id UUID NULL,\n\treference_action_code TEXT NOT NULL,\n\texpected_slot_version BIGINT NOT NULL,\n\trequest_fingerprint TEXT NOT NULL,\n\treference_operation_state TEXT NOT NULL,\n\tretry_count INTEGER NOT NULL,\n\tnext_retry_at TIMESTAMP WITH TIME ZONE NULL,\n\tlast_error_code TEXT NULL,\n\tactor_id UUID NULL,\n\tresulting_slot_version BIGINT NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_operations_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_operation_previous_required CHECK ((reference_action_code = 'replace' AND previous_reference_attachment_id IS NOT NULL AND previous_reference_attachment_id <> subject_reference_attachment_id) OR (reference_action_code <> 'replace' AND previous_reference_attachment_id IS NULL)),\n\tCONSTRAINT reference_operation_version CHECK (expected_slot_version >= 0 AND retry_count >= 0),\n\tCONSTRAINT reference_operation_result CHECK ((reference_operation_state = 'saved' AND resulting_slot_version IS NOT NULL AND resulting_slot_version = expected_slot_version + 1) OR (reference_operation_state <> 'saved' AND resulting_slot_version IS NULL))\n)",
     "keys": [
@@ -771,6 +1087,32 @@
       "claim_expires_at",
       "created_at",
       "updated_at"
+    ],
+    "kinds": [
+      "uuid",
+      "uuid",
+      "uuid",
+      "uuid",
+      "text",
+      "timestamptz",
+      "uuid",
+      "timestamptz",
+      "timestamptz",
+      "timestamptz"
+    ],
+    "primary_key": [
+      "organization_id",
+      "id"
+    ],
+    "parents": [
+      "reference_attachments",
+      "reference_operations",
+      "reference_step_codes"
+    ],
+    "foreign_keys": [
+      "organization_id,reference_attachment_id->reference_attachments:organization_id,id",
+      "organization_id,reference_operation_id->reference_operations:organization_id,id",
+      "reference_step_code->reference_step_codes:code"
     ],
     "create": "CREATE TABLE reference_steps (\n\tid UUID NOT NULL,\n\torganization_id UUID NOT NULL,\n\treference_operation_id UUID NOT NULL,\n\treference_attachment_id UUID NOT NULL,\n\treference_step_code TEXT NOT NULL,\n\tacknowledged_at TIMESTAMP WITH TIME ZONE NULL,\n\tclaim_id UUID NULL,\n\tclaim_expires_at TIMESTAMP WITH TIME ZONE NULL,\n\tcreated_at TIMESTAMP WITH TIME ZONE NOT NULL,\n\tupdated_at TIMESTAMP WITH TIME ZONE NULL,\n\tCONSTRAINT reference_steps_pk PRIMARY KEY (organization_id, id),\n\tCONSTRAINT reference_step_identity UNIQUE (organization_id, reference_operation_id, reference_attachment_id, reference_step_code),\n\tCONSTRAINT reference_step_claim CHECK ((claim_id IS NULL) = (claim_expires_at IS NULL))\n)",
     "keys": [

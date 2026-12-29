@@ -78,11 +78,13 @@ class ReferenceMaintenanceStorage(PostgresStorage):
         await self._execute("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))", (f"admission:{organization}:{installation}",))
 
     @asynccontextmanager
-    async def isolated(self, participant: ReferenceParticipant) -> AsyncIterator[None]:
+    async def isolated(self, participant: ReferenceParticipant, *, read_only: bool = False) -> AsyncIterator[None]:
         if participant != self.participant:
             raise ValueError("wrong reference participant")
         await self.begin()
         try:
+            if read_only:
+                await self._execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             if not await self._fetchval(
                 "SELECT current_user::text=$1 AND current_schema()::text=$2", (self.user, self.schema),
             ):
@@ -93,6 +95,33 @@ class ReferenceMaintenanceStorage(PostgresStorage):
         except BaseException:
             await self.rollback()
             raise
+
+    async def verify_caller(self, party: ReferenceParticipant, operation: UUID, pid: int) -> None:
+        """Observe the two exclusive keys in this database without waiting on the caller's lock."""
+        keys = [f"admission:{party.organization_id}:{party.installation_id}", f"removal:{party.organization_id}:{operation}"]
+        if not await self._fetchval(
+            """SELECT NOT EXISTS (
+                 SELECT FROM unnest($1::text[]) k WHERE NOT EXISTS (
+                   SELECT FROM pg_locks WHERE locktype='advisory' AND pid=$2 AND granted AND mode='ExclusiveLock'
+                     AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+                     AND objsubid=1 AND classid::bigint=((hashtextextended(k,0) >> 32) & 4294967295)
+                     AND objid::bigint=(hashtextextended(k,0) & 4294967295)))""",
+            (keys, pid),
+        ):
+            raise ValueError("missing reference admission guards")
+
+    async def observed_admission(self, party: ReferenceParticipant) -> ReferenceAdmissionCoreEntity:
+        """Read only the gate of the reviewed installation, including an inactive release."""
+        row = await self._fetchrow(
+            """SELECT id, organization_id, organization_plugin_id, maintenance_operation_id, admission_epoch,
+                      reference_admission_state, created_at, updated_at FROM reference_admissions
+               WHERE organization_id=$1 AND organization_plugin_id=$2""",
+            (party.organization_id, party.installation_id),
+        )
+        if row is None:
+            raise ValueError("missing reference admission")
+        data = dict(row)
+        return ReferenceAdmissionCoreEntity(state=ReferenceAdmissionLifecycle(data.pop("reference_admission_state")), **data)
 
     async def hold(self, organization: UUID, installation: UUID, epoch: int, operation: UUID) -> ReferenceAdmissionCoreEntity:
         """Only the deployment login can update admission. Drain shared local writers before checking the epoch."""
@@ -108,6 +137,18 @@ class ReferenceMaintenanceStorage(PostgresStorage):
         if row is None:
             raise ValueError("stale reference admission")
         return ReferenceAdmissionCoreEntity(state=ReferenceAdmissionLifecycle("held"), **row)
+
+    async def resume(self, party: ReferenceParticipant, operation: UUID, epoch: int) -> None:
+        await self.lock_inventory(party.organization_id, party.installation_id)
+        changed = await self._execute(
+            """UPDATE reference_admissions SET reference_admission_state='open', maintenance_operation_id=NULL,
+                        admission_epoch=admission_epoch+1, updated_at=clock_timestamp()
+               WHERE organization_id=$1 AND organization_plugin_id=$2 AND reference_admission_state='held'
+                 AND maintenance_operation_id=$3 AND admission_epoch=$4""",
+            (party.organization_id, party.installation_id, operation, epoch),
+        )
+        if changed != "UPDATE 1":
+            raise ValueError("stale reference admission")
 
     async def held_records(self, organization: UUID) -> tuple[BaseCoreEntity, ...]:
         """Load explicit persisted fields, including terminal generations, receipts and claims."""

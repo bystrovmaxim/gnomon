@@ -15,6 +15,7 @@ from aoa.action_machine.context import Context
 from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
 from tests.recording_database import recording_pool
+from tests.test_notes_actions import AUTHORITY
 
 ORG = "11111111-1111-1111-1111-111111111111"
 ITEM = "22222222-2222-2222-2222-222222222222"
@@ -47,9 +48,11 @@ def _published(**over):
 
 
 def script(*, changes=None, published=None, deleted=None, last=(6, BASE), revision=None, notes=None):
-    installation, lifetime = uuid4(), uuid4()
+    installation, lifetime = AUTHORITY.installation_id, uuid4()
 
     def answer(query, params):
+        if "plugin_write_selection(" in query:
+            return [{"installation_id": installation, "release_id": AUTHORITY.release, "state": "enabled", "enabled_since": AUTHORITY.enabled_since}]
         if "member_organization(" in query:
             return ORG
         if query.startswith("SELECT EXISTS (SELECT 1 FROM item"):
@@ -111,7 +114,7 @@ async def _open(answer):
 
 async def _request(storage, action, params):
     machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
-    user = OrganizationMember(user_id=ANN, session_id="test", organization="atlas", roles=(MemberRole,))
+    user = OrganizationMember(user_id=ANN, session_id="test", organization="atlas", roles=(MemberRole,), installation=AUTHORITY)
     result = await machine.run(Context(user=user), action, params, {"notes": storage})
     return result.number, result.changed_at
 

@@ -6,11 +6,11 @@ Choose an ordinary subscription to act on particular changes. Choose the [approv
 
 ## Declare one release
 
-In the [Notes passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml), `passport: 7` and `sdk: 2` describe the plugin format and runtime major. The package requires `maxitor-plugin-sdk>=2.4,<3`. The excerpt shows the event-related fields. The [protected note target](../../plugins/protected-references.md) has a separate declaration. Its availability is independent of the delivery worker. Review a change before installing another version.
+In the [Notes passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml), `passport: 7` and `sdk: 2` describe the plugin format and runtime major. The package requires `maxitor-plugin-sdk>=2.5,<3`. The excerpt shows the event-related fields. The [protected note target](../../plugins/protected-references.md) has a separate declaration. Its availability is independent of the delivery worker. Review a change before installing another version.
 
 ```yaml
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 
 dependencies:
@@ -68,7 +68,7 @@ The logger selects the concrete event, channel and level against the reviewed wh
 
 For a journal-only event, declare the type in the domain and the action's `@emits`, then call `box.info` after the change with the same verified organization binding. Leave the type out of `events.sends`. SDK 2.1 includes the type in the catalog and sends the fields defined by the plugin, even without a public offer. Ordinary subscribers cannot select it. The [Notes actions](../../../packages/maxitor-plugin-template/README.md) use this path when someone adds, edits or deletes a note, discards a draft change, publishes a revision or restores a publication. Of those six events, `NoteEditedEvent` supplies the editor and note identifiers. The other five have no fields. A repeat that leaves the draft unchanged creates no entry.
 
-The [Notes 0.22.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
+The [Notes 0.23.0 passport](../../../packages/maxitor-plugin-template/src/maxitor_notes/maxitor-plugin.yaml) offers creation and rename events on `business/info`. The following example shows the SDK request to `POST /api/v1/events/accept` after a member creates an item.
 
 ```json
 {
@@ -128,14 +128,14 @@ as a starting point. Keep `optional: true` on the dependency and use the full pl
 passport: 6
 sdk: 2
 requires:
-  maxitor: ">=4.26,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 dependencies:
   - extension: events
     version: ">=1.5,<2"
   - id: io.github.bystrovmaxim.notes
     name: notes
-    version: ">=0.21,<1"
+    version: ">=0.23,<1"
     optional: true
 events:
   receives:
@@ -196,7 +196,7 @@ In **Settings → Plugins**, open **Details** and check **Incoming events** for 
 An optional dependency alone gives no event access. The selected writer must match both the declared id
 and name. Both plugins must be enabled in this organization and authorization must still be current.
 For an existing optional connection, publish a new format 6 subscriber with explicit rules and the floors
-above. Use SDK 2.4.0 to rebuild and check its contract. Earlier tools rejected optional event sources.
+above. Use SDK 2.5.0 to rebuild and check its contract. Earlier tools rejected optional event sources.
 A required connection can remain required. To change it, [review queued deliveries](operations.md#changing-the-installation)
 before switching versions. The [tutorial](../../plugins/tutorial/17-depending-on-another-plugin.md#subscribe-to-an-optional-provider)
 walks through a complete release.
@@ -259,15 +259,19 @@ The extension [schema guide](../../../packages/maxitor-extension-events/schema/e
 2. Bind [ReceiverAuthCoordinator](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/receiver_auth_coordinator.py) to the exact route. Resolve the organization code to its trusted UUID. Verify the core signature, subject `core:events`, sole role `events`, recipient, release, generation, organization and path before reading a receipt. The dedicated token lasts at most 60 seconds. The journal must also check the current approval on every request.
 3. Decorate the AOA action class with [`@event_receiver`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/receiver_access.py). Use the declared typed input and take the organization UUID from the verified context. Return HTTP 200 with the original id and `received: true` only after the result is durable.
 
-For a subscriber with a Maxitor database, the installer calls [with_receipts](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/plugin_schema.py) automatically when it sees `events.receives` or `events.journal`. Leave the two SDK tables out of the plugin's `schema.yaml`. Derive the plugin resource from [HandledEventsStorage](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events_storage.py). In the action, pass the opened resource, verified organization UUID, typed delivery and an asynchronous operation to [`receive`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events.py). For example, [Notes](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/invitation_accepted_action.py) handles a named `InvitationAcceptedEvent` by incrementing a private counter in the verified organization.
+For a subscriber with a Maxitor database, the installer calls [with_receipts](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/plugin_schema.py) automatically when it sees `events.receives` or `events.journal`. Leave the two SDK tables out of the plugin's `schema.yaml`. Derive the plugin resource from [HandledEventsStorage](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events_storage.py). In a guarded write transaction, pass the resource, verified organization UUID and typed delivery to [`ClaimEventAction`](../../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/events/handled_events.py). For example, [Notes](../../../packages/maxitor-plugin-template/src/maxitor_notes/actions/invitation_accepted_action.py) handles a named `InvitationAcceptedEvent` by incrementing a private counter in the verified organization.
 
 ```python
-from maxitor_plugin_sdk.events.handled_events import receive
-
-return await receive(storage, organization, params, lambda: storage.count_invitation(organization))
+async with storage.write_transaction():
+    claim = await box.run(ClaimEventAction, ClaimEventParams(
+        organization_id=organization, event=params,
+    ), {RECEIPTS: storage})
+    if claim.apply:
+        await storage.count_invitation(organization)
+return ReceivedResult(id=params.id, received=True)
 ```
 
-The resource method must use that same connection and leave the commit to the SDK. The SDK locks the organization's saved position, checks for a duplicate and commits the receipt with the change. An exception rolls both back. A repeat returns success without incrementing again. Older receipts can be retired because the saved position only moves forward. External actions such as sending mail require their own protection against repeats.
+The [write guard](../../plugins/versioned-storage.md) verifies that this installation still has access. The SDK locks the organization's saved position and checks for a duplicate. Use the same connection for the change so the transaction commits both the receipt and the result. An exception rolls both back. A repeat returns success without incrementing again. Older receipts can be retired because the saved position only moves forward. External actions such as sending mail require their own protection against repeats.
 
 A plugin without a Maxitor database gets a service key and no version schema, login or database address. It must make a repeat safe in its own durable store. The [two-subscriber test](../../../packages/maxitor/maxitor-core/tests/test_event_delivery.py) demonstrates a PostgreSQL resource and a separate SQLite store.
 

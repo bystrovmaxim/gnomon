@@ -5,6 +5,16 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.28.0 — 2026-12-29 18:01
+
+### Added
+
+An organization administrator can now review and permanently remove a plugin in Settings. Disable keeps the data. Remove closes access at confirmation and erases managed rows, drafts and history across verified releases of that installation. The review identifies required plugins, protected links and undelivered events. Other organizations, backups and external stores stay intact.
+
+Use `POST /api/v1/plugins/preview` before `POST /api/v1/plugins/remove`. Track the original `installation_id` through `removing` and `removed`. A new copy has a new ID. Proxy requests for its backend must carry the new view's `installations` binding. The panel preserves the binding for the life of each view.
+
+Apply migration 0016 and pair the core with installer 1.11.0 using the private `MAXITOR_REMOVAL_SOCKET`. The installer resumes unfinished work after restart. At startup the event delivery worker now builds its action graph once. Follow the [operator guide](tools/plugin-installer/README.md#removing-an-organization-plugin) before enabling removal.
+
 ## 4.27.0 — 2026-12-20 23:47
 
 ### Added

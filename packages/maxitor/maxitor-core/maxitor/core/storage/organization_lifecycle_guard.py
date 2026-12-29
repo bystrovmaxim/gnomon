@@ -4,6 +4,8 @@ from typing import Any
 
 from maxitor.core.extension_api.delivery import LIFECYCLE_LOCK
 
+__all__ = ["LIFECYCLE_LOCK", "lifecycle_lock"]
+
 
 async def lifecycle_lock(connection: Any, organization: str, *, exclusive: bool) -> None:
     if not connection.is_in_transaction():

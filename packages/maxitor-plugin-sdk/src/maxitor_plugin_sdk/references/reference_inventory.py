@@ -22,3 +22,4 @@ class ReferenceInventory:
     terminal: tuple[UUID, ...] = ()
     releases: tuple[UUID, ...] = ()
     history: str = ""
+    pending_generations: tuple[tuple[UUID, UUID], ...] = ()

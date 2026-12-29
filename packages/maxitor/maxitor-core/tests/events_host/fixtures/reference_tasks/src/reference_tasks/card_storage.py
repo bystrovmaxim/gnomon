@@ -39,6 +39,8 @@ class CardStorage(PostgresStorage):
     acknowledge_reference_step = ReferenceConsumerStorage.acknowledge_reference_step
     schedule_reference_retry = ReferenceConsumerStorage.schedule_reference_retry
     visible_reference_attachment = ReferenceConsumerStorage.visible_reference_attachment
+    recovery_selections = ReferenceConsumerStorage.recovery_selections
+    lock_write_selection = ReferenceConsumerStorage.lock_write_selection
     reference_admission = ReferenceConsumerStorage.reference_admission
 
     if DECLARED.targets:

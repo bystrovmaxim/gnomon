@@ -17,6 +17,8 @@ from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import parse_qsl
+from uuid import UUID
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -98,6 +100,7 @@ from maxitor.core.plugins.actions.preview_plugin_change_action import PreviewPlu
 from maxitor.core.plugins.actions.read_reference_blockers_action import ReadReferenceBlockersAction
 from maxitor.core.plugins.actions.reconcile_event_periods_action import ReconcileEventPeriodsAction, ReconcileParams
 from maxitor.core.plugins.actions.reference_provider_action import ReferenceProviderAction
+from maxitor.core.plugins.actions.remove_plugin_action import RemovePluginAction
 from maxitor.core.plugins.actions.repair_reference_operation_action import RepairReferenceOperationAction
 from maxitor.core.plugins.actions.request_install_action import RequestInstallAction
 from maxitor.core.plugins.actions.retry_install_action import RetryInstallAction
@@ -111,6 +114,7 @@ from maxitor.core.plugins.event_process import core_machine
 from maxitor.core.plugins.gateway_auth import GatewayAuthCoordinator, PrivateGatewayResponses
 from maxitor.core.plugins.gateways.reference_read_gateway import REFERENCE_READ, ReferenceReadGateway
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
+from maxitor.core.plugins.removal_inspection_controller import REMOVAL_INSPECTION, RemovalInspectionController
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY, PluginRegistryStorage
 from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY, PluginsStorage
 from maxitor.core.plugins.storage.wheel_storage import WHEELS_CONNECTION_KEY, WheelStorage
@@ -203,6 +207,7 @@ ROUTES: list[tuple[str, str, type[BaseAction[Any, Any]]]] = [
     ("post", "/api/v1/plugins/references/repair", RepairReferenceOperationAction),
     ("get", "/api/v1/plugins/references/blockers", ReadReferenceBlockersAction),
     ("post", "/api/v1/plugins/preview", PreviewPluginChangeAction),
+    ("post", "/api/v1/plugins/remove", RemovePluginAction),
     ("post", "/api/v1/plugins/install", RequestInstallAction),
     ("post", "/api/v1/plugins/retry", RetryInstallAction),
     ("post", "/api/v1/plugins/drop", DropFailedInstallAction),
@@ -250,6 +255,7 @@ def register_http(adapter: FastApiAdapter, settings: CoreSettings, shared: Mappi
         ResendInvitationAction,
         WithdrawInvitationAction,
         PreviewPluginChangeAction,
+        RemovePluginAction,
         RequestInstallAction,
         RetryInstallAction,
         DropFailedInstallAction,
@@ -422,9 +428,13 @@ def create_app(
 
     shared: dict[str, Any] = {
         INTAKE: EventIntakeController(process_hashes(settings.writer), settings.event_operators),
+        REMOVAL_INSPECTION: RemovalInspectionController(settings.removal_socket),
         CORE_CONNECTION_KEY: PerCallConnection(factory=open_storage, finalize=close_storage),
         REGISTRY: PerCallConnection(
-            factory=lambda: PluginRegistryStorage(pool=pools["core"], selection_link=settings.selection.link if settings.selection else None),
+            factory=lambda: PluginRegistryStorage(
+                pool=pools["core"], selection_link=settings.selection.link if settings.selection else None,
+                removal_dsn=settings.dsn, schemas=CoreSchemas.from_environment(),
+            ),
             finalize=close_storage,
         ),
         PLUGINS_CONNECTION_KEY: PerCallConnection(factory=open_plugins, finalize=close_storage),
@@ -457,7 +467,7 @@ def create_app(
             store = cast(PluginsStorage, opened[PLUGINS_CONNECTION_KEY])
             return await pointer_readers(presence, store, shared[PLUGIN_TOKENS_CONNECTION_KEY], sample, members)
 
-    async def page_access(code: str, account: str, session: str, page: str) -> bool:
+    async def page_access(code: str, account: str, session: str, page: str, query: str) -> bool:
         """Reuse the member link decision for socket views and delayed pointer deliveries."""
         caller = Context(user=UserInfo(user_id=account, session_id=session, roles=(AccountRole,)))
         async with connection_scope({REGISTRY: shared[REGISTRY]}) as opened:
@@ -466,7 +476,13 @@ def create_app(
                 await writer.machine.run(
                     caller,
                     ReadMemberPageAction(),
-                    MemberPageParams(organization=code, destination=page),
+                    MemberPageParams(
+                        organization=code, destination=page,
+                        installations={
+                            key.removeprefix("_installation_"): UUID(value)
+                            for key, value in parse_qsl(query) if key.startswith("_installation_")
+                        },
+                    ),
                     {**opened, PLUGIN_TOKENS_CONNECTION_KEY: shared[PLUGIN_TOKENS_CONNECTION_KEY]},
                 )
             except (CoreRefusalError, AccessDenied, ValueError):

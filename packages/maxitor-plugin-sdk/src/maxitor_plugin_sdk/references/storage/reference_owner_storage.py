@@ -7,6 +7,7 @@ from aoa.action_machine.domain import AssociationOne
 from aoa.action_machine.intents.entities import entities
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources.postgres import PostgresStorage
+from maxitor_plugin_sdk.installation_write_storage import InstallationWriteStorage
 from maxitor_plugin_sdk.references.model.protected_reference_core_entity import (
     ProtectedReferenceCoreEntity,
     ProtectedReferenceLifecycle,
@@ -35,6 +36,8 @@ class ReferenceOwnerStorage(PostgresStorage):
     @classmethod
     def get_wrapper_class(cls) -> type[ReferenceOwnerStorageWrapper]:
         return ReferenceOwnerStorageWrapper
+
+    lock_write_selection = InstallationWriteStorage.lock_write_selection
 
     async def reference_admission(self: PostgresStorage, organization: UUID, installation: UUID | None = None) -> ReferenceAdmissionCoreEntity | None:
         """Share the admission gate with other writers and read it after waiting for maintenance."""

@@ -2,8 +2,7 @@
 """
 The entities of the domain plugins, one table each in the schema plugins (specs/073-plugin-marketplace/data-model.md).
 
-Release children resolve their inverse links here. A link into the domain organization —
-an organization, a user — is kept as the other domain's id, so this domain depends on the core's tables only by key.
+Release children resolve their inverse links here. History attributes an administrator's operation to the signed-in account.
 """
 
 from __future__ import annotations
@@ -28,11 +27,13 @@ from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginEx
 from maxitor.core.datamodel.plugins.plugin_optional_dependency_core_entity import PluginOptionalDependencyCoreEntity
 from maxitor.core.datamodel.plugins.plugin_reference_target_core_entity import PluginReferenceTargetCoreEntity
 from maxitor.core.datamodel.plugins.plugin_reference_use_core_entity import PluginReferenceUseCoreEntity
+from maxitor.core.datamodel.plugins.plugin_removal_scope_core_entity import PluginRemovalScopeCoreEntity
 from maxitor.core.datamodel.plugins.plugin_version_core_entity import (
     PluginVersionCoreEntity,
     PluginVersionLifecycle,
     PluginVersionStateEntity,
 )
+from maxitor.core.entities import AccountCoreEntity
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from pydantic import Field
 
@@ -64,6 +65,7 @@ __all__ = [
     "PluginProcessCoreEntity",
     "PluginReferenceTargetCoreEntity",
     "PluginReferenceUseCoreEntity",
+    "PluginRemovalScopeCoreEntity",
     "PluginStateEntity",
     "PluginVersionCoreEntity",
     "PluginVersionLifecycle",
@@ -254,13 +256,14 @@ class FrontendGenerationCoreEntity(BaseCoreEntity):
 
 
 # Relations name classes declared later in the module; resolve them now.
-OrganizationPluginCoreEntity.model_rebuild(_types_namespace=globals())
+OrganizationPluginCoreEntity.model_rebuild(_types_namespace={**globals(), "AccountCoreEntity": AccountCoreEntity})
 PluginEventPeriodCoreEntity.model_rebuild(_types_namespace=globals())
 PluginCoreEntity.model_rebuild()
 PluginVersionCoreEntity.model_rebuild(_types_namespace=globals())
 PluginOptionalDependencyCoreEntity.model_rebuild(_types_namespace=globals())
 PluginReferenceTargetCoreEntity.model_rebuild(_types_namespace=globals())
 PluginReferenceUseCoreEntity.model_rebuild(_types_namespace=globals())
+PluginRemovalScopeCoreEntity.model_rebuild(_types_namespace=globals())
 PluginExtensionRequirementCoreEntity.model_rebuild(_types_namespace={"PluginVersionCoreEntity": PluginVersionCoreEntity})
 PluginDependencyCoreEntity.model_rebuild()
 PluginNodeCoreEntity.model_rebuild()

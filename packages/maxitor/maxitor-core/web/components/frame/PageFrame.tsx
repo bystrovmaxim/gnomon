@@ -20,7 +20,7 @@ import { PanelNotifications } from "./NotificationStack";
 import { alignViewControls } from "./returnToolbar";
 import { WorkspaceCamera, workspaceLink } from "./WorkspaceCamera";
 import { useScale } from "@/components/scale/bridge";
-import { queryString, windowAddress, type PanelAddress } from "@/lib/address";
+import { installationQuery, linkInstallations, queryString, windowAddress, type PanelAddress } from "@/lib/address";
 
 /** How long a page may take to say panel.ready before the panel says it does not answer. */
 const READY_MS = 15000;
@@ -126,11 +126,15 @@ export function PageFrame({
   const [state, setState] = useState<State>("waiting");
   const [attempt, setAttempt] = useState(0);
   const [unframed, setUnframed] = useState(false);
+  // A generic home link opens the current installation. The mounted frame keeps that exact choice.
+  const frameQuery = useMemo(() => authority ? installationQuery(address.query, {
+    ...authority.installations(owner, address.path), ...linkInstallations(address.query),
+  }) : address.query, [address, authority?.installations, owner]);
   // The address the frame was opened at: it changes only when the owner does, or on Try again.
-  const panelAddress = `${base}${address.path === "/" ? "" : address.path}${queryString(contextQuery(address.query, context), context.at)}`;
+  const panelAddress = `${base}${address.path === "/" ? "" : address.path}${queryString(contextQuery(frameQuery, context), context.at)}`;
   const [src] = useState(panelAddress);
   // What the page shows now: what it asked for, or what it was last told.
-  const current = useMemo(() => keyOf(address.path, address.query, context), [address, context]);
+  const current = useMemo(() => keyOf(address.path, frameQuery, context), [address.path, frameQuery, context]);
   const committed = useRef(current);
   const shown = useRef({ path: address.path, key: current });
   const scale = useScale();
@@ -249,8 +253,8 @@ export function PageFrame({
     committed.current = current;
     if (current === shown.current.key) return;
     shown.current = { path: address.path, key: current };
-    tell({ type: "panel.location", path: address.path, query: address.query, ...context });
-  }, [address, context, current, state, tell]);
+    tell({ type: "panel.location", path: address.path, query: frameQuery, ...context });
+  }, [address.path, frameQuery, context, current, state, tell]);
 
   // The panels around send the page the core's messages of anchors and steps once it is ready.
   useEffect(() => {
@@ -280,14 +284,15 @@ export function PageFrame({
           if (optimistic) {
             shown.current = { path: address.path, key: current };
             setReport(null);
-            tell({ type: "panel.location", path: address.path, query: address.query, ...context });
+            tell({ type: "panel.location", path: address.path, query: frameQuery, ...context });
           }
           notify?.(owner, retry ? "Page temporarily unavailable. Try again" : "Page unavailable");
         };
         const expected = "/" + owner + (address.path === "/" ? "" : address.path);
         if (!mounted || !source || source.source !== expected) return reject(true);
         const destination = "/" + target + (path === "/" ? "" : path);
-        void checkPanelOpen(code, destination, source).catch(() => "retry" as const).then(result => {
+        const installations = { ...authority?.installations(target, path), ...linkInstallations(frameQuery) };
+        void checkPanelOpen(code, destination, source, installations).catch(() => "retry" as const).then(result => {
           const live = authority?.source();
           if (request !== navigation.current || !mounted.isConnected || mounted !== frame.current ||
               !live || live.tab !== source.tab || live.tab_revision !== source.tab_revision || live.source !== expected ||
@@ -312,7 +317,7 @@ export function PageFrame({
       }
       if (workspace?.blockNavigation && (message.type === "panel.navigate" || message.type === "panel.open" || message.type === "panel.now")) {
         // Older panels also applied their requested address to their own router.
-        if (message.type === "panel.navigate") tell({type:"panel.location", path:address.path, query:address.query, ...context});
+        if (message.type === "panel.navigate") tell({type:"panel.location", path:address.path, query:frameQuery, ...context});
         workspace.blockNavigation();
         return;
       }
@@ -361,13 +366,14 @@ export function PageFrame({
         setHidden(message.anchors.length);
       }
       else if (message.type === "panel.navigate") {
-        const refused = refusedNames(message.query, address.query, pathNames);
+        const refused = refusedNames(message.query, installationQuery(address.query, {}), pathNames);
         if (refused.length) {
           console.error(`Maxitor: the page of ${owner} may not write ${refused.map((name) => JSON.stringify(name)).join(", ")}; the address is unchanged`);
           return;
         }
-        shown.current = { path: message.path, key: keyOf(message.path, message.query, context) };
-        const href = windowAddress(code, owner, message.path, message.query, address.at);
+        const optimistic = installationQuery(message.query, linkInstallations(frameQuery));
+        shown.current = { path: message.path, key: keyOf(message.path, optimistic, context) };
+        const href = windowAddress(code, owner, message.path, message.query, address.at, authority?.installations(owner, message.path));
         const commit = () => {
           if (message.mode === "push") router.push(href, { scroll: false });
           else router.replace(href, { scroll: false });
@@ -378,12 +384,12 @@ export function PageFrame({
         } else navigate(owner, message.path, commit, true);
       } else if (message.type === "panel.open" && canOpen(message.owner) && changedReserved(message.query, {}).length === 0) {
         navigate(message.owner, message.path, () =>
-          router.push(windowAddress(code, message.owner, message.path, message.query, address.at)));
+          router.push(windowAddress(code, message.owner, message.path, message.query, address.at, authority?.installations(message.owner, message.path))));
       }
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [authority, itemScope, current, notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
+  }, [authority, itemScope, frameQuery, current, notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
 
   // A page that never says it is ready is shown as not answering.
   useEffect(() => {

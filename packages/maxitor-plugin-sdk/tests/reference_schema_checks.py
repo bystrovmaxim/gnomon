@@ -7,12 +7,20 @@ from uuid import UUID, uuid4
 
 import pytest
 from maxitor_plugin_sdk import plugin_schema as schemas
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
 
 from aoa.action_machine.domain.exceptions import FieldNotLoadedError
 
 
 def assert_models(entities, bindings):
     actual = {entity.__name__: entity for entity in entities if entity.__name__.endswith("CoreEntity")}
+    # The selection is a read of a core function outside the plugin's physical reference tables.
+    assert actual.pop("InstallationSelectionCoreEntity") is InstallationSelectionCoreEntity
+    fields = InstallationSelectionCoreEntity.model_fields
+    assert tuple(fields) == ("organization_id", "id", "release_id", "state", "enabled_since")
+    assert all(field.description and field.is_required() for field in fields.values())
+    with pytest.raises(FieldNotLoadedError):
+        _ = InstallationSelectionCoreEntity.partial(id=uuid4()).enabled_since
     assert actual.keys() == bindings.keys()
     for name, (table, aliases, inverse) in bindings.items():
         snapshot = import_module(f"maxitor_plugin_sdk.schema.references.{table}")

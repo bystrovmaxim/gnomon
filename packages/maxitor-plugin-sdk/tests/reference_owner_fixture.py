@@ -8,6 +8,7 @@ from uuid import uuid4
 import asyncpg
 import pytest
 import pytest_asyncio
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.references import (
     OWNER,
     CancelReferenceAction,
@@ -90,6 +91,7 @@ class Owner:
         self.url = url
         self.machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
         self.org, self.owner, self.consumer, self.member = (uuid4() for _ in range(4))
+        self.release, self.period = uuid4(), datetime.now(UTC)
         self.targets = tuple(ReferenceObject(type="item", key=key, lifetime=uuid4()) for key in ("team/7", "team%2F7"))
         self.request = ReferenceBody(
             operation_id=uuid4(),
@@ -103,8 +105,12 @@ class Owner:
             targets={"item": ExampleAccessAction}, panels=("/items/{id}",),
         )
 
+    @property
+    def authority(self):
+        return InstallationAuthority(organization_id=self.org, installation_id=self.owner, release=self.release, enabled_since=self.period)
+
     def session(self):
-        return ReferenceOwnerStorage(connection_params=self.url)
+        return ReferenceOwnerStorage(connection_params={"dsn": self.url, "server_settings": {"application_name": str(self.release)}})
 
     @asynccontextmanager
     async def transaction(self):
@@ -135,13 +141,13 @@ class Owner:
         member = purpose in ("open", "resolve", "reserve", "candidates")
         scope = VerifiedReferenceScope(
             purpose=purpose, organization_id=self.org, user_id=self.member if member else None,
-            owner_organization_plugin_id=self.owner, owner_release_id=uuid4(), owner_period=moment,
+            owner_organization_plugin_id=self.owner, owner_release_id=self.release, owner_period=self.period,
             consumer_organization_plugin_id=None if purpose == "candidates" else consumer or self.consumer,
             consumer_release_id=None if purpose == "candidates" else uuid4(),
             consumer_period=None if purpose == "candidates" else moment, request_digest="a"*64,
         )
         ctx = Context(user=ReferenceUser(
-            organization="atlas", user_id=str(self.member) if member else "plugin:test.consumer",
+            organization="atlas", user_id=str(self.member) if member else "plugin:test.consumer", installation=self.authority,
             roles=(MemberRole,) if member else (ServiceRole,), reference_scope=scope, reference_input=signed or data,
         ))
         store = self.session()
@@ -185,6 +191,7 @@ class Owner:
 async def owner(database):
     case = Owner(database)
     db = await asyncpg.connect(database)
+    await db.execute("INSERT INTO active_writers VALUES($1,$2,$3,'enabled',$4)", case.org, case.owner, case.release, case.period)
     await db.execute(
         "INSERT INTO reference_admissions (organization_id,id,organization_plugin_id,admission_epoch,"
         "reference_admission_state,maintenance_operation_id,created_at,updated_at)"

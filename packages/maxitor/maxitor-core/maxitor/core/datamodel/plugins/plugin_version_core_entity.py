@@ -30,6 +30,7 @@ from aoa.action_machine.domain import (
 from aoa.action_machine.intents.entity import entity
 
 if TYPE_CHECKING:
+    from maxitor.core.datamodel.plugins.plugin_removal_scope_core_entity import PluginRemovalScopeCoreEntity
     from maxitor.core.plugins.entities import PluginCoreEntity, PluginDependencyCoreEntity, PluginNodeCoreEntity
 
 
@@ -115,6 +116,10 @@ class PluginVersionCoreEntity(BaseCoreEntity):
         CompositeMany[PluginOptionalDependencyCoreEntity],
         Inverse(field_name="plugin_version"),
     ] = Field(description="Providers this release can use when selected and eligible")
+
+    removal_scopes: Annotated[
+        AssociationMany[PluginRemovalScopeCoreEntity], Inverse(field_name="plugin_version")
+    ] = Field(description="Accepted removals that include this exact release.")
 
     reference_targets: Annotated[
         AssociationMany[PluginReferenceTargetCoreEntity], Inverse(field_name="plugin_version")

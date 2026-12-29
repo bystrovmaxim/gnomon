@@ -2,14 +2,13 @@
 
 import os
 from contextlib import asynccontextmanager
-from functools import partial
 from pathlib import Path
 from typing import cast
 from uuid import UUID
 
 import jwt
 import yaml
-from maxitor_plugin_sdk.events.handled_events import receive
+from maxitor_plugin_sdk.events.handled_events import RECEIPTS, ClaimEventAction, ClaimEventParams
 from maxitor_plugin_sdk.events.machine import EventMachine
 from maxitor_plugin_sdk.events.plugin_writer import verify_plugin
 from maxitor_plugin_sdk.events.received_any_event import ReceivedAnyEvent
@@ -31,6 +30,7 @@ from aoa.action_machine.intents.aspects import summary_aspect
 from aoa.action_machine.intents.check_roles import check_roles
 from aoa.action_machine.intents.connection import connection
 from aoa.action_machine.intents.context_requires import context_requires
+from aoa.action_machine.intents.depends import UseCase, depends
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
@@ -143,6 +143,7 @@ class ReadResultAction(BaseAction[ReadResultParams, ReadResult]):
 @meta(description="Count one reviewed added delivery", domain=ObserverDomain)
 @event_receiver
 @connection(ObservationStorage, key="store", description="The counter and its receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class ObserveAddedAction(BaseAction[AddedParams, ReceivedResult]):
     @summary_aspect("Check the declared receiver and commit both the effect and its receipt")
     @context_requires("user.organization_id", "user.receiver")
@@ -155,12 +156,19 @@ class ObserveAddedAction(BaseAction[AddedParams, ReceivedResult]):
         if selected != (ctx.get("user.receiver"), event.envelope_kind):
             raise AccessDenied(FORBIDDEN_OBJECT)
         store = cast(ObservationStorage, connections["store"])
-        return await receive(store, organization, event, partial(store.increment, organization))
+        async with store.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=event,
+            ), {RECEIPTS: store})
+            if claim.apply:
+                await store.increment(organization)
+        return ReceivedResult(id=event.id, received=True)
 
 
 @meta(description="Count one reviewed renamed delivery", domain=ObserverDomain)
 @event_receiver
 @connection(ObservationStorage, key="store", description="The counter and its receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class ObserveRenamedAction(BaseAction[RenamedParams, ReceivedResult]):
     @summary_aspect("Check the declared receiver and commit both the effect and its receipt")
     @context_requires("user.organization_id", "user.receiver")
@@ -173,12 +181,19 @@ class ObserveRenamedAction(BaseAction[RenamedParams, ReceivedResult]):
         if selected != (ctx.get("user.receiver"), event.envelope_kind):
             raise AccessDenied(FORBIDDEN_OBJECT)
         store = cast(ObservationStorage, connections["store"])
-        return await receive(store, organization, event, partial(store.increment, organization))
+        async with store.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=event,
+            ), {RECEIPTS: store})
+            if claim.apply:
+                await store.increment(organization)
+        return ReceivedResult(id=event.id, received=True)
 
 
 @meta(description="Count one reviewed added delivery", domain=ObserverDomain)
 @event_receiver
 @connection(ObservationStorage, key="store", description="The counter and its receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class ObserveWriterAction(BaseAction[AddedParams, ReceivedResult]):
     @summary_aspect("Check the declared receiver and commit both the effect and its receipt")
     @context_requires("user.organization_id", "user.receiver")
@@ -191,12 +206,19 @@ class ObserveWriterAction(BaseAction[AddedParams, ReceivedResult]):
         if selected != (ctx.get("user.receiver"), event.envelope_kind):
             raise AccessDenied(FORBIDDEN_OBJECT)
         store = cast(ObservationStorage, connections["store"])
-        return await receive(store, organization, event, partial(store.increment, organization))
+        async with store.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=event,
+            ), {RECEIPTS: store})
+            if claim.apply:
+                await store.increment(organization)
+        return ReceivedResult(id=event.id, received=True)
 
 
 @meta(description="Count one reviewed invitation delivery", domain=ObserverDomain)
 @event_receiver
 @connection(ObservationStorage, key="store", description="The counter and its receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class ObserveInvitationAction(BaseAction[InvitationParams, ReceivedResult]):
     @summary_aspect("Check the declared receiver and commit both the effect and its receipt")
     @context_requires("user.organization_id", "user.receiver")
@@ -211,12 +233,19 @@ class ObserveInvitationAction(BaseAction[InvitationParams, ReceivedResult]):
         if event.fields.organization_id != str(organization):
             raise AccessDenied(FORBIDDEN_OBJECT)
         store = cast(ObservationStorage, connections["store"])
-        return await receive(store, organization, event, partial(store.increment, organization))
+        async with store.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=event,
+            ), {RECEIPTS: store})
+            if claim.apply:
+                await store.increment(organization)
+        return ReceivedResult(id=event.id, received=True)
 
 
 @meta(description="Count one reviewed grouped delivery", domain=ObserverDomain)
 @event_receiver
 @connection(ObservationStorage, key="store", description="The counter and its receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class ObserveItemsAction(BaseAction[GroupedParams, ReceivedResult]):
     @summary_aspect("Check the declared receiver and commit both the effect and its receipt")
     @context_requires("user.organization_id", "user.receiver")
@@ -229,12 +258,19 @@ class ObserveItemsAction(BaseAction[GroupedParams, ReceivedResult]):
         if selected != (ctx.get("user.receiver"), event.envelope_kind):
             raise AccessDenied(FORBIDDEN_OBJECT)
         store = cast(ObservationStorage, connections["store"])
-        return await receive(store, organization, event, partial(store.increment, organization))
+        async with store.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=event,
+            ), {RECEIPTS: store})
+            if claim.apply:
+                await store.increment(organization)
+        return ReceivedResult(id=event.id, received=True)
 
 
 @meta(description="Count one reviewed wildcard delivery", domain=ObserverDomain)
 @event_receiver
 @connection(ObservationStorage, key="store", description="The counter and its receipts")
+@depends(ClaimEventAction, mode=UseCase.include, description="Claim the original delivery in the counter transaction")
 class ObserveAnyAction(BaseAction[WildcardParams, ReceivedResult]):
     @summary_aspect("Check the declared receiver and commit both the effect and its receipt")
     @context_requires("user.organization_id", "user.receiver")
@@ -248,7 +284,13 @@ class ObserveAnyAction(BaseAction[WildcardParams, ReceivedResult]):
         if (ctx.get("user.receiver"), event.envelope_kind) not in selected:
             raise AccessDenied(FORBIDDEN_OBJECT)
         store = cast(ObservationStorage, connections["store"])
-        return await receive(store, organization, event, partial(store.increment, organization))
+        async with store.write_transaction():
+            claim = await box.run(ClaimEventAction, ClaimEventParams(
+                organization_id=organization, event=event,
+            ), {RECEIPTS: store})
+            if claim.apply:
+                await store.increment(organization)
+        return ReceivedResult(id=event.id, received=True)
 
 
 def create_app(dsn=None, jwks_url=None, *, machine=None):

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from aoa.action_machine.context import Context
 from aoa.action_machine.runtime.base_coordinator import BaseCoordinator
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.references.reference_request import ReferenceRequest
 from maxitor_plugin_sdk.references.reference_user import ReferenceUser
 from maxitor_plugin_sdk.references.verified_reference_scope import INTERNAL, SETTLEMENT, VerifiedReferenceScope
@@ -35,6 +36,15 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             ),
         )
 
+    @staticmethod
+    def _verify_principal(claims: dict[str, Any], binding: VerifiedReferenceScope) -> None:
+        """Only the calling service may settle a reservation. Member reads use a person’s identity."""
+        if binding.purpose in SETTLEMENT:
+            if (claims["roles"], claims["sub"]) != (["service"], "plugin:" + claims["source"]):
+                raise ValueError
+        elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(("core:", "plugin:")):
+            raise ValueError
+
     async def process(self, request_data: Any) -> Context | None:
         import jwt  # pylint: disable=import-outside-toplevel
 
@@ -52,23 +62,25 @@ class ReferenceAuthCoordinator(BaseCoordinator):
             code = request.path_params["organization"]
             binding = VerifiedReferenceScope.model_validate(claims["reference"])
             internal = binding.purpose in INTERNAL
-            recipient = binding.consumer_release_id if binding.purpose in {"sources", "evidence", "reschedule", "redeliver"} else binding.owner_release_id
+            consumer = binding.purpose in {"sources", "evidence", "reschedule", "redeliver"}
+            recipient = binding.consumer_release_id if consumer else binding.owner_release_id
+            installation = InstallationAuthority.from_claims(claims)
+            identity = binding.consumer_organization_plugin_id if consumer else binding.owner_organization_plugin_id
             audience = ("maxitor", self.recipient, code, "reference-read" if internal else "delegated")
             if (claims["iss"], claims["aud"], claims["org"], claims["purpose"]) != audience:
                 raise ValueError
             principal = (self.release, context.user.user_id, context.user.session_id)
+            selection = (installation.release, installation.organization_id, installation.installation_id)
             if (str(recipient), claims["sub"], claims["sid"]) != principal:
+                raise ValueError
+            if selection != (recipient, binding.organization_id, identity):
                 raise ValueError
             # Require two integer JSON timestamps. Booleans can pass isinstance(value, int).
             if {type(claims["iat"]), type(claims["exp"])} != {int} or not 0 < claims["exp"] - claims["iat"] <= 60:
                 raise ValueError
             if {"receiver", "journal"} & claims.keys() or internal != ("source" not in claims):
                 raise ValueError
-            if binding.purpose in SETTLEMENT:
-                if (claims["roles"], claims["sub"]) != (["service"], "plugin:" + claims["source"]):
-                    raise ValueError
-            elif claims["roles"] not in (["member"], ["member", "administrator"]) or claims["sub"].startswith(("core:", "plugin:")):
-                raise ValueError
+            self._verify_principal(claims, binding)
             raw = request.scope["raw_path"].decode("ascii")
             query = request.scope["query_string"].decode("ascii")
             plugin = raw.split("/")[2]
@@ -89,7 +101,7 @@ class ReferenceAuthCoordinator(BaseCoordinator):
         return Context(
             user=ReferenceUser(
                 user_id=context.user.user_id, session_id=context.user.session_id, roles=context.user.roles,
-                organization=code, reference_scope=binding, reference_input=parsed.value,
+                organization=code, installation=installation, reference_scope=binding, reference_input=parsed.value,
             ),
             request=context.request, runtime=context.runtime,
         )

@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maxitor-plugin-template"
-version = "0.22.0"
+version = "0.23.0"
 description = "The Maxitor plugin template: versioned notes, journal events and an invitation receiver."
 readme = "README.md"
 license = "Apache-2.0"
@@ -20,7 +20,7 @@ classifiers = ["Private :: Do Not Upload"]
 dependencies = [
     "aoa-action-machine[postgres,jwt]>=1.6.0b2",
     "aoa-fastapi-adapter>=1.5.0",
-    "maxitor-plugin-sdk>=2.4,<3",
+    "maxitor-plugin-sdk>=2.5,<3",
     "PyYAML>=6.0,<7",
     "uvicorn>=0.30",
 ]
@@ -28,6 +28,9 @@ dependencies = [
 # Maxitor's installer finds the passport through this entry point, reading the wheel without installing it.
 [project.entry-points."maxitor.plugins"]
 notes = "maxitor_notes"
+
+[project.entry-points."maxitor.installation_writes"]
+notes = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
 
 # Inside the gnomon repository AOA comes from the submodule external/aoa and the SDK from the workspace; a copy of
 # the template drops this table and takes both from PyPI.

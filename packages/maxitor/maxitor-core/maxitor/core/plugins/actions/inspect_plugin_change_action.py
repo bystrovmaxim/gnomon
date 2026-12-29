@@ -81,13 +81,15 @@ class ChangeEffectSchema(BaseSchema):
     after: OptionalDependencySchema = Field(description="Relationship after activation")
 
 
+InspectionOperation = Literal["catalog", "install", "enable", "retry", "disable", "grant", "revoke", "remove"]
+
+
 class InspectParams(BaseParams):
     organization: str = Field(description="Guarded organization")
     offers: tuple[str, ...] = Field(default=(), description="Visible releases not yet selected")
     target: str = Field(default="", description="Exact release for an operation")
-    operation: Literal["catalog", "install", "enable", "retry", "disable", "grant", "revoke"] = Field(
-        description="Review purpose"
-    )
+    installation_id: UUID | None = Field(default=None, description="Exact installation required for removal")
+    operation: InspectionOperation = Field(description="Review purpose")
     confirmation: str | None = Field(
         default=None, description="Absent on preview, supplied or empty on ordinary writes", repr=False
     )
@@ -96,6 +98,8 @@ class InspectParams(BaseParams):
 class InspectResult(BaseResult):
     current_reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Current uses in the reviewed selection")
     reference_uses: tuple[ReferenceUseDecision, ...] = Field(default=(), description="Proposed protected uses on direct connections")
+    original: ConnectionDecisionResult = Field(description="Current graph including independent pages")
+    prepared: CheckPendingEventsResult | None = Field(default=None, repr=False, description="Private queue requests for removal")
     proposed: ConnectionDecisionResult = Field(description="Resolved candidate graph")
     releases: tuple[Selection, ...] = Field(description="Internal catalog and selection facts")
     optional: dict[str, tuple[OptionalDependencySchema, ...]] = Field(description="Relationships by release")
@@ -139,6 +143,13 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
             {REGISTRY: store},
         )
         versions = {item.version_id: item for item in live.selections}
+        if params.operation == "remove":
+            subject = versions.get(params.target)
+            if params.offers or params.confirmation is not None:
+                raise ConflictError("stale_review")
+            if (not subject or not params.installation_id or subject.installation != str(params.installation_id)
+                    or subject.state not in ("enabled", "disabled")):
+                raise ConflictError("stale_review")
         missing = set(params.offers) - versions.keys()
         if params.target and params.target not in versions:
             missing.add(params.target)
@@ -171,7 +182,7 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
             current = versions[params.target]
             candidate = replace(
                 current,
-                state="disabled" if params.operation == "disable" else "enabled",
+                state={"disable": "disabled", "remove": "removing"}.get(params.operation, "enabled"),
                 approved=params.operation == "grant" or (current.approved and params.operation != "revoke"),
             )
             proposal = ConnectionParams(
@@ -198,10 +209,8 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
         views = []
         for index, decision in enumerate(cast(list[ConnectionDecisionResult], state["plans"])):
             if index:
-                candidate = versions[params.target]
-                selected[candidate.passport_id] = replace(
-                    candidate, state="disabled" if params.operation == "disable" else "enabled"
-                )
+                candidate = cast(list[Selection], state["candidate"])[0]
+                selected[candidate.passport_id] = candidate
             reasons = {(e.consumer, e.provider): e.reason for e in decision.connections if e.optional}
             visible = {n.full_name for n in decision.visible}
             rows = {}
@@ -264,7 +273,8 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
         _ = box, connections
         versions = cast(dict[str, Selection], state["versions"])
         views = cast(list[dict[tuple[str, str], OptionalDependencySchema]], state["views"])
-        selected = {item.passport_id for item in versions.values() if item.state != "absent"}
+        inactive = ("absent", "failed", "removed") if params.operation == "remove" else ("absent",)
+        selected = {item.passport_id for item in versions.values() if item.state not in inactive}
         target = versions[params.target].passport_id if params.target else ""
         effects: list[ChangeEffectSchema] = []
         by_plugin: dict[str, list[OptionalDependencySchema]] = {}
@@ -316,7 +326,7 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                         subject=candidate.passport_id,
                     ))
                     references.append(resolved.uses)
-                    if params.operation != "catalog" and plan is plans[-1]:
+                    if params.operation not in ("catalog", "remove") and plan is plans[-1]:
                         blocked = tuple(sorted(set(plan.blocked).union(resolved.blocked)))
                         plans[-1] = plan.model_copy(update={"blocked": blocked})
         return {"versions": state["versions"], "plans": plans, "rows": state["rows"], "effects": state["effects"],
@@ -343,6 +353,8 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
                 ),
                 {REGISTRY: connections[REGISTRY], INTAKE: connections[INTAKE]},
             )
+        if params.operation == "remove" and (not candidates or events.pending_events or events.blocked):
+            raise ConflictError("stale_review")
         proposed = cast(list[ConnectionDecisionResult], state["plans"])[-1]
         if params.confirmation is not None and not (proposed.blocked or proposed.cycle):
             if events.unavailable:
@@ -374,7 +386,7 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
         references = cast(tuple[tuple[ReferenceUseDecision, ...], ...], state["references"])
         unsafe = False
         proof = ""
-        if params.target:
+        if params.target and params.operation != "remove":
             involved = {versions[params.target].passport_id}
             for effect in effects:
                 involved.update((effect.before.consumer, effect.before.provider))
@@ -432,6 +444,8 @@ class InspectPluginChangeAction(BaseAction[InspectParams, InspectResult]):
             releases=tuple(versions.values()),
             current_reference_uses=references[0] if references else (),
             reference_uses=uses,
+            original=plans[0],
+            prepared=events if params.operation == "remove" else None,
             proposed=plans[-1],
             optional=cast(dict[str, tuple[OptionalDependencySchema, ...]], state["rows"]),
             effects=tuple(effects),

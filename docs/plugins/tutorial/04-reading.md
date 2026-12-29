@@ -2,7 +2,7 @@
 
 **Builds on**: [3. Your tables](03-your-tables.md). **Next**: [5. Writing](05-writing.md).
 
-Every reading action reads at a moment: the watermark — "now", the latest moment whose answer can no longer change — or a past one. It reads only version tables, binds the organization in every condition, and writes the moment condition through the SDK, so a past moment answers the same forever.
+Every reading action reads at a moment: the watermark — "now", the latest moment whose answer can no longer change — or a past one. It reads only version tables, binds the organization in every condition, and writes the moment condition through the SDK, so a past moment keeps the same answer for the life of this installation. [Permanent removal](15-in-an-organization.md#remove-a-plugin) erases the managed history as well.
 
 ## The action
 

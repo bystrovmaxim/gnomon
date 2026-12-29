@@ -201,7 +201,8 @@ async def _storage(answer):
 
 async def test_adding_reads_the_title_only_after_the_organizations_lock_and_writes_the_item_and_its_version() -> None:
     storage, connection = await _storage(script())
-    item_id, moment = await storage.add_item(ACME, "Payments", ANN, "AddItemAction")
+    async with storage.write_transaction():
+        item_id, moment = await storage.add_item(ACME, "Payments", ANN, "AddItemAction")
     assert moment == NOW and item_id
     queries = connection.queries()
     lock = next(i for i, q in enumerate(queries) if "change_time" in q)
@@ -214,18 +215,21 @@ async def test_adding_reads_the_title_only_after_the_organizations_lock_and_writ
 async def test_a_title_another_item_has_now_is_refused_and_nothing_is_written() -> None:
     storage, connection = await _storage(script(taken=True))
     with pytest.raises(NotesRefusalError) as refusal:
-        await storage.add_item(ACME, "Payments", ANN, "AddItemAction")
+        async with storage.write_transaction():
+            await storage.add_item(ACME, "Payments", ANN, "AddItemAction")
     assert (refusal.value.reason, refusal.value.status) == ("title_taken", 409)
     assert not any(q.startswith("INSERT") for q in connection.queries())
     with pytest.raises(NotesRefusalError) as refusal:
-        await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction")
+        async with storage.write_transaction():
+            await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction")
     assert refusal.value.reason == "title_taken"
     assert not any(q.startswith(("INSERT", "UPDATE")) for q in connection.queries())
 
 
 async def test_a_title_is_free_against_the_other_items_now_not_against_past_titles() -> None:
     storage, connection = await _storage(script())
-    await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction")
+    async with storage.write_transaction():
+        await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction")
     check = next((q, p) for q, p in connection.statements if "AND title = $2" in q)
     assert "FROM item WHERE" in check[0] and "item_versions" not in check[0]
     assert check[1] == (ACME, "Billing", ITEM)
@@ -233,7 +237,8 @@ async def test_a_title_is_free_against_the_other_items_now_not_against_past_titl
 
 async def test_a_rename_closes_the_open_version_and_opens_the_new_one() -> None:
     storage, connection = await _storage(script())
-    assert await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction") == ("Payments", NOW, True)
+    async with storage.write_transaction():
+        assert await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction") == ("Payments", NOW, True)
     queries = connection.queries()
     assert any(q.startswith("UPDATE item SET title") for q in queries)
     assert any(q.startswith("UPDATE item_versions SET valid_to_at") for q in queries)
@@ -243,7 +248,8 @@ async def test_a_rename_closes_the_open_version_and_opens_the_new_one() -> None:
 async def test_a_rename_based_on_a_moment_before_someone_elses_change_is_refused() -> None:
     storage, connection = await _storage(script(since="2026-11-10T10:00:00.000000Z"))
     with pytest.raises(NotesRefusalError) as refusal:
-        await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction")
+        async with storage.write_transaction():
+            await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction")
     assert (refusal.value.reason, refusal.value.status) == ("changed_since", 409)
     assert refusal.value.details == {"changed_by": "Ilya", "changed_at": "2026-11-10T10:00:00.000000Z"}
     assert not any(q.startswith(("INSERT", "UPDATE")) for q in connection.queries())
@@ -251,14 +257,16 @@ async def test_a_rename_based_on_a_moment_before_someone_elses_change_is_refused
 
 async def test_a_rename_to_the_title_it_has_writes_nothing() -> None:
     storage, connection = await _storage(script(title="Billing"))
-    assert await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction") == ("Billing", SEEN, False)
+    async with storage.write_transaction():
+        assert await storage.rename_item(ACME, ITEM, "Billing", SEEN, ANN, "RenameItemAction") == ("Billing", SEEN, False)
     assert not any(q.startswith(("INSERT", "UPDATE")) for q in connection.queries())
 
 
 async def test_a_rename_based_on_a_moment_not_come_is_refused() -> None:
     storage, _connection = await _storage(script())
     with pytest.raises(NotesRefusalError) as refusal:
-        await storage.rename_item(ACME, ITEM, "Billing", "2026-11-11T00:00:00.000000Z", ANN, "RenameItemAction")
+        async with storage.write_transaction():
+            await storage.rename_item(ACME, ITEM, "Billing", "2026-11-11T00:00:00.000000Z", ANN, "RenameItemAction")
     assert refusal.value.reason == "moment_not_come"
 
 

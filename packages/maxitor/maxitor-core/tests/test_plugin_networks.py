@@ -80,7 +80,7 @@ async def test_a_network_docker_cannot_make_stops_the_start_in_dockers_own_words
     assert not any(call[0] == "run" for call in calls)
 
 
-async def test_backend_only_rechecks_delegations_before_dispatch(monkeypatch):
+async def test_backend_rechecks_direct_and_delegated_callers_before_dispatch(monkeypatch):
     import httpx
     from maxitor.core.plugins.delegation_guard import DelegationGuard
 
@@ -111,7 +111,11 @@ async def test_backend_only_rechecks_delegations_before_dispatch(monkeypatch):
                 "/p/catalog/api/atlas/items?id=7", headers={"Authorization": "Bearer " + bearer}
             )
             assert response.is_success
-        assert calls == ["app", "verify", "app"]
+        assert calls == ["verify", "app", "verify", "app"]
+        row = f.selected(w, "catalog")
+        row["state"] = "removing"
+        assert (await client.get("/p/catalog/api/atlas/items", headers={"Authorization": "Bearer " + original})).status_code == 404
+        row["state"] = "enabled"
         headers = {"Authorization": "Bearer " + delegated}
         assert (await client.get("/p/catalog/api/atlas/items?id=8", headers=headers)).status_code in (401, 404)
         import base64
@@ -240,7 +244,7 @@ def isolated_provider():
                     try:
                         assert probe.get(address + "/health").json() == {"version": version}
                         break
-                    except httpx.ConnectError:
+                    except (httpx.ConnectError, httpx.ConnectTimeout):
                         time.sleep(0.03)
             yield address
         finally:

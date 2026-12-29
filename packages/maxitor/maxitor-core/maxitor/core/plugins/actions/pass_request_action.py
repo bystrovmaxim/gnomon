@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
+from uuid import UUID
 
 from maxitor.core.errors import OrganizationNotFoundError, PluginNotRunningError
 from maxitor.core.extensions.event_intake import INTAKE, EventIntakeController
@@ -61,6 +62,7 @@ class PassParams(BaseParams):
     organization: str = Field(pattern=ORGANIZATION_CODE, description="The organization's address code from the path")
     page: str | None = Field(default=None, max_length=2048)
     asset: bool = False
+    installations: dict[str, UUID] = Field(default_factory=dict, description="Installations captured by the requesting page")
     method: str | None = Field(default=None, pattern="^[A-Z]{3,12}$")
     write: bool = False
     tab: str | None = Field(default=None, max_length=96, repr=False)
@@ -118,6 +120,7 @@ class PassRequestAction(BaseAction[PassParams, PassResult]):
                 session=str(ctx.get(Ctx.User.session_id)),
                 code=params.organization,
                 page=params.page,
+                installations=params.installations,
             ),
             {REGISTRY: store, PLUGIN_TOKENS_CONNECTION_KEY: connections[PLUGIN_TOKENS_CONNECTION_KEY]},
         )
@@ -152,6 +155,11 @@ class PassRequestAction(BaseAction[PassParams, PassResult]):
             if state["checked"] and state["checked"] != [access]:
                 raise OrganizationNotFoundError("not_found")
             target = access.named(params.plugin)
+            original = params.installations.get(target.name)
+            if (original is not None and str(original) != target.installation) or (
+                params.kind == "backend" and target.name in access.reinstalled and original is None
+            ):
+                raise OrganizationNotFoundError("not_found")
             journal = None
             if target.passport_id == JOURNAL_ID or target.generation:
                 if not (
@@ -178,6 +186,7 @@ class PassRequestAction(BaseAction[PassParams, PassResult]):
                 params.organization,
                 roles,
                 datetime.now(UTC),
+                authority=access.authorities[target.installation],
                 tab=params.tab,
                 tab_revision=params.tab_revision or 0,
                 journal=journal,

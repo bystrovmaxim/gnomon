@@ -327,3 +327,88 @@ def test_a_live_write_is_rechecked_at_the_backend_after_follow_begins():
     forest.unlink(signer_of(w).read(source)["sub"])
     assert f.replay(w, token, method="POST").status_code == 403
     assert f.exchange(w, f.issued(w, tab=tab, tab_revision=1), method="POST", write=True).is_success
+
+
+def test_removal_binding_changes_only_with_authority_or_reviewed_consequences():
+    from dataclasses import replace
+
+    from maxitor.core.plugins.plugin_tokens import RemovalReviewFacts
+
+    signer = tokens()
+    facts = RemovalReviewFacts(
+        account="actor", session="login", tab="binding", revision=3, membership="user/2026",
+        organization="org", installation="copy", passport="org.example", name="example",
+        release="build", state="disabled", selection="authority", scope=(("build", "digest", "layout", True),),
+        consequences="lost optional calls", references=("reference proof",), deliveries=(("target", "positions 4,6", 2, 1),),
+    )
+    sealed = signer.removal_proof("fresh", facts)
+    assert len(sealed) == 64 and signer.removal_proof("another", facts) != sealed
+    for field, change in {
+        "account": "other", "session": "expired", "tab": "tab2", "revision": 4,
+        "membership": "user/2027", "organization": "elsewhere", "installation": "reinstalled",
+        "passport": "other.example", "name": "other", "release": "next", "state": "enabled",
+        "selection": "new-period", "scope": (("build", "digest", "other layout", True),),
+        "consequences": "new optional call", "references": ("other proof",),
+        "deliveries": (("target", "positions 5,6", 2, 1),),
+    }.items():
+        current = signer.removal_proof("fresh", replace(facts, **{field: change}))
+        assert not signer.matches_removal_proof(current, sealed), field
+    assert signer.matches_removal_proof(sealed, sealed)
+    assert not signer.matches_removal_proof(sealed, "")
+    assert not signer.matches_removal_proof(sealed, "invalid–proof")
+    assert signer.removal_proof("fresh", replace(facts)) == sealed
+
+
+def test_removal_facts_ignore_unrelated_queue_boundaries(monkeypatch):
+    from datetime import timedelta
+
+    from maxitor.core.extension_api.delivery import PendingResult
+    from maxitor.core.plugins.actions.inspect_removal_scope_action import InspectRemovalScopeResult
+    from maxitor.core.plugins.removal_inspection_controller import RemovalInspectionController
+    from maxitor.core.plugins.verified_removal_release import VerifiedRemovalRelease
+
+    from tests.test_event_preview import event_pair
+    from tests.test_plugin_removal_admission import PREVIEW, live_tab, request
+
+    w = event_pair()
+    facts = []
+    seal = PluginTokensController.removal_proof
+    boundary, digest = 45, "c" * 64
+    original = w.plugins.active_period
+
+    async def later_period(organization, installation):
+        event = await original(organization, installation)
+        return event.model_copy(update={"since": event.since + timedelta(seconds=1)})
+
+    async def storage(controller, params):
+        return InspectRemovalScopeResult(
+            operation_id=params.operation_id, verified=True, worker_ready=True,
+            releases=(VerifiedRemovalRelease(
+                release=params.release, wheel_digest="a" * 64, layout_digest="b" * 64, managed=True,
+            ),),
+        )
+
+    async def pending(params):
+        return PendingResult(
+            blocked={"ItemAddedEvent": 1}, by_writer={"org.catalog": 1}, boundary=boundary, digest=digest,
+        )
+
+    def capture(controller, identity, evidence):
+        facts.append(evidence)
+        return seal(controller, identity, evidence)
+
+    monkeypatch.setattr(RemovalInspectionController, "inspect", storage)
+    monkeypatch.setattr(PluginTokensController, "removal_proof", capture)
+    monkeypatch.setattr(w.intake, "pending", pending)
+    with live_tab(w) as headers:
+        for i in range(4):
+            if i == 1:
+                boundary += 1
+            elif i == 2:
+                digest = "d" * 64
+            elif i == 3:
+                monkeypatch.setattr(w.plugins, "active_period", later_period)
+            response = w.client.post(PREVIEW, headers=headers, json=request(w, "board"))
+            assert response.is_success and response.json()["review"]
+    assert facts[0] == facts[1] and facts[1] != facts[2]
+    assert facts[2].deliveries == facts[3].deliveries and facts[2].consequences != facts[3].consequences

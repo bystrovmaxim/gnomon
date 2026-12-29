@@ -41,5 +41,5 @@ class WriteAuthCoordinator(CoreAuthCoordinator):
             headers.get("x-maxitor-tab", ""),
             int(revision),
         )
-        # The action itself enforces ordinary membership, roles and resource access.
-        return context
+        verified = context.user.model_copy(update={"review_revision": int(revision)})
+        return context.model_copy(update={"user": verified})

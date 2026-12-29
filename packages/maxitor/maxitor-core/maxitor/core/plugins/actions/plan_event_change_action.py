@@ -43,6 +43,9 @@ class PlanEventChangeParams(BaseParams):
 
 
 class PlanEventChangeResult(BaseResult):
+    losses: tuple[tuple[UUID, UUID], ...] = Field(
+        default=(), description="Continuing recipients and unresolved prior authorization periods",
+    )
     before: EventSubscriptionsResult = Field(description="Original grants and rule outcomes")
     after: EventSubscriptionsResult = Field(description="Proposed grants and rule outcomes")
     event_effects: tuple[EventEffectSchema, ...] = Field(description="Current and proposed scopes by direct pair")
@@ -151,4 +154,16 @@ class PlanEventChangeAction(BaseAction[PlanEventChangeParams, PlanEventChangeRes
                 writer=writer, subscriber=subscriber, before_kind=kinds[0], after_kind=kinds[1],
                 before=tuple(old.get(pair, ())), after=tuple(new.get(pair, ())), reason=reason,
             ))
-        return PlanEventChangeResult(before=before, after=after, event_effects=tuple(effects))
+        losses: list[tuple[UUID, UUID]] = []
+        if params.candidate.state == "removing":
+            store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+            identity = UUID(params.candidate.installation)
+            for period in await store.removal_event_losses(params.organization, identity):
+                if period.organization_id != params.organization:
+                    raise ValueError("foreign removal period")
+                if (period.provider.id == str(identity) and period.subscriber.id != str(identity)
+                        and period.revoked_at is not None and period.reconciled_at is None):
+                    losses.append((UUID(str(period.subscriber.id)), period.id))
+        return PlanEventChangeResult(
+            before=before, after=after, event_effects=tuple(effects), losses=tuple(sorted(losses)),
+        )

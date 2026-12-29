@@ -20,3 +20,7 @@ The fixed admission and protection states and the step, outcome and reason codes
 A source owns stable slots. Each attempt allocates a new generation in its slot. The partial unique index limits current choices to one per slot. The unconditional key on organization, slot and generation lets the operation refer to a previous choice even after its removal. Both generation references use that key. A replacement must name a different previous generation.
 
 The operation retains the original request fingerprint and local outcome. Its organization code and the attachment’s owner passport ID let a restarted backend look up the current route. It must verify the original organization and both installations before sending evidence. Each step carries its own claim, expiry and acknowledgement. The update grants exclude all identity, routing and input columns. A plugin that uses both roles still has one admission record and one step dictionary.
+
+## Inspection
+
+The compiler also records the ordered PostgreSQL types, primary key and referenced tables for each role. The installer uses `reference_inventory` and `reference_permissions` to check the deployed schema before accepting removal. Shared dictionaries participate in verification and stay outside the organization's cleanup.

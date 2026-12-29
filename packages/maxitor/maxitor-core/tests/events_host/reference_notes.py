@@ -13,7 +13,7 @@ PROJECTS = "reference_projects"
 
 
 async def receipt(root, state):
-    """Let a duplicate finish while the original call is still paused at NotesStorage.lock_mark."""
+    """Let a duplicate finish while the original call is still paused before the organization write lock."""
     async with fresh(root, state, "reference-receipt") as (db, conn, _):
         dsn, ids = await invitations(root, db, conn, 1)
 
@@ -27,6 +27,7 @@ async def receipt(root, state):
                     gate.release()
                     original = await asyncio.to_thread(child.wait)
                     assert original == duplicate
+                    assert original["reply"] == {"id": ids[0], "received": True}
                     assert original["count"] == 1 and original["mark"] == 1 and original["receipts"] == ids
                 finally:
                     gate.release()
@@ -35,7 +36,7 @@ async def receipt(root, state):
             return ack(body)
 
         await delivered(db, ids, receive)
-        return {"paused_at_lock_mark": True, "deliveries": 2, "count": 1}
+        return {"paused_before_write_lock": True, "deliveries": 2, "count": 1}
 
 
 async def check(case):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from typing import Any, cast
+from uuid import UUID
 
 from maxitor.core.errors import OrganizationNotFoundError
 from maxitor.core.plugins.actions.resolve_plugin_connections_action import (
@@ -19,6 +20,7 @@ from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginR
 from maxitor.core.plugins.tree_builder import Node, TreeRefusedError, visible
 from maxitor.core.roles import AccountRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from pydantic import Field
 
 from aoa.action_machine.auth import GuestRole
@@ -45,6 +47,8 @@ class LiveAccessResult(BaseResult):
     roles: tuple[str, ...] = Field(description="Current member or service roles")
     selections: tuple[Selection, ...] = Field(description="Enabled releases")
     decision: ConnectionDecisionResult = Field(description="Internal resolution of the graph")
+    authorities: dict[str, InstallationAuthority] = Field(description="Current credentials by installation")
+    reinstalled: frozenset[str] = Field(description="Owners whose unbound object links are ambiguous")
 
     @property
     def shown(self) -> list[Node]:
@@ -52,7 +56,7 @@ class LiveAccessResult(BaseResult):
 
     def by_id(self, passport: str) -> Selection:
         for item in self.selections:
-            if item.passport_id == passport and item.name in self.decision.owners:
+            if item.passport_id == passport and item.state == "enabled" and item.name in self.decision.owners:
                 return item
         raise OrganizationNotFoundError("not_found")
 
@@ -172,6 +176,37 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
             )
         return {"membership": state["membership"], "roles": state["roles"], "selected": tuple(selected)}
 
+    @result_instance("membership", str, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("roles", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("selected", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("authorities", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("reinstalled", frozenset, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Bind live credentials to uninterrupted enabled periods and identify ambiguous object links")
+    async def authority_aspect(
+        self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        _ = box
+        if params.administration or not state["selected"]:
+            return {**state, "authorities": {}, "reinstalled": frozenset()}
+        store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+        organization = UUID(params.organization)
+        periods = await store.access_periods(organization)
+        active = {row.id: row for row in periods if row.state.current_state == "enabled"}
+        removed = {row.plugin_id for row in periods if row.state.current_state == "removed"}
+        authorities = {}
+        reinstalled = set()
+        for item in cast(tuple[Selection, ...], state["selected"]):
+            first = active.get(item.installation)
+            if not first or not item.period or first.valid_from_at > item.period:
+                raise OrganizationNotFoundError("not_found")
+            if first.plugin_id in removed:
+                reinstalled.add(item.name)
+            authorities[item.installation] = InstallationAuthority(
+                organization_id=organization, installation_id=UUID(item.installation),
+                release=UUID(item.version_id), enabled_since=first.valid_from_at,
+            )
+        return {**state, "authorities": authorities, "reinstalled": frozenset(reinstalled)}
+
     @summary_aspect("Resolve available APIs independently of individual navigation targets")
     async def access_summary(self, params: AccessParams, state: BaseState, box: ToolsBox, connections: Connections) -> LiveAccessResult:
         _ = connections
@@ -188,4 +223,6 @@ class ReadPluginAccessAction(BaseAction[AccessParams, LiveAccessResult]):
             roles=cast(tuple[str, ...], state["roles"]),
             selections=selected,
             decision=decision,
+            authorities=cast(dict[str, InstallationAuthority], state["authorities"]),
+            reinstalled=cast(frozenset[str], state["reinstalled"]),
         )

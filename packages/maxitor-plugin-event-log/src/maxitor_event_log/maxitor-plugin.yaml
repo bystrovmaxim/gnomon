@@ -3,10 +3,10 @@ id: io.github.bystrovmaxim.event-log
 name: event_log
 title: Event Log
 description: Events recorded for this organization by Maxitor and its enabled plugins.
-version: 1.3.0
+version: 1.4.0
 sdk: 2
 requires:
-  maxitor: ">=4.23,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 dependencies:
   - extension: events

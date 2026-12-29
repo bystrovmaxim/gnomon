@@ -40,6 +40,7 @@ NOTES_ENTITIES = (
 class NotesStorageWrapper(SqlStorageWrapper):
     """What a nested action receives: the storage's reads and writes, without control of the transaction."""
 
+    lock_write_selection = ReferenceOwnerStorageWrapper.lock_write_selection
     reference_admission = ReferenceOwnerStorageWrapper.reference_admission
     reference_target = ReferenceOwnerStorageWrapper.reference_target
     reference_targets = ReferenceOwnerStorageWrapper.reference_targets

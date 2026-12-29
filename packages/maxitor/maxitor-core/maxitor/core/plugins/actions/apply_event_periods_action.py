@@ -16,6 +16,7 @@ from maxitor.core.plugins.plugins_domain import PluginsDomain
 from maxitor.core.plugins.storage.plugin_registry_storage import REGISTRY
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import PluginRegistryStorageWrapper
 from maxitor.core.roles import AccountRole
+from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
 from pydantic import Field
 
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
@@ -34,6 +35,7 @@ class ApplyEventPeriodsParams(BaseParams):
     changed_at: datetime = Field(description="Same organization clock instant as the approved selection")
     selections: tuple[Selection, ...] = Field(default=(), description="Selection immediately before the authorized change")
     candidate: Selection | None = Field(default=None, description="Exact authorized replacement of one endpoint")
+    remover: tuple[str, str] | None = Field(default=None, description="Removing member and account for journal revocation")
     attempt: UUID | None = Field(default=None, description="Installer's review identity")
     started: datetime | None = Field(default=None, description="Instant the installer review opened")
 
@@ -69,10 +71,33 @@ class ApplyEventPeriodsAction(BaseAction[ApplyEventPeriodsParams, ApplyEventPeri
             )
         wanted = {match.scope for rule in decision.rules for match in rule.matches}
         current = {match.scope: match.period_id for match in decision.current}
+        if params.candidate and params.candidate.state == "removing":
+            identity = UUID(params.candidate.installation)
+            if wanted - current.keys() or any(
+                identity not in (scope.provider, scope.subscriber) for scope in current.keys() - wanted
+            ):
+                raise ValueError("removal cannot grant authority or close an unrelated event period")
         return {
             "opened": tuple(sorted(wanted - current.keys())),
             "closed": tuple(current[scope] for scope in sorted(current.keys() - wanted)),
         }
+
+    @result_instance("opened", tuple, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("closed", tuple, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Revoke the departing journal's own grant on the same registry transaction")
+    async def journal_aspect(
+        self, params: ApplyEventPeriodsParams, state: BaseState, box: ToolsBox, connections: Connections,
+    ) -> dict[str, Any]:
+        target = params.candidate
+        if target and target.state == "removing" and target.passport_id == JOURNAL_ID:
+            store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+            grant = await store.last_journal_grant(str(params.organization))
+            if grant and not grant.ended_at:
+                if str(grant.organization_plugin.id) != target.installation or not params.remover:
+                    raise ValueError("journal grant does not belong to this installation")
+                member, account = params.remover
+                await store.end_journal_grant(grant, member, account, params.changed_at)
+        return {"opened": state["opened"], "closed": state["closed"]}
 
     @summary_aspect("End lost matches and give returning or newly eligible inputs fresh identities")
     async def apply_summary(self, params: ApplyEventPeriodsParams, state: BaseState, box: ToolsBox, connections: Connections) -> ApplyEventPeriodsResult:

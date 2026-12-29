@@ -4,6 +4,7 @@
 "use server";
 
 import { core, type Refusal } from "@/lib/core";
+import { removalConfirmation, removalRefusal } from "@/lib/plugin-removal";
 import { recoveryFailure, repairReason, type Receipt, type ReferenceReport, type ReferenceTarget, type Reply } from "@/lib/referenceRecovery";
 
 export type Dependency = { passport_id: string; installed: boolean };
@@ -33,7 +34,39 @@ export type PluginPreview = {
   event_effects: EventEffect[]; pending_events: number;
 };
 
+type AffectedPage = { id: string; title: string; owner: string };
+export type RemovalImpact = {
+  organization: string;
+  installation_id: string;
+  name: string;
+  title: string;
+  state: "enabled" | "disabled";
+  required_by: { passport_id: string; title: string; state: string }[];
+  lost_calls: { consumer: string; provider: string }[];
+  lost_pages: AffectedPage[];
+  surviving_pages: AffectedPage[];
+  storage_status: "verified" | "unverified" | "unavailable";
+  managed: boolean;
+  external: boolean;
+  storage_notice: string;
+  reference_status: "clear" | "in_use" | "release_pending" | "unverified";
+  closing_deliveries: number;
+  closing_in_flight: number;
+  reasons: string[];
+};
+export type RemovalPreview = PluginPreview & { removal: RemovalImpact };
+export type RemovalHistory = {
+  requested_by: string | null;
+  requested_at: string;
+  completed_at: string | null;
+  remaining_records: number | null;
+  resumed: boolean;
+};
+export type RemovalReceipt = { state: "removing" | "removed" };
+
 export type Installed = {
+  installation_id: string;
+  removal: RemovalHistory | null;
   optional_dependencies: OptionalConnection[];
   extension_requirements: ExtensionRequirement[];
   passport_id: string;
@@ -197,6 +230,29 @@ export async function repairReference(tab: Tab, code: string, installation: stri
 
 export async function previewPluginChange(tab: Tab, code: string, passportId: string, operation: PluginOperation): Promise<Outcome<PluginPreview>> {
   return outcome(await core<PluginPreview>("POST", "/api/v1/plugins/preview", {code, passport_id: passportId, operation}, undefined, tab));
+}
+
+export async function previewPluginRemoval(
+  tab: Tab, code: string, passportId: string, installationId: string,
+): Promise<Outcome<RemovalPreview>> {
+  const body = { code, passport_id: passportId, installation_id: installationId, operation: "remove" };
+  const answer = await core<RemovalPreview>("POST", "/api/v1/plugins/preview", body, undefined, tab);
+  if (!answer.ok) return { ok: false, refusal: removalRefusal(answer.status, answer.refusal.error) };
+  const { data } = answer;
+  if (!data?.removal || !data.version || !data.version_id || data.removal.installation_id !== installationId)
+    return { ok: false, refusal: { error: "stale_review" } };
+  return { ok: true, data };
+}
+
+export async function removePlugin(
+  tab: Tab, code: string, passportId: string, installationId: string, name: string, review: string,
+): Promise<Outcome<RemovalReceipt>> {
+  const body = { code, passport_id: passportId, installation_id: installationId, name, review };
+  const answer = await core<RemovalReceipt>("POST", "/api/v1/plugins/remove", body, undefined, tab);
+  if (answer.ok && answer.data?.state === "removing") return { ok: true, data: { state: "removing" } };
+  if (!answer.ok && (answer.status < 500 || answer.refusal.error !== "unavailable"))
+    return { ok: false, refusal: removalRefusal(answer.status, answer.refusal.error) };
+  return removalConfirmation(() => listPlugins(code, ""), passportId, installationId);
 }
 
 /** install, retry, drop, disable or enable. */

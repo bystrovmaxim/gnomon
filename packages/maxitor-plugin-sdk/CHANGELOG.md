@@ -1,5 +1,11 @@
 # Changelog — maxitor-plugin-sdk
 
+## 2.5.0 — 2026-12-29 18:01
+
+### Added
+
+Managed plugins can use `CheckInstallationWriteAction` to verify the original installation under the lock used by a write. `ClaimEventAction` lets a subscriber record a receipt in the same transaction as the guarded change. Declare the [write guard](../../docs/plugins/concept.md#guarding-writes), require Maxitor 4.28 and keep the original authority for retries. A stale operation cannot write through a later installation.
+
 ## 2.4.0 — 2026-12-20 23:47
 
 ### Added

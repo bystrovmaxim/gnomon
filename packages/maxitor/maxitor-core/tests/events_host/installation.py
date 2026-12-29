@@ -4,6 +4,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import stat
 import subprocess
 import sys
@@ -133,6 +134,12 @@ def cleanup(state):
     for suffix, key in pending:
         verify(state, suffix)
         docker(*(["volume", "rm"] if suffix == "data" else ["rm", "-f", "-v"]), key)
+    if (Path(state["root"]) / "removal/manifest.json").is_file() and re.fullmatch("[a-f0-9]{24}", state["id"]):
+        images = docker("image", "ls", "--filter", "label=" + LABEL + "=" + state["id"], "--format", "{{.Repository}}:{{.Tag}}")
+        for image in images.splitlines():
+            if image.startswith("maxitor-removal-" + state["id"] + ":"):
+                assert docker("image", "inspect", "-f", '{{index .Config.Labels "' + LABEL + '"}}', image) == state["id"]
+                docker("image", "rm", image)
 
 
 def secrets_for_run():
@@ -148,8 +155,14 @@ def safe(text, credentials):
     return text
 
 
-def launch(state, credentials, *, maxitor=False, track_commits=False):
+def launch(state, credentials, *, maxitor=False, track_commits=False, restartable=False):
     key = name(state, "db")
+    port = ""
+    if restartable:
+        # Docker assigns a new random port on restart. Keep this one private endpoint for all clients.
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = str(sock.getsockname()[1])
     docker(
         "run",
         "-d",
@@ -157,10 +170,9 @@ def launch(state, credentials, *, maxitor=False, track_commits=False):
         LABEL + "=" + state["id"],
         "--name",
         key,
-        "--tmpfs",
-        "/var/lib/postgresql/data",
+        *([] if restartable else ["--tmpfs", "/var/lib/postgresql/data"]),
         "-p",
-        "127.0.0.1::5432",
+        f"127.0.0.1:{port}:5432",
         *(["-p", "127.0.0.1::8765", "-e", "POSTGRES_DB=maxitor"] if maxitor else []),
         "-e",
         "POSTGRES_PASSWORD",
@@ -190,7 +202,7 @@ def isolated(state, group, *, track_commits=False):
     child = {**state, "id": state["id"] + "-" + group}
     try:
         password = secrets_for_run()
-        launch(child, password, track_commits=track_commits)
+        launch(child, password, track_commits=track_commits, restartable=group.startswith("removal-recovery-"))
         yield child, "postgresql://postgres:" + password["postgres"] + "@" + address(child, 5432)
     finally:
         cleanup(child)

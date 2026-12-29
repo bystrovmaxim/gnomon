@@ -70,3 +70,12 @@ def test_concurrent_duplicate_and_retired_receipt(dsn, client, issuer):
     assert entries[0]["saved_at"] > entries[1]["saved_at"]
     assert sql(dsn, "SELECT count(*) FROM event_log_entries_versions WHERE author_id IS NULL") == 2
     assert sql(dsn, "SELECT count(*) FROM handled_events") == 1
+
+
+def test_original_approval_cannot_write_after_same_version_reinstallation(dsn, client, issuer):
+    headers = issuer.worker()
+    sql(dsn, "UPDATE active_writers SET installation_id=$1 WHERE organization_id=$2", uuid4(), issuer.organization)
+    response = client.post(RECEIVE, json=event(1), headers=headers)
+    assert response.status_code in (401, 403, 404)
+    for table in ("event_receipt_marks", "handled_events", "event_log_entries", "event_log_entries_versions"):
+        assert sql(dsn, f"SELECT count(*) FROM {table}") == 0

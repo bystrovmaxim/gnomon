@@ -16,6 +16,7 @@
 // session, and the same pages and the frame on a phone.
 //
 //   node packages/maxitor/maxitor-core/web/scripts/check-core.mjs
+//   node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --removal
 //
 // MAXITOR_STAND_URL (default http://localhost:3000) and MAXITOR_STAND_OUTBOX (default .core-stand/outbox) point
 // it elsewhere. Each scenario prints OK or FAIL; the exit code is the number of failures.
@@ -146,6 +147,16 @@ async function letterTo(email, after, word) {
 }
 
 const browser = await chromium.launch();
+if (process.argv.includes("--removal")) {
+  try {
+    expect(process.argv.length === 3, "The removal check needs its own disposable stand");
+    const { checkRemoval } = await import("./check-removal.mjs");
+    await checkRemoval(browser, BASE);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 const optionalJourney = () => checkOptionalPlugins(browser, BASE, codeFor);
 const eventJourney = () => checkOptionalEvents(browser, BASE, codeFor);
 const referenceJourney = () => checkReferences(browser, BASE, codeFor);

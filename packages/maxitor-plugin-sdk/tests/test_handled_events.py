@@ -49,6 +49,17 @@ def dsn():
         CREATE TABLE event_receipt_marks(organization_id uuid,id uuid,saved_mark bigint NOT NULL,created_at timestamptz,updated_at timestamptz,PRIMARY KEY(organization_id,id));
         CREATE TABLE handled_events(organization_id uuid,id uuid,queue_position bigint NOT NULL,created_at timestamptz,updated_at timestamptz,PRIMARY KEY(organization_id,id),UNIQUE(organization_id,queue_position));
         CREATE TABLE effects(org uuid, position bigint);
+        CREATE TABLE active_writers(
+            organization_id uuid, installation_id uuid, release_id uuid, state text, enabled_since timestamptz
+        );
+        CREATE FUNCTION change_time(uuid) RETURNS timestamptz LANGUAGE plpgsql AS $$
+        BEGIN PERFORM pg_advisory_xact_lock(hashtext('organization:' || $1::text)); RETURN clock_timestamp(); END $$;
+        CREATE FUNCTION plugin_write_selection(uuid)
+        RETURNS TABLE(installation_id uuid, release_id uuid, state text, enabled_since timestamptz)
+        LANGUAGE sql STABLE AS $$
+            SELECT installation_id, release_id, state, enabled_since FROM active_writers
+            WHERE organization_id=$1 AND release_id::text=current_setting('application_name')
+        $$;
         """
         subprocess.run(
             ["docker", "exec", "-i", cid, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"],
@@ -165,3 +176,81 @@ async def test_repair_reuses_the_saved_effect_and_a_late_reply_cannot_cross_a_cl
         ]
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["current", "missing", "reinstall", "period", "release", "state", "unknown", "ambiguous"])
+async def test_receipt_uses_only_the_signed_installation_after_waiting_for_the_organization(dsn, change):
+    from datetime import UTC, datetime
+
+    from maxitor_plugin_sdk.events.delivery_user import DeliveryUser
+    from maxitor_plugin_sdk.events.events_role import EventsRole
+    from maxitor_plugin_sdk.events.handled_events import RECEIPTS, ClaimEventAction, ClaimEventParams
+    from maxitor_plugin_sdk.installation_authority import InstallationAuthority
+
+    from aoa.action_machine.context import Context
+    from aoa.action_machine.exceptions.access_denied import AccessDenied
+    from aoa.action_machine.graph.node_graph_coordinator_factory import create_node_graph_coordinator
+    from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
+
+    org, installation, release, period = uuid4(), uuid4(), uuid4(), datetime.now(UTC)
+    authority = InstallationAuthority(organization_id=org, installation_id=installation, release=release, enabled_since=period)
+    context = Context(user=DeliveryUser(
+        user_id="core:events", session_id=str(uuid4()), roles=(EventsRole,), organization="atlas",
+        organization_id=str(org), receiver="/events", installation=None if change == "missing" else authority,
+    ))
+    machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
+    credential = {"dsn": dsn, "server_settings": {"application_name": str(release)}}
+    storage = HandledEventsStorage(connection_params=credential)
+    await storage.open()
+    db = await asyncpg.connect(dsn)
+    item = envelope(5, 5)
+
+    async def claim():
+        await storage.begin()
+        try:
+            result = await machine.run(context, ClaimEventAction(), ClaimEventParams(
+                organization_id=org, event=item,
+            ), {RECEIPTS: storage.get_wrapper_class()(storage)})
+            await storage.commit()
+            return result
+        except BaseException:
+            await storage.rollback()
+            raise
+
+    try:
+        await db.execute("INSERT INTO active_writers VALUES($1,$2,$3,'enabled',$4)", org, installation, release, period)
+        async with db.transaction():
+            await db.fetchval("SELECT change_time($1)", org)
+            delayed = asyncio.create_task(claim())
+            if change != "missing":
+                async with asyncio.timeout(4):
+                    while not await db.fetchval(
+                        "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted "
+                        "AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))"
+                    ):
+                        await asyncio.sleep(.01)
+            if change == "reinstall":
+                await db.execute("UPDATE active_writers SET installation_id=$1 WHERE organization_id=$2", uuid4(), org)
+            elif change == "period":
+                await db.execute("UPDATE active_writers SET enabled_since=enabled_since+interval '1 microsecond' WHERE organization_id=$1", org)
+            elif change == "release":
+                await db.execute("UPDATE active_writers SET release_id=$1 WHERE organization_id=$2", uuid4(), org)
+            elif change == "state":
+                await db.execute("UPDATE active_writers SET state='removing' WHERE organization_id=$1", org)
+            elif change == "unknown":
+                await db.execute("DELETE FROM active_writers WHERE organization_id=$1", org)
+            elif change == "ambiguous":
+                await db.execute("INSERT INTO active_writers VALUES($1,$2,$3,'enabled',$4)", org, uuid4(), release, period)
+        if change == "current":
+            assert (await delayed).apply
+            assert not (await claim()).apply
+            assert await db.fetchval("SELECT id FROM handled_events WHERE organization_id=$1", org) == item.id
+        else:
+            with pytest.raises(AccessDenied):
+                await delayed
+            assert not await db.fetchval("SELECT id FROM event_receipt_marks WHERE organization_id=$1", org)
+            assert not await db.fetchval("SELECT id FROM handled_events WHERE organization_id=$1", org)
+    finally:
+        await db.close()
+        await storage.close()

@@ -122,9 +122,11 @@ def test_the_lifecycles_allow_only_their_transitions(lifecycle: Any, state: str,
     assert set(lifecycle(state).available_transitions) == targets
 
 
-def test_the_domain_lists_its_twenty_seven_events() -> None:
-    assert len(PluginsDomain.events) == 27
-    assert len(set(PluginsDomain.events)) == 27
+def test_the_domain_registers_every_plugin_event_once() -> None:
+    names = {event.__name__ for event in PluginsDomain.events}
+    assert len(PluginsDomain.events) == len(names) == 30
+    assert {"PluginRemovalStartedEvent", "PluginRemovalResumedEvent", "PluginRemovedEvent"} <= names
+
 
 def test_requirement_model_history_and_grants():
     from maxitor.core.datamodel.plugins.plugin_extension_requirement import PluginExtensionRequirementCoreEntity

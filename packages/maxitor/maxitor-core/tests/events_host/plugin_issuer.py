@@ -9,7 +9,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from maxitor.core.plugins.plugin_tokens import PluginTokensController
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID, PATH
-from plugin_database import ATLAS
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
+from plugin_database import ATLAS, ENABLED_SINCE, INSTALLATION, RELEASE, sql
 
 KEYS = "http://127.0.0.1:3000/api/v1/jwks"
 NOTES = "io.github.bystrovmaxim.notes"
@@ -19,15 +20,21 @@ INVITE = "/events/invitation-accepted"
 class Issuer:
     def __init__(self):
         self.tokens = PluginTokensController(Ed25519PrivateKey.generate())
-        self.release = str(uuid4())
+        self.release = str(RELEASE)
         self.generation = "a" * 32
         self.grant = uuid4()
-        self.installation = str(uuid4())
+        self.installation = str(INSTALLATION)
+        self.enabled_since = ENABLED_SINCE
         self.account = str(uuid4())
         self.organization = ATLAS
         self.active = True
         self.checks = []
         self.gaps = []
+
+    def authority(self, org):
+        return InstallationAuthority(
+            organization_id=UUID(org), installation_id=UUID(self.installation), release=UUID(self.release), enabled_since=self.enabled_since,
+        )
 
     def worker(self, recipient=JOURNAL_ID, code="atlas", org=None):
         org = org or self.organization
@@ -39,7 +46,7 @@ class Issuer:
             code=code,
             generation=self.generation,
             receiver=PATH if journal else INVITE,
-            grant=self.grant if journal else None,
+            grant=self.grant if journal else None, authority=self.authority(org),
         )
         return {"authorization": "Bearer " + token}
 
@@ -60,7 +67,7 @@ class Issuer:
             datetime.now(UTC),
             tab="tab-1",
             tab_revision=1,
-            journal=proof if recipient == JOURNAL_ID else None,
+            journal=proof if recipient == JOURNAL_ID else None, authority=self.authority(org),
         )
         return {"authorization": "Bearer " + token}
 
@@ -70,8 +77,15 @@ def issuer(monkeypatch):
     return private_issuer(monkeypatch)
 
 
-def private_issuer(monkeypatch):
+def private_issuer(monkeypatch, *, dsn=None):
     server = Issuer()
+    if dsn:
+        # A child process uses the selection created by the parent fixture.
+        installation, release, server.enabled_since = sql(
+            dsn, "SELECT ROW(installation_id,release_id,enabled_since) FROM active_writers WHERE organization_id=$1",
+            UUID(ATLAS),
+        )
+        server.installation, server.release = str(installation), str(release)
     monkeypatch.setenv("MAXITOR_PLUGIN_RELEASE", server.release)
     monkeypatch.setenv("MAXITOR_EVENTS_GENERATION", server.generation)
     monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _: server.tokens.jwks())

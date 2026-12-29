@@ -12,7 +12,7 @@ from plugin_issuer import KEYS, private_issuer
 
 data = json.loads(sys.stdin.readline())
 with pytest.MonkeyPatch.context() as patch:
-    issuer = private_issuer(patch)
+    issuer = private_issuer(patch, dsn=data.get("dsn"))
     issuer.grant = UUID(data["grant"])
     with TestClient(create_app(data["dsn"], KEYS)) as client:
         client.headers.update(issuer.reader())

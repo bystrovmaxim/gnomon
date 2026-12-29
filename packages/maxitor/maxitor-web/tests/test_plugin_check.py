@@ -33,7 +33,7 @@ from tests.plugin_check_fixtures import plugin as plugin
 
 
 def test_the_template_fits_maxitor_4(plugin: Path) -> None:
-    assert check_notes(plugin, "4.27.0", target(plugin, "4.27.0")) == []
+    assert check_notes(plugin, "4.28.0", target(plugin, "4.28.0")) == []
 
 
 def test_format6_cli_offline_without_a_provider(plugin, offline, capsys):
@@ -82,14 +82,14 @@ def test_format6_catalog_identifies_distribution_without_selecting_it(plugin, of
 @pytest.mark.parametrize("core", ["3.29.0", "4.12.0", "4.22.99", "4.26.99", "5.0.0"])
 def test_a_core_outside_the_range_is_refused(plugin: Path, core: str) -> None:
     assert check_notes(plugin, core, target(plugin, core)) == [
-        f"core_range: io.github.bystrovmaxim.notes {VERSION} needs maxitor >=4.27,<5; this core is maxitor {core}",
-        f"event_contract: io.github.bystrovmaxim.notes {VERSION} events: from: missing core in range <5,>=4.27",
+        f"core_range: io.github.bystrovmaxim.notes {VERSION} needs maxitor >=4.28,<5; this core is maxitor {core}",
+        f"event_contract: io.github.bystrovmaxim.notes {VERSION} events: from: missing core in range <5,>=4.28",
     ]
 
 
 def test_a_format_the_core_does_not_read_is_refused(plugin: Path) -> None:
     edit(plugin, "navigation.yaml", "navigation", 5)
-    problems = check_notes(plugin, "4.27.0", target(plugin, "4.27.0"))
+    problems = check_notes(plugin, "4.28.0", target(plugin, "4.28.0"))
     assert problems == [
         "navigation.yaml: navigation format 5 is not read; write format 4, the tree with the way each node opens"
     ]
@@ -109,7 +109,7 @@ def test_a_domain_without_events_is_refused(plugin: Path) -> None:
     without = re.sub(r"\n    events = \(.*?\n    \)\n", "\n", text, flags=re.S)
     assert without != text, "the template's domain lists its events"
     domain.write_text(without, encoding="utf-8")
-    assert check_notes(plugin, "4.27.0", target(plugin, "4.27.0")) == [
+    assert check_notes(plugin, "4.28.0", target(plugin, "4.28.0")) == [
         "maxitor_notes/notes_domain.py: the domain NotesDomain declares no events"
     ]
 
@@ -120,11 +120,11 @@ def test_the_command_exits_with_the_check(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["maxitor", "plugin", "check", str(plugin), "--extension", "events=1.4.0", "--core", "4.27.0", "--core-wheel", str(target(plugin, "4.27.0"))],
+        ["maxitor", "plugin", "check", str(plugin), "--extension", "events=1.4.0", "--core", "4.28.0", "--core-wheel", str(target(plugin, "4.28.0"))],
     )
     with pytest.raises(SystemExit) as fits:
         launch.main()
-    assert fits.value.code == 0 and "the plugin fits maxitor 4.27.0" in capsys.readouterr().out
+    assert fits.value.code == 0 and "the plugin fits maxitor 4.28.0" in capsys.readouterr().out
     monkeypatch.setattr(
         sys,
         "argv",

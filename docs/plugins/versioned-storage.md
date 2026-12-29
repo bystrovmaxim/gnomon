@@ -1,8 +1,8 @@
 # Versioned storage: current tables, versions and time
 
-How the tables of the database are laid out so that any past moment is read by the same actions and the same SQL as the present; how they are written and how they are read. The document is about the mechanism: the table and field names below are an example, the service fields and the rules are mandatory.
+A screen reads the present and the past through the same actions and SQL. The example uses illustrative names for business tables and fields. The service fields and storage rules apply to every plugin with a Maxitor database.
 
-In short: every data table has a pair — a version table; every change gets a **time**, one per transaction; everything shown on a screen is read from the version tables at one moment; everything that changes is written to the current tables and to the versions in one transaction. There are no service tables: everything there is to know about changes lies in the versions themselves.
+Each business table has a version table. Ordinary edits and deletions update both tables in one transaction at one change time. All reads for a screen use one moment. [Permanent removal of an installation](#permanent-removal-of-one-installation) is the exception to retaining the plugin’s history.
 
 The example used throughout: an entity `items`, its children `parts` (field `parts.item_id`), a reference entity `places` (field `parts.place_id`) and a many-to-many link `item_tags(item_id, tag_id)`. The data boundary is the **organization** — the area inside which changes are ordered and data is isolated.
 
@@ -76,13 +76,13 @@ Constraints live in the current tables; version tables have no links between the
 
 **Why the past is consistent without keys anyway.** At any moment `T` a part's version refers to an item that has a version in force at `T`. It follows from the current tables: when the part was written, the item existed (the foreign key); while the part referred to it, it could not be deleted (`RESTRICT`); so the item's versions cover the whole life of the part. A join by `(organization_id, id)` with a filter by the moment always finds exactly one row.
 
-Hence the answer to who creates versions. **Not the action.** The action calls the resource's methods — "update", "delete", "link" — and the resource writes the current row and its version in one transaction. The mechanism is one for all tables, in the resource's code, and no path of writing bypasses it. The action knows one thing about the change: the time the resource returned after commit.
+For ordinary changes the action calls the resource to update, delete or link records. The resource writes the current row and its version in one transaction and returns the change time after commit.
 
 ## 3. How to write
 
-Every change is one transaction of a changing action, and inside it the sequence is always the same:
+For an ordinary change the action runs one transaction in this order.
 
-1. **Take the organization's lock** — `SELECT pg_advisory_xact_lock(hashtext(:org))`. The lock lives in the database's memory, is held until the end of the transaction and released by itself. From this moment nobody else writes in this organization — into any schema.
+1. **Take the organization's lock** — `SELECT pg_advisory_xact_lock(hashtext('organization:' || :org::uuid::text))`. The lock lives in the database's memory, is held until the end of the transaction and released by itself. From this moment nobody else writes in this organization — into any schema.
 2. **Issue the time** — once per transaction:
 
 ```sql
@@ -90,6 +90,8 @@ SELECT greatest(clock_timestamp(), :watermark + interval '1 microsecond') AS cha
 ```
 
    `:watermark` is the time of the organization's last committed change (section 4). The database's clock can step back after a time correction; `greatest` guarantees that the new time is strictly greater than every one written, and since the lock is already taken, greater than every future one too. The time is taken **after** the lock: otherwise a transaction that waited on the lock would close someone else's version with a time earlier than its start.
+
+   A managed plugin checks [installation write authority](concept.md#guarding-writes) on this same connection before changing any row. The SDK takes the lock first, then reads the enabled installation in a separate statement with a fresh snapshot. A waiting request can therefore see a removal that committed while it waited.
 
    A plugin does both steps in one call of the core's function `change_time(:org)`, which takes the lock and answers the time after the core's last change; the plugin takes the greatest of it and one microsecond after its own last change (`maxitor_plugin_sdk.core_functions.change_time_sql`). The lock is the same for the core and every plugin.
 
@@ -161,7 +163,7 @@ Then it is the same reading action and the same SQL as for the past, with `momen
 
 Two consequences for the interface:
 
-- **An answer at a moment does not change.** An action's result for the triple (organization, moment, parameters) never changes if the moment is not later than the watermark: it can be cached forever, tagged with an `ETag`, kept at any level. The "Now" mode comes down to "learn the watermark and take the answer"; the server tells subscribers the new watermark after each commit, and there is no need to poll it.
+- **Historical answers require current access.** Ordinary edits preserve earlier answers. Scope cached results to the authorized organization and installation, recheck access on every read and discard stale results when access ends. A new installation cannot reuse a previous installation’s history, even at the same address.
 - **After a write — an ordinary read.** The changing action returned `changed_at`; a client in "Now" mode rereads the screen with ordinary reading actions at it. The state "after" and the state "before" are one and the same action with `T` and `T − 1 µs`: thanks to the rule of issuing times there is always at least a microsecond between two changes.
 
 **A moment is an opaque string.** Between client and server a moment travels as ISO 8601 with microseconds and is compared as a string of the same form. The client does not turn it into a `Date`: JavaScript is precise to the millisecond, and a moment that went through `Date` would stop falling into its period.
@@ -222,18 +224,31 @@ A changing action has no `moment` parameter for reading. But it may have a **`ba
 
 **History is only looked at.** No action restores or rewrites the past: a screen at a past moment and every comparison of two moments offer no writing. The one thing a changing action takes from the version tables is when and by whom a row was last changed or closed — for the conflict of `base_moment` and its answer.
 
-The right to read the past is the present one: whoever has access to the data now sees its whole history.
+Current access determines which retained history a person can read. Choosing an earlier moment cannot reopen a removed installation.
 
 ## 7. Several schemas: the core and plugins
 
 Each plugin version keeps its own PostgreSQL schema. The standard installation shares a database with the core. A provider knows the types of objects it offers. The provider schema remains independent of the set of consuming plugins.
 
-- **One deployment per version.** The installer creates the declared business tables, version tables and the SDK structures for the release. Multiple organizations on the same release share the schema with separate organization keys. Permanent plugin removal and cleanup belong to [#94](https://github.com/bystrovmaxim/gnomon/issues/94).
-- **The mechanism is one and belongs to the core.** The shape of the service fields, the organization's lock, the issuing of time, the watermark, the list of changes, the check of reading actions' SQL — the core gives all of it to every schema as it is. A plugin does not write its own versioning, it only declares its tables. Its database user sees only its own schema, and reaches the core through five functions: `change_time`, `watermark`, `is_member`, `member_organization`, `member_name` (plugins, section 5.4).
-- **The schema registry is the domain `plugins`.** It knows every deployed version's schema; the core's `watermark` answers the core's tables, and a plugin takes the greatest of it and its own. No order of locks is needed, because the lock is one per organization.
+- **One deployment per version.** The installer creates the declared business tables, version tables and the SDK structures for the release. Multiple organizations on the same release share the schema with separate organization keys.
+- **The core defines the storage rules.** A plugin declares its tables and uses the [core functions](concept.md#54-what-a-plugin-needs-of-the-core) for membership, time, watermark and write admission. Its database login has no direct access to registry tables.
+- **The schema registry is the domain `plugins`.** It knows every deployed version's schema; the core's `watermark` answers the core's tables, and a plugin takes the greatest of it and its own.
 - **One moment across schemas.** The core and each plugin read their own histories at the requested `T`. Each transaction stays with its owner. The organization clock and lock keep their times comparable.
-- **References to core records.** A plugin can declare a `RESTRICT` key to an organization or one of its users through the [published targets](concept.md#53-keys-to-the-core). A plugin dependency grants neither a database reference nor read access. Use the [owner's API](tutorial/17-depending-on-another-plugin.md) for its current state. A subscription alone cannot prevent deletion.
+- **References to core records.** A plugin can declare a `RESTRICT` key to an organization or one of its users through the [published targets](concept.md#53-keys-to-the-core). A plugin dependency grants neither a database reference nor read access. Use the [owner's API](tutorial/17-depending-on-another-plugin.md) for its current state. A subscription creates no foreign key. [Pending deliveries](concept.md#removing) can block removal of a publisher.
 - **Version tables do not refer to each other across schemas** — just as inside a schema (section 2).
+
+### Permanent removal of one installation
+
+In Maxitor 4.28 an administrator can [remove an enabled or disabled plugin](concept.md#removing). Suppose Alpha used two releases of Notes and Beta still runs the first. Maxitor must identify Alpha’s rows in **both** schemas. The plugin name and the release running today cannot establish that scope on their own.
+
+1. **Verify ownership.** The installer follows the installation’s release history and compares the reviewed wheels with the deployed schemas, logins, tables, keys and indexes. A release used twice contributes its tables once. Missing evidence, an unexplained copy or an unsafe deletion order blocks acceptance.
+2. **Close access.** The core records the verified releases and the transition to `removing` together under the organization lock. Earlier writes that committed are in scope. Later writes with the old credentials fail. The installation becomes inaccessible immediately, before the first deletion.
+3. **Erase the managed rows.** The installer removes Alpha’s current records, private drafts, revisions, open and closed versions, and organization-specific operational rows including event receipts and reference records. It follows foreign keys from children to parents. Each transaction selects one table by organization and full primary key, including `valid_from_at` for history. By default it deletes at most 1,000 rows, commits and waits 50 ms outside the transaction. It keeps constraints in force.
+4. **Verify completion.** The installer resumes from the remaining rows after an interruption. If the verified layout changes, work stops with access closed. Progress counts physical records across all included releases. An unavailable count leaves progress unknown. Even zero awaits a separate check of every table before the installer commits `removed`.
+
+Beta keeps its records and can continue publishing. Shared schemas, logins, dictionaries, release artifacts and backups stay in place. The core retains the installation history, including the requester and completion time. A fresh installation gets a new identity and an empty managed store.
+
+An installation can span releases with and without a Maxitor database. Only managed rows are erased. A release without managed tables contributes zero. The plugin owner remains responsible for external databases and third-party data. Maxitor can complete removal without an external cleanup receipt.
 
 ### Protected references
 
@@ -276,19 +291,19 @@ The installer prefixes `organization_id`. Keep system fields such as `valid_from
 
 **Why version history needs no separate change journal.** A journal of changes with author and operation, and a counter row with the last time, can both be derived from the versions, and both would be caches. Without them there is no second source of truth that can drift from the versions, no foreign keys from every version table into a journal, and a plugin's schema has nothing but its own tables. The price is four authorship fields in every version and two queries assembled over all version tables: the watermark and the list of changes. The watermark, with the partial index and the memory cache (section 4), is cheap. The list of changes over a short interval is a range read in each table, cheap too. The weak spot is one: **the time scale over a long period** for a large organization. A union of a hundred tables over a year, with ten times more rows in versions than there would be in a journal — a transaction of a hundred rows is a hundred versions against one record — will take hundreds of milliseconds, maybe seconds. Screens do not feel it, only the chart of the volume of changes does. If measurement confirms it, what comes back first is not the journal but an incremental aggregate "changes per hour per organization", filled in the same transaction; the journal second. Both are a cache, rebuildable from the versions at any moment, not a source of truth.
 
-**Deletion: physical in the current tables, none in the versions.** Deletion has two layers, and they differ.
+**Ordinary record deletion.** Removing one record from a running plugin preserves its earlier versions.
 
 - In the **current table** the row is really deleted. Only so do `RESTRICT`, uniqueness and checks work: the database itself refuses to delete what is referenced, and lets a freed unique value be taken again. There is no "deleted" flag in the current tables; if an entity by its meaning needs blocking or revoking, that is its own field (`blocked_at`), not a substitute for deletion.
-- In the **version table** nothing is deleted. Deletion is closing the last version with time `T`, `closed_by` and `closed_operation`; no new version appears. A deleted entity is one without an open version; at any moment before `T` it reads as it was, at `T` and later it is not there. There is no "deleted" flag in the versions either: the absence of an open version is the deletion, and a reading query knows nothing about it — the condition on the moment selects what is needed by itself.
+- In the **version table** the resource closes the last version at time `T` with `closed_by` and `closed_operation`. Earlier moments still show that version. At `T` and later the period filter excludes it.
 - Recreating an entity with the same `id` after deletion is allowed: a new version `[T₂, ∞)` beside the closed `[T₀, T₁)`, the periods do not overlap, `EXCLUDE` is satisfied. This is not a resurrection of the old row but a new life of the same identifier; returning to a past state (section 6) does exactly this.
 
-Version rows physically disappear in three cases only, and none of them is a user deleting data: a row created and deleted in one transaction (section 3); moving an old period to an archive; erasing personal data on request, which does not delete rows but rewrites fields (below). Everything else is only adding versions and closing periods.
+A row created and deleted in the same transaction leaves no version. At the installation level, [permanent removal](#permanent-removal-of-one-installation) also erases previously committed history. The removed plugin’s business records can no longer be reconstructed from a past moment.
 
 **What counts as one change.** One transaction of one action — one change, one time. A continuous user action — dragging, typing — is one change when it ends, not one per step: the client sends the result. A bulk import is one change.
 
-**Schema evolution.** A plugin has no migrations: each of its versions is a new schema built from its own `schema.yaml`. In the core, a migration changes a current table and its version table alike: a column added — `NULL` or the default in old versions; renamed — in both; dropped — the history loses the field, and that goes into the changelog. A structural migration creates no change. A data migration that changes the meaning of records does: a system one, with `author_id = NULL` and `operation` named after the migration. Only it changes the past, and only by the maintainer's decision.
+**Schema evolution.** A plugin has no migrations: each of its versions is a new schema built from its own `schema.yaml`. In the core, a migration changes a current table and its version table alike: a column added — `NULL` or the default in old versions; renamed — in both; dropped — the history loses the field, and that goes into the changelog. A structural migration creates no change. A data migration that changes the meaning of records does: a system one, with `author_id = NULL` and `operation` named after the migration.
 
-**Personal data.** Versions keep old values of fields about people. Erasing personal data on request is a system operation that rewrites the fields in all versions and in the current row, without a new change. This is the second and last case where the past is rewritten; it is documented separately.
+**Personal data.** Versions keep old values of fields about people. Erasing personal data on request is a system operation that rewrites the fields in all versions and in the current row, without a new change. This operation has its own procedure.
 
 **Isolating organizations.** `organization_id` in every version table and in every condition; the organization from the address, checked by membership. This also prepares the next steps: partitioning by organization, then a database per organization, a database per plugin schema and an archive database for an old period. The choice of connection is central: an action asks a resource, the resource knows where to go by (schema, organization, moment). Reading actions know neither the address nor that there may be several databases.
 

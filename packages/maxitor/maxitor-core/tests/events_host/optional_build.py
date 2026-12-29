@@ -19,11 +19,11 @@ OBSERVER = "io.test.optional-observer"
 WRITER = "io.test.optional-writer"
 NOTES = "io.github.bystrovmaxim.notes"
 VERSIONS = {
-    "standalone": "1.0.0",
-    "repair": "1.0.1",
-    "reordered": "1.0.2",
-    "withdrawn": "1.1.0",
-    "wildcard": "1.2.0",
+    "standalone": "1.1.0",
+    "repair": "1.1.1",
+    "reordered": "1.1.2",
+    "withdrawn": "1.2.0",
+    "wildcard": "1.3.0",
     "mixed": "2.0.0",
     "optional": "2.0.1",
     "separate": "3.0.0",
@@ -124,8 +124,9 @@ def _build(destination, variant, customize):
     shutil.copytree(
         template / "src", project / "src", ignore=shutil.ignore_patterns("__pycache__", "event-contract.json")
     )
-    metadata = (
-        (template / "pyproject.toml").read_text().replace('version = "1.0.0"', f'version = "{VERSIONS[variant]}"')
+    original = VERSIONS["writer" if name == "optional_writer" else "standalone"]
+    metadata = (template / "pyproject.toml").read_text().replace(
+        f'version = "{original}"', f'version = "{VERSIONS[variant]}"'
     )
     (project / "pyproject.toml").write_text(metadata)
     _web(project, name, VERSIONS[variant])

@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
+import * as address from "../lib/address.ts";
+import * as levels from "../lib/levels.ts";
 import { transition, matchesNotice, currentFrame } from "../lib/optional-page.ts";
 
 test("a confirmed denial wins over late loads, a lost branch wins over a late denial", () => {
@@ -57,6 +59,57 @@ function gateway(status = 200) {
       cookies: {get: () => session ? {value: "member"} : undefined}});
   return {calls, send};
 }
+
+test("a fresh object address keeps its owner and inherited list through reload and Back", () => {
+  const ts = createRequire(import.meta.url)("typescript");
+  const source = readFileSync(new URL("../lib/tree.ts", import.meta.url), "utf8");
+  const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
+  const exports: any = {};
+  runInNewContext(code, {exports, require: (name: string) => name === "@/lib/address" ? address : levels});
+  const nodes = [
+    {name:"records",owner:"catalog",installation_id:"original",each:{key:"id"},parent:"",scope:["id"],page:"/items/{id}"},
+    {name:"summary",owner:"board",installation_id:"first",parent:"records",scope:["id"],page:"/summary/{id}"},
+  ];
+  const link = () => address.windowAddress("atlas", "board", "/summary/7", {view:"table"}, "today",
+    exports.installationScope(nodes, "board", "/summary/7"));
+  const old = link();
+  nodes[0].installation_id = "replacement";
+  const fresh = link();
+  const read = (href: string) => {
+    const url = new URL(href, "https://site");
+    const page = address.readAddress(url.pathname, url.search)!;
+    assert.equal(page.at, "today");
+    assert.equal(page.query.view, "table");
+    return address.linkInstallations(page.query);
+  };
+  assert.deepEqual(read(fresh), {catalog:"replacement",board:"first"});
+  assert.deepEqual(read(old), {catalog:"original",board:"first"});
+  assert.equal(address.windowAddress("atlas", "board", "/", {_installation_board:"first"}, null, read(fresh)), "/w/atlas/board");
+});
+
+test("the proxy keeps the original frame through page loads, API calls and list reads", async () => {
+  const {send, calls} = gateway();
+  const board = "207ad0ec-0368-4efb-925a-1e9fa8d2205a";
+  const catalog = "207ad0ec-0368-4efb-925a-1e9fa8d2205b";
+  const page = "/p/board/atlas/summary/7?_installation_board=" + board + "&_installation_catalog=" + catalog;
+  const api = "/p/board/api/atlas/items";
+  const referer = "https://site" + page;
+  await send(page, "GET", {}, true);
+  await send(api, "POST", {referer, origin: "https://site"}, true);
+  await send("/p/board/atlas/summary/7", "GET", {referer, rsc:"1"}, true);
+  for (const call of calls) assert.deepEqual(call.body.installations, {board,catalog});
+  await send(page.replace(board, catalog), "GET", {referer, rsc:"1"}, true);
+  assert.equal(calls.at(-1)?.body.installations.board, catalog);
+  const list = await send(api, "GET", {"x-maxitor-installation":board}, true);
+  assert.deepEqual(calls.at(-1)?.body.installations, {board});
+  assert.equal(list.request.headers.has("x-maxitor-installation"), false);
+  for (const other of [referer.replace("site","another"),referer.replace("atlas","elsewhere"),referer.replace("/board/","/catalog/"),"broken"]) {
+    await send(api, "GET", {referer:other}, true);
+    assert.equal(calls.at(-1)?.body.installations, undefined);
+  }
+  await send("/p/board/atlas/summary/7", "GET", {referer}, true);
+  assert.equal(calls.at(-1)?.body.installations, undefined);
+});
 
 test("private checks stay internal and a token exchange preserves the actual method and query", async () => {
   const {send, calls} = gateway();

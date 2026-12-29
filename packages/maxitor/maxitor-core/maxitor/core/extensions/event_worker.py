@@ -52,4 +52,5 @@ async def run_worker(selection: Selection) -> None:
         if not callable(operation) or not operation.__module__.startswith(candidate.package + "."):
             raise ValueError("missing private delivery worker")
         async with core_machine(settings) as writer:
-            await operation(writer.new_machine(), item.pool, candidate.settings, resolve, selection.recheck)
+            # The verified binding was imported before the writer built its graph.
+            await operation(writer.machine, item.pool, candidate.settings, resolve, selection.recheck)

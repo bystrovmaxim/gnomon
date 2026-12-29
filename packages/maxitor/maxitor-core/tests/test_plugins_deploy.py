@@ -170,6 +170,17 @@ class World:
         ]
 
     def answer(self, query: str, params: tuple[Any, ...]) -> Any:
+        if "AS foreign_keys" in query:
+            from tests.test_plugins_ddl import _catalog
+
+            schema = self.store.contents(self.sha).plugin_schema(include_receipts=True)
+            return [
+                dict(
+                    row.model_dump(), namespace=self.deployed,
+                    core_keys=("organization_id,writer_id->user:organization_id,id",) if row.id == "note" else (),
+                )
+                for row in _catalog(schema).values()
+            ]
         if "AS registry_period" in query:
             return self.periods()
         if "AS protected" in query:
@@ -184,7 +195,7 @@ class World:
         if "FROM plugin_version v JOIN plugin p" in query:
             return {"id": VERSION, "plugin_id": "p1", "version": "0.4.0", "purl": "pkg:pypi/maxitor-notes@0.4.0",
                     "sha256": self.sha, "state": "active", "reason": None, "core_range": ">=4,<5",
-                    "schema_name": self.deployed, "database_user": None, "passport_id": "run.aoa.maxitor.notes",
+                    "schema_name": self.deployed, "database_user": f"plg_{self.deployed}" if self.deployed else None, "passport_id": "run.aoa.maxitor.notes",
                     "name": "notes", "title": "Notes", "owner_organization_id": None}
         if "FROM plugin_build" in query:
             return self.build
@@ -343,6 +354,7 @@ async def test_storage_free_deployment_has_only_a_service_key(tmp_path: Path) ->
         ("missing_period", "failed"),
         ("disabled", "failed"),
         ("lost_provider", "failed"),
+        ("removing_required", "failed"),
         ("same_second", "failed"),
         ("foreign_org", "failed"),
         ("wrong_owner", "failed"),
@@ -387,6 +399,8 @@ async def test_activation_compares_the_pinned_attempt_in_both_directions(tmp_pat
             if (change == "incoming" and args[1]) or (change == "lost_provider" and not args[1]):
                 return rows
             period = MOMENT + timedelta(microseconds=1) if change == "restored" and not args[1] else provider["since"]
+            if change == "removing_required" and not args[1]:
+                return [*rows, dict(provider, state="removing", since=period, created_at=period, updated_at=None)]
             return [*rows, dict(provider, since=period, created_at=provider["since"], updated_at=period)]
         if "AS protected" in sql:
             return [
@@ -404,9 +418,9 @@ async def test_activation_compares_the_pinned_attempt_in_both_directions(tmp_pat
                     protected=protected,
                 ),
             ]
-        if "FROM plugin_dependency" in sql and change == "disabled":
+        if "FROM plugin_dependency" in sql and change in ("disabled", "removing_required"):
             return [dict(id=str(uuid4()), version_id=VERSION, passport_id="io.test.peer", version_range=">=0")]
-        if "FROM plugin_optional_dependencies" in sql and change != "disabled":
+        if "FROM plugin_optional_dependencies" in sql and change not in ("disabled", "removing_required"):
             incoming = change == "incoming"
             return [
                 dict(

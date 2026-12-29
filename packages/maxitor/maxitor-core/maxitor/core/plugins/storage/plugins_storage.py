@@ -249,15 +249,18 @@ class PluginsStorage(PluginEventStorage):
             sha256=version["sha256"],
             deployed_at=version.get("deployed_at"),
             schema_name=version["schema_name"],
+            database_user=version["database_user"],
         )
 
     async def try_hold(self: PluginsStorage | PluginRegistryStorage, key: str) -> bool:
         """Hold ``key`` for this connection until ``release``; ``False`` when another process holds it."""
         return bool(await self._fetchval("SELECT pg_try_advisory_lock(hashtext($1))", (key,)))
 
-    async def release(self: PluginsStorage | PluginRegistryStorage, key: str) -> None:
+    async def release(self: PluginsStorage | PluginRegistryStorage, key: str, *, verify: bool = False) -> None:
         """Let go of a key held by ``try_hold``: a pooled connection would keep it otherwise."""
-        await self._fetchval("SELECT pg_advisory_unlock(hashtext($1))", (key,))
+        released = await self._fetchval("SELECT pg_advisory_unlock(hashtext($1))", (key,))
+        if verify and released is not True:
+            raise ValueError("the session no longer holds the requested key")
 
     async def try_claim(self: PluginsStorage | PluginRegistryStorage, key: str) -> bool:
         """Claim a row for the rest of the transaction; ``False`` when another process holds it."""
@@ -268,15 +271,32 @@ class PluginsStorage(PluginEventStorage):
     async def installed(self: PluginsStorage | PluginRegistryStorage, organization_id: str, query: str) -> list[dict[str, Any]]:
         """The organization's plugins not removed, then the removed ones, matching ``query``."""
         rows = await self._fetch(
-            "SELECT op.id::text AS row_id, op.state, op.reason, op.created_at AS installed_at, op.updated_at,"
-            " u.name AS installed_by_name, p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description,"
-            " p.state AS plugin_state, p.owner_organization_id IS NOT NULL AS private,"
-            " v.id::text AS version_id, v.version, v.purl, v.sha256"
-            " FROM organization_plugin op JOIN plugin p ON p.id = op.plugin_id"
-            " JOIN plugin_version v ON v.id = op.plugin_version_id"
-            ' JOIN "user" u ON u.organization_id = op.organization_id AND u.id = op.installed_by'
-            f" WHERE op.organization_id = $1::text::uuid AND {_MATCH}"
-            " ORDER BY op.state = 'removed', p.title, op.created_at",
+            f"""SELECT op.id::text AS row_id, op.state, op.reason, op.created_at AS installed_at, op.updated_at,
+                       u.name AS installed_by_name, p.id::text AS plugin_id, p.passport_id, p.name, p.title, p.description,
+                       p.state AS plugin_state, p.owner_organization_id IS NOT NULL AS private,
+                       v.id::text AS version_id, v.version, v.purl, v.sha256,
+                       removal.requested_by, removal.requested_at, removal.completed_at, removal.resumed
+                FROM organization_plugin op JOIN plugin p ON p.id = op.plugin_id
+                JOIN plugin_version v ON v.id = op.plugin_version_id
+                JOIN "user" u ON u.organization_id = op.organization_id AND u.id = op.installed_by
+                LEFT JOIN LATERAL (
+                    SELECT max(requester.name) AS requested_by,
+                           min(h.valid_from_at) FILTER (WHERE h.operation = 'RemovePluginAction') AS requested_at,
+                           max(h.valid_from_at) FILTER (WHERE h.operation = 'CompletePluginRemovalAction'
+                               AND h.state = 'removed' AND h.valid_to_at IS NULL) AS completed_at,
+                           bool_or(h.operation = 'RemovalTakeover' AND h.state = 'removing') AS resumed
+                    FROM organization_plugin_versions h
+                    LEFT JOIN user_versions requester ON h.operation = 'RemovePluginAction'
+                        AND requester.organization_id = h.organization_id AND requester.account_id = h.author_id
+                        AND requester.valid_from_at <= h.valid_from_at
+                        AND (requester.valid_to_at IS NULL OR h.valid_from_at < requester.valid_to_at)
+                    WHERE h.organization_id = op.organization_id AND h.id = op.id
+                      AND op.state IN ('removing', 'removed')
+                    HAVING count(*) FILTER (WHERE h.operation = 'RemovePluginAction'
+                        AND h.state = 'removing' AND h.author_id IS NOT NULL) = 1
+                ) removal ON true
+                WHERE op.organization_id = $1::text::uuid AND {_MATCH}
+                ORDER BY op.state = 'removed', p.title, op.created_at""",
             (organization_id, like_pattern(query)),
         )
         return [dict(row) for row in rows]

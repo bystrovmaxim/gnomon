@@ -137,16 +137,16 @@ export async function consentPerson(): Promise<{ email: string; name: string; pr
 
 
 /** These private endpoints only return a decision. The session comes from the server's cookie jar. */
-export async function checkMemberPage(organization: string, destination: string) {
-  const answer = await core<object>("POST", "/api/v1/gateway/member-page", {organization, destination});
+export async function checkMemberPage(organization: string, destination: string, installations: Record<string, string> = {}) {
+  const answer = await core<object>("POST", "/api/v1/gateway/member-page", {organization, destination, installations});
   if (answer.ok) return "ready" as const;
   return answer.status === 401 || answer.status === 403 || answer.status === 404 ? "denied" as const : "retry" as const;
 }
 
 export async function checkPanelOpen(organization: string, destination: string,
-  binding: {tab: string; tab_revision: number; view: number; source: string}) {
+  binding: {tab: string; tab_revision: number; view: number; source: string}, installations: Record<string, string> = {}) {
   const {tab, tab_revision, view, source} = binding;
-  const answer = await core<object>("POST", "/api/v1/gateway/panel-open", {organization, destination, tab, tab_revision, view, source});
+  const answer = await core<object>("POST", "/api/v1/gateway/panel-open", {organization, destination, tab, tab_revision, view, source, installations});
   if (answer.ok) return "ready" as const;
   return answer.status === 409 || answer.status >= 500 ? "retry" as const : "denied" as const;
 }

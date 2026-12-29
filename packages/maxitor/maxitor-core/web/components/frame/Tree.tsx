@@ -12,7 +12,7 @@ import { useExpandedBranches, type BranchView } from "./useBranchView";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { windowAddress } from "@/lib/address";
-import { childrenOf, lineOf, pathOf, type Instance, type TreeNode } from "@/lib/tree";
+import { childrenOf, installationScope, lineOf, pathOf, type Instance, type TreeNode } from "@/lib/tree";
 
 /** How many instances one part of a list holds. */
 export const PART = 50;
@@ -138,7 +138,7 @@ export function Tree({
       if (after) query.set("after", after);
       try {
         const answer = await fetch(`/p/${encodeURIComponent(node.owner)}/api/${encodeURIComponent(code)}/lists/${encodeURIComponent(node.each.source)}?${query}`, {
-          headers: { accept: "application/json" },
+          headers: { accept: "application/json", ...(node.installation_id ? {"x-maxitor-installation": node.installation_id} : {}) },
           cache: "no-store",
         });
         if (!answer.ok) throw new Error(String(answer.status));
@@ -218,7 +218,7 @@ export function Tree({
     };
     if (path !== null) {
       return (
-        <Link className={className} style={indent} href={windowAddress(code, node.owner, path, carry, at)} aria-current={isSelected(node, scope) ? "page" : undefined} onClick={event => {
+        <Link className={className} style={indent} href={windowAddress(code, node.owner, path, carry, at, installationScope(nodes, node.owner, path))} aria-current={isSelected(node, scope) ? "page" : undefined} onClick={event => {
           if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) chosen();
         }}>
           {inner}

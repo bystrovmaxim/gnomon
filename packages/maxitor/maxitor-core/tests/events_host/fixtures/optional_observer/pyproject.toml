@@ -4,20 +4,23 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maxitor-test-optional-observer"
-version = "1.0.0"
+version = "1.1.0"
 description = "Private test fixture for organization event delivery."
 classifiers = ["Private :: Do Not Upload"]
 requires-python = ">=3.12"
 dependencies = [
     "aoa-action-machine[postgres,jwt]>=1.6.0b2",
     "aoa-fastapi-adapter>=1.5.0",
-    "maxitor-plugin-sdk>=2.1,<3",
+    "maxitor-plugin-sdk>=2.5,<3",
     "PyYAML>=6,<7",
     "uvicorn>=0.30",
 ]
 
 [project.entry-points."maxitor.plugins"]
 optional_observer = "optional_observer"
+
+[project.entry-points."maxitor.installation_writes"]
+optional_observer = "maxitor_plugin_sdk.check_installation_write_action:CheckInstallationWriteAction"
 
 [tool.hatch.build.targets.wheel]
 only-include = ["src/optional_observer", "web"]

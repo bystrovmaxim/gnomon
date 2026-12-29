@@ -10,6 +10,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from maxitor_plugin_sdk import references as sdk
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.plugin_schema import reference_statements
 from maxitor_plugin_sdk.references.references_domain import ReferencesDomain
 from maxitor_plugin_sdk.roles import MemberRole
@@ -31,6 +32,7 @@ from tests.test_reference_passport import USE
 
 class Member(UserInfo):
     organization: str
+    installation: InstallationAuthority
     credential: SecretStr = Field(repr=False, exclude=True)
 
 
@@ -70,6 +72,9 @@ def reference_database(dsn):
 class Contract:
     def __init__(self, dsn):
         self.owner = Owner(dsn)
+        self.authority = InstallationAuthority(
+            organization_id=self.owner.org, installation_id=self.owner.consumer, release=uuid4(), enabled_since=self.owner.period,
+        )
         self.dsn = dsn
         self.target, self.other = self.owner.targets
         self.source = sdk.ReferenceObject(type="entry", key="42", lifetime=uuid4())
@@ -100,11 +105,16 @@ class Contract:
         )
 
     def session(self):
-        return sdk.ReferenceConsumerStorage(connection_params=self.dsn)
+        return sdk.ReferenceConsumerStorage(connection_params={"dsn": self.dsn, "server_settings": {"application_name": str(self.authority.release)}})
 
     async def initialize(self):
         self.db = await asyncpg.connect(self.dsn)
-        for installation in (self.owner.owner, self.owner.consumer):
+        for authority in (self.owner.authority, self.authority):
+            installation = authority.installation_id
+            await self.db.execute(
+                "INSERT INTO active_writers VALUES($1,$2,$3,'enabled',$4)",
+                self.owner.org, installation, authority.release, authority.enabled_since,
+            )
             await self.db.execute(
                 "INSERT INTO reference_admissions (organization_id,id,organization_plugin_id,"
                 "admission_epoch,reference_admission_state,created_at) VALUES($1,$2,$3,1,'open',now())",
@@ -200,7 +210,7 @@ class Contract:
             sdk.DetachReferenceParams: sdk.DetachReferenceAction, sdk.RemoveReferenceSourceParams: sdk.RemoveReferenceSourceAction,
             sdk.OpenSavedReferenceParams: sdk.OpenSavedReferenceAction,
         }[type(params)]
-        context = Context(user=Member(user_id=str(self.owner.member), organization="atlas", roles=(MemberRole,), credential=SecretStr("person")))
+        context = Context(user=Member(user_id=str(self.owner.member), organization="atlas", roles=(MemberRole,), credential=SecretStr("person"), installation=self.authority))
         store = self.session()
         await store.open()
         try:

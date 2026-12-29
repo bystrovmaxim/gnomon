@@ -93,6 +93,7 @@ class EventIntakeController(BaseController):
         self._verifiers = dict(verifiers)
         self._catalog: dict[str, Any] = {}
         self._core_version = ""
+        self.ended_recovery_needed = False
 
     @classmethod
     def get_wrapper_class(cls) -> None:
@@ -193,9 +194,13 @@ class EventIntakeController(BaseController):
         return await self._call("report", request, WriterReportResult)
 
     async def ended(self, organization: UUID, subscriber: str, since: datetime, grant: UUID | None) -> None:
-        await self.reconcile(
-            EndPeriodParams(organization=organization, subscriber=subscriber, since=since, grant=grant)
-        )
+        try:
+            await self.reconcile(
+                EndPeriodParams(organization=organization, subscriber=subscriber, since=since, grant=grant)
+            )
+        except IntakeUnavailableError:
+            self.ended_recovery_needed = True
+            raise
 
     async def revoked(self, organization: UUID, subscriber: str, periods: tuple[UUID, ...]) -> tuple[UUID, ...]:
         """Return only the period identities acknowledged by the selected binding."""

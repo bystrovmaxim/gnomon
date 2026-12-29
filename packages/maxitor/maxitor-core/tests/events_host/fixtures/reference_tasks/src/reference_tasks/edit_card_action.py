@@ -4,6 +4,11 @@ from typing import cast
 from uuid import UUID
 
 from maxitor_plugin_sdk import references as ref
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.roles import MemberRole
 from pydantic import Field, SecretStr
 
@@ -40,6 +45,7 @@ class EditCardResult(CardView, BaseResult):
 @connection(CardStorage, key=ref.CONSUMER, description="Local card and versions")
 @connection(ref.ReferenceGateway, key=ref.REFERENCE_GATEWAY, description="Verify the reader's tab")
 @depends(CardAccessAction, mode=UseCase.include, description="Current edit access")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Require the signed installation under the organization lock")
 @depends(ReadCardAction, mode=UseCase.include, description="Return the new local version")
 class EditCardAction(BaseAction[EditCardParams, EditCardResult]):
     @summary_aspect("Update the exact local lifetime and preserve stable slot versions")
@@ -55,6 +61,9 @@ class EditCardAction(BaseAction[EditCardParams, EditCardResult]):
             admission = await store.reference_admission(local.organization_id, local.consumer_organization_plugin_id)
             if not admission or admission.state.current_state != "open":
                 raise ref.ReferenceRefusalError("reference_unavailable", 409)
+            await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                organization_id=local.organization_id, installation_id=local.consumer_organization_plugin_id,
+            ), {WRITE: store})
             access = await box.run(CardAccessAction, ref.SourceAccessParams(
                 organization_id=local.organization_id, source=params.source, purpose="edit",
             ), {ref.CONSUMER: store})

@@ -44,7 +44,7 @@ async def test_repair_consumes_fresh_evidence_without_replaying_a_business_write
     assert generation and (generation, contract.target.lifetime) in await contract.holds()
     now = datetime.now(UTC)
     pair = dict(
-        organization_id=owner.org, owner_organization_plugin_id=owner.owner, owner_release_id=uuid4(), owner_period=now,
+        organization_id=owner.org, owner_organization_plugin_id=owner.owner, owner_release_id=owner.release, owner_period=now,
         consumer_organization_plugin_id=owner.consumer, consumer_release_id=uuid4(), consumer_period=now, request_digest="0"*64,
     )
 
@@ -55,7 +55,7 @@ async def test_repair_consumes_fresh_evidence_without_replaying_a_business_write
         assert not consumer_store._conn.is_in_transaction()
         proof = ReferenceRepairProof.model_validate(json.loads(request.content))
         ctx = Context(user=ReferenceUser(
-            organization="atlas", user_id="plugin:tasks", roles=(ServiceRole,),
+            organization="atlas", user_id="plugin:tasks", roles=(ServiceRole,), installation=owner.authority,
             reference_scope=VerifiedReferenceScope(**pair, purpose="repair", user_id=None), reference_input=proof,
         ))
         store = owner.session()
@@ -78,7 +78,7 @@ async def test_repair_consumes_fresh_evidence_without_replaying_a_business_write
         if action == "redeliver":
             data.update(ticket="a"*64, actor_id=owner.member, attempt_id=uuid4(), reason="Interrupted", expires=int(now.timestamp())+60)
         ctx = Context(user=ReferenceUser(
-            organization="atlas", user_id=str(owner.member), roles=(AdministratorRole,),
+            organization="atlas", user_id=str(owner.member), roles=(AdministratorRole,), installation=contract.authority,
             reference_scope=VerifiedReferenceScope(**pair, purpose=action, user_id=owner.member),
             reference_input=ReferenceOperatorRequest.model_validate(data),
         ))

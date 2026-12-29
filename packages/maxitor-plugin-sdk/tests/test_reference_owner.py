@@ -107,7 +107,7 @@ async def test_lost_responses_and_terminal_release_cannot_restore_a_hold(owner):
 @pytest.mark.parametrize("first", ["reserve", "cancel"])
 async def test_cancel_and_reserve_serialize_even_before_any_owner_row(owner, first, monkeypatch):
     entered, second, proceed = asyncio.Event(), asyncio.Event(), asyncio.Event()
-    original = ReferenceOwnerStorage.lock_reference_generation
+    original = ReferenceOwnerStorage.lock_write_selection
     sessions = []
 
     async def pause(store, *args):
@@ -115,11 +115,12 @@ async def test_cancel_and_reserve_serialize_even_before_any_owner_row(owner, fir
         if entered.is_set():
             second.set()
             return await original(store, *args)
-        await original(store, *args)
+        selected = await original(store, *args)
         entered.set()
         await proceed.wait()
+        return selected
 
-    monkeypatch.setattr(ReferenceOwnerStorage, "lock_reference_generation", pause)
+    monkeypatch.setattr(ReferenceOwnerStorage, "lock_write_selection", pause)
     calls = {"reserve": owner.request, "cancel": owner.settlement("cancelled")}
     other = "cancel" if first == "reserve" else "reserve"
     async with asyncio.timeout(10):

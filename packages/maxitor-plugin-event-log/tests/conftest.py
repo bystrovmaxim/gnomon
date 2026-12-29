@@ -34,7 +34,9 @@ def client(dsn, issuer):
 
 
 @pytest.fixture
-def sequence(request, packaged, issuer):
+def sequence(request, packaged, issuer, dsn):
+    from plugin_database import sql
+
     script = PACKAGES / "maxitor/maxitor-core/tests/events_host/fixtures/sequence.py"
     with isolated_server() as host:
         result = subprocess.run(
@@ -48,4 +50,9 @@ def sequence(request, packaged, issuer):
     data = json.loads(result.stdout.splitlines()[-1])
     issuer.grant = UUID(data["grant"])
     issuer.organization = data["organization"]
+    authority = issuer.authority(issuer.organization)
+    sql(
+        dsn, "INSERT INTO active_writers VALUES ($1,$2,$3,$4)",
+        authority.organization_id, authority.installation_id, authority.release, authority.enabled_since,
+    )
     return data["deliveries"]

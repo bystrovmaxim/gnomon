@@ -2,7 +2,7 @@
 
 [Organization events](index.md) · [Author guide](plugins.md) · [Administration](operations.md)
 
-Maxitor 4.27.0 accepts core passport format 2. Its toolchain uses SDK 2.4.0. The platform operator installs `maxitor-extension-events` 1.5.0 for the installation. Each organization chooses its own plugins. The marketplace offers Notes 0.21.0 and Event Log 1.3.0 separately. Each requires `events >=1.4,<2`. Only an organization administrator can approve the [journal](journal.md). An extension runs trusted code in the core process and has a separate database identity. Review its source and dependencies as carefully as a core update.
+Maxitor 4.28.0 accepts core passport format 2. Its toolchain uses SDK 2.5.0. The platform operator installs `maxitor-extension-events` 1.5.0 for the installation. Each organization chooses its own plugins. The marketplace offers Notes 0.21.0 and Event Log 1.3.0 separately. Each requires `events >=1.4,<2`. Only an organization administrator can approve the [journal](journal.md). An extension runs trusted code in the core process and has a separate database identity. Review its source and dependencies as carefully as a core update.
 
 ## Run an isolated example
 
@@ -20,7 +20,7 @@ maxitor plugin check packages/maxitor-plugin-template --core "$CORE_VERSION" --e
 maxitor plugin check packages/maxitor-plugin-event-log --core "$CORE_VERSION" --extension events=1.5.0 --event-catalog "$RUN_DIR/catalog.json"
 ```
 
-Expect `maxitor-extension-events id=events version=1.5.0 core=4.27.0`, a SHA-256, seven settings, three sockets and two successful plugin checks. The setup below uses the Linux bundle. The CLI on your host only inspects those artifacts. For an interactive marketplace use [the local stand](../../how-to/run-the-core-locally.md) in a separate shell instead.
+Expect `maxitor-extension-events id=events version=1.5.0 core=4.28.0`, a SHA-256, seven settings, three sockets and two successful plugin checks. The setup below uses the Linux bundle. The CLI on your host only inspects those artifacts. For an interactive marketplace use [the local stand](../../how-to/run-the-core-locally.md) in a separate shell instead.
 
 ## Check an optional subscriber
 
@@ -108,7 +108,7 @@ Setup selects the verified build and prepares migrations. Starting the web servi
 
 **Without delivery.** The generated `empty.yaml` pins the same core with `extensions: []`. On a separate clean Linux installation with that bundle and its installer environment, the equivalent setup command is `maxitor setup --profile "$RUN_DIR/empty.yaml"`. The example driver reserves its main instance for the events profile. Its admission group tests the empty path separately. Start the plain web service without the worker or event keys. Ordinary logging and legacy Notes 0.18.0 still work. An installed dependency on `events` blocks removal, even when disabled.
 
-**Adding optional subscriptions.** Use Maxitor 4.27.0, SDK 2.4.0 tools and events 1.5.0 together.
+**Adding optional subscriptions.** Use Maxitor 4.28.0, SDK 2.5.0 tools and events 1.5.0 together.
 Upgrade the core registry and extension with their existing data. Keep the prior release available until
 you verify its pending deliveries, saved receipts and access decisions after migration. A format 5 writer
 such as Notes can stay in place. A subscriber moving from a required connection needs a new format 6
@@ -139,7 +139,7 @@ export MAXITOR_EVENTS_DATABASE_URL=postgresql://127.0.0.1:5432/maxitor
 maxitor-core worker events
 ```
 
-The [launcher](../../../packages/maxitor/maxitor-core/maxitor/core/extensions/event_worker.py) checks the selected wheel, migration ledger and web generation before delivery. It performs no setup. The supervisor must restart the worker after a selection change. The worker prepares tomorrow's UTC partition and removes only closed days whose last resolution has passed the configured retention period. One unresolved position protects the entire day. Permanent decisions and plugin results survive cleanup.
+The [launcher](../../../packages/maxitor/maxitor-core/maxitor/core/extensions/event_worker.py) checks the selected wheel, migration ledger and web generation before delivery. It imports the verified extension before creating the writer, so delivery can use the writer’s existing AOA graph. It performs no setup. The supervisor must restart the worker after a selection change. The worker prepares tomorrow's UTC partition and removes only closed days whose last resolution has passed the configured retention period. One unresolved position protects the entire day. Permanent decisions and plugin results survive cleanup.
 
 After recovery, compare `GET /api/v1/core/passport` with the pinned release, confirm active coverage in Settings and check that the worker resolves an outstanding position. Follow [deployment recovery](../../how-to/run-the-core-locally.md#recover-an-extension-deployment) if the selected files or migration ledger disagree.
 

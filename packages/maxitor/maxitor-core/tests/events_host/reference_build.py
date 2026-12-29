@@ -22,7 +22,7 @@ else:
 
 FIXTURES = optional_build.FIXTURES
 PACKAGES = ("tasks", "projects", "calendar")
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def _export(name):
@@ -224,7 +224,7 @@ def _candidate(project, folder, change):
     shutil.copytree(project, target, ignore=shutil.ignore_patterns("__pycache__", "node_modules", ".next"))
     (manifest,) = (target / "src").glob("*/maxitor-plugin.yaml")
     data = yaml.safe_load(manifest.read_bytes())
-    version = "1.0.1"
+    version = "1.1.1"
     data["version"] = version
     contract = manifest.with_name("event-contract.json")
     projection = json.loads(contract.read_bytes())
@@ -239,7 +239,7 @@ def _candidate(project, folder, change):
     elif change == "unknown_target":
         data["references"]["uses"][0]["target"] = "missing_target"
     elif change == "old_sdk":
-        requirements = requirements.replace("sdk>=2.4", "sdk>=2.3")
+        requirements = requirements.replace("sdk>=2.5", "sdk>=2.3")
     elif change == "incompatible_release":
         data["dependencies"][0]["version"] = ">=1,<2"
     manifest.write_text(yaml.safe_dump(data, sort_keys=False))

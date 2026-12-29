@@ -67,12 +67,15 @@ class PluginAvailabilityAction(BaseAction[AvailabilityParams, AvailabilityResult
     async def availability_summary(
         self, params: AvailabilityParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> AvailabilityResult:
-        _ = box, connections
+        _ = box
         caller = cast(CallerResult, state["caller"])
         declaration = next((d for d in caller.origin.needs if d.passport_id == params.provider_id), None)
         if not declaration:
             raise OrganizationNotFoundError("not_found")
         available = params.provider_id in caller.access.providers(caller.origin.passport_id)
+        tokens = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY])
+        if available and tokens.review_proof(caller.access.direct_periods(caller.origin)) != caller.claims["edges"]:
+            raise SignInRefusedError("unauthorized")
         name = declaration.provider_name or (caller.access.by_id(params.provider_id).name if available else "")
         roots = attachment_ids(caller.origin.nodes, name) if name else {}
         shown = {n.full_name for n in caller.access.decision.visible}

@@ -31,7 +31,13 @@ from maxitor.core.plugins.entities import (
 )
 from maxitor.core.plugins.event_registry import declaration_rows
 from maxitor.core.plugins.schema_name import schema_name_of
-from maxitor.core.plugins.storage import registry_handover
+from maxitor.core.plugins.storage import (
+    registry_handover,
+    registry_removal_history,
+    registry_removal_inventory,
+    registry_removal_session,
+    registry_removal_worker,
+)
 from maxitor.core.plugins.storage.deploy_storage import CONNECTION_LIMIT, CoreKey
 from maxitor.core.plugins.storage.plugin_event_storage import ENABLED_PERIODS, PluginEventStorage
 from maxitor.core.plugins.storage.plugin_registry_storage_wrapper import REGISTRY_ENTITIES, PluginRegistryStorageWrapper
@@ -63,17 +69,44 @@ class PluginRegistryStorage(PostgresStorage):
     }
 
     def __init__(
-        self, *, schemas: CoreSchemas | None = None, selection_link: Path | None = None, **connection: Any
+        self, *, schemas: CoreSchemas | None = None, selection_link: Path | None = None,
+        removal_dsn: str | None = None, **connection: Any
     ) -> None:
         super().__init__(**connection)
         self._schemas = schemas or CoreSchemas()
         self._selection_link = selection_link
+        self._removal_dsn = removal_dsn or connection.get("connection_params")
+        self._worker_backend: tuple[int, str] | None = None
+        self._removal_owner: tuple[UUID, UUID, tuple[UUID, ...], int] | None = None
 
     @classmethod
     def get_wrapper_class(cls) -> type[PluginRegistryStorageWrapper]:
         return PluginRegistryStorageWrapper
 
     # Share the existing statements, never a storage instance, transaction or connection.
+    removal_session = registry_removal_session.removal_session
+    verify_removal_guards = registry_removal_session.verify_removal_guards
+    removal_transaction = registry_removal_session.removal_transaction
+    removal_snapshot = registry_removal_inventory.removal_snapshot
+    removal_releases = registry_removal_inventory.removal_releases
+    removal_layout = registry_removal_inventory.removal_layout
+    populated_tables = registry_removal_inventory.populated_tables
+    removal_candidates = registry_removal_worker.removal_candidates
+    removal_passports = registry_removal_worker.removal_passports
+    removal_claim = registry_removal_worker.removal_claim
+    verify_worker_claim = registry_removal_worker.verify_worker_claim
+    claim_transaction = registry_removal_worker.claim_transaction
+    record_removal = registry_removal_worker.record_removal
+    lock_removal = registry_removal_worker.lock_removal
+    removal_batch_sql = staticmethod(registry_removal_worker.removal_batch_sql)
+    delete_removal_rows = registry_removal_worker.delete_removal_rows
+    has_removal_rows = registry_removal_worker.has_removal_rows
+    count_removal_rows = registry_removal_worker.count_removal_rows
+    preceding_installations = registry_removal_history.preceding_installations
+    removal_installation = registry_removal_history.removal_installation
+    installation_intervals = registry_removal_history.installation_intervals
+    removal_scopes = registry_removal_history.removal_scopes
+    insert_removal_scope = registry_removal_history.insert_removal_scope
     activate_references = registry_handover.activate_references
     reference_versions = registry_handover.reference_versions
     reference_gates = registry_handover.reference_gates
@@ -91,6 +124,8 @@ class PluginRegistryStorage(PostgresStorage):
     organization_for = CoreStorage.organization_for
     event_installations = PluginEventStorage.event_installations
     unsettled_event_losses = PluginEventStorage.unsettled_event_losses
+    removal_event_losses = PluginEventStorage.removal_event_losses
+    removed_event_recipients = PluginEventStorage.removed_event_recipients
 
     async def acknowledge_event_losses(self, organization: UUID, periods: tuple[UUID, ...], at: datetime) -> None:
         """Only the validated extension acknowledgement may retire an outstanding obligation."""
@@ -155,6 +190,11 @@ class PluginRegistryStorage(PostgresStorage):
         except BaseException:
             await self.rollback()
             raise
+
+    @property
+    def removal_pid(self) -> int:
+        """Identify the exact backend holding the admission keys for the private reader."""
+        return registry_removal_session.removal_pid(self)
 
     # A normal loss and a revocation both close coverage at the organization change time.
     # Only revocation leaves work for the reconciler, even if the same scope reopens first.
@@ -369,6 +409,27 @@ class PluginRegistryStorage(PostgresStorage):
             (),
         )
 
+    async def access_periods(self, organization: UUID) -> list[OrganizationPluginCoreEntity]:
+        """Read the opening interval of each enabled installation and one predecessor per removed plugin."""
+        rows = await self._fetch(
+            ENABLED_PERIODS + """
+                SELECT h.id::text, h.plugin_id::text, h.state, h.valid_from_at
+                FROM starts s JOIN organization_plugin_versions h
+                  ON h.organization_id=$1 AND h.id=s.id AND h.valid_from_at=s.since
+                UNION ALL
+                SELECT DISTINCT ON (o.plugin_id) o.id::text, o.plugin_id::text, o.state, NULL::timestamptz
+                FROM organization_plugin o WHERE o.organization_id=$1 AND o.state='removed'
+            """,
+            (organization,),
+        )
+        return [
+            OrganizationPluginCoreEntity.partial(
+                id=row["id"], plugin_id=row["plugin_id"], state=OrganizationPluginLifecycle(row["state"]),
+                **({"valid_from_at": row["valid_from_at"]} if row["valid_from_at"] is not None else {}),
+            )
+            for row in rows
+        ]
+
     async def active_period(self, organization: UUID, installation: UUID) -> EventInstallationCoreEntity:
         row = await self._fetchrow(
             ENABLED_PERIODS + "SELECT id,since FROM starts WHERE id=$2", (organization, installation)
@@ -402,13 +463,13 @@ class PluginRegistryStorage(PostgresStorage):
 
     async def handover_installation(self, organization: UUID, installation: UUID) -> OrganizationPluginCoreEntity:
         row = await self._fetchrow(
-            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at
+            """SELECT id::text,organization_id::text,plugin_id::text,plugin_version_id::text,updated_at,state
                FROM organization_plugin WHERE organization_id=$1 AND id=$2 AND state='enabled'""",
             (organization, installation),
         )
         if not row:
             raise ValueError("installation unavailable")
-        return OrganizationPluginCoreEntity.partial(**row)
+        return OrganizationPluginCoreEntity.partial(**{**row, "state": OrganizationPluginLifecycle(row["state"])})
 
     async def update(
         self,

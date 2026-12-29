@@ -18,6 +18,11 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references.actions.check_reference_access_action import (
     CheckReferenceAccessAction,
     ReferenceAccessParams,
@@ -58,6 +63,7 @@ class ApplyReferenceStepResult(BaseResult):
 @connection(ReferenceOwnerStorageWrapper, key=OWNER, description="Transaction of the owner route")
 @connection(ReferenceBindingsController, key=BINDINGS, description="The owner's declared target actions")
 @depends(CheckReferenceAccessAction, mode=UseCase.extend, description="Verify current usage permission for a reservation")
+@depends(CheckInstallationWriteAction, mode=UseCase.include, description="Verify the signed installation under the organization lock")
 class ApplyReferenceStepAction(BaseAction[ApplyReferenceStepParams, ApplyReferenceStepResult]):
     @result_instance("scope", VerifiedReferenceScope, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Verify the original signed request and the final evidence for the exact step")
@@ -91,6 +97,9 @@ class ApplyReferenceStepAction(BaseAction[ApplyReferenceStepParams, ApplyReferen
         admission = await store.reference_admission(scope.organization_id, scope.owner_organization_plugin_id)
         if admission is None or admission.state.current_state != "open":
             raise ReferenceRefusalError("reference_unavailable", 409)
+        await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+            organization_id=scope.organization_id, installation_id=scope.owner_organization_plugin_id,
+        ), {WRITE: store})
         if params.step == "reserve":
             await box.run(CheckReferenceAccessAction, ReferenceAccessParams(
                 organization_id=scope.organization_id, target_type=params.request.target.type,

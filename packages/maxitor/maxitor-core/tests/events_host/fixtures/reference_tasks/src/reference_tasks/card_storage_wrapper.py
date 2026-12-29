@@ -49,6 +49,8 @@ class CardStorageWrapper(SqlStorageWrapper):
     acknowledge_reference_step = ReferenceConsumerStorageWrapper.acknowledge_reference_step
     schedule_reference_retry = ReferenceConsumerStorageWrapper.schedule_reference_retry
     visible_reference_attachment = ReferenceConsumerStorageWrapper.visible_reference_attachment
+    recovery_selections = ReferenceConsumerStorageWrapper.recovery_selections
+    lock_write_selection = ReferenceConsumerStorageWrapper.lock_write_selection
     reference_admission = ReferenceConsumerStorageWrapper.reference_admission
 
     if DECLARED.targets:

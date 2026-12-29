@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -16,6 +16,7 @@ from maxitor_plugin_sdk.events.received_any_event import ReceivedAnyEvent
 from maxitor_plugin_sdk.events.received_result import ReceivedResult
 from maxitor_plugin_sdk.events.receiver_access import event_receiver
 from maxitor_plugin_sdk.events.receiver_auth_coordinator import ReceiverAuthCoordinator, verify_delivery
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from pydantic import Field
 
 from aoa.action_machine.exceptions.access_denied import AccessDenied
@@ -37,9 +38,18 @@ def test_receiver_requires_exact_scope_and_only_events():
         generation="a" * 32,
         receiver="/receive",
     )
-    token = issuer.issue_delivery(**target)
+    authority = InstallationAuthority(
+        organization_id=target["organization"], installation_id=uuid4(),
+        release=UUID(target["release"]), enabled_since=datetime.now(UTC),
+    )
+    token = issuer.issue_delivery(**target, authority=authority)
     claims = verify_delivery(token, issuer.jwks(), **target)
     assert claims["sub"] == "core:events" and claims["roles"] == ["events"]
+    assert InstallationAuthority.from_claims(claims) == authority
+    with pytest.raises(ValueError):
+        verify_delivery(issuer.issue_delivery(**target), issuer.jwks(), **target)
+    with pytest.raises(ValueError):
+        issuer.issue_delivery(**target, authority=authority.model_copy(update={"release": uuid4()}))
     assert claims["exp"] - claims["iat"] == 60
     assert issuer.read_writer(token) is None
     for field, other in (
@@ -97,10 +107,14 @@ async def test_receiver_decision_uses_the_authenticated_route():
     async def resolve(code):
         return organization if code == "atlas" else None
 
-    auth = ReceiverAuthCoordinator("io.test.notes", "v1", "a" * 32, "/events", keys, resolve)
+    authority = InstallationAuthority(
+        organization_id=organization, installation_id=uuid4(), release=uuid4(), enabled_since=datetime.now(UTC),
+    )
+    auth = ReceiverAuthCoordinator("io.test.notes", str(authority.release), "a" * 32, "/events", keys, resolve)
     token = issuer.issue_delivery(
         recipient="io.test.notes",
-        release="v1",
+        release=str(authority.release),
+        authority=authority,
         organization=organization,
         code="atlas",
         generation="a" * 32,
@@ -108,6 +122,7 @@ async def test_receiver_decision_uses_the_authenticated_route():
     )
     request = SimpleNamespace(headers={"authorization": "Bearer " + token}, path_params={"organization": "atlas"})
     caller = await auth.process(request)
+    assert caller.user.installation == authority
     key, stamp = identity()
     params = ReceiverParams(
         delivery=ReceivedAnyEvent(
@@ -140,6 +155,9 @@ async def test_receiver_decision_uses_the_authenticated_route():
 async def test_previous_grant_is_refused_even_before_token_expiry():
     issuer = PluginTokensController(Ed25519PrivateKey.generate())
     org, grant = uuid4(), uuid4()
+    authority = InstallationAuthority(
+        organization_id=org, installation_id=uuid4(), release=uuid4(), enabled_since=datetime.now(UTC),
+    )
 
     async def keys():
         return issuer.jwks()
@@ -148,13 +166,14 @@ async def test_previous_grant_is_refused_even_before_token_expiry():
         return org
 
     async def approval(organization, version):
-        assert organization == org and version == "v"
+        assert organization == org and version == str(authority.release)
         return grant
 
-    auth = ReceiverAuthCoordinator(JOURNAL_ID, "v", "a" * 32, PATH, keys, resolve, approval)
+    auth = ReceiverAuthCoordinator(JOURNAL_ID, str(authority.release), "a" * 32, PATH, keys, resolve, approval)
     token = issuer.issue_delivery(
         recipient=JOURNAL_ID,
-        release="v",
+        release=str(authority.release),
+        authority=authority,
         organization=org,
         code="atlas",
         generation="a" * 32,

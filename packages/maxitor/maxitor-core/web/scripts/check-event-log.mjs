@@ -33,7 +33,7 @@ function build() {
   for (const name of ["components/scale", "components/marks.tsx", "components/JournalAccess.tsx", "components/PluginEffects.tsx", "lib/pluginRequirements.ts", "lib/referenceRecovery.ts",
     "components/plugin-review.css",
     "components/EventStatus.tsx", "lib/colors.ts", "lib/moment.ts", "lib/eventStatus.ts",
-    "lib/eventAccess.ts", "lib/presence.ts", "lib/notifications.ts", "lib/core.ts", "lib/plugins-client.ts", "app/plugins.ts"]) copy(join(web, name), name);
+    "lib/eventAccess.ts", "lib/presence.ts", "lib/notifications.ts", "lib/core.ts", "lib/plugins-client.ts", "lib/plugin-removal.ts", "app/plugins.ts"]) copy(join(web, name), name);
   copy(join(host, "fixtures/browser/page.jsx"), "app/page.jsx");
   copy(join(host, "fixtures/browser/plugins-client.js"), "fixture.js");
   const config = JSON.parse(readFileSync(join(web, "tsconfig.json"), "utf8"));

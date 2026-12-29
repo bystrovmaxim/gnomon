@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from pydantic import Field
@@ -39,6 +39,8 @@ class InspectReferenceInventoryParams(BaseParams):
     participant: ReferenceParticipant = Field(description="Reviewed installation of the isolated backend")
     operation_id: UUID = Field(description="Operation that stopped admission")
     epoch: int = Field(ge=1, description="Current maintenance epoch")
+    mode: Literal["held", "preview", "guarded"] = Field(default="held", description="Source of admission evidence")
+    guard_pid: int | None = Field(default=None, gt=0, description="Backend owning both removal and installation keys")
 
 
 class InspectReferenceInventoryResult(BaseResult):
@@ -56,6 +58,20 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
     ) -> dict[str, Any]:
         store = cast(ReferenceMaintenanceStorage, connections[MAINTENANCE])
         party = params.participant
+        if (params.mode == "guarded") != (params.guard_pid is not None):
+            raise ValueError("missing or unexpected caller guard")
+        if params.mode != "held":
+            async with store.isolated(party, read_only=True):
+                if params.guard_pid:
+                    await store.verify_caller(party, params.operation_id, params.guard_pid)
+                gate = await store.observed_admission(party)
+                if (gate.state.current_state != "open" or gate.maintenance_operation_id is not None
+                        or gate.admission_epoch != params.epoch):
+                    raise ValueError("stale reference admission")
+                records = await store.held_records(party.organization_id)
+                if params.guard_pid:
+                    await store.verify_caller(party, params.operation_id, params.guard_pid)
+                return {"records": records}
         async with store.isolated(party):
             admission = await store.reference_admission(party.organization_id, party.installation_id)
             if not admission or admission.state.current_state != "held" or (
@@ -113,6 +129,7 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
         owned = cast(dict[str, Any], state["ownership"])
         pending, terminal = list(owned["pending"]), list(owned["terminal"])
         steps: set[UUID] = set()
+        generations = [(key, key) for key in pending]
         releases: list[UUID] = []
         origins = {}
         history = hashlib.sha256()
@@ -122,14 +139,19 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
             if isinstance(row, ReferenceStepCoreEntity) and row.acknowledged_at is None:
                 steps.add(cast(UUID, row.reference_attachment.id))
                 pending.append(row.id)
+                generations.append((row.id, cast(UUID, row.reference_attachment.id)))
                 if row.reference_step.id == "release":
                     releases.append(cast(UUID, row.reference_attachment.id))
             if isinstance(row, ReferenceOperationCoreEntity):
-                (pending if row.state.current_state == "prepared" else terminal).append(row.id)
+                if row.state.current_state == "prepared":
+                    pending.append(row.id)
+                    generations.append((row.id, cast(UUID, row.subject_reference_attachment.id)))
+                else:
+                    terminal.append(row.id)
                 if row.reference_action.id != "detach":
                     origins[row.subject_reference_attachment.id] = row
         return {"records": rows, "ownership": owned, "operations": {
-            "steps": steps, "releases": tuple(releases), "origins": origins, "history": history.hexdigest(),
+            "steps": steps, "generations": tuple(generations), "releases": tuple(releases), "origins": origins, "history": history.hexdigest(),
             "pending": tuple(pending), "terminal": tuple(terminal),
         }}
 
@@ -172,5 +194,6 @@ class InspectReferenceInventoryAction(BaseAction[InspectReferenceInventoryParams
             participant=party, operation_id=params.operation_id, epoch=params.epoch, history=operations["history"],
             targets=owned["targets"], protections=owned["protections"], attachments=tuple(attachments),
             pending_links=tuple(attempts), live=tuple(link.generation for link in (*owned["protections"], *attachments)),
+            pending_generations=operations["generations"],
             pending=operations["pending"], terminal=tuple(terminal), releases=operations["releases"],
         ))

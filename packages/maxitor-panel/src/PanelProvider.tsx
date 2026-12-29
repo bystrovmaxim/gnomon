@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, typ
 import { changeStepOfKey, stepOfKey, type StepKeyName } from "./keys";
 import { coreMessage, trusted, type CoreMessage, type MomentContext, type PageMessage, type Query, type Side } from "./protocol";
 import { resolveFollowEditors, setTabContext } from "./collaboration";
+import { frameInstallations } from "./shell/address";
 import { SHELL_VERSION } from "./version";
 
 type Panel = {
@@ -107,8 +108,10 @@ export function PanelProvider({
 
   // The page's own change keeps its context; the core's panel.location brings a new one.
   const show = useCallback(
-    (to: string, values: Query, moment: string | null, context: Omit<MomentContext, "at"> = kept.current) =>
-      router.replace(`${prefix}${to === "/" ? "" : to}${search(values, moment, context)}`, { scroll: false }),
+    (to: string, values: Query, moment: string | null, context?: Omit<MomentContext, "at">) => {
+      const query = context ? values : frameInstallations(values, new URLSearchParams(window.location.search));
+      router.replace(`${prefix}${to === "/" ? "" : to}${search(query, moment, context ?? kept.current)}`, { scroll: false });
+    },
     [prefix, router],
   );
 

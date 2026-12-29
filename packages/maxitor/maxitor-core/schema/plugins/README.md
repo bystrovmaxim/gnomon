@@ -95,3 +95,9 @@ is a logical identity. The core checks the selected releases and their direct co
 Only the installer can insert declarations and their first history periods, together in the release
 transaction. Each history permits one open period and rejects overlaps. Review and activation read
 immutable declarations. Plugin logins have no access. The registry holds no individual object links.
+
+## Accepted removal scope
+
+Migration `0016_plugin_removal.sql` follows the reference declarations. Build the `plugin_removal` snapshot with `schema.build.compile_schema()`. Its foreign keys require the installation and release tables. The organization and installation form a single key. A unique index allows one record per release of that installation across repeated switches. The core inserts and reads this immutable evidence. The installer can read it. Business rows, progress counters and external credentials never enter the scope.
+
+The migration takes the registry and organization schema names from the plugin migration search path. It installs `plugin_write_selection(uuid)` alongside the other organization functions. Only the plugin group gets execution through a grant. The deployment login and organization select the current enabled installation, release and continuous enabled period. Read it in a fresh statement after taking the organization lock. A missing or ambiguous result cannot authorize a write. Plugin roles acquire no registry table permissions.

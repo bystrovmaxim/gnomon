@@ -25,6 +25,8 @@ core's schema of functions.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -75,6 +77,7 @@ class NotesStorage(PostgresStorage):
     AI-CORE-END
     """
 
+    lock_write_selection = HandledEventsStorage.lock_write_selection
     lock_mark = HandledEventsStorage.lock_mark
     advance = HandledEventsStorage.advance
     receipts = HandledEventsStorage.receipts
@@ -100,6 +103,19 @@ class NotesStorage(PostgresStorage):
     def get_wrapper_class(cls) -> type[NotesStorageWrapper]:
         """A nested action receives the wrapper: it reads and writes, but never opens or ends a transaction."""
         return NotesStorageWrapper
+
+    @asynccontextmanager
+    async def write_transaction(self) -> AsyncIterator[None]:
+        """Keep write admission, effects and receipts on this connection through commit."""
+        await self.begin()
+        try:
+            yield
+            if self._in_transaction:
+                await self.commit()
+        except BaseException:
+            if self._in_transaction:
+                await self.rollback()
+            raise
 
     async def count_invitation(self, organization: UUID) -> None:
         """Increment only after the SDK has claimed the event on this connection."""
@@ -135,28 +151,24 @@ class NotesStorage(PostgresStorage):
         The title is read against the current items after the organization's lock, so of two members adding one title
         at once the second is refused; the unique key only guards.
         """
-        await self.begin()
-        try:
-            changed_at = await self._fetchval(change_time_sql(VERSION_TABLES), (organization_id,))
-            await self._title_free(organization_id, title, None)
-            item_id = str(uuid4())
-            await self._execute(
-                "INSERT INTO item (id, organization_id, title, created_at, updated_at)"
-                " VALUES ($1::text::uuid, $2::text::uuid, $3, $4, $4)",
-                (item_id, organization_id, title, changed_at),
-            )
-            await self._execute(
-                "INSERT INTO item_versions (organization_id, id, valid_from_at, valid_to_at, author_id, operation,"
-                " title, created_at, updated_at)"
-                " SELECT organization_id, id, $3, NULL, $4::text::uuid, $5, title, created_at, updated_at"
-                " FROM item WHERE organization_id = $1::text::uuid AND id = $2::text::uuid",
-                (organization_id, item_id, changed_at, author_id, operation),
-            )
-            moment = await self._fetchval(f"SELECT {moment_text('$1::timestamptz')}", (changed_at,))
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
+        if not self._in_transaction:
+            raise RuntimeError("an open Notes write transaction is required")
+        changed_at = await self._fetchval(change_time_sql(VERSION_TABLES), (organization_id,))
+        await self._title_free(organization_id, title, None)
+        item_id = str(uuid4())
+        await self._execute(
+            "INSERT INTO item (id, organization_id, title, created_at, updated_at)"
+            " VALUES ($1::text::uuid, $2::text::uuid, $3, $4, $4)",
+            (item_id, organization_id, title, changed_at),
+        )
+        await self._execute(
+            "INSERT INTO item_versions (organization_id, id, valid_from_at, valid_to_at, author_id, operation,"
+            " title, created_at, updated_at)"
+            " SELECT organization_id, id, $3, NULL, $4::text::uuid, $5, title, created_at, updated_at"
+            " FROM item WHERE organization_id = $1::text::uuid AND id = $2::text::uuid",
+            (organization_id, item_id, changed_at, author_id, operation),
+        )
+        moment = await self._fetchval(f"SELECT {moment_text('$1::timestamptz')}", (changed_at,))
         return item_id, str(moment)
 
     async def rename_item(
@@ -170,49 +182,44 @@ class NotesStorage(PostgresStorage):
         after ``base_moment`` is refused; the title it has writes nothing and answers its open version's start; a
         title another item has now is refused. Otherwise the open version closes and the new one opens.
         """
-        await self.begin()
-        try:
-            changed_at, now = await self._change_time(organization_id, base_moment)
-            row = await self._fetchrow(
-                "SELECT title FROM item WHERE organization_id = $1::text::uuid AND id = $2::text::uuid FOR UPDATE",
-                (organization_id, item_id),
-            )
-            if row is None:
-                raise NotesRefusalError("no_such_item", 404)
-            version = await self._fetchrow(
-                f"SELECT {moment_text('valid_from_at')} AS since,"
-                f" {member_name('organization_id', 'author_id', 'valid_from_at')} AS changed_by FROM item_versions"
-                " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND valid_to_at IS NULL",
-                (organization_id, item_id),
-            )
-            if version["since"] > base_moment:
-                raise NotesRefusalError("changed_since", 409, changed_by=version["changed_by"], changed_at=version["since"])
-            old = str(row["title"])
-            if old == title:
-                await self.rollback()
-                return old, str(version["since"]), False
-            await self._title_free(organization_id, title, item_id)
-            await self._execute(
-                "UPDATE item SET title = $3, updated_at = $4 WHERE organization_id = $1::text::uuid AND id = $2::text::uuid",
-                (organization_id, item_id, title, changed_at),
-            )
-            await self._execute(
-                "UPDATE item_versions SET valid_to_at = $3, closed_by = $4::text::uuid, closed_operation = $5"
-                " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND valid_to_at IS NULL AND valid_from_at < $3",
-                (organization_id, item_id, changed_at, editor_id, operation),
-            )
-            await self._execute(
-                "INSERT INTO item_versions (organization_id, id, valid_from_at, valid_to_at, author_id, operation,"
-                " title, created_at, updated_at)"
-                " SELECT organization_id, id, $3, NULL, $4::text::uuid, $5, title, created_at, updated_at"
-                " FROM item WHERE organization_id = $1::text::uuid AND id = $2::text::uuid"
-                " ON CONFLICT (organization_id, id, valid_from_at) DO UPDATE SET title = EXCLUDED.title, updated_at = EXCLUDED.updated_at",
-                (organization_id, item_id, changed_at, editor_id, operation),
-            )
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
+        if not self._in_transaction:
+            raise RuntimeError("an open Notes write transaction is required")
+        changed_at, now = await self._change_time(organization_id, base_moment)
+        row = await self._fetchrow(
+            "SELECT title FROM item WHERE organization_id = $1::text::uuid AND id = $2::text::uuid FOR UPDATE",
+            (organization_id, item_id),
+        )
+        if row is None:
+            raise NotesRefusalError("no_such_item", 404)
+        version = await self._fetchrow(
+            f"SELECT {moment_text('valid_from_at')} AS since,"
+            f" {member_name('organization_id', 'author_id', 'valid_from_at')} AS changed_by FROM item_versions"
+            " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND valid_to_at IS NULL",
+            (organization_id, item_id),
+        )
+        if version["since"] > base_moment:
+            raise NotesRefusalError("changed_since", 409, changed_by=version["changed_by"], changed_at=version["since"])
+        old = str(row["title"])
+        if old == title:
+            return old, str(version["since"]), False
+        await self._title_free(organization_id, title, item_id)
+        await self._execute(
+            "UPDATE item SET title = $3, updated_at = $4 WHERE organization_id = $1::text::uuid AND id = $2::text::uuid",
+            (organization_id, item_id, title, changed_at),
+        )
+        await self._execute(
+            "UPDATE item_versions SET valid_to_at = $3, closed_by = $4::text::uuid, closed_operation = $5"
+            " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND valid_to_at IS NULL AND valid_from_at < $3",
+            (organization_id, item_id, changed_at, editor_id, operation),
+        )
+        await self._execute(
+            "INSERT INTO item_versions (organization_id, id, valid_from_at, valid_to_at, author_id, operation,"
+            " title, created_at, updated_at)"
+            " SELECT organization_id, id, $3, NULL, $4::text::uuid, $5, title, created_at, updated_at"
+            " FROM item WHERE organization_id = $1::text::uuid AND id = $2::text::uuid"
+            " ON CONFLICT (organization_id, id, valid_from_at) DO UPDATE SET title = EXCLUDED.title, updated_at = EXCLUDED.updated_at",
+            (organization_id, item_id, changed_at, editor_id, operation),
+        )
         return old, now, True
 
     async def _title_free(self, organization_id: str, title: str, item_id: str | None) -> None:
@@ -247,22 +254,18 @@ class NotesStorage(PostgresStorage):
 
     async def add_note_change(self, organization_id: str, item_id: str, person_id: str, body: str, operation: str) -> str:
         """Write a new note into the person's draft and its first version in one transaction; return the change time."""
-        await self.begin()
-        try:
-            changed_at, now = await self._change_time_now(organization_id)
-            change_id, note_id = str(uuid4()), str(uuid4())
-            await self._execute(
-                "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
-                " base_body, base_revision, created_at, updated_at)"
-                " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5::text::uuid,"
-                " $4::text::uuid, 'new', $6, NULL, NULL, $7, $7)",
-                (change_id, organization_id, item_id, person_id, note_id, body, changed_at),
-            )
-            await self._open_change_version(organization_id, person_id, note_id, changed_at, person_id, operation)
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
+        if not self._in_transaction:
+            raise RuntimeError("an open Notes write transaction is required")
+        changed_at, now = await self._change_time_now(organization_id)
+        change_id, note_id = str(uuid4()), str(uuid4())
+        await self._execute(
+            "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
+            " base_body, base_revision, created_at, updated_at)"
+            " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5::text::uuid,"
+            " $4::text::uuid, 'new', $6, NULL, NULL, $7, $7)",
+            (change_id, organization_id, item_id, person_id, note_id, body, changed_at),
+        )
+        await self._open_change_version(organization_id, person_id, note_id, changed_at, person_id, operation)
         return now
 
     async def edit_note(
@@ -283,70 +286,63 @@ class NotesStorage(PostgresStorage):
         text; a change that leaves the note as it is published removes the draft's change. A note that never was is
         refused. The published note is never written.
         """
-        await self.begin()
-        try:
-            changed_at = await self._fetchval(change_time_sql(VERSION_TABLES), (organization_id,))
-            context = await self._fetchrow(
-                f"SELECT {moment_text('$1::timestamptz')} AS changed_at, i.id::text AS item_id, i.title AS item_title,"
-                " $5::text::uuid::text AS note_id, $4::text::uuid::text AS editor_id,"
-                f" {member_name('i.organization_id', '$4::text::uuid', '$1::timestamptz')} AS editor_name"
-                " FROM item i WHERE i.organization_id = $2::text::uuid AND i.id = $3::text::uuid",
-                (changed_at, organization_id, item_id, editor_id, note_id),
-            )
-            if context is None:
+        if not self._in_transaction:
+            raise RuntimeError("an open Notes write transaction is required")
+        changed_at = await self._fetchval(change_time_sql(VERSION_TABLES), (organization_id,))
+        context = await self._fetchrow(
+            f"SELECT {moment_text('$1::timestamptz')} AS changed_at, i.id::text AS item_id, i.title AS item_title,"
+            " $5::text::uuid::text AS note_id, $4::text::uuid::text AS editor_id,"
+            f" {member_name('i.organization_id', '$4::text::uuid', '$1::timestamptz')} AS editor_name"
+            " FROM item i WHERE i.organization_id = $2::text::uuid AND i.id = $3::text::uuid",
+            (changed_at, organization_id, item_id, editor_id, note_id),
+        )
+        if context is None:
+            raise NotesRefusalError("no_such_note", 404)
+        now = str(context["changed_at"])
+        edit = NoteEditCoreEntity(
+            item_id=context["item_id"], item_title=context["item_title"], note_id=context["note_id"],
+            editor_id=context["editor_id"], editor_name=context["editor_name"],
+        )
+        row = await self._fetchrow(
+            "SELECT id::text AS id, state, body, base_body, base_revision, writer_id::text AS writer_id"
+            " FROM note_change WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid"
+            " AND note_id = $3::text::uuid AND item_id = $4::text::uuid FOR UPDATE",
+            (organization_id, editor_id, note_id, item_id),
+        )
+        published = await self._fetchrow(
+            "SELECT writer_id::text AS writer_id, body FROM note"
+            " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND item_id = $3::text::uuid FOR UPDATE",
+            (organization_id, note_id, item_id),
+        )
+        base = base_body if row is None else row["base_body"]
+        if row is None:
+            writer_id = published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id)
+            if writer_id is None:
                 raise NotesRefusalError("no_such_note", 404)
-            now = str(context["changed_at"])
-            edit = NoteEditCoreEntity(
-                item_id=context["item_id"], item_title=context["item_title"], note_id=context["note_id"],
-                editor_id=context["editor_id"], editor_name=context["editor_name"],
+            if body == base or (published is not None and body == published["body"]):
+                return now, None
+            await self._execute(
+                "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
+                " base_body, base_revision, created_at, updated_at)"
+                " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5::text::uuid,"
+                " $6::text::uuid, 'changed', $7, $8, $9, $10, $10)",
+                (str(uuid4()), organization_id, item_id, editor_id, note_id, writer_id, body, base, base_revision, changed_at),
             )
-            row = await self._fetchrow(
-                "SELECT id::text AS id, state, body, base_body, base_revision, writer_id::text AS writer_id"
-                " FROM note_change WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid"
-                " AND note_id = $3::text::uuid AND item_id = $4::text::uuid FOR UPDATE",
-                (organization_id, editor_id, note_id, item_id),
+        else:
+            if body == base or (published is not None and body == published["body"]):
+                await self.discard_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
+                return now, edit
+            if row["state"] != "deleted" and row["body"] == body:
+                return now, None
+            # A new note edited again is still new: it was never published, so there is nothing it changes.
+            state = "new" if row["state"] == "new" else "changed"
+            await self._execute(
+                "UPDATE note_change SET state = $6, body = $4, updated_at = $5"
+                " WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid AND note_id = $3::text::uuid",
+                (organization_id, editor_id, note_id, body, changed_at, state),
             )
-            published = await self._fetchrow(
-                "SELECT writer_id::text AS writer_id, body FROM note"
-                " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid AND item_id = $3::text::uuid FOR UPDATE",
-                (organization_id, note_id, item_id),
-            )
-            base = base_body if row is None else row["base_body"]
-            if row is None:
-                writer_id = published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id)
-                if writer_id is None:
-                    raise NotesRefusalError("no_such_note", 404)
-                if body == base or (published is not None and body == published["body"]):
-                    await self.rollback()
-                    return now, None
-                await self._execute(
-                    "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
-                    " base_body, base_revision, created_at, updated_at)"
-                    " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5::text::uuid,"
-                    " $6::text::uuid, 'changed', $7, $8, $9, $10, $10)",
-                    (str(uuid4()), organization_id, item_id, editor_id, note_id, writer_id, body, base, base_revision, changed_at),
-                )
-            else:
-                if body == base or (published is not None and body == published["body"]):
-                    await self.discard_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
-                    await self.commit()
-                    return now, edit
-                if row["state"] != "deleted" and row["body"] == body:
-                    await self.rollback()
-                    return now, None
-                # A new note edited again is still new: it was never published, so there is nothing it changes.
-                state = "new" if row["state"] == "new" else "changed"
-                await self._execute(
-                    "UPDATE note_change SET state = $6, body = $4, updated_at = $5"
-                    " WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid AND note_id = $3::text::uuid",
-                    (organization_id, editor_id, note_id, body, changed_at, state),
-                )
-            await self._close_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
-            await self._open_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
+        await self._close_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
+        await self._open_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
         return now, edit
 
     async def delete_note(
@@ -364,74 +360,61 @@ class NotesStorage(PostgresStorage):
         A new note is removed from the draft; a published note becomes a deletion with its base. At every earlier
         moment, and for everyone else, the note stays as it is published.
         """
-        await self.begin()
-        try:
-            changed_at, now = await self._change_time_now(organization_id)
-            row = await self._fetchrow(
-                "SELECT id::text AS id, state, body, base_body, base_revision, writer_id::text AS writer_id"
-                " FROM note_change WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid"
-                " AND note_id = $3::text::uuid FOR UPDATE",
-                (organization_id, editor_id, note_id),
-            )
-            published = await self._fetchrow(
-                "SELECT writer_id::text AS writer_id, body FROM note"
-                " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid FOR UPDATE",
-                (organization_id, note_id),
-            )
-            if row is not None and row["state"] == "deleted":
-                await self.rollback()
+        if not self._in_transaction:
+            raise RuntimeError("an open Notes write transaction is required")
+        changed_at, now = await self._change_time_now(organization_id)
+        row = await self._fetchrow(
+            "SELECT id::text AS id, state, body, base_body, base_revision, writer_id::text AS writer_id"
+            " FROM note_change WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid"
+            " AND note_id = $3::text::uuid FOR UPDATE",
+            (organization_id, editor_id, note_id),
+        )
+        published = await self._fetchrow(
+            "SELECT writer_id::text AS writer_id, body FROM note"
+            " WHERE organization_id = $1::text::uuid AND id = $2::text::uuid FOR UPDATE",
+            (organization_id, note_id),
+        )
+        if row is not None and row["state"] == "deleted":
+            return now, False
+        if row is not None and row["state"] == "new":
+            await self.discard_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
+            return now, True
+        writer_id = row["writer_id"] if row is not None else (published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id))
+        if writer_id is None:
+            return now, False
+        if row is None:
+            if published is None:
                 return now, False
-            if row is not None and row["state"] == "new":
-                await self.discard_change(organization_id, editor_id, note_id, changed_at, editor_id, operation)
-                await self.commit()
-                return now, True
-            writer_id = row["writer_id"] if row is not None else (published["writer_id"] if published is not None else await self._note_writer(organization_id, note_id, item_id))
-            if writer_id is None:
-                await self.rollback()
-                return now, False
-            if row is None:
-                if published is None:
-                    await self.rollback()
-                    return now, False
-                await self._execute(
-                    "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
-                    " base_body, base_revision, created_at, updated_at)"
-                    " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5::text::uuid,"
-                    " $6::text::uuid, 'deleted', $7, $7, $8, $9, $9)",
-                    (str(uuid4()), organization_id, item_id, editor_id, note_id, writer_id, published["body"], base_revision, changed_at),
-                )
-            else:
-                await self._execute(
-                    "UPDATE note_change SET state = 'deleted', body = base_body, updated_at = $4"
-                    " WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid AND note_id = $3::text::uuid",
-                    (organization_id, editor_id, note_id, changed_at),
-                )
-            await self._close_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
-            await self._open_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
+            await self._execute(
+                "INSERT INTO note_change (id, organization_id, item_id, person_id, note_id, writer_id, state, body,"
+                " base_body, base_revision, created_at, updated_at)"
+                " VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text::uuid, $5::text::uuid,"
+                " $6::text::uuid, 'deleted', $7, $7, $8, $9, $9)",
+                (str(uuid4()), organization_id, item_id, editor_id, note_id, writer_id, published["body"], base_revision, changed_at),
+            )
+        else:
+            await self._execute(
+                "UPDATE note_change SET state = 'deleted', body = base_body, updated_at = $4"
+                " WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid AND note_id = $3::text::uuid",
+                (organization_id, editor_id, note_id, changed_at),
+            )
+        await self._close_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
+        await self._open_change_version(organization_id, editor_id, note_id, changed_at, editor_id, operation)
         return now, True
 
     async def revert_note_change(self, organization_id: str, note_id: str, person_id: str, operation: str) -> tuple[str, bool]:
         """Discard one draft change and report the time and whether the draft changed."""
-        await self.begin()
-        try:
-            changed_at, now = await self._change_time_now(organization_id)
-            row = await self._fetchrow(
-                "SELECT id::text AS id FROM note_change"
-                " WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid AND note_id = $3::text::uuid FOR UPDATE",
-                (organization_id, person_id, note_id),
-            )
-            if row is None:
-                await self.rollback()
-                return now, False
-            await self.discard_change(organization_id, person_id, note_id, changed_at, person_id, operation)
-            await self.commit()
-        except BaseException:
-            await self.rollback()
-            raise
+        if not self._in_transaction:
+            raise RuntimeError("an open Notes write transaction is required")
+        changed_at, now = await self._change_time_now(organization_id)
+        row = await self._fetchrow(
+            "SELECT id::text AS id FROM note_change"
+            " WHERE organization_id = $1::text::uuid AND person_id = $2::text::uuid AND note_id = $3::text::uuid FOR UPDATE",
+            (organization_id, person_id, note_id),
+        )
+        if row is None:
+            return now, False
+        await self.discard_change(organization_id, person_id, note_id, changed_at, person_id, operation)
         return now, True
 
     async def _change_time_now(self, organization_id: str) -> tuple[Any, str]:

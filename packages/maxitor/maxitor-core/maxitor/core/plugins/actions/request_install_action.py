@@ -63,7 +63,7 @@ class ChangeParams(PluginParams):
 class PluginStateResult(BaseResult):
     """The plugin's state in the organization after the action."""
 
-    state: str = Field(description="installing, enabled, disabled or removed")
+    state: str = Field(description="installing, enabled, disabled, removing or removed")
 
 
 @meta(description="Ask to install a plugin of the marketplace into the organization", domain=PluginsDomain)
@@ -134,6 +134,8 @@ class RequestInstallAction(BaseAction[ChangeParams, PluginStateResult]):
                     )
                 except TreeRefusedError as error:
                     raise ConflictError("navigation", detail=error.reason) from None
+                if any(selection.passport_id == params.passport_id for selection in plan.selections):
+                    raise ConflictError("stale_review")
                 if plan.proposed.blocked:
                     raise ConflictError("missing_dependency", missing=list(plan.proposed.blocked))
                 if plan.proposed.cycle:

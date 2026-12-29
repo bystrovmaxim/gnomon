@@ -10,12 +10,12 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.22.0
+version: 0.23.0
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
 
 requires:
-  maxitor: ">=4.27,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 
 dependencies:

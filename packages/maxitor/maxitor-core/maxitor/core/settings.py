@@ -62,6 +62,7 @@ class CoreSettings:
     selection: Selection | None = None
     writer: WriterSettings | None = None
     event_operators: frozenset[str] = frozenset()
+    removal_socket: Path | None = None
 
     @staticmethod
     def operator_accounts(raw: str) -> frozenset[str]:
@@ -108,6 +109,7 @@ class CoreSettings:
             postbox_key_id=key_id,
             postbox_secret=secret,
             geoip_database=Path(env["MAXITOR_GEOIP_DATABASE"]) if env.get("MAXITOR_GEOIP_DATABASE") else None,
+            removal_socket=Path(env["MAXITOR_REMOVAL_SOCKET"]) if env.get("MAXITOR_REMOVAL_SOCKET") else None,
             wheel_store=Path(env.get("MAXITOR_WHEEL_STORE", ".core-stand/wheels")),
             wheel_max_bytes=int(env.get("MAXITOR_WHEEL_MAX_BYTES", str(50 * 1024 * 1024))),
             gateway_key_file=Path(env["MAXITOR_GATEWAY_KEY_FILE"]),

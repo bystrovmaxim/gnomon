@@ -214,6 +214,29 @@ def reference_permissions(roles: tuple[str, ...]) -> tuple[tuple[str, bool, tupl
     return tuple((row["name"], row["insert"], tuple(row["update"])) for row in _participating(roles))
 
 
+@dataclass(frozen=True)
+class ReferenceTableShape:
+    """Physical facts from the same reviewed snapshot as the installation statements."""
+
+    name: str
+    columns: tuple[str, ...]
+    kinds: tuple[str, ...]
+    primary_key: tuple[str, ...]
+    parents: tuple[str, ...]
+    foreign_keys: tuple[str, ...]
+
+
+def reference_inventory(roles: tuple[str, ...]) -> tuple[ReferenceTableShape, ...]:
+    """Describe the selected SDK tables without importing SQLAlchemy at runtime."""
+    return tuple(
+        ReferenceTableShape(
+            row["name"], tuple(row["columns"]), tuple(row["kinds"]), tuple(row["primary_key"]), tuple(row["parents"]),
+            tuple(row["foreign_keys"]),
+        )
+        for row in _participating(roles)
+    )
+
+
 def reference_layout(roles: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
     """Expected ordered columns for each role in the installed release."""
     return {row["name"]: tuple(row["columns"]) for row in _participating(roles)}

@@ -7,7 +7,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function Dialog({ title, onClose, children, heading = true }: { title: string; onClose: () => void; children: ReactNode; heading?: boolean }) {
+export function Dialog({ title, onClose, children, heading = true, followPrivate = false }: {
+  title: string; onClose: () => void; children: ReactNode; heading?: boolean; followPrivate?: boolean;
+}) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -27,6 +29,7 @@ export function Dialog({ title, onClose, children, heading = true }: { title: st
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        data-follow-private={followPrivate ? "" : undefined}
         onWheel={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
       >

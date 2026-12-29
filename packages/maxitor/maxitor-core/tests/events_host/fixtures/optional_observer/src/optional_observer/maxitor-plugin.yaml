@@ -3,10 +3,10 @@ id: io.test.optional-observer
 name: optional_observer
 title: Optional observer
 description: Private test fixture for organization event delivery.
-version: 1.0.0
+version: 1.1.0
 sdk: 2
 requires:
-  maxitor: ">=4.26,<5"
+  maxitor: ">=4.28,<5"
   node: ">=22"
 backend:
   app: optional_observer.app:create_app
@@ -18,7 +18,7 @@ dependencies:
     version: ">=1.5,<2"
   - id: io.github.bystrovmaxim.notes
     name: notes
-    version: ">=0.21,<1"
+    version: ">=0.23,<1"
     optional: true
 database:
   schema: optional_observer/schema.yaml

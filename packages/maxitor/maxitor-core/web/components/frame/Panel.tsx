@@ -110,7 +110,7 @@ export function Panel({
     <main className="mx-panel">
       {/* Another owner is another frame: the key gives it a new frame and a new address. */}
       <ComparedFrames
-        key={owner}
+        key={owner + ":" + (opened.node.installation_id ?? "")}
         authority={authority}
         itemScope={opened.scope}
         code={code}

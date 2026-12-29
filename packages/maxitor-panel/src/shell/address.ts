@@ -110,6 +110,15 @@ export function milestoneActions(actions: readonly MilestoneAction[], context: M
   return actions.filter((each) => each.on === "milestone").map((action) => ({ title: action.title.replace("{ref}", milestone), action, milestone }));
 }
 
+/** Keep the mounted frame's installation through an optimistic navigation until the core confirms its address. */
+export function frameInstallations(query: Query, current: URLSearchParams): Query {
+  const values = { ...query };
+  current.forEach((value, name) => {
+    if (name.startsWith("_installation_")) values[name] = value;
+  });
+  return values;
+}
+
 /** The core's names a write would change — add, alter or drop — against the address it starts from. */
 export function changedReserved(next: Query, current: Query): string[] {
   const names = new Set([...Object.keys(next), ...Object.keys(current)].filter(isReserved));

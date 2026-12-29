@@ -217,3 +217,64 @@ async def test_internal_reads_are_member_and_recipient_specific_and_cannot_be_ex
     f.advance(f.selected(world, "catalog"))
     with receiver(world, name="board") as stale:
         assert not request(stale, token, "sources", sources, name="board").is_success
+
+
+def test_delegation_binds_each_recipient_to_its_uninterrupted_enabled_period(world):
+    from maxitor_plugin_sdk.installation_authority import InstallationAuthority
+
+    from tests.test_plugin_availability import ask
+
+    tokens = PluginTokensController(world.gateway_key)
+    owner = f.selected(world, "catalog")
+    consumer = f.selected(world, "board")
+    # Upgrading an enabled installation changes the selection proof but keeps the original enabled period.
+    f.advance(owner)
+    f.advance(consumer)
+    member = f.issued(world, tab=join(world, f.ORG), tab_revision=0)
+    backend = service(world)
+    for token, row in (
+        (member, consumer), (backend, consumer), (exchange(world, member, TARGET).json()["token"], owner),
+        (f.exchange(world, backend).json()["token"], owner),
+    ):
+        claims = tokens.read(token)
+        assert InstallationAuthority.from_claims(claims) == InstallationAuthority(
+            organization_id=UUID(row["organization_id"]), installation_id=UUID(row["id"]),
+            release=UUID(row["plugin_version_id"]), enabled_since=row["created_at"],
+        )
+    with receiver(world) as client:
+        scoped = exchange(world, member, TARGET).json()["token"]
+        assert request(client, scoped, TARGET).is_success
+        owner["state"] = "removing"
+        assert not request(client, scoped, TARGET).is_success
+        owner["state"] = "removed"
+        world.plugins.tables["organization_plugin"].append(dict(owner, state="enabled", id=str(uuid4())))
+        assert not request(client, scoped, TARGET).is_success
+        assert not exchange(world, member, TARGET).is_success
+        assert not f.exchange(world, backend).is_success
+        assert ask(world, member).status_code == ask(world, backend).status_code == 401
+        fresh = exchange(world, f.issued(world), TARGET).json()["token"]
+        assert request(client, fresh, TARGET).is_success
+
+
+@pytest.mark.parametrize("field", ["organization_id", "installation_id", "release", "enabled_since"])
+def test_gateway_rejects_missing_or_inconsistent_signed_recipient_claims(world, field):
+    import jwt
+
+    from tests.test_plugin_availability import ask
+
+    tokens = PluginTokensController(world.gateway_key)
+    original = f.issued(world)
+    delegated = f.exchange(world, original).json()["token"]
+    for token in (original, delegated):
+        claims = tokens.read(token)
+        for value in (None, "2024-01-01T10:00:00Z" if field == "enabled_since" else str(uuid4())):
+            if value is None:
+                claims.pop(field, None)
+            else:
+                claims[field] = value
+            invalid = jwt.encode(claims, world.gateway_key, algorithm="EdDSA", headers={"kid": tokens.kid})
+            if token == original:
+                assert ask(world, invalid).status_code == 401
+                assert f.exchange(world, invalid).status_code == 401
+            else:
+                assert f.replay(world, invalid).status_code == 401

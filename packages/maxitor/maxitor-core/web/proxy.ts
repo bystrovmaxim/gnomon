@@ -49,6 +49,27 @@ function decision(path: string, headers: Record<string, string>, body: object) {
   });
 }
 
+// A backend request keeps the frame's installation even when a fresh installation now serves the same path.
+// Shell requests (lists and history) carry their own captured id. The core compares every id with live access.
+function requestInstallations(request: NextRequest, plugin: string, organization: string, kind: string): Record<string, string> {
+  const captured: Record<string, string> = {};
+  if (kind === "backend") {
+    const id = request.headers.get("x-maxitor-installation");
+    if (id !== null) return { [plugin]: id };
+  }
+  const read = (params: URLSearchParams) => params.forEach((value, key) => {
+    const name = /^_installation_([a-z][a-z0-9_]{0,30})$/.exec(key)?.[1];
+    if (name) captured[name] = value;
+  });
+  if (kind === "frontend") {
+    read(request.nextUrl.searchParams);
+    if (Object.keys(captured).length || request.headers.get("rsc") !== "1") return captured;
+  }
+  const source = referringPage(request, plugin);
+  if (source?.page[3] === organization) read(source.query);
+  return captured;
+}
+
 function askPass(request: NextRequest, session: string, plugin: string, organization: string, kind: string): Promise<Response> {
   const tab = request.headers.get("x-maxitor-tab");
   const revision = request.headers.get("x-maxitor-tab-revision") ?? "";
@@ -56,7 +77,9 @@ function askPass(request: NextRequest, session: string, plugin: string, organiza
   const root = "/p/" + plugin + "/" + organization;
   const asset = kind === "frontend" && (PLUGIN_ASSET.test(path) || path.startsWith(root + "/_next/static/"));
   const page = kind === "frontend" && !asset ? "/" + plugin + path.slice(root.length).replace(/\/$/, "") : null;
+  const installations = asset ? {} : requestInstallations(request, plugin, organization, kind);
   return decision("/api/v1/gateway/pass", {cookie: `${SESSION_COOKIE}=${session}`, ...forwardedFor(request)}, {
+    ...(Object.keys(installations).length ? { installations } : {}),
     plugin, organization, kind, asset, page, method: request.method, write: !SAFE_METHODS.has(request.method),
     tab, tab_revision: /^\d{1,15}$/.test(revision) ? Number(revision) : null,
   });
@@ -138,6 +161,7 @@ async function gateway(request: NextRequest, match: RegExpExecArray): Promise<Ne
   const headers = new Headers(request.headers);
   headers.delete("cookie");
   headers.delete("x-maxitor-tab");
+  headers.delete("x-maxitor-installation");
   headers.delete("x-maxitor-tab-revision");
   headers.delete("authorization");
   if (pass.token) headers.set("authorization", `Bearer ${pass.token}`);
@@ -209,8 +233,8 @@ async function keepSession(request: NextRequest): Promise<NextResponse> {
   return NextResponse.next();
 }
 
-/** The plugin page a request for its scripts or styles comes from: its Referer, on this site, under the same plugin. */
-function assetPage(request: NextRequest, plugin: string): RegExpExecArray | null {
+/** The plugin page making the request, on this site and under the same plugin. */
+function referringPage(request: NextRequest, plugin: string): { page: RegExpExecArray; query: URLSearchParams } | null {
   const referer = request.headers.get("referer");
   if (!referer) return null;
   let from: URL;
@@ -224,7 +248,7 @@ function assetPage(request: NextRequest, plugin: string): RegExpExecArray | null
   if (!page || page[1] !== plugin || page[2]) return null;
   // The match keeps the asset's own path: only the plugin and the organization are taken from the page.
   page[0] = `/p/${plugin}/${page[3]}`;
-  return page;
+  return { page, query: from.searchParams };
 }
 
 export async function proxy(request: NextRequest) {
@@ -240,7 +264,7 @@ export async function proxy(request: NextRequest) {
   if (asset) {
     // The organization is the one of the page that asks for them, as its address names it; the gateway then checks
     // the session and the membership as for the page itself.
-    const page = assetPage(request, asset[1]);
+    const page = referringPage(request, asset[1])?.page;
     return page ? gateway(request, page) : refused(404, "not_found");
   }
   const plugin = PLUGIN_PATH.exec(path);

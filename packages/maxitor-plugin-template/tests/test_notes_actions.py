@@ -1,6 +1,9 @@
 # packages/maxitor-plugin-template/tests/test_notes_actions.py
 """The actions: a person outside the organization is refused by @access_decide and gets nothing; a member reads and writes in the organization of the address."""
 
+from datetime import datetime
+from uuid import UUID, uuid4
+
 import pytest
 from maxitor_notes.actions.add_item_action import AddItemAction, AddItemParams
 from maxitor_notes.actions.add_note_action import AddNoteAction, AddNoteParams
@@ -21,6 +24,8 @@ from maxitor_notes.entities.note_entity import NoteCoreEntity
 from maxitor_notes.membership import organization_access
 from maxitor_notes.organization_member import OrganizationMember
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
 from maxitor_plugin_sdk.roles import MemberRole, ServiceRole
 
 from aoa.action_machine.context import Context
@@ -35,10 +40,13 @@ ACME = "11111111-1111-1111-1111-111111111111"
 ANN = "33333333-3333-3333-3333-333333333333"
 ITEM = "22222222-2222-2222-2222-222222222222"
 MOMENT = "2026-11-08T10:15:00.123456Z"
+AUTHORITY = InstallationAuthority(
+    organization_id=UUID(ACME), installation_id=uuid4(), release=uuid4(), enabled_since=datetime.fromisoformat(MOMENT),
+)
 
 
 @meta(description="The notes storage answered from memory")
-@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity)
+@entities(InstallationSelectionCoreEntity, ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity)
 class ScriptedNotesStorage(NotesStorage):
     """The storage's methods answered from memory; every call recorded."""
 
@@ -49,6 +57,21 @@ class ScriptedNotesStorage(NotesStorage):
         #: The organization's items now, by title; the first is ITEM.
         self._items = items
         self._renamed = renamed
+
+    async def begin(self):
+        self._in_transaction = True
+
+    async def commit(self):
+        self._in_transaction = False
+
+    async def rollback(self):
+        self._in_transaction = False
+
+    async def lock_write_selection(self, organization):
+        assert self._in_transaction and organization == AUTHORITY.organization_id
+        return (InstallationSelectionCoreEntity(
+            organization_id=organization, id=AUTHORITY.installation_id, release_id=AUTHORITY.release, state="enabled", enabled_since=AUTHORITY.enabled_since,
+        ),)
 
     async def organization_of(self, code, user_id):
         self.calls.append(("organization_of", code, user_id))
@@ -117,7 +140,7 @@ class ScriptedNotesStorage(NotesStorage):
 
 
 def _context(organization: str, roles: tuple) -> Context:
-    return Context(user=OrganizationMember(user_id=ANN, session_id="s1", roles=roles, organization=organization))
+    return Context(user=OrganizationMember(user_id=ANN, session_id="s1", roles=roles, organization=organization, installation=AUTHORITY))
 
 
 async def _run(action, params, organization="acme", roles=(MemberRole,), storage=None):
@@ -278,7 +301,7 @@ async def test_the_published_notes_and_the_draft_are_read_at_the_moment_of_the_a
 
 
 @meta(description="The notes storage answering dated published notes")
-@entities(ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity)
+@entities(InstallationSelectionCoreEntity, ItemEntryCoreEntity, NoteCoreEntity, NoteEditCoreEntity, NoteAuthorCoreEntity)
 class DatedNotesStorage(ScriptedNotesStorage):
     """Published notes written and changed on different days, for the filters Written and Last change."""
 

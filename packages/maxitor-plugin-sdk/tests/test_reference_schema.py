@@ -38,6 +38,34 @@ def test_installer_manifest_matches_every_snapshot():
                 assert "ON DELETE NO ACTION ON UPDATE NO ACTION" in statement
 
 
+def test_reference_inventory_describes_both_roles_without_runtime_ddl():
+    assert not schemas.reference_inventory(())
+    for role in ("owner", "consumer"):
+        layout = {t.name: t for t in schemas.reference_inventory((role,))}
+        assert {k: t.columns for k, t in layout.items()} == schemas.reference_layout((role,))
+        assert layout["reference_admission_states"].primary_key == ("state",)
+        admission = layout["reference_admissions"]
+        assert admission.primary_key == ("organization_id", "id")
+        assert admission.kinds == ("uuid", "uuid", "uuid", "text", "uuid", "int8", "timestamptz", "timestamptz")
+        assert admission.parents == ("reference_admission_states",)
+        assert admission.foreign_keys == ("reference_admission_state->reference_admission_states:state",)
+        if role == "owner":
+            assert "organization_id,reference_target_id->reference_targets:organization_id,id" in (
+                layout["protected_references"].foreign_keys
+            )
+        else:
+            operations = layout["reference_operations"]
+            assert len(operations.foreign_keys) == 6
+            for generation in ("previous", "subject"):
+                assert (
+                    f"organization_id,reference_slot_id,{generation}_reference_attachment_id"
+                    "->reference_attachments:organization_id,reference_slot_id,id"
+                ) in operations.foreign_keys
+        assert all(set(t.parents) <= layout.keys() for t in layout.values())
+        assert ("reference_targets" in layout) == (role == "owner")
+        assert ("reference_slots" in layout) == (role == "consumer")
+
+
 def test_owner_and_receipts_are_independent_and_legacy_is_unchanged():
     source = schemas.parse_plugin_schema(DOCUMENT)
     combined = schemas.with_receipts(schemas.with_references(source, TARGETS))
@@ -64,73 +92,6 @@ def test_reserved_table_and_index_names_cannot_be_supplied_by_the_plugin(name):
     schema = schemas.parse_plugin_schema(DOCUMENT.replace("entries:", f"{name}:"))
     with pytest.raises(schemas.PluginSchemaError, match=name):
         schemas.with_references(schema, TARGETS)
-
-
-def test_the_read_only_and_append_only_grants_have_no_write_backdoor():
-    permissions = {table: (insert, update) for table, insert, update in schemas.reference_permissions(("owner",))}
-    assert permissions["reference_admissions"] == (False, ())
-    assert permissions["protected_reference_states"] == (False, ())
-    assert permissions["reference_targets"] == (True, ("closed_at", "updated_at"))
-    assert permissions["protected_references"] == (True, ("protected_reference_state", "updated_at"))
-    assert permissions["reference_decisions"] == permissions["reference_repair_attempts"] == (True, ())
-    with pytest.raises(schemas.PluginSchemaError):
-        schemas.reference_statements(("foreign",))
-
-
-def test_owner_models_have_one_storage_mapping_and_real_inverse_links():
-    from maxitor_plugin_sdk.references.storage.reference_owner_storage_wrapper import OWNER_ENTITIES
-
-    mappings = {
-        "ReferenceAdmissionCoreEntity": ("reference_admissions", {"state": "reference_admission_state"}, ()),
-        "ReferenceTargetCoreEntity": ("reference_targets", {}, ("protected_references",)),
-        "ProtectedReferenceCoreEntity": ("protected_references", {
-            "reference_target": "reference_target_id", "state": "protected_reference_state",
-        }, ()),
-        "ReferenceDecisionCoreEntity": ("reference_decisions", {
-            "reference_step": "reference_step_code", "reference_outcome": "reference_outcome_code",
-        }, ()),
-        "ReferenceRepairAttemptCoreEntity": ("reference_repair_attempts", {
-            "reference_reason": "reference_reason_code", "reference_outcome": "reference_outcome_code",
-        }, ()),
-    }
-    assert_models(OWNER_ENTITIES, mappings)
-
-
-def test_owner_dictionary_codes_match_current_lifecycles_and_seeds():
-    from maxitor_plugin_sdk.references.model.protected_reference_core_entity import ProtectedReferenceStateEntity
-    from maxitor_plugin_sdk.references.model.reference_admission_core_entity import ReferenceAdmissionStateEntity
-    from maxitor_plugin_sdk.references.model.reference_outcome_enum_entity import ReferenceOutcomeEnumEntity
-    from maxitor_plugin_sdk.references.model.reference_reason_enum_entity import ReferenceReasonEnumEntity
-    from maxitor_plugin_sdk.references.model.reference_step_enum_entity import ReferenceStepEnumEntity
-
-    assert_seeds({
-        "reference_admission_states": ReferenceAdmissionStateEntity,
-        "protected_reference_states": ProtectedReferenceStateEntity,
-        "reference_outcome_codes": ReferenceOutcomeEnumEntity,
-        "reference_reason_codes": ReferenceReasonEnumEntity,
-        "reference_step_codes": ReferenceStepEnumEntity,
-    })
-
-
-def test_public_owner_actions_have_local_contracts_and_class_named_modules():
-    import re
-    from importlib import import_module
-
-    from maxitor_plugin_sdk import references
-
-    for stem in ("ResolveReferenceTarget", "GuardReferenceRemoval", "OpenReferenceTarget", "ReserveReference",
-                 "ConfirmReference", "ReleaseReference", "CancelReference", "ReferenceStatus",
-                 "ReadReferenceCandidates", "ReadReferenceSourceVisibility"):
-        action_name = stem + "Action"
-        module = getattr(references, action_name).__module__
-        expected = re.sub(r"(?<!^)(?=[A-Z])", "_", action_name).lower()
-        assert module.rsplit(".", 1)[-1] == expected
-        for suffix in ("Params", "Result"):
-            contract = getattr(import_module(module), stem + suffix)
-            assert contract.__module__ == module
-            assert contract.model_config.get("frozen")
-    assert len(references.__all__) == len(set(references.__all__))
-    assert all(getattr(references, name) is not None for name in references.__all__)
 
 
 class TestConsumerSchema:

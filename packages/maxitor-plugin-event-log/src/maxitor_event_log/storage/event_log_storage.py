@@ -1,6 +1,8 @@
 """The only database resource of Event Log. All screen reads use version openings."""
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import UUID
 
@@ -9,6 +11,7 @@ from maxitor_plugin_sdk.events.event_receipt_mark_core_entity import EventReceip
 from maxitor_plugin_sdk.events.handled_event_core_entity import HandledEventCoreEntity
 from maxitor_plugin_sdk.events.handled_events_storage import HandledEventsStorage
 from maxitor_plugin_sdk.events.projection import canonical
+from maxitor_plugin_sdk.installation_selection_core_entity import InstallationSelectionCoreEntity
 from maxitor_plugin_sdk.moments import in_force
 
 from aoa.action_machine.intents.entities import entities
@@ -22,8 +25,20 @@ _VISIBLE = " AND (($2::text IS NULL AND valid_to_at IS NULL) OR (" + in_force("v
 
 
 @meta(description="Journal results and receipts on one subscriber connection")
-@entities(EventLogEntryCoreEntity, EventReceiptMarkCoreEntity, HandledEventCoreEntity)
+@entities(EventLogEntryCoreEntity, EventReceiptMarkCoreEntity, HandledEventCoreEntity, InstallationSelectionCoreEntity)
 class EventLogStorage(HandledEventsStorage):
+    @asynccontextmanager
+    async def write_transaction(self) -> AsyncIterator[None]:
+        """Keep the original installation lock through both the receipt and journal commit."""
+        await self.begin()
+        try:
+            yield
+            await self.commit()
+        except BaseException:
+            if self._in_transaction:
+                await self.rollback()
+            raise
+
     async def record(self, entry: EventLogEntryCoreEntity, operation: str) -> None:
         """The receipt lock is already held. Take the organization time inside this transaction."""
         opened = await self._fetchval(change_time_sql(("event_log_entries_versions",)), (str(entry.organization_id),))

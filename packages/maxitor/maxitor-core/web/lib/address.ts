@@ -29,6 +29,19 @@ export function readAddress(pathname: string, search: string | URLSearchParams):
   return { code, owner: owner ?? null, path: `/${rest.map(encodeURIComponent).join("/")}`, query, at };
 }
 
+/** Reserved query fields capture a page's own installation and the lists supplying its keys. */
+export function installationQuery(query: Record<string, string>, installations: Record<string, string>): Record<string, string> {
+  const clean = Object.fromEntries(Object.entries(query).filter(([key]) => !key.startsWith("_installation_")));
+  for (const [owner, id] of Object.entries(installations)) clean[`_installation_${owner}`] = id;
+  return clean;
+}
+
+export function linkInstallations(query: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(query)
+    .filter(([name]) => name.startsWith("_installation_"))
+    .map(([name, value]) => [name.slice("_installation_".length), value]));
+}
+
 /** The comparison's parameters beside `at` (spec 079, FR-018): the core's, like the moment. */
 export const COMPARISON = ["mode", "from"] as const;
 
@@ -50,9 +63,9 @@ export function queryString(query: Record<string, string>, at: string | null): s
 }
 
 /** The window address of a page: the organization first, then its owner and its path. */
-export function windowAddress(code: string, owner: string, path: string, query: Record<string, string> = {}, at: string | null = null): string {
+export function windowAddress(code: string, owner: string, path: string, query: Record<string, string> = {}, at: string | null = null, installations?: Record<string, string>): string {
   const inner = path === "/" ? "" : path;
-  return `/w/${encodeURIComponent(code)}/${encodeURIComponent(owner)}${inner}${queryString(query, at)}`;
+  return `/w/${encodeURIComponent(code)}/${encodeURIComponent(owner)}${inner}${queryString(installations ? installationQuery(query, inner ? installations : {}) : query, at)}`;
 }
 
 /** Put the scope's values into a page template: /items/{item_id} → /items/4f1c; each value is one path segment. */

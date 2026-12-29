@@ -117,6 +117,7 @@ async def test_wrong_or_unproved_reply_never_allows_an_earlier_release(contract,
 async def test_a_dead_owner_does_not_block_an_unrelated_generation_or_another_owner(contract):
     peer = contract.alternate = Owner(contract.dsn)
     peer.org, peer.consumer, peer.member = contract.owner.org, contract.owner.consumer, contract.owner.member
+    await contract.db.execute("INSERT INTO active_writers VALUES($1,$2,$3,'enabled',$4)", peer.org, peer.owner, peer.release, peer.period)
     await contract.db.execute(
         "INSERT INTO reference_admissions (organization_id,id,organization_plugin_id,admission_epoch,reference_admission_state,created_at)"
         " VALUES($1,$2,$3,1,'open',now())", peer.org, uuid4(), peer.owner,
@@ -153,3 +154,29 @@ async def test_only_the_locked_claim_can_acknowledge_a_response(contract):
         await store.close()
     assert not accepted
     assert await contract.db.fetchval("SELECT claim_id FROM reference_steps WHERE id=$1", row["id"]) == current
+
+
+@pytest.mark.parametrize("when", ["claim", "settlement"])
+async def test_recovery_keeps_its_original_consumer_even_if_the_release_is_reinstalled(contract, monkeypatch, when):
+    result = await contract.run(contract.params())
+    org, release = contract.owner.org, contract.authority.release
+    initial = sdk.ReferenceConsumerStorage.lock_write_selection
+    calls = []
+
+    async def before_lock(store, organization):
+        calls.append(organization)
+        if len(calls) == (1 if when == "claim" else 2):
+            await contract.db.execute(
+                "UPDATE active_writers SET installation_id=$1 WHERE organization_id=$2 AND release_id=$3", uuid4(), org, release,
+            )
+        return await initial(store, organization)
+
+    monkeypatch.setattr(sdk.ReferenceConsumerStorage, "lock_write_selection", before_lock)
+    assert await contract.due() == 0
+    assert len(calls) == (1 if when == "claim" else 2)
+    row = await contract.db.fetchrow(
+        "SELECT claim_id, acknowledged_at FROM reference_steps WHERE organization_id=$1"
+        " AND reference_attachment_id=$2 AND reference_step_code='confirm'", org, result.generation,
+    )
+    assert row["acknowledged_at"] is None
+    assert (row["claim_id"] is None) == (when == "claim")

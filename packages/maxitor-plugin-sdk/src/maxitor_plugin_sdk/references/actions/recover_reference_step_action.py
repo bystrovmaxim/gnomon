@@ -14,6 +14,11 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.model import BaseAction, BaseParams, BaseResult, BaseState
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.runtime.tools_box import ToolsBox
+from maxitor_plugin_sdk.check_installation_write_action import (
+    CheckInstallationWriteAction,
+    CheckInstallationWriteParams,
+)
+from maxitor_plugin_sdk.installation_write_storage import WRITE
 from maxitor_plugin_sdk.references.actions.read_reference_evidence_action import (
     ReadReferenceEvidenceAction,
     ReadReferenceEvidenceParams,
@@ -43,6 +48,7 @@ class RecoverReferenceStepResult(ReferenceInterventionResult, BaseResult):
 @connection(ReferenceConsumerStorage, key=CONSUMER, description="Read the original local decision")
 @connection(ReferenceGateway, key=REFERENCE_GATEWAY, description="Re-deliver the original cancellation")
 @depends(ReadReferenceEvidenceAction, mode=UseCase.extend, description="Re-derive the terminal cancellation")
+@depends(CheckInstallationWriteAction, mode=UseCase.extend, description="Verify the signed installation under the organization lock")
 class RecoverReferenceStepAction(BaseAction[RecoverReferenceStepParams, RecoverReferenceStepResult]):
     @result_instance("scope", VerifiedReferenceScope, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Verify operator intent and both installations")
@@ -80,6 +86,9 @@ class RecoverReferenceStepAction(BaseAction[RecoverReferenceStepParams, RecoverR
                 raise ReferenceRefusalError("reference_unavailable", 409)
             proofs: tuple[ReadReferenceEvidenceResult, ...] = ()
             if params.action == "reschedule":
+                await box.run(CheckInstallationWriteAction, CheckInstallationWriteParams(
+                    organization_id=organization, installation_id=consumer,
+                ), {WRITE: store})
                 scheduled = await store.schedule_reference_retry(
                     organization, consumer, params.owner_organization_plugin_id, operation, generation,
                 )

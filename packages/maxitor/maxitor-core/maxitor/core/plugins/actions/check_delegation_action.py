@@ -4,6 +4,7 @@ import base64
 from typing import Any, cast
 
 from maxitor.core.errors import OrganizationNotFoundError, SignInRefusedError
+from maxitor.core.plugins.actions.check_plugin_caller_action import CallerParams, CheckPluginCallerAction
 from maxitor.core.plugins.actions.exchange_token_action import AuthorizeDelegationAction, DirectParams, RouteParams
 from maxitor.core.plugins.actions.read_plugin_access_action import AccessParams, ReadPluginAccessAction
 from maxitor.core.plugins.plugin_tokens import PLUGIN_TOKENS_CONNECTION_KEY, PluginTokensController
@@ -41,6 +42,7 @@ class AcceptedDelegationResult(BaseResult):
 
 @meta(description="Recheck a delegated request at the selected provider", domain=PluginsDomain)
 @check_roles(GuestRole)
+@depends(CheckPluginCallerAction, mode=UseCase.extend, description="Recheck direct and service credentials at the recipient")
 @depends(AuthorizeDelegationAction, mode=UseCase.extend, description="Validate the actual method and target for one hop")
 @depends(ReadPluginAccessAction, mode=UseCase.extend, description="Recheck the internal reader and current releases")
 @connection(PluginRegistryStorage, key=REGISTRY, description="Current registry")
@@ -110,6 +112,9 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
                 ReadPluginAccessAction, AccessParams(organization=oid, account=claims["sub"]), {REGISTRY: store},
             )
             receiver = access.named(params.plugin)
+            expected = access.authorities[receiver.installation].model_dump(mode="json")
+            if not expected.items() <= claims.items():
+                raise SignInRefusedError("unauthorized")
             matches = [s for s in access.selections if s.installation == str(binding.owner_organization_plugin_id)]
             if len(matches) != 1:
                 raise OrganizationNotFoundError("not_found")
@@ -142,6 +147,36 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
                 raise SignInRefusedError("unauthorized")
         return {"internal": True}
 
+    @result_instance("accepted", bool, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Bind an original request to the authenticated plugin and the release running this backend")
+    @context_requires("user.credential")
+    async def direct_aspect(
+        self, params: VerifyDelegationParams, state: BaseState, box: ToolsBox, connections: Connections, ctx: ContextView,
+    ) -> dict[str, bool]:
+        if state["internal"]:
+            return {"accepted": True}
+        token = cast(SecretStr, ctx.get("user.credential"))
+        claims = cast(PluginTokensController, connections[PLUGIN_TOKENS_CONNECTION_KEY]).read(token.get_secret_value())
+        if not claims or claims.get("purpose") != "original":
+            return {"accepted": False}
+        root = f"/p/{params.plugin}/api/{params.organization}"
+        path = params.scope.partition("?")[0]
+        if params.body or path.startswith(root + "/references/v1/") or not (path == root or path.startswith(root + "/")):
+            raise SignInRefusedError("unauthorized")
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        async with store.read_period(params.organization, if_missing=SignInRefusedError("unauthorized")) as oid:
+            caller = await box.run(
+                CheckPluginCallerAction,
+                CallerParams(
+                    token=token, code=params.organization, organization=oid,
+                    write=params.method not in ("GET", "HEAD", "OPTIONS"),
+                ),
+                connections,
+            )
+            if caller.origin.name != params.plugin or caller.origin.version_id != params.release:
+                raise SignInRefusedError("unauthorized")
+        return {"accepted": True}
+
     @summary_aspect("Verify the proof against the current receiver and exact backend request")
     @context_requires("user.credential")
     async def check_summary(
@@ -152,7 +187,7 @@ class CheckDelegationAction(BaseAction[VerifyDelegationParams, AcceptedDelegatio
         connections: Connections,
         ctx: ContextView,
     ) -> AcceptedDelegationResult:
-        if state["internal"]:
+        if state["accepted"]:
             return AcceptedDelegationResult(accepted=True)
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         async with store.read_period(params.organization, if_missing=SignInRefusedError("unauthorized")) as oid:

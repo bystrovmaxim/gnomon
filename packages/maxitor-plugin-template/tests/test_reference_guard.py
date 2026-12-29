@@ -24,6 +24,7 @@ from maxitor_notes.notes_refusal_error import NotesRefusalError
 from maxitor_notes.organization_member import OrganizationMember
 from maxitor_notes.passport import PASSPORT
 from maxitor_notes.storage.notes_storage import NOTES_CONNECTION_KEY, NotesStorage
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from maxitor_plugin_sdk.plugin_schema import read_plugin_schema, reference_statements
 from maxitor_plugin_sdk.references import VerifiedReferenceScope
 from maxitor_plugin_sdk.references.reference_request import ReferenceRequest
@@ -37,6 +38,7 @@ from aoa.action_machine.runtime.tools_box import ToolsBox
 ORG, ACTOR, EDITOR, OWNER_ID, RELEASE = (uuid4() for _ in range(5))
 CONSUMERS = {"task": (uuid4(), uuid4()), "project": (uuid4(), uuid4())}
 PERIOD = datetime.now(UTC)
+AUTHORITY = InstallationAuthority(organization_id=ORG, installation_id=OWNER_ID, release=RELEASE, enabled_since=PERIOD)
 GATEWAY = Ed25519PrivateKey.generate()
 
 
@@ -72,11 +74,18 @@ async def notes(dsn, monkeypatch):
             CREATE EXTENSION btree_gist;
             CREATE TABLE member (id uuid PRIMARY KEY, organization_id uuid);
             CREATE FUNCTION change_time(uuid) RETURNS timestamptz LANGUAGE plpgsql AS $$
-            BEGIN PERFORM pg_advisory_xact_lock(hashtext($1::text)); RETURN clock_timestamp(); END $$;
+            BEGIN PERFORM pg_advisory_xact_lock(hashtext('organization:' || $1::text)); RETURN clock_timestamp(); END $$;
             CREATE FUNCTION watermark(uuid) RETURNS timestamptz LANGUAGE sql AS $$ SELECT clock_timestamp() $$;
             CREATE FUNCTION member_name(uuid,uuid,timestamptz) RETURNS text LANGUAGE sql AS $$ SELECT 'Anna'::text $$;
             CREATE FUNCTION member_organization(text,uuid) RETURNS uuid LANGUAGE sql AS
                 $$ SELECT organization_id FROM member WHERE id=$2 AND $1='atlas' $$;
+        """)
+        await db.execute(f"""
+            CREATE FUNCTION plugin_write_selection(uuid)
+            RETURNS TABLE(installation_id uuid, release_id uuid, state text, enabled_since timestamptz)
+            LANGUAGE sql AS $$
+                SELECT '{OWNER_ID}'::uuid, '{RELEASE}'::uuid, 'enabled', '{PERIOD.isoformat()}'::timestamptz WHERE $1='{ORG}'::uuid
+            $$;
         """)
         await db.execute("INSERT INTO member(id,organization_id) VALUES($1,$3),($2,$3)", ACTOR, EDITOR, ORG)
         for statement in build_statements(read_plugin_schema(PASSPORT.with_name("schema.yaml"))):
@@ -89,7 +98,8 @@ async def notes(dsn, monkeypatch):
             ORG, uuid4(), OWNER_ID,
         )
         machine = ActionProductMachine(graph_coordinator=create_node_graph_coordinator())
-        item, _ = await store.add_item(str(ORG), "December launch", str(ACTOR), "AddItemAction")
+        async with store.write_transaction():
+            item, _ = await store.add_item(str(ORG), "December launch", str(ACTOR), "AddItemAction")
         key = json.loads(OKPAlgorithm.to_jwk(GATEWAY.public_key()))
         key.update(kid="core", use="sig", alg="EdDSA")
         monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _client: {"keys": [key]})
@@ -112,7 +122,7 @@ async def notes(dsn, monkeypatch):
 
 async def run(notes, action, params, actor=ACTOR):
     _, store, machine, _, _ = notes
-    user = OrganizationMember(user_id=str(actor), session_id="tab", roles=(MemberRole,), organization="atlas")
+    user = OrganizationMember(user_id=str(actor), session_id="tab", roles=(MemberRole,), organization="atlas", installation=AUTHORITY)
     return await machine.run(Context(user=user), action, params, {NOTES_CONNECTION_KEY: store})
 
 
@@ -130,7 +140,8 @@ async def rollback(notes, revision):
 
 async def add(notes, text):
     db, store, _, item, _ = notes
-    await store.add_note_change(str(ORG), item, str(ACTOR), text, "AddNoteAction")
+    async with store.write_transaction():
+        await store.add_note_change(str(ORG), item, str(ACTOR), text, "AddNoteAction")
     return str(await db.fetchval("SELECT note_id FROM note_change WHERE body=$1", text))
 
 
@@ -157,7 +168,7 @@ async def gateway(notes, source, suffix, data=None):
         "iss": "maxitor", "aud": "io.github.bystrovmaxim.notes", "org": "atlas", "sid": "tab",
         "iat": instant, "exp": instant + 45, "purpose": "delegated", "source": passport,
         "roles": ["service"] if service else ["member"], "sub": "plugin:" + passport if service else str(ACTOR),
-        "reference": binding.model_dump(mode="json"),
+        "reference": binding.model_dump(mode="json"), **AUTHORITY.model_dump(mode="json"),
     }, GATEWAY, algorithm="EdDSA", headers={"kid": "core"})
     return await notes[4].request(method, path, content=body, headers={"authorization": "Bearer " + token, "content-type": "application/json"})
 
@@ -255,7 +266,8 @@ async def test_an_overwrite_never_bypasses_the_guard_but_give_up_keeps_the_text_
     await add(notes, "Independent")
     blocker = await protect(notes, key, "task", "42")
     lifetime = await db.fetchval("SELECT id FROM reference_targets WHERE target_key=$1", key)
-    await store.edit_note(str(ORG), item, key, "Edited", "Original", 1, str(EDITOR), "EditNoteAction")
+    async with store.write_transaction():
+        await store.edit_note(str(ORG), item, key, "Edited", "Original", 1, str(EDITOR), "EditNoteAction")
     assert (await publish(notes, EDITOR)).number == 2
     assert await db.fetchval("SELECT id FROM reference_targets WHERE target_key=$1 AND closed_at IS NULL", key) == lifetime
     before = await snapshot(db)

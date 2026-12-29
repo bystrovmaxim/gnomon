@@ -19,6 +19,7 @@ from typing import Any
 
 import jwt
 from maxitor_plugin_sdk.follow_guard import FollowGuard
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 
 from aoa.action_machine.auth.jwt_auth.jwt_auth_coordinator import JwtAuthCoordinator
 from aoa.action_machine.context import Context
@@ -55,12 +56,19 @@ class OrganizationAuthCoordinator(BaseCoordinator):
             return None
         # The coordinator above verified this exact bearer (signature, audience, issuer and expiry).
         bearer = request_data.headers.get("authorization", "").partition(" ")[2]
-        if not bearer or jwt.decode(bearer, options={"verify_signature": False}).get("org") != organization:
+        if not bearer:
+            return None
+        claims = jwt.decode(bearer, options={"verify_signature": False})
+        if claims.get("org") != organization:
+            return None
+        try:
+            installation = InstallationAuthority.from_claims(claims) if InstallationAuthority.model_fields.keys() & claims.keys() else None
+        except ValueError:
             return None
         if self._guard:
             reason = await self._guard.refusal(bearer, organization)
             if reason:
                 raise NotesRefusalError(reason, 403)
         user = context.user
-        member = OrganizationMember(user_id=user.user_id, session_id=user.session_id, roles=user.roles, organization=organization)
+        member = OrganizationMember(user_id=user.user_id, session_id=user.session_id, roles=user.roles, organization=organization, installation=installation)
         return Context(user=member, request=context.request, runtime=context.runtime)

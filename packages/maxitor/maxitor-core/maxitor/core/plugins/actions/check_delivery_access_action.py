@@ -15,6 +15,7 @@ from maxitor.core.plugins.storage.plugins_storage import PLUGINS_CONNECTION_KEY,
 from maxitor.core.roles import AccountRole, EventWriterRole
 from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID, PATH
 from maxitor_plugin_sdk.events.subscription import select_input
+from maxitor_plugin_sdk.installation_authority import InstallationAuthority
 from pydantic import Field
 
 from aoa.action_machine.intents.aspects import regular_aspect, summary_aspect
@@ -38,6 +39,7 @@ class DeliveryAccessResult(BaseResult):
     code: str = Field(default="", description="Organization address for an authorized recipient")
     release: str = Field(default="", description="Current compatible release identity")
     receiver: str = Field(default="", description="Approved path for this input kind")
+    authority: InstallationAuthority | None = Field(default=None, description="Exact installation authorized for dispatch")
 
 
 @meta(description="Verify a pending position against its original authority", domain=PluginsDomain)
@@ -80,7 +82,7 @@ class CheckDeliveryAccessAction(BaseAction[DeliveryAccessParams, DeliveryAccessR
         store = cast(PluginsStorage, connections[PLUGINS_CONNECTION_KEY])
         t = params.target
         org = await store.event_organization(str(t.organization))
-        if not org:
+        if not org or org.id != str(t.organization):
             return {"basis": "incompatible"}
         entries = await store.event_installations(t.organization, t.writer, recipient=t.subscriber)
         for row in entries:
@@ -145,4 +147,10 @@ class CheckDeliveryAccessAction(BaseAction[DeliveryAccessParams, DeliveryAccessR
             return DeliveryAccessResult(status="incompatible")
         if params.skip and await store.unsettled_event_losses(t.organization, t.subscriber):
             return DeliveryAccessResult(status="unavailable")
-        return DeliveryAccessResult(status="ready", release=release, code=str(state["code"]), receiver=receiver)
+        return DeliveryAccessResult(
+            status="ready", release=release, code=str(state["code"]), receiver=receiver,
+            authority=InstallationAuthority(
+                organization_id=t.organization, installation_id=row.id,
+                release=row.release.id, enabled_since=row.since,
+            ),
+        )

@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from maxitor.core.datamodel.plugins.organization_journal_grant import OrganizationJournalGrantCoreEntity
-from maxitor.core.plugins.entities import PluginVersionCoreEntity
+from maxitor.core.datamodel.plugins.plugin_version_core_entity import PluginVersionCoreEntity
 from maxitor.core.plugins.plugins_domain import PluginsDomain
 from pydantic import Field
 

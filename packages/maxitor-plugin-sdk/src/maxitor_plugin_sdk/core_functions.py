@@ -2,10 +2,11 @@
 """
 What a plugin needs of Maxitor's core, as the SQL that calls the core's functions — never its tables.
 
-A plugin's database user sees only its own schema and may execute five functions of the core's schema
+A plugin's database user sees only its own schema and may execute six functions of the core's schema
 ``organization``, found through its ``search_path``:
 
 ``change_time(organization)``                 the organization's lock and the core's change time for it
+``plugin_write_selection(organization)``       the active installation of this deployment after the lock
 ``watermark(organization)``                   the organization's last change in the core's tables
 ``is_member(organization, account)``          whether the account has an active user there now
 ``member_organization(code, account)``        the organization of the address when the account is active there
@@ -52,6 +53,13 @@ def watermark_sql(version_tables: Sequence[str]) -> str:
         "SELECT greatest(watermark($1::text::uuid),"
         f" (SELECT max(t) FROM ({_changes(version_tables)}) AS own))"
     )
+
+
+#: A fresh statement after acquiring the organization lock on the same connection. Refuse a transaction-wide snapshot.
+PLUGIN_WRITE_SELECTION_SQL = (
+    "SELECT installation_id, release_id, state, enabled_since FROM plugin_write_selection($1::uuid)"
+    " WHERE current_setting('transaction_isolation') = 'read committed' LIMIT 2"
+)
 
 
 #: One value: the organization ``$1`` (its address code) as text when the account ``$2`` is active there; NULL otherwise.

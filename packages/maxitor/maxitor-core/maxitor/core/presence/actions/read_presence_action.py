@@ -1,5 +1,6 @@
 """Publish the authorized page and read its roster changes."""
 
+import re
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import unquote_plus
 
@@ -104,7 +105,9 @@ def _public_query(query: str) -> str:
     fields = []
     for field in query.split("&"):
         key = unquote_plus(field.partition("=")[0])
-        if key not in {"edit", "methods"} and not key.startswith("_"):
+        if (key not in {"edit", "methods"} and not key.startswith("_")) or re.fullmatch(
+            r"_installation_[a-z][a-z0-9_]{0,30}=[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", field,
+        ):
             fields.append(field)
     return "&".join(fields)
 
@@ -194,10 +197,11 @@ class ReadPresenceAction(BaseAction[ReadPresenceParams, EmptyResult]):
             session,
             registry.page_access,
         )
-        page = await viewer.readable(params.page)
+        query = _public_query(params.query)
+        page = await viewer.readable(params.page, query)
         if registry.channels.get(socket) is not channel or params.view < channel.view:
             return EmptyResult()
-        registry.update(socket, page, params.view, activity, _public_query(params.query))
+        registry.update(socket, page, params.view, activity, query)
         binding = channel.binding
         if not params.collaboration or binding not in registry.tabs:
             return EmptyResult()

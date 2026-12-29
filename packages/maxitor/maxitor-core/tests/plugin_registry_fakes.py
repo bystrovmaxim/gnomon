@@ -70,13 +70,23 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
             None,
         )
 
+    access_periods = PluginRegistryStorage.access_periods
     selections = PluginRegistryStorage.selections
     releases = PluginRegistryStorage.releases
     _children = PluginRegistryStorage._children
 
     async def _fetch(self, query, params=None):
-        from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
-
+        if "FROM starts s JOIN organization_plugin_versions" in query:
+            return [
+                {
+                    "id": row.get("id", row["plugin_id"]),
+                    "plugin_id": row["plugin_id"],
+                    "state": row["state"],
+                    "valid_from_at": row.get("created_at", self.clock) if row["state"] == "enabled" else None,
+                }
+                for row in self.tables["organization_plugin"]
+                if row["organization_id"] == str(params[0]) and row["state"] in ("enabled", "removed")
+            ]
         if "AS registry_period" in query:
             return [
                 {
@@ -90,24 +100,7 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
                 if row["organization_id"] == params[0] and row["state"] != "removed"
             ]
         if "AS protected" in query:
-            result = []
-            for key in params[0]:
-                release = self._version_of(key)
-                owner = self._plugin_by("id", release["plugin_id"])
-                contract = getattr(self, "contracts", {}).get(key)
-                rules = contract.event_subscriptions.entities if contract else ()
-                result.append(
-                    dict(
-                        release,
-                        subscription_ids=[r.id for r in rules],
-                        subscription_writers=[r.writer_key for r in rules],
-                        name=owner["name"],
-                        title=owner["title"],
-                        passport_id=owner["passport_id"],
-                        protected=owner["passport_id"] == JOURNAL_ID or release.get("protected", False),
-                    )
-                )
-            return result
+            return self._protected_releases(params[0])
         for table in ("plugin_dependency", "plugin_optional_dependencies", "plugin_node"):
             if f"FROM {table} " in " ".join(query.split()):
                 found = []
@@ -121,3 +114,25 @@ class MemoryRegistryReadings(MemoryRuntimeReadings):
                         found.append(data)
                 return found
         raise AssertionError(query)
+
+    def _protected_releases(self, versions):
+        from maxitor_plugin_sdk.events.journal_policy import JOURNAL_ID
+
+        result = []
+        for key in versions:
+            release = self._version_of(key)
+            owner = self._plugin_by("id", release["plugin_id"])
+            contract = getattr(self, "contracts", {}).get(key)
+            rules = contract.event_subscriptions.entities if contract else ()
+            result.append(
+                dict(
+                    release,
+                    subscription_ids=[r.id for r in rules],
+                    subscription_writers=[r.writer_key for r in rules],
+                    name=owner["name"],
+                    title=owner["title"],
+                    passport_id=owner["passport_id"],
+                    protected=owner["passport_id"] == JOURNAL_ID or release.get("protected", False),
+                )
+            )
+        return result

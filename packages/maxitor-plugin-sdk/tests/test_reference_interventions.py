@@ -36,11 +36,11 @@ async def test_original_cancellation_and_attempt_are_atomic(owner, decision, mon
     )
     verified = VerifiedReferenceScope(
         purpose="repair", organization_id=owner.org, user_id=None, owner_organization_plugin_id=owner.owner,
-        owner_release_id=uuid4(), owner_period=moment, consumer_organization_plugin_id=owner.consumer,
+        owner_release_id=owner.release, owner_period=moment, consumer_organization_plugin_id=owner.consumer,
         consumer_release_id=uuid4(), consumer_period=moment, request_digest="a" * 64,
     )
     ctx = Context(user=ReferenceUser(
-        organization="atlas", user_id="plugin:test.consumer", roles=(ServiceRole,), reference_scope=verified,
+        organization="atlas", user_id="plugin:test.consumer", roles=(ServiceRole,), installation=owner.authority, reference_scope=verified,
         reference_input=proof,
     ))
     resource = owner.session()

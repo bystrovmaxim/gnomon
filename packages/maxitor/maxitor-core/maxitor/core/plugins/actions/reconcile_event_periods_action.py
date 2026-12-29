@@ -44,6 +44,33 @@ class ReconcileEventPeriodsAction(BaseAction[ReconcileParams, ReconcileResult]):
         pending = await store.unsettled_event_losses()
         return {"targets": list(dict.fromkeys((row.organization_id, plugin.passport_id) for row, plugin in pending))}
 
+    @result_instance("targets", list, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("retry", bool, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Replay missed recipient closures by original installation interval outside a transaction")
+    async def recipients_aspect(
+        self, params: ReconcileParams, state: BaseState, box: ToolsBox, connections: Connections
+    ) -> dict[str, Any]:
+        intake = cast(EventIntakeController, connections[INTAKE])
+        store = cast(PluginRegistryStorage, connections[REGISTRY])
+        retry = False
+        if params.activating or intake.ended_recovery_needed:
+            intake.ended_recovery_needed = False
+            after: tuple[UUID, UUID] | None = None
+            try:
+                while rows := await store.removed_event_recipients(after, 100):
+                    for organization, interval, plugin in rows:
+                        grant = interval.grant.entity.generation if interval.grant and interval.grant.entity else None
+                        await intake.ended(UUID(organization.id), plugin.passport_id, interval.since, grant)
+                        after = UUID(organization.id), interval.id
+                    if len(rows) < 100:
+                        break
+            except IntakeUnavailableError:
+                intake.ended_recovery_needed = retry = True
+            except BaseException:
+                intake.ended_recovery_needed = True
+                raise
+        return {"targets": state["targets"], "retry": retry}
+
     @summary_aspect("Recheck committed order under each guard and record only the exact durable acknowledgement")
     async def reconcile_summary(
         self, params: ReconcileParams, state: BaseState, box: ToolsBox, connections: Connections
@@ -52,7 +79,7 @@ class ReconcileEventPeriodsAction(BaseAction[ReconcileParams, ReconcileResult]):
         store = cast(PluginRegistryStorage, connections[REGISTRY])
         intake = cast(EventIntakeController, connections[INTAKE])
         acknowledged = 0
-        retry = False
+        retry = bool(state["retry"])
         for org, subscriber in cast(list[tuple[UUID, str]], state["targets"]):
             async with store.transaction():
                 if not params.activating:

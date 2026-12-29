@@ -6,6 +6,13 @@ from maxitor.core.plugins.entities import OrganizationJournalGrantCoreEntity
 class MemoryEventReadings:
     """Resolve event access against the same tables the organization actions update."""
 
+    async def removal_event_losses(self, organization, provider):
+        return [p for p in self.intervals if p.organization_id == organization and p.provider.id == str(provider)
+                and p.revoked_at is not None and p.reconciled_at is None]
+
+    async def removed_event_recipients(self, after, limit):
+        return []
+
     async def unsettled_event_losses(self, organization=None, subscriber=None):
         return []
 

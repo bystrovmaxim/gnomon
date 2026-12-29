@@ -61,17 +61,17 @@ def match_page(page: str, parts: list[str]) -> dict[str, str] | None:
     return scope
 
 
-PageAccess = Callable[[str, str, str, str], Awaitable[bool]]
+PageAccess = Callable[[str, str, str, str, str], Awaitable[bool]]
 
 
 async def readable_page(
-    check: PageAccess | None, member: dict[str, Any], account: str, session: str, requested: str
+    check: PageAccess | None, member: dict[str, Any], account: str, session: str, requested: str, query: str
 ) -> str | None:
     if requested == "/":
         return "/"
     if requested.startswith("/core/panel-test/") or requested == "/core/panel-test":
         return requested if member["is_admin"] else None
-    if check and await check(member["code"], account, session, requested):
+    if check and await check(member["code"], account, session, requested, query):
         return requested
     return None
 

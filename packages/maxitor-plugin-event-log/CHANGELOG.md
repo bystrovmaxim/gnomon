@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 — 2026-12-29 18:01
+
+### Changed
+
+Event Log checks the installation at the point it saves a delivery. Late replies cannot add rows to a new journal. A removed writer's earlier events stay in an independent journal. Removing the journal erases that organization's managed log and ends its approval. Use Maxitor 4.28 and SDK 2.5 and approve the exact package before receiving events.
+
 ## 1.3.0 — 2026-12-17 01:55
 
 ### Changed

@@ -82,10 +82,26 @@ async def _page_dialog(store: PluginsStorage, organization: str, page: str, anch
     if page == "/core/settings/plugins":
         if anchor in ("dialog:private-release", "dialog:private-upload"):
             return True
-        kind, _, passport = anchor.removeprefix("dialog:").partition(":")
-        if passport and kind in ("details", "install", "disable", "enable", "retry", "needed"):
-            return await store.plugin_for(organization, passport) is not None
+        return await _plugin_dialog(store, organization, anchor)
     return False
+
+
+async def _plugin_dialog(store: PluginsStorage, organization: str, anchor: str) -> bool:
+    """An offered version has no installation. A saved dialog must still belong to the same live row."""
+    kind, _, subject = anchor.removeprefix("dialog:").partition(":")
+    passport, separator, installation = subject.partition(":")
+    if not passport or kind not in ("details", "install", "disable", "enable", "retry", "needed"):
+        return False
+    row = await store.plugin_for(organization, passport)
+    if row is None:
+        return False
+    if row["row_id"] is None:
+        return not installation and ((kind == "install" and not separator) or (kind == "details" and bool(separator)))
+    if installation != row["row_id"] or row["row_state"] in ("removing", "removed"):
+        return False
+    return kind == "details" or row["row_state"] == {
+        "disable": "enabled", "needed": "enabled", "enable": "disabled", "retry": "failed",
+    }.get(kind)
 
 
 async def _readable_at(

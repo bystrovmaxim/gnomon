@@ -14,9 +14,11 @@ from maxitor_plugin_sdk.events.machine import EventMachine
 from maxitor_plugin_sdk.events.writer_settings import WriterSettings
 from maxitor_plugin_sdk.roles import MemberRole
 
+from aoa.action_machine.intents.entities import entities
 from tests.test_notes_actions import ACME, ITEM, MOMENT, ScriptedNotesStorage, _context
 
 
+@entities(*ScriptedNotesStorage._entities_info)
 class ReversalStorage(ScriptedNotesStorage):
     """A separate user action restores the earlier title."""
 
@@ -70,10 +72,11 @@ async def test_commit_before_log_has_no_record_to_recover(tmp_path):
     """Stop at the storage return boundary before the action reaches box.info."""
     persisted = []
 
+    @entities(*ScriptedNotesStorage._entities_info)
     class InterruptedStorage(ScriptedNotesStorage):
-        async def add_item(self, organization_id, title, author_id, operation):
-            result = await super().add_item(organization_id, title, author_id, operation)
-            persisted.append(result[0])
+        async def commit(self):
+            await super().commit()
+            persisted.append(ITEM)
             raise asyncio.CancelledError
 
     async def blocked(request):

@@ -5,6 +5,12 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.23.0 — 2026-12-29 18:01
+
+### Changed
+
+Notes checks the original installation when saving a note, publishing a revision or handling an invitation. After [permanent removal](README.md#remove-notes-with-a-subscriber) a new installation starts without the earlier items, drafts and revisions. Disabling still preserves them. Deploy with Maxitor 4.28 and SDK 2.5.
+
 ## 0.22.0 — 2026-12-20 23:47
 
 ### Added
