@@ -6,7 +6,9 @@ from itertools import pairwise
 from typing import Any, Literal, cast
 from uuid import UUID
 
+from maxitor.core.datamodel.plugins.removal_table_core_entity import RemovalTableCoreEntity
 from maxitor.core.plugins.actions.plan_removal_batches_action import PlanRemovalBatchesAction, PlanRemovalBatchesParams
+from maxitor.core.plugins.core_keys import core_keys
 from maxitor.core.plugins.entities import OrganizationPluginCoreEntity
 from maxitor.core.plugins.installer_role import InstallerRole
 from maxitor.core.plugins.plugins_domain import PluginsDomain
@@ -35,6 +37,7 @@ class InspectRemovalScopeParams(BaseParams):
     installation: UUID = Field(description="Stable installation identity")
     release: UUID = Field(description="Currently selected release")
     operation_id: UUID = Field(description="Correlation identity for this observation")
+    accepted: bool = Field(default=False, description="Reconcile a frozen removal instead of preparing a review")
     participants: tuple[UUID, ...] = Field(default=(), description="Affected installation IDs in this organization")
     expected_epochs: tuple[tuple[UUID, int], ...] = Field(default=(), description="Admissions acquired for this operation")
     guard_pid: int | None = Field(default=None, gt=0, description="Dedicated registry backend for final inspection")
@@ -52,6 +55,9 @@ class RemovalReferenceBinding:
 
 class InspectRemovalScopeResult(BaseResult):
     operation_id: UUID = Field(description="Echo of the inspection identity")
+    tables: tuple[RemovalTableCoreEntity, ...] = Field(default=(), exclude=True, repr=False, description="Local physical order")
+    resumed: bool = Field(default=False, exclude=True, description="A takeover was recorded after the initial pickup")
+    picked_up: bool = Field(default=False, exclude=True, description="A first pickup was recorded")
     bindings: tuple[RemovalReferenceBinding, ...] = Field(
         default=(), exclude=True, repr=False, description="Installer-local connection choices",
     )
@@ -71,6 +77,7 @@ class InspectRemovalScopeResult(BaseResult):
 class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRemovalScopeResult]):
     """An incomplete inventory cannot authorize any part of an installation."""
 
+    @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selection", OrganizationPluginCoreEntity, required=False)  # type: ignore[untyped-decorator]
     @result_instance("used", dict, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Reconcile the selected release with every contiguous interval and committed switch")
@@ -78,14 +85,15 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
         _ = state, box
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         current = await store.removal_installation(params.organization, params.installation)
-        if (current is None or current.state.current_state not in ("enabled", "disabled")
+        allowed = ("removing",) if params.accepted else ("enabled", "disabled")
+        if (current is None or current.state.current_state not in allowed
                 or current.id != str(params.installation) or current.organization_id != str(params.organization)
                 or current.plugin_version_id != str(params.release)):
-            return {"selection": None, "used": {}}
+            return {"selection": None, "used": {}, "cutoff": ()}
         history = await store.installation_intervals(params.organization, params.installation)
         if (not history or history[0].state.current_state != "installing"
                 or history[0].operation != "RequestInstallAction" or history[0].valid_from_at != current.created_at):
-            return {"selection": None, "used": {}}
+            return {"selection": None, "used": {}, "cutoff": ()}
         used: dict[str, datetime] = {}
         previous = None
         for row in history:
@@ -100,6 +108,8 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
                     row.operation == "ControlledHandoverAction" and previous.state.current_state == "enabled"
                     and row.state.current_state == "enabled"
                 ) if switched else previous.state.can_transition(row.state.current_state)
+                if previous.state.current_state == "removing":
+                    valid = not switched and row.state.current_state == "removing"
                 if not valid:
                     break
             if row.state.current_state in ("enabled", "disabled"):
@@ -111,38 +121,41 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
             last = history[-1]
             if (last.valid_to_at is None and last.plugin_version_id == current.plugin_version_id
                     and last.state.current_state == current.state.current_state and last.updated_at == current.updated_at):
-                return {"selection": current, "used": used}
-        return {"selection": None, "used": {}}
+                cutoff = tuple(h for h in history if h.state.current_state == "removing")
+                return {"selection": current, "used": used, "cutoff": cutoff}
+        return {"selection": None, "used": {}, "cutoff": ()}
 
     @result_instance("used", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selection", OrganizationPluginCoreEntity, required=False)  # type: ignore[untyped-decorator]
     @regular_aspect("Require evidence of completed cleanup for any previous successful installation")
     async def ownership_aspect(self, params: InspectRemovalScopeParams, state: BaseState, box: ToolsBox, connections: Connections) -> dict[str, Any]:
         _ = box
         current = cast(OrganizationPluginCoreEntity | None, state["selection"])
         if current is None:
-            return {"selection": None, "used": {}}
+            return {"selection": None, "used": {}, "cutoff": ()}
         store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
         earlier = await store.preceding_installations(params.organization, current.plugin_id, params.installation)
         for owner in earlier:
             if owner.state.current_state != "removed" or owner.updated_at is None or owner.updated_at >= current.created_at:
-                return {"selection": None, "used": {}}
+                return {"selection": None, "used": {}, "cutoff": ()}
             history = await store.installation_intervals(params.organization, UUID(owner.id))
             if (not history or history[0].valid_from_at != owner.created_at
                     or (history[-1].valid_to_at, history[-1].state.current_state, history[-1].valid_from_at)
                     != (None, "removed", owner.updated_at)
                     or any(left.valid_to_at != right.valid_from_at for left, right in pairwise(history))):
-                return {"selection": None, "used": {}}
+                return {"selection": None, "used": {}, "cutoff": ()}
             owned = {r.plugin_version_id for r in history if r.state.current_state in ("enabled", "disabled")}
             if owned:
                 settled = await store.removal_scopes(params.organization, UUID(owner.id))
                 if (len(history) < 2 or history[-2].state.current_state != "removing"
                         or {s.plugin_version.id for s in settled} != owned):
-                    return {"selection": None, "used": {}}
+                    return {"selection": None, "used": {}, "cutoff": ()}
             elif len(history) < 2 or history[-2].state.current_state != "failed":
-                return {"selection": None, "used": {}}
-        return {"selection": current, "used": state["used"]}
+                return {"selection": None, "used": {}, "cutoff": ()}
+        return {"selection": current, "used": state["used"], "cutoff": state["cutoff"]}
 
+    @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
     @result_instance("selection", OrganizationPluginCoreEntity, required=False)  # type: ignore[untyped-decorator]
     @result_instance("used", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("bindings", tuple, required=True)  # type: ignore[untyped-decorator]
@@ -198,12 +211,16 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
                 break
             bindings.append(RemovalReferenceBinding(party, namespace, epoch))
         complete = len(bindings) == len(params.participants)
-        return {"selection": state["selection"], "used": state["used"],
+        return {"selection": state["selection"], "used": state["used"], "cutoff": state["cutoff"],
                 "bindings": tuple(bindings) if complete else (), "guarded_writes": guarded_writes and complete}
 
-    @summary_aspect("Compare reviewed packages with deployed copies and return one complete scope")
-    async def inspection_summary(self, params: InspectRemovalScopeParams, state: BaseState, box: ToolsBox, connections: Connections) -> InspectRemovalScopeResult:
-        refused = InspectRemovalScopeResult(operation_id=params.operation_id, verified=False)
+    @result_instance("observed", InspectRemovalScopeResult, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("cutoff", tuple, required=True)  # type: ignore[untyped-decorator]
+    @regular_aspect("Compare reviewed packages with every deployed copy and reconstruct their deletion order")
+    async def layout_aspect(
+        self, params: InspectRemovalScopeParams, state: BaseState, box: ToolsBox, connections: Connections,
+    ) -> dict[str, Any]:
+        refused = {"observed": InspectRemovalScopeResult(operation_id=params.operation_id, verified=False), "cutoff": ()}
         current = cast(OrganizationPluginCoreEntity | None, state["selection"])
         if current is None or not state["used"]:
             return refused
@@ -213,6 +230,7 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
         used = cast(dict[str, datetime], state["used"])
         guarded_writes = cast(bool, state["guarded_writes"])
         verified = []
+        physical: list[RemovalTableCoreEntity] = []
         for release in releases:
             owner = release.plugin.entity
             if (owner is None or release.plugin.id != current.plugin_id or release.deployed_at is None
@@ -231,11 +249,15 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
                 break
             identity = UUID(release.id)
             layout = await store.removal_layout(identity) if managed else ()
+            declaration = contents.plugin_schema(include_receipts=True)
+            external = core_keys(contents.file(passport.get("database", {}).get("foreign_keys")), declaration)
+            required = sorted((key.table, f"{','.join(key.columns)}->{key.target}:{','.join(key.references)}") for key in external)
+            observed = sorted((table.id, key) for table in layout for key in table.core_keys)
             decision = await box.run(PlanRemovalBatchesAction, PlanRemovalBatchesParams(
                 release=identity, namespace=namespace or "", login=login or "",
-                declaration=contents.plugin_schema(include_receipts=True), layout=layout,
+                declaration=declaration, layout=layout,
             ), {})
-            if not decision.valid:
+            if not decision.valid or required != observed:
                 break
             if release.id not in used:
                 if managed and await store.populated_tables(params.organization, release, decision.tables):
@@ -244,15 +266,52 @@ class InspectRemovalScopeAction(BaseAction[InspectRemovalScopeParams, InspectRem
             guarded_writes = guarded_writes and contents.guarded_writes
             if "reference_admissions" in decision.tables and namespace:
                 gates = await store.reference_gates(namespace, params.organization)
-                if len(gates) != 1 or gates[0].organization_plugin_id != params.installation:
+                if not (params.accepted and not gates) and (
+                    len(gates) != 1 or gates[0].organization_plugin_id != params.installation
+                ):
                     break
+            by_name = {item.id: item for item in layout}
+            physical.extend(by_name[name] for name in decision.tables)
             verified.append(VerifiedRemovalRelease(
                 release=identity, wheel_digest=release.sha256, layout_digest=decision.digest, managed=managed,
             ))
         else:
             if len(verified) == len(used) and {str(item.release) for item in verified} == used.keys():
-                return InspectRemovalScopeResult(
+                result = InspectRemovalScopeResult(
+                    tables=tuple(t for t in physical if t.id != "reference_admissions")
+                    + tuple(t for t in physical if t.id == "reference_admissions"),
                     operation_id=params.operation_id, verified=True, releases=tuple(verified), guarded_writes=guarded_writes,
                     bindings=cast(tuple[RemovalReferenceBinding, ...], state["bindings"]),
                 )
+                return {"observed": result, "cutoff": state["cutoff"]}
         return refused
+
+    @summary_aspect("Match the immutable acceptance record and distinguish actual worker takeovers")
+    async def inspection_summary(
+        self, params: InspectRemovalScopeParams, state: BaseState, box: ToolsBox, connections: Connections,
+    ) -> InspectRemovalScopeResult:
+        result = cast(InspectRemovalScopeResult, state["observed"])
+        if not params.accepted or not result.verified:
+            return result
+        refused = InspectRemovalScopeResult(operation_id=params.operation_id, verified=False)
+        history = cast(tuple[OrganizationPluginCoreEntity, ...], state["cutoff"])
+        if not history or history[0].operation != "RemovePluginAction" or not history[0].author:
+            return refused
+        invalid_worker = any(
+            row.author or row.operation != ("RemovalTakeover" if pos else "RemovalPickup")
+            for pos, row in enumerate(history[1:])
+        )
+        store = cast(PluginRegistryStorageWrapper, connections[REGISTRY])
+        scope = await store.removal_scopes(params.organization, params.installation)
+        if invalid_worker or not scope or len(scope) != len(result.releases) or not result.guarded_writes:
+            return refused
+        expected = {(str(s.release), s.wheel_digest, s.layout_digest) for s in result.releases}
+        for item in scope:
+            if (item.organization_id, item.installation.id, item.created_at, item.updated_at) != (
+                params.organization, str(params.installation), history[0].valid_from_at, None,
+            ):
+                return refused
+            expected.discard((str(item.plugin_version.id), item.wheel_digest, item.layout_digest))
+        if expected:
+            return refused
+        return result.model_copy(update={"picked_up": len(history) > 1, "resumed": len(history) > 2})

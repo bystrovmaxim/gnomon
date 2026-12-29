@@ -25,17 +25,22 @@ USES = Table(
 RELEASE = uuid4()
 
 
-def physical(name: str, *, parents: tuple[str, ...] = ()) -> RemovalTableCoreEntity:
+def physical(
+    name: str, *, parents: tuple[str, ...] = (), namespace: str = "sample_1_0_0",
+) -> RemovalTableCoreEntity:
     history = name.endswith("_versions")
     own = "item_id" if name == "uses" else "name"
     service = ("valid_from_at", "valid_to_at", "valid_during", "author_id", "operation", "closed_by", "closed_operation")
     return RemovalTableCoreEntity(
-        id=name, columns=(("organization_id", "id", *service) if history else ("id", "organization_id"))
+        id=name, namespace=namespace, columns=(("organization_id", "id", *service) if history else ("id", "organization_id"))
         + (own, "created_at", "updated_at"),
         kinds=(("uuid", "uuid", "timestamptz", "timestamptz", "tstzrange", "uuid", "text", "uuid", "text")
                if history else ("uuid", "uuid")) + ("uuid" if name == "uses" else "text", "timestamptz", "timestamptz"),
         update_columns=(),
         primary_key=("organization_id", "id", "valid_from_at") if history else ("organization_id", "id"),
+        foreign_keys=tuple(
+            f"organization_id,{'item_id' if name == 'uses' else 'id'}->{parent}:organization_id,id" for parent in parents
+        ),
         parents=parents, indexed=True, owned=True, restricted=True, rights=("DELETE", "INSERT", "SELECT", "UPDATE"),
         definition=("fixture",), foreign_access=True,
     )
@@ -96,7 +101,8 @@ async def test_sdk_inventory_must_match_the_reviewed_types_and_keys(fault):
     for item in reference_inventory(roles):
         insert, grants = permissions[item.name]
         tables.append(RemovalTableCoreEntity(
-            id=item.name, columns=item.columns, kinds=item.kinds, update_columns=tuple(sorted(grants)),
+            id=item.name, namespace="sample_1_0_0", columns=item.columns, kinds=item.kinds,
+            update_columns=tuple(sorted(grants)), foreign_keys=item.foreign_keys,
             primary_key=item.primary_key, parents=item.parents, indexed=True, owned=True, restricted=True,
             rights=("INSERT", "SELECT") if insert else ("SELECT",), definition=("fixture",), foreign_access=True,
         ))
@@ -194,7 +200,11 @@ tables:
             created_at=start - timedelta(days=10), updated_at=start - timedelta(days=1),
         )
         store.preceding_installations.return_value = [earlier]
-    store.removal_layout = AsyncMock(return_value=(physical("items_versions"), physical("items")))
+    layouts = {
+        release: tuple(physical(name, namespace=f"sample_{number}_0_0") for name in ("items_versions", "items"))
+        for number, release in enumerate(versions, 1)
+    }
+    store.removal_layout = AsyncMock(side_effect=layouts.__getitem__)
     store.populated_tables = AsyncMock(return_value=[RemovalTableCoreEntity.partial(id="items")])
     wheel_store = Mock(spec=WheelStorage)
     wheel_store.contents.side_effect = wheels.__getitem__

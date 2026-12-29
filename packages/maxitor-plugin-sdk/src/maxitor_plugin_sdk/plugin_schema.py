@@ -223,6 +223,7 @@ class ReferenceTableShape:
     kinds: tuple[str, ...]
     primary_key: tuple[str, ...]
     parents: tuple[str, ...]
+    foreign_keys: tuple[str, ...]
 
 
 def reference_inventory(roles: tuple[str, ...]) -> tuple[ReferenceTableShape, ...]:
@@ -230,6 +231,7 @@ def reference_inventory(roles: tuple[str, ...]) -> tuple[ReferenceTableShape, ..
     return tuple(
         ReferenceTableShape(
             row["name"], tuple(row["columns"]), tuple(row["kinds"]), tuple(row["primary_key"]), tuple(row["parents"]),
+            tuple(row["foreign_keys"]),
         )
         for row in _participating(roles)
     )

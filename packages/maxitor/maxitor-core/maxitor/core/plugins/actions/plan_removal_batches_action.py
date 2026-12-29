@@ -39,6 +39,7 @@ class PlanRemovalBatchesResult(BaseResult):
 class PlanRemovalBatchesAction(BaseAction[PlanRemovalBatchesParams, PlanRemovalBatchesResult]):
     """Every relation must be known, including shared dictionaries that must survive."""
 
+    @result_instance("distinct", bool, required=True)  # type: ignore[untyped-decorator]
     @result_instance("types", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("expected", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("history", dict, required=True)  # type: ignore[untyped-decorator]
@@ -47,7 +48,7 @@ class PlanRemovalBatchesAction(BaseAction[PlanRemovalBatchesParams, PlanRemovalB
         self, params: PlanRemovalBatchesParams, state: BaseState, box: ToolsBox, connections: Connections
     ) -> dict[str, Any]:
         _ = state, box, connections
-        expected: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {}
+        expected: dict[str, tuple[tuple[str, ...], ...]] = {}
         history = {}
         types: dict[str, tuple[str, ...]] = {}
         aliases = {"integer": "int4", "bigint": "int8", "boolean": "bool"}
@@ -61,7 +62,11 @@ class PlanRemovalBatchesAction(BaseAction[PlanRemovalBatchesParams, PlanRemovalB
             }
             types[table.name] = tuple(kinds[column] for column in fields)
             key = ("organization_id", *table.primary_key)
-            expected[table.name] = (fields, key, writable, tuple(sorted({k.table for k in table.keys})))
+            foreign = tuple(sorted(
+                f"organization_id,{','.join(k.columns)}->{k.table}:organization_id,{','.join(k.references)}"
+                for k in table.keys
+            ))
+            expected[table.name] = (fields, key, writable, tuple(sorted({k.table for k in table.keys})), foreign)
             if not table.mechanics:
                 name = table.name + "_versions"
                 history[table.name] = name
@@ -72,16 +77,19 @@ class PlanRemovalBatchesAction(BaseAction[PlanRemovalBatchesParams, PlanRemovalB
                     author_id="uuid", operation="text", closed_by="uuid", closed_operation="text",
                 )
                 types[name] = tuple(kinds[column] for column in fields)
-                expected[name] = (fields, (*key, "valid_from_at"), writable, ())
+                expected[name] = (fields, (*key, "valid_from_at"), writable, (), ())
         roles = params.declaration.reference_roles
         inserts = {name for name, insert, _ in reference_permissions(roles) if insert}
-        for shape in reference_inventory(roles):
+        inventory = reference_inventory(roles)
+        for shape in inventory:
             rights = ("INSERT", "SELECT") if shape.name in inserts else ("SELECT",)
-            expected[shape.name] = (shape.columns, shape.primary_key, rights, shape.parents)
+            expected[shape.name] = (shape.columns, shape.primary_key, rights, shape.parents, shape.foreign_keys)
             types[shape.name] = shape.kinds
-        return {"expected": expected, "types": types, "history": history}
+        distinct = len(expected) == len(params.declaration.tables) + len(history) + len(inventory)
+        return {"expected": expected, "types": types, "history": history, "distinct": distinct}
 
     @result_instance("history", dict, required=True)  # type: ignore[untyped-decorator]
+    @result_instance("layout", dict, required=True)  # type: ignore[untyped-decorator]
     @result_instance("verified", bool, required=True)  # type: ignore[untyped-decorator]
     @result_instance("scoped", set, required=True)  # type: ignore[untyped-decorator]
     @regular_aspect("Compare exact columns, primary keys, grants and dependency access paths")
@@ -92,21 +100,31 @@ class PlanRemovalBatchesAction(BaseAction[PlanRemovalBatchesParams, PlanRemovalB
         expected = cast(dict[str, Any], state["expected"])
         types = cast(dict[str, tuple[str, ...]], state["types"])
         updates = {name: tuple(sorted(grants)) for name, _, grants in reference_permissions(params.declaration.reference_roles)}
-        scoped = {name for name, (columns, _, _, _) in expected.items() if "organization_id" in columns}
-        names = {item.id for item in params.layout}
-        verified = len(names) == len(params.layout) and names == expected.keys()
-        for item in params.layout:
+        scoped = {name for name, (columns, *_) in expected.items() if "organization_id" in columns}
+        layout = {
+            item.id: item.model_copy(update={
+                "foreign_keys": tuple(sorted(item.foreign_keys)), "parents": tuple(sorted(item.parents)),
+                "update_columns": tuple(sorted(item.update_columns)),
+            })
+            for item in params.layout
+        }
+        verified = bool(state["distinct"]) and len(layout) == len(params.layout) and layout.keys() == expected.keys()
+        for item in layout.values():
             if item.id not in expected:
                 continue
-            columns, key, rights, parents = expected[item.id]
-            identity = (item.columns, item.kinds, item.primary_key, item.parents)
+            columns, key, rights, parents, foreign = expected[item.id]
+            identity = (item.namespace, item.columns, item.kinds, item.primary_key)
             permissions = (item.rights, item.update_columns)
             accessible = item.owned and item.restricted and item.indexed
             usable = item.foreign_access if item.id in scoped else scoped.isdisjoint(item.parents)
-            if (identity != (columns, types[item.id], key, parents) or permissions != (rights, updates.get(item.id, ()))
-                    or not accessible or not usable or not set(item.parents).issubset(names)):
+            dependencies = item.parents == parents and item.foreign_keys == foreign and set(parents).issubset(layout)
+            if (
+                identity != (params.namespace, columns, types[item.id], key)
+                or permissions != (rights, updates.get(item.id, ()))
+                or not accessible or not usable or not dependencies
+            ):
                 verified = False
-        return {"verified": verified, "scoped": scoped, "history": state["history"]}
+        return {"verified": verified, "scoped": scoped, "layout": layout, "history": state["history"]}
 
     @summary_aspect("Order children before parents and freeze the verified layout independently of row counts")
     async def order_summary(
@@ -117,7 +135,7 @@ class PlanRemovalBatchesAction(BaseAction[PlanRemovalBatchesParams, PlanRemovalB
             return PlanRemovalBatchesResult(valid=False)
         history = cast(dict[str, str], state["history"])
         scoped = cast(set[str], state["scoped"])
-        layout = {item.id: item for item in params.layout}
+        layout = cast(dict[str, RemovalTableCoreEntity], state["layout"])
         remaining = set(scoped)
         ordered = []
         while remaining:

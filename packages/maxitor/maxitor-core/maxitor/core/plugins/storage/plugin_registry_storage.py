@@ -565,7 +565,29 @@ class PluginRegistryStorage(PostgresStorage):
     async def removal_layout(self, release: UUID) -> tuple[RemovalTableCoreEntity, ...]:
         """Read catalog facts through the installer login, using the registered namespace and role."""
         rows = await self._fetch(
-            """SELECT c.relname AS id,
+            """SELECT c.relname AS id,n.nspname AS namespace,
+                      ARRAY(SELECT concat(
+                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
+                                   FROM unnest(fk.conkey) WITH ORDINALITY AS k(num,pos)
+                                   JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num),
+                                  '->', parent.relname, ':',
+                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
+                                   FROM unnest(fk.confkey) WITH ORDINALITY AS k(num,pos)
+                                   JOIN pg_attribute a ON a.attrelid=parent.oid AND a.attnum=k.num))
+                            FROM pg_constraint fk JOIN pg_class parent ON parent.oid=fk.confrelid
+                            WHERE fk.conrelid=c.oid AND fk.contype='f' AND parent.relnamespace=n.oid
+                            ORDER BY 1) AS foreign_keys,
+                      ARRAY(SELECT concat(
+                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
+                                   FROM unnest(fk.conkey) WITH ORDINALITY AS k(num,pos)
+                                   JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num),
+                                  '->', parent.relname, ':',
+                                  (SELECT string_agg(a.attname,',' ORDER BY k.pos)
+                                   FROM unnest(fk.confkey) WITH ORDINALITY AS k(num,pos)
+                                   JOIN pg_attribute a ON a.attrelid=parent.oid AND a.attnum=k.num))
+                            FROM pg_constraint fk JOIN pg_class parent ON parent.oid=fk.confrelid
+                            WHERE fk.conrelid=c.oid AND fk.contype='f' AND parent.relnamespace<>n.oid
+                            ORDER BY 1) AS core_keys,
                       ARRAY(SELECT a.attname FROM pg_attribute a WHERE a.attrelid=c.oid
                             AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum) AS columns,
                       ARRAY(SELECT typ.typname FROM pg_attribute a JOIN pg_type typ ON typ.oid=a.atttypid
@@ -592,6 +614,10 @@ class PluginRegistryStorage(PostgresStorage):
                        AND has_schema_privilege(deployment.oid,n.oid,'USAGE')) AS owned,
                       (NOT c.relrowsecurity AND NOT c.relispartition AND NOT c.relhassubclass
                        AND NOT EXISTS(SELECT 1 FROM pg_trigger tr WHERE tr.tgrelid=c.oid AND NOT tr.tgisinternal)
+                       AND NOT EXISTS(SELECT 1 FROM pg_constraint fk JOIN pg_class parent ON parent.oid=fk.confrelid
+                                      JOIN pg_namespace pn ON pn.oid=parent.relnamespace
+                                      WHERE fk.conrelid=c.oid AND fk.contype='f' AND pn.oid<>n.oid
+                                      AND (pn.nspname<>$2 OR fk.confdeltype<>'r' OR NOT fk.convalidated))
                        AND NOT EXISTS(SELECT 1 FROM pg_constraint fk JOIN pg_class child ON child.oid=fk.conrelid
                                       WHERE fk.confrelid=c.oid AND fk.contype='f'
                                       AND (child.relnamespace<>n.oid OR fk.confdeltype NOT IN ('a','r')
@@ -615,7 +641,7 @@ class PluginRegistryStorage(PostgresStorage):
                JOIN pg_roles deployment ON deployment.rolname=v.database_user
                JOIN pg_class c ON c.relnamespace=n.oid AND c.relkind IN ('r','p','f','m','v')
                WHERE current_user='maxitor_installer' AND v.id=$1 ORDER BY c.relname""",
-            (release,),
+            (release, self._schemas.organization),
         )
         return tuple(RemovalTableCoreEntity(**row) for row in rows)
 
@@ -636,6 +662,55 @@ class PluginRegistryStorage(PostgresStorage):
         ]
         rows = await self._fetch(" UNION ALL ".join(probes), (organization,))
         return [RemovalTableCoreEntity.partial(id=row["id"]) for row in rows]
+
+    async def lock_removal(self, organization: UUID) -> datetime:
+        """Acquire the transaction-scoped deployment and organization guards in lifecycle order."""
+        await self.deployment_guard(organization=str(organization))
+        return await self.organization_lock(str(organization))
+
+    @staticmethod
+    def removal_batch_sql(table: RemovalTableCoreEntity) -> str:
+        """Bind only the tenant and the limit. The validated catalog supplies the complete key."""
+        if not table.namespace or not table.primary_key or table.primary_key[0] != "organization_id":
+            raise ValueError("unscoped removal table")
+        relation = f"{identifier(table.namespace)}.{identifier(table.id)}"
+        keys = tuple(identifier(key) for key in table.primary_key)
+        columns = ", ".join(keys)
+        predicate = " AND ".join(f"t.{key}=k.{key}" for key in keys)
+        return (
+            f"WITH keys AS MATERIALIZED (SELECT {columns} FROM {relation} WHERE organization_id=$1 "
+            f"ORDER BY {columns} LIMIT $2 FOR UPDATE), "
+            f"deleted AS (DELETE FROM {relation} t USING keys k WHERE t.organization_id=$1 AND {predicate} RETURNING 1) "
+            "SELECT (SELECT count(*) FROM keys) AS selected, (SELECT count(*) FROM deleted) AS deleted"
+        )
+
+    async def delete_removal_rows(self, organization: UUID, table: RemovalTableCoreEntity, limit: int) -> int:
+        """Delete at most one batch inside the installer's current transaction."""
+        if limit < 1 or not self._require_connection().is_in_transaction():
+            raise ValueError("bounded removal transaction required")
+        row = await self._fetchrow(self.removal_batch_sql(table), (organization, limit))
+        if not row or row["selected"] != row["deleted"] or not 0 < row["deleted"] <= limit:
+            raise ValueError("inconsistent removal count")
+        return int(row["deleted"])
+
+    async def has_removal_rows(self, organization: UUID, table: RemovalTableCoreEntity) -> bool:
+        """Check the verified organization-leading index without enumerating rows."""
+        relation = f"{identifier(table.namespace)}.{identifier(table.id)}"
+        present = await self._fetchval(f"SELECT EXISTS (SELECT 1 FROM {relation} WHERE organization_id=$1)", (organization,))
+        if not isinstance(present, bool):
+            raise ValueError("incomplete removal probe")
+        return present
+
+    async def count_removal_rows(self, organization: UUID, tables: tuple[RemovalTableCoreEntity, ...]) -> int:
+        """Read a complete count from the caller's consistent snapshot. Empty verified sets contribute zero."""
+        total = 0
+        for table in tables:
+            relation = f"{identifier(table.namespace)}.{identifier(table.id)}"
+            amount = await self._fetchval(f"SELECT count(*) FROM {relation} WHERE organization_id=$1", (organization,))
+            if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
+                raise ValueError("incomplete removal count")
+            total += amount
+        return total
 
     async def removal_installation(
         self, organization: UUID, installation: UUID

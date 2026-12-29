@@ -8,15 +8,17 @@ import socket
 import stat
 import struct
 import sys
+from collections import Counter
 from pathlib import Path
-from typing import Literal
-from uuid import UUID
+from typing import Annotated, Literal, cast
+from uuid import UUID, uuid4
 
 from maxitor.core.plugins.actions.inspect_removal_scope_action import (
     InspectRemovalScopeParams,
     InspectRemovalScopeResult,
 )
-from pydantic import TypeAdapter
+from maxitor.core.plugins.actions.read_removal_progress_action import ReadRemovalProgressResult
+from pydantic import Field, TypeAdapter
 
 from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseController
@@ -26,8 +28,12 @@ REQUEST_LIMIT = 4096
 RESPONSE_LIMIT = 256 * 1024
 type AdmissionOperation = Literal["acquire", "recover"]
 type AdmissionEpochs = tuple[tuple[UUID, int], ...]
-ADMISSION_REQUEST = TypeAdapter(tuple[AdmissionOperation, InspectRemovalScopeParams])
+PROGRESS_LIMIT = 64
+type ProgressIds = Annotated[tuple[UUID, ...], Field(min_length=1, max_length=PROGRESS_LIMIT)]
+type PrivateCommand = tuple[AdmissionOperation, InspectRemovalScopeParams] | tuple[Literal["progress"], UUID, UUID, ProgressIds]
+PRIVATE_COMMAND = TypeAdapter(cast(type[PrivateCommand], PrivateCommand))
 ADMISSION_RESPONSE = TypeAdapter(tuple[AdmissionOperation, UUID, AdmissionEpochs])
+PROGRESS_RESPONSE = TypeAdapter(tuple[Literal["progress"], UUID, tuple[ReadRemovalProgressResult, ...]])
 
 
 @meta(description="The paired installer can inspect the managed copies of an installation")
@@ -110,7 +116,7 @@ class RemovalInspectionController(BaseController):
     async def _admission(self, operation: AdmissionOperation, request: InspectRemovalScopeParams) -> AdmissionEpochs | None:
         if not request.guard_pid or request.expected_epochs or not request.participants:
             return None
-        data = await self._exchange(ADMISSION_REQUEST.dump_json((operation, request)))
+        data = await self._exchange(PRIVATE_COMMAND.dump_json((operation, request)))
         if not data:
             return None
         try:
@@ -129,3 +135,29 @@ class RemovalInspectionController(BaseController):
     async def recover(self, request: InspectRemovalScopeParams) -> bool:
         """After releasing the registry session, reopen only proven survivors of this operation."""
         return await self._admission("recover", request) == ()
+
+    async def progress(
+        self, organization: UUID, installations: tuple[UUID, ...],
+    ) -> dict[UUID, ReadRemovalProgressResult]:
+        """One bounded read for the visible installations. A missing or ambiguous observation stays unavailable."""
+        results = {
+            key: ReadRemovalProgressResult(organization=organization, installation=key) for key in installations
+        }
+        if not results or len(results) > PROGRESS_LIMIT:
+            return results
+        operation = uuid4()
+        data = await self._exchange(PRIVATE_COMMAND.dump_json(("progress", operation, organization, tuple(results))))
+        if not data:
+            return results
+        try:
+            _, identity, rows = PROGRESS_RESPONSE.validate_json(data, strict=True)
+        except ValueError:
+            return results
+        if identity != operation:
+            return results
+        counts = Counter(row.installation for row in rows)
+        for row in rows:
+            if (row.organization == organization and row.installation in results and counts[row.installation] == 1
+                    and row.available == (row.remaining_records is not None)):
+                results[row.installation] = row
+        return results

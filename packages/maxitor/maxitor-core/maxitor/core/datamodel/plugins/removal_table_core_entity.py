@@ -12,10 +12,13 @@ class RemovalTableCoreEntity(BaseCoreEntity):
     """Names are local to the deployment. No business value enters the inventory."""
 
     id: str = Field(description="Physical table name inside the selected schema.")
+    namespace: str = Field(description="Schema bound to an installer-verified physical table.")
     columns: tuple[str, ...] = Field(description="Column names in storage order.")
     kinds: tuple[str, ...] = Field(description="PostgreSQL types in column order.")
     update_columns: tuple[str, ...] = Field(description="Column grants when the login cannot update the entire table.")
     primary_key: tuple[str, ...] = Field(description="Complete ordered primary key.")
+    core_keys: tuple[str, ...] = Field(default=(), description="Ordered dependency columns to the core organization schema.")
+    foreign_keys: tuple[str, ...] = Field(description="Ordered local and referenced column pairs.")
     parents: tuple[str, ...] = Field(description="Referenced tables in the same schema.")
     indexed: bool = Field(description="Availability of the primary index for ordered lookup.")
     owned: bool = Field(description="Installer ownership of both the schema and the base table.")

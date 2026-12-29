@@ -18,9 +18,16 @@ from maxitor.core.plugins.actions.inspect_removal_scope_action import (
     InspectRemovalScopeParams,
     InspectRemovalScopeResult,
 )
+from maxitor.core.plugins.actions.read_removal_progress_action import (
+    ReadRemovalProgressAction,
+    ReadRemovalProgressParams,
+    ReadRemovalProgressResult,
+)
 from maxitor.core.plugins.removal_inspection_controller import (
-    ADMISSION_REQUEST,
     ADMISSION_RESPONSE,
+    PRIVATE_COMMAND,
+    PROGRESS_LIMIT,
+    PROGRESS_RESPONSE,
     REQUEST_LIMIT,
     RESPONSE_LIMIT,
     AdmissionEpochs,
@@ -39,6 +46,8 @@ from aoa.action_machine.exceptions.handle_error import HandleError
 from aoa.action_machine.resources import Connections
 from aoa.action_machine.resources.connection_scope import connection_scope
 from aoa.action_machine.runtime.action_product_machine import ActionProductMachine
+
+type ProgressTasks = dict[tuple[UUID, UUID], asyncio.Task[ReadRemovalProgressResult]]
 
 
 async def _snapshot(
@@ -155,23 +164,72 @@ async def _recover_interrupted(
         await asyncio.sleep(60)
 
 
+async def _read_progress(
+    machine: ActionProductMachine, connections: Mapping[str, Any], params: ReadRemovalProgressParams,
+    pending: ProgressTasks, capacity: asyncio.Semaphore,
+) -> ReadRemovalProgressResult:
+    """Keep the deadline, consistent snapshot and failure isolated to this one installation."""
+    bindings = {key: connections[key] for key in (REGISTRY, WHEELS_CONNECTION_KEY)}
+    try:
+        async with asyncio.timeout(4), capacity, connection_scope(bindings) as opened:
+            if opened is None:
+                raise ValueError("missing installer bindings")
+            store = cast(PluginRegistryStorage, opened[REGISTRY])
+            async with store.removal_snapshot():
+                result = await machine.run(
+                    INSTALLER, ReadRemovalProgressAction(), params,
+                    {REGISTRY: PluginRegistryStorageWrapper(store), WHEELS_CONNECTION_KEY: opened[WHEELS_CONNECTION_KEY]},
+                )
+                if (result.organization, result.installation) != (params.organization, params.installation):
+                    raise ValueError("stale progress observation")
+                return result
+    except Exception:
+        return ReadRemovalProgressResult(organization=params.organization, installation=params.installation)
+    finally:
+        pending.pop((params.organization, params.installation), None)
+
+
+async def _progress(
+    machine: ActionProductMachine, connections: Mapping[str, Any], organization: UUID, installations: tuple[UUID, ...],
+    pending: ProgressTasks, capacity: asyncio.Semaphore,
+) -> tuple[ReadRemovalProgressResult, ...]:
+    """Share in-flight reads across overlapping lists. No result survives its snapshot."""
+    if len(set(installations)) != len(installations):
+        raise ValueError("duplicate progress installation")
+    tasks = []
+    for installation in installations:
+        key = (organization, installation)
+        if key not in pending and len(pending) < 2 * PROGRESS_LIMIT:
+            params = ReadRemovalProgressParams(organization=organization, installation=installation)
+            pending[key] = asyncio.create_task(_read_progress(machine, connections, params, pending, capacity))
+        if key in pending:
+            tasks.append(asyncio.shield(pending[key]))
+    return tuple(await asyncio.gather(*tasks))
+
+
 async def _dispatch(
     data: bytes, machine: ActionProductMachine, connections: Mapping[str, Any],
     separate: Mapping[UUID, ReferenceBackend], worker_ready: bool,
+    capacity: asyncio.Semaphore, pending: ProgressTasks, progress_capacity: asyncio.Semaphore,
 ) -> bytes:
     """Keep control commands distinct from the original read-only request schema."""
     operation: AdmissionOperation | None = None
     if data.startswith(b"["):
-        operation, params = ADMISSION_REQUEST.validate_json(data, strict=True)
+        command = PRIVATE_COMMAND.validate_json(data, strict=True)
+        if command[0] == "progress":
+            _, identity, organization, installations = command
+            rows = await _progress(machine, connections, organization, installations, pending, progress_capacity)
+            return PROGRESS_RESPONSE.dump_json(("progress", identity, rows))
+        operation, params = command
         if (not params.guard_pid or params.expected_epochs or not params.participants
                 or len(set(params.participants)) != len(params.participants)):
             raise ValueError("invalid maintenance request")
     else:
         params = InspectRemovalScopeParams.model_validate_json(data)
-    if params.separate_releases or (operation == "acquire" and not worker_ready):
+    if params.accepted or params.separate_releases or (operation == "acquire" and not worker_ready):
         raise ValueError("unsupported maintenance request")
     bindings = {key: connections[key] for key in (REGISTRY, WHEELS_CONNECTION_KEY)}
-    async with connection_scope(bindings) as opened:
+    async with capacity, connection_scope(bindings) as opened:
         if opened is None:
             raise ValueError("missing installer bindings")
         if operation is None:
@@ -216,6 +274,8 @@ async def removal_listener(
     RemovalInspectionController.check_directory(address.parent)
     active: set[asyncio.Task[Any]] = set()
     capacity = asyncio.Semaphore(2)
+    pending: ProgressTasks = {}
+    progress_capacity = asyncio.Semaphore(2)
     external = dict(separate or {})
 
     async def respond(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -227,8 +287,7 @@ async def removal_listener(
                 if not RemovalInspectionController.trusted_peer(writer):
                     return
                 data = await reader.readuntil(b"\n")
-                async with capacity:
-                    reply = await _dispatch(data, machine, connections, external, worker_ready)
+                reply = await _dispatch(data, machine, connections, external, worker_ready, capacity, pending, progress_capacity)
                 if len(reply) <= RESPONSE_LIMIT:
                     writer.write(reply + b"\n")
                     await writer.drain()
@@ -254,9 +313,10 @@ async def removal_listener(
                         active.add(asyncio.create_task(_recover_interrupted(connections, external)))
                     yield
             finally:
-                for task in tuple(active):
+                running = (*active, *pending.values())
+                for task in running:
                     task.cancel()
-                await asyncio.gather(*active, return_exceptions=True)
+                await asyncio.gather(*running, return_exceptions=True)
                 if address.exists() and address.lstat().st_ino == inode:
                     address.unlink()
     finally:

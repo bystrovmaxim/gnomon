@@ -48,6 +48,19 @@ def test_reference_inventory_describes_both_roles_without_runtime_ddl():
         assert admission.primary_key == ("organization_id", "id")
         assert admission.kinds == ("uuid", "uuid", "uuid", "text", "uuid", "int8", "timestamptz", "timestamptz")
         assert admission.parents == ("reference_admission_states",)
+        assert admission.foreign_keys == ("reference_admission_state->reference_admission_states:state",)
+        if role == "owner":
+            assert "organization_id,reference_target_id->reference_targets:organization_id,id" in (
+                layout["protected_references"].foreign_keys
+            )
+        else:
+            operations = layout["reference_operations"]
+            assert len(operations.foreign_keys) == 6
+            for generation in ("previous", "subject"):
+                assert (
+                    f"organization_id,reference_slot_id,{generation}_reference_attachment_id"
+                    "->reference_attachments:organization_id,reference_slot_id,id"
+                ) in operations.foreign_keys
         assert all(set(t.parents) <= layout.keys() for t in layout.values())
         assert ("reference_targets" in layout) == (role == "owner")
         assert ("reference_slots" in layout) == (role == "consumer")

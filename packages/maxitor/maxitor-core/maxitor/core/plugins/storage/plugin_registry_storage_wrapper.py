@@ -139,6 +139,18 @@ class PluginRegistryStorageWrapper(SqlStorageWrapper):
     ) -> list[RemovalTableCoreEntity]:
         return await self._reader.populated_tables(organization, release, tables)
 
+    async def lock_removal(self, organization: UUID) -> datetime:
+        return await self._reader.lock_removal(organization)
+
+    async def delete_removal_rows(self, organization: UUID, table: RemovalTableCoreEntity, limit: int) -> int:
+        return await self._reader.delete_removal_rows(organization, table, limit)
+
+    async def has_removal_rows(self, organization: UUID, table: RemovalTableCoreEntity) -> bool:
+        return await self._reader.has_removal_rows(organization, table)
+
+    async def count_removal_rows(self, organization: UUID, tables: tuple[RemovalTableCoreEntity, ...]) -> int:
+        return await self._reader.count_removal_rows(organization, tables)
+
     async def removal_installation(
         self, organization: UUID, installation: UUID
     ) -> OrganizationPluginCoreEntity | None:
