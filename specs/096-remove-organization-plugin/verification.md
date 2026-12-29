@@ -246,4 +246,8 @@ The first packaging check caught installer actions leaking into the web graph th
 
 The Follow exercise caught a separate layout bug. A private sheet could resize the observer’s inert profile even when all input stayed private. The panel now marks the entire dialog private. In a two-account diagnostic the profile stayed 882 × 650 on desktop and 375 × 449 on a phone, rounded to the nearest pixel. The browser exercise compares both dimensions to the profile before confirmation within one pixel. Removing the flag caused exactly one failure among the 27 focused web tests.
 
+The [reference walkthrough](../095-protected-plugin-references/quickstart.md) now includes the separate owner schema tests. Omitting the file failed just the selector check. All five guide checks and all 68 tests selected by the corrected SDK command passed locally.
+
+Two Python 3.14 CI runs timed out before the first delivery in the [worker exercise](../../packages/maxitor/maxitor-core/tests/test_event_worker_launch.py). The verified extension had already been imported when the writer built its graph. Delivery immediately rebuilt that graph. A cold local Python 3.14 measurement took 1.004 seconds to reach the receiver, including 0.835 seconds for the two builds. Reusing the writer’s machine took 0.575 seconds in a separate run. The local runs did not reproduce the CI timeout. Counting graph builds failed just the worker test on the old code. The receiver must still get position one within five seconds. On a generation change the worker must still stop within three seconds and release the unresolved queue head.
+
 The local browser status, dedicated desktop and phone evidence and PR CI belong to the exact pushed commit. They are reported on the pull request.

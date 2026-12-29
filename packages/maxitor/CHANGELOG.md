@@ -13,7 +13,7 @@ An organization administrator can now review and permanently remove a plugin in 
 
 Use `POST /api/v1/plugins/preview` before `POST /api/v1/plugins/remove`. Track the original `installation_id` through `removing` and `removed`. A new copy has a new ID. Proxy requests for its backend must carry the new view's `installations` binding. The panel preserves the binding for the life of each view.
 
-Apply migration 0016 and pair the core with installer 1.11.0 using the private `MAXITOR_REMOVAL_SOCKET`. The installer resumes unfinished work after restart. Follow the [operator guide](tools/plugin-installer/README.md#removing-an-organization-plugin) before enabling removal.
+Apply migration 0016 and pair the core with installer 1.11.0 using the private `MAXITOR_REMOVAL_SOCKET`. The installer resumes unfinished work after restart. At startup the event delivery worker now builds its action graph once. Follow the [operator guide](tools/plugin-installer/README.md#removing-an-organization-plugin) before enabling removal.
 
 ## 4.27.0 — 2026-12-20 23:47
 

@@ -40,7 +40,7 @@ uv run --frozen --extra dev pytest "$CORE/tests/test_migration.py" -k '0015 or m
 uv run --frozen --extra dev pytest "$CORE/tests/test_event_handover.py" -k controlled_renewal
 
 # Phase 2
-uv run --frozen --extra dev pytest "$SDK/tests/test_reference_schema.py" "$SDK/tests/test_reference_owner.py" "$SDK/tests/test_plugin_schema.py" "$SDK/tests/test_handled_events.py"
+uv run --frozen --extra dev pytest "$SDK/tests/test_reference_schema.py" "$SDK/tests/test_reference_owner_schema.py" "$SDK/tests/test_reference_owner.py" "$SDK/tests/test_plugin_schema.py" "$SDK/tests/test_handled_events.py"
 uv run --frozen --extra dev pytest "$CORE/tests/test_reference_gateway.py" "$CORE/tests/test_reference_follow.py" "$CORE/tests/test_reference_blockers.py" "$CORE/tests/test_plugins_tokens.py" "$CORE/tests/test_plugins_ddl.py"
 uv run --frozen --extra dev pytest "$NOTES/tests/test_reference_guard.py" "$NOTES/tests/test_revisions.py" "$NOTES/tests/test_organization_auth.py"
 uv run --frozen --extra dev python "$CORE/tests/reference_registry_postgres.py"

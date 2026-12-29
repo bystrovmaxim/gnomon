@@ -139,7 +139,7 @@ export MAXITOR_EVENTS_DATABASE_URL=postgresql://127.0.0.1:5432/maxitor
 maxitor-core worker events
 ```
 
-The [launcher](../../../packages/maxitor/maxitor-core/maxitor/core/extensions/event_worker.py) checks the selected wheel, migration ledger and web generation before delivery. It performs no setup. The supervisor must restart the worker after a selection change. The worker prepares tomorrow's UTC partition and removes only closed days whose last resolution has passed the configured retention period. One unresolved position protects the entire day. Permanent decisions and plugin results survive cleanup.
+The [launcher](../../../packages/maxitor/maxitor-core/maxitor/core/extensions/event_worker.py) checks the selected wheel, migration ledger and web generation before delivery. It imports the verified extension before creating the writer, so delivery can use the writer’s existing AOA graph. It performs no setup. The supervisor must restart the worker after a selection change. The worker prepares tomorrow's UTC partition and removes only closed days whose last resolution has passed the configured retention period. One unresolved position protects the entire day. Permanent decisions and plugin results survive cleanup.
 
 After recovery, compare `GET /api/v1/core/passport` with the pinned release, confirm active coverage in Settings and check that the worker resolves an outstanding position. Follow [deployment recovery](../../how-to/run-the-core-locally.md#recover-an-extension-deployment) if the selected files or migration ledger disagree.
 

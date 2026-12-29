@@ -6,6 +6,7 @@ import json
 import secrets
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -13,6 +14,7 @@ from maxitor.core import launch
 from maxitor.core.extensions import event_worker
 from maxitor.core.extensions.registered_socket import registered_sockets
 from maxitor.core.extensions.settings_file import PASSWORD
+from maxitor_plugin_sdk.events import machine
 from maxitor_plugin_sdk.events.intake_client import IntakeClient
 
 from tests.events_host.fixtures import database as database
@@ -142,6 +144,8 @@ async def test_worker_stops_and_releases_head_on_generation_change(database, mon
                 with pytest.raises(ValueError, match="ledger"):
                     await event_worker.run_worker(selection)
             assert not dispatched.is_set()
+            build_graph = Mock(wraps=machine.create_node_graph_coordinator)
+            monkeypatch.setattr(machine, "create_node_graph_coordinator", build_graph)
             job = asyncio.create_task(event_worker.run_worker(selection))
             try:
                 async with asyncio.timeout(5):
@@ -156,6 +160,7 @@ async def test_worker_stops_and_releases_head_on_generation_change(database, mon
             finally:
                 job.cancel()
                 await asyncio.gather(job, return_exceptions=True)
+            build_graph.assert_called_once_with()
             assert await db.fetchval("SELECT acknowledged_mark FROM event_queue_heads FOR UPDATE NOWAIT") == 1
             assert not await db.fetchval("SELECT count(*) FROM event_deliveries WHERE resolved_at IS NOT NULL")
     finally:
