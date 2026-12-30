@@ -56,3 +56,8 @@ file = "packages/maxitor-extension-events/graph.json"
 name = "maxitor-plugin-dashboard"
 build = "uv run --extra dev python -m maxitor_dashboard.build_graph"
 file = "packages/maxitor-plugin-dashboard/graph.json"
+
+[[graph]]
+name = "maxitor-concept"
+build = "uv run --extra dev python specs/059-maxitor-concept/model/build_graph.py"
+file = "specs/059-maxitor-concept/model/graph.json"

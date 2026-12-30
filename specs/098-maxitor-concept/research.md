@@ -44,9 +44,24 @@ The baseline is `fe0b05ed`, concept version `0.4.0`, AOA revision `5036ae06`. Th
 
 **Evidence** The [AOA bootstrap example](../../external/aoa/packages/aoa-action-machine/tests/support/complete_relationships/bootstrap.py) resolves cyclic annotations using an explicit type namespace. A split-module probe produced both function roles and reciprocal ownership with the container declared before the system. The module path participates in graph identifiers. Record any changed qualified names, refresh deep links and compare semantic edges by class and field across the move. Keep all older graph revisions intact.
 
-The saved graph has **17 entities, 4 domains, 4 resources, 141 nodes and 236 edges**. Its raw exporter output matches the existing file. The [standard writer](../../packages/maxitor/tools/graph-builder/maxitor/graph_builder/writer.py) reformats the same JSON, so the first registered build will also have a formatting diff. Compare normalized content and report semantic changes separately. The [published schema](../../packages/open-gnomon-protocol/graph/2.0.json) matches the pinned exporter's 2.0. Version 2.1 adds event contracts and is unnecessary for this graph.
+The [baseline graph](https://github.com/bystrovmaxim/gnomon/blob/fe0b05eddb6030c7aba157b90194759b9b07b1f3/specs/059-maxitor-concept/model/graph.json) at `fe0b05ed` contains **17 entities, 4 domains, 4 resources, 141 nodes and 236 edges**. It passes the [published 2.0 schema](../../packages/open-gnomon-protocol/graph/2.0.json). The first registered build uses the [standard writer](../../packages/maxitor/tools/graph-builder/maxitor/graph_builder/writer.py) to sort keys and indent the document.
 
 **Alternatives considered** Keeping every entity in one file conflicts with rules 16 and 54. Continuing to redirect stdout into the tracked graph bypasses rule 67 and the standard freshness check. Adding the design to a running Maxitor service would contaminate its graph.
+
+### Phase 1 identifier mapping
+
+On `feature/issue-64-maxitor-concept` with AOA `5036ae06`, the file split changed 136 node IDs and 234 edge IDs. The four domain views use these exact identifiers.
+
+| Baseline domain ID | Domain ID after extraction |
+| --- | --- |
+| `enterprise_model.OrganizationDomain` | `domains.organization.organization_domain.OrganizationDomain` |
+| `enterprise_model.BackboneDomain` | `domains.backbone.backbone_domain.BackboneDomain` |
+| `enterprise_model.LandscapeDomain` | `domains.landscape.landscape_domain.LandscapeDomain` |
+| `enterprise_model.StoryMapDomain` | `domains.story_map.story_map_domain.StoryMapDomain` |
+
+For each entity in the [ownership table](data-model.md#ownership), `enterprise_model.<Class>` became `domains.<domain>.<snake_case_class>.<Class>`. The four resources moved to `storage.<snake_case_class>.<Class>`. Each lifecycle moved with its entity. Field and state suffixes are unchanged. For example, `enterprise_model.UserCoreEntity:status` became `domains.organization.user_core_entity.UserCoreEntity:status`.
+
+The comparison matched 25 classes by unique node type and label, then checked all 43 relations by source class, field and target class. Replacing only the qualified class and lifecycle names in memory and sorting by ID yielded identical documents, including all 38 lifecycle transitions, record IDs and timestamps. A fresh export matched the saved graph. The other 11 registered graphs stayed unchanged.
 
 ## 6. Verify without provisioning applications
 
