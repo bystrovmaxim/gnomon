@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-30] — Who owns the authorization service? Maxitor concept 0.5.0
+
+The earlier model let several products claim the same container. Now Platform owns Authorization. Booking and Payment service both use its login interface. Follow either call in the [worked example](../specs/059-maxitor-concept/catalog-filling.md#start-with-the-business) to find the same provider. A product can also start empty. The portal appears under Sales and Customer Support as soon as the team selects those functions. Moving its funding to Finance keeps it in both groups.
+
+Replace the container's `digital_products` and `external_system` links with one `software_system`. Both kinds of system now list their `containers` in the same place. An external system still has exactly one entry point. The container's `business_area` is gone. Record funding or integration responsibility on the system and select the functions it serves separately. Sign-in email belongs to the account, so the membership no longer has an `email` field.
+
+Repository, graph and running service links are all optional. Use the [source mapping](../specs/059-maxitor-concept/catalog-filling.md#reading-earlier-examples) to interpret the retired `graph_history_url` and `live_graph_url` fields. A repository revision and a live graph may show different versions of the same container.
+
+The graph file stays in place. Update the `domain` parameter in saved links using the [identifier mapping](../specs/059-maxitor-concept/data-model.md#identifier-mapping), then [open the diagram in Maxitor](../specs/059-maxitor-concept/data-model.md#how-to-build-and-view-the-graph). The diagram shows the proposed catalog and distinguishes planned access rules from existing core behavior. This revision changes no installed plugins or organization data.
+
 ## [2026-12-30] — Try a Maxitor control before building a page
 
 Open **Design system** in the account menu or follow the [catalog link](design-system/README.md) without signing in. Search for `ChoiceFilter` and choose **Empty**. All ten sample cards are hidden. Press **Clear filters** to bring them back. You can try the same controls on a phone, move the canvas and share the example without touching anyone's work.

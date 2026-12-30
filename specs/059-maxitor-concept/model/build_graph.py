@@ -1,13 +1,8 @@
 # specs/059-maxitor-concept/model/build_graph.py
-"""
-Builds the graph of the Maxitor concept's data model and writes it to standard output.
+"""Export the standalone model for the maxitor-concept entry in graph-builder.toml.
 
-The graph is built the same way as the graphs of the demo and Maxitor: importing the
-model registers its entities, and the standard coordinator prints the graph. The output
-is saved to ``graph.json`` next to this file. When the file runs as a script, Python puts
-this folder first on the import path, so the model is imported by its module name.
-The model is still a design, so it lives inside the specification, and the repository's
-``graph-builder.toml`` has no entry for it.
+Run this file as a script so Python finds the local model first. The standard
+graph writer validates the resulting document and saves it beside this file.
 """
 
 from __future__ import annotations
