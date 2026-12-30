@@ -1,59 +1,59 @@
-<!-- translated-from: data-model.ru_draft.md @ 2026-11-08T19:33:25Z (filesystem mtime; draft is gitignored, no git history) · sha256:d039e3f48ad4 -->
-# Maxitor concept: data model
+# Maxitor concept model
 
-The AOA entities in [model/enterprise_model.py](model/enterprise_model.py) describe the proposed design. [model/build_graph.py](model/build_graph.py) builds [model/graph.json](model/graph.json) for Maxitor to display. Graph history reads the model version from [version.toml](model/version.toml).
+[Terms](terms.md) · [Catalog examples](catalog-filling.md) · [Proposed interactions](ux.md) · [Delivery plan](epics.md) · [Open the diagram](#how-to-build-and-view-the-graph)
 
-Every term from the [dictionary](terms.md) that names a thing Maxitor stores becomes an entity. A term that is a rule becomes a constraint next to the entities it concerns.
+**Who owns Authorization?** In this example Platform owns it. Booking and Payment service call a published interface. To see who pays for the portal, follow its system to Sales. To see who benefits, read the portal's separate selection of Sales and Customer Support. These answers are available before the first story, code repository or deployment.
 
-The words "belongs to" and "owner" mean different things here. "Belongs to" is composition: a part lives inside a whole, for example a container inside a boundary. An **owner** is a user who is accountable for something.
-
----
+The [graph](model/graph.json) describes the design. The [core source](../../packages/maxitor/maxitor-core/maxitor/core/entities.py) describes available behavior. The [earlier mockup](mockup/index.html) illustrates navigation. Its assumptions about shared ownership, mandatory links and grouping by stories have been superseded.
 
 ## Domains
 
-The model is split into four AOA domains, and every domain is a plugin. An AOA domain is a part of Maxitor itself, not a **business area** on the boundary's map.
+**Logical** groups entities by domain. **Physical** groups them by the resource that keeps them. Each row describes one part of the design. Organization lives in the core. Backbone and Landscape are planned plugins. Story Map is a reference for [#38](https://github.com/bystrovmaxim/gnomon/issues/38), outside the [#72 rollout](https://github.com/bystrovmaxim/gnomon/issues/72).
 
-| Domain | What it holds | Depends on | Entities |
-|---|---|---|---|
-| `organization` | The core: who works in Maxitor and what they may work with | nothing | `OrganizationCoreEntity`, `UserCoreEntity`, `BoundaryCoreEntity` |
-| `backbone` | The boundary's ordered business areas | `organization` | `BusinessAreaCoreEntity` |
-| `landscape` | The boundary's C4 landscape | `organization`, `backbone` | `SoftwareSystemCoreEntity`, `SoftwareSystemKindEnumEntity`, `DigitalProductSpecEntity`, `ExternalSystemSpecEntity`, `ContainerCoreEntity`, `InterfaceCoreEntity` |
-| `story_map` | The map, its stages, slices, initiatives, stories and plans | all three | `StoryMapCoreEntity`, `StoryMapStageCoreEntity`, `ReleaseSliceCoreEntity`, `InitiativeCoreEntity`, `InitiativeKindEnumEntity`, `UserStoryCoreEntity`, `PlanStepCoreEntity` |
+| Domain | Resource | Entities |
+| --- | --- | --- |
+| `OrganizationDomain` | `OrganizationStorage` | `OrganizationCoreEntity`, `UserCoreEntity`, `BoundaryCoreEntity` |
+| `BackboneDomain` | `BackboneStorage` | `BusinessAreaCoreEntity` |
+| `LandscapeDomain` | `LandscapeStorage` | `SoftwareSystemCoreEntity`, `SoftwareSystemKindEnumEntity`, `DigitalProductSpecEntity`, `ExternalSystemSpecEntity`, `ContainerCoreEntity`, `InterfaceCoreEntity` |
+| `StoryMapDomain` | `StoryMapStorage` | `StoryMapCoreEntity`, `StoryMapStageCoreEntity`, `ReleaseSliceCoreEntity`, `InitiativeCoreEntity`, `InitiativeKindEnumEntity`, `UserStoryCoreEntity`, `PlanStepCoreEntity` |
 
-Links between plugins follow the direction of the dependency. A stage in `story_map` points to its business area in `backbone` through `AssociationOne` with `NoInverse()`. To find the stages of an area, query the story map by `business_area`. The same rule applies to the plan steps that reference a container in `landscape`.
-
-The boundary in `organization` determines access. Each business area belongs to a boundary. The story map for that boundary combines the business areas from `backbone` with its own stages.
-
-Each entity declares its domain with `@entity(domain=...)`. The four storage classes list their entities with `@entities(...)`. Each represents a separate schema in the shared PostgreSQL database. The design supplies no storage methods.
+The [assembly](model/enterprise_model.py) loads [declarations](model/domains) and resolves reciprocal links before loading [storage declarations](model/storage). Each consumer declares its own one-way reference to the provider. A plugin reads an authorized API and protects its use through the [SDK](../../docs/plugins/protected-references.md). Drawing a line grants no permission to read another store or add a foreign key across plugins.
 
 ## Entities and links
+
+Read `1` as required, `0..1` as optional and `0..*` as a collection which may be empty. Loading an empty collection is different from leaving it unloaded. A composition identifies the owner of the record. Deletion has [additional checks](#editing-and-deletion).
 
 ```mermaid
 erDiagram
     OrganizationCoreEntity ||--o{ UserCoreEntity : "users (composition)"
     OrganizationCoreEntity ||--o{ BoundaryCoreEntity : "boundaries (composition)"
-    UserCoreEntity }o--o{ BoundaryCoreEntity : "granted_boundaries (association)"
-    UserCoreEntity |o--o{ BoundaryCoreEntity : "owner"
+    UserCoreEntity }o--o{ BoundaryCoreEntity : "granted_boundaries (proposed)"
+    UserCoreEntity |o--o{ BoundaryCoreEntity : "owner (proposed)"
     BusinessAreaCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
     BusinessAreaCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     SoftwareSystemCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
+    SoftwareSystemCoreEntity }o--|| BusinessAreaCoreEntity : "responsible_function (one-way)"
+    SoftwareSystemCoreEntity }o--o{ BusinessAreaCoreEntity : "served_functions (one-way)"
+    SoftwareSystemCoreEntity ||--o{ ContainerCoreEntity : "containers / software_system"
     ContainerCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
-    ContainerCoreEntity }o--|| BusinessAreaCoreEntity : "business_area (one-way)"
     ContainerCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
+    SoftwareSystemKindEnumEntity {
+        str code PK
+        str display_name
+    }
     SoftwareSystemCoreEntity ||--o| DigitalProductSpecEntity : "kind (specialization)"
     SoftwareSystemCoreEntity ||--o| ExternalSystemSpecEntity : "kind (specialization)"
-    DigitalProductSpecEntity }o--o{ ContainerCoreEntity : "containers (association)"
     DigitalProductSpecEntity }o--o| UserCoreEntity : "owner (one-way)"
-    ExternalSystemSpecEntity ||--o| ContainerCoreEntity : "container (association)"
     ContainerCoreEntity ||--o{ InterfaceCoreEntity : "published_interfaces (composition)"
     ContainerCoreEntity }o--o{ InterfaceCoreEntity : "used_interfaces (association)"
-    StoryMapCoreEntity ||--|| BoundaryCoreEntity : "boundary (one-way)"
+    StoryMapCoreEntity |o--|| BoundaryCoreEntity : "boundary (one-way)"
     StoryMapStageCoreEntity }o--|| BusinessAreaCoreEntity : "business_area (one-way)"
     StoryMapStageCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     StoryMapCoreEntity ||--o{ ReleaseSliceCoreEntity : "release_slices (composition)"
     ReleaseSliceCoreEntity |o--o{ UserStoryCoreEntity : "release_slice"
     ReleaseSliceCoreEntity }o--o| UserCoreEntity : "owner (one-way)"
     InitiativeCoreEntity }o--|| BoundaryCoreEntity : "boundary (one-way)"
+    InitiativeCoreEntity }o--|| InitiativeKindEnumEntity : "kind (one-way)"
     InitiativeCoreEntity }o--|| UserCoreEntity : "author (one-way)"
     InitiativeCoreEntity |o--o{ UserStoryCoreEntity : "initiative"
     UserStoryCoreEntity }o--|| StoryMapStageCoreEntity : "stage / user_stories"
@@ -63,98 +63,84 @@ erDiagram
     PlanStepCoreEntity }o--|| ContainerCoreEntity : "container (one-way)"
 ```
 
-| Entity | Term | Fields | Kind |
-|---|---|---|---|
-| `OrganizationCoreEntity` | **Organization** | `id`, `name`, `code` | Core |
-| `UserCoreEntity` | **User** | `id`, `name`, `email`, `status`, `is_admin` | Core |
-| `UserStateEntity` + `UserLifecycle` | **User lifecycle** | active and blocked, plus the terminal removed state required by AOA | State |
-| `BoundaryCoreEntity` | **Boundary** | `id`, `name` (it also names the end-to-end process), `description`, `is_open`, `owner` | Core |
-| `StoryMapCoreEntity` | **User story map** | `id` | Core |
-| `ReleaseSliceCoreEntity` | **Release slice** | `id`, `name`, `goal`, `position`, `target_date`, `owner` | Core |
-| `InitiativeCoreEntity` | **Initiative** | `id`, `name`, `kind`, `status`, `author` | Core |
-| `InitiativeStateEntity` + `InitiativeLifecycle` | **Initiative lifecycle** | active and blocked, plus the terminal removed state required by AOA | State |
-| `InitiativeKindEnumEntity` | initiative kinds | `pr_faq` (PR/FAQ) | Enumeration |
-| `BusinessAreaCoreEntity` | **Business area** | `id`, `name`, `position`, `boundary`, `owner` | Core |
-| `StoryMapStageCoreEntity` | **Story map stage** | `id`, `name`, `position`, `business_area`, `user_stories`, `owner` | Core |
-| `UserStoryCoreEntity` | **User story** | `id`, `title`, `text`, `position`, `status`, `stage`, `owner`, `software_system`, `release_slice`, `initiative` | Core |
-| `UserStoryStateEntity` + `UserStoryLifecycle` | **User story lifecycle** | six states and the moves between them | State |
-| `PlanStepCoreEntity` | **Plan step** | `id`, `title`, `text`, `position`, `status`, `container` | Core |
-| `PlanStepStateEntity` + `PlanStepLifecycle` | **Plan step lifecycle** | `todo` (not done, initial) → `done` (done, final) | State |
-| `SoftwareSystemCoreEntity` | **Software System** (generalization) | `id`, `name`, `description`, `kind` | Core |
-| `SoftwareSystemKindEnumEntity` | Software System kinds | `digital_product`, `external_system` | Enumeration |
-| `DigitalProductSpecEntity` | **Digital product** (specialization) | `id`, `owner` | Specialization |
-| `ExternalSystemSpecEntity` | **External system** (specialization) | `id` | Specialization |
-| `ContainerCoreEntity` | **Container** (ours or external) | `id`, `name`, `description`, `kind`, `live_graph_url`, `graph_history_url`, `service_url`, `business_area`, `owner` | Core |
-| `InterfaceCoreEntity` | **Interface** | `id`, `name`, `description`, `protocol` | Core |
+Each core record has a stable `id`, `created_at` and optional `updated_at`. The two specializations share the head's identifier and timestamps. The field table omits these timestamps. AOA exports the specialization and generalization slots as fields with separate edges. `InitiativeCoreEntity.kind` appears twice because AOA exports both the field and the link to `InitiativeKindEnumEntity`. `SoftwareSystemKindEnumEntity` selects the system specialization. It has no separate association. The closed dictionaries use `code` for identity and `display_name` for readers. AOA supplies their display-only `id` rows in the ERD.
 
-The table lists the fields that set an entity apart. Besides them, every entity has two shared fields; see "Creation and change dates".
+| Entity | Fields and specialization slots | Associations and compositions |
+| --- | --- | --- |
+| `OrganizationCoreEntity` | `code`, `id`, `name` | `boundaries`, `users` |
+| `UserCoreEntity` | `id`, `is_admin`, `job_title`, `name`, `status` | `granted_boundaries`, `organization`, `owned_boundaries` |
+| `BoundaryCoreEntity` | `description`, `id`, `is_open`, `name` | `granted_users`, `organization`, `owner` |
+| `BusinessAreaCoreEntity` | `id`, `name`, `position` | `boundary`, `owner` |
+| `SoftwareSystemCoreEntity` | `description`, `id`, `kind`, `name` | `boundary`, `containers`, `responsible_function`, `served_functions` |
+| `SoftwareSystemKindEnumEntity` | `code`, `display_name` | — |
+| `DigitalProductSpecEntity` | `id`, `software_system` | `owner` |
+| `ExternalSystemSpecEntity` | `id`, `software_system` | — |
+| `ContainerCoreEntity` | `description`, `graph_url`, `id`, `kind`, `name`, `repository_branch`, `repository_graph_path`, `repository_url`, `service_url` | `boundary`, `owner`, `published_interfaces`, `software_system`, `used_interfaces` |
+| `InterfaceCoreEntity` | `description`, `id`, `name`, `protocol` | `consumers`, `publisher` |
+| `StoryMapCoreEntity` | `id` | `boundary`, `release_slices` |
+| `StoryMapStageCoreEntity` | `id`, `name`, `position` | `business_area`, `owner`, `user_stories` |
+| `ReleaseSliceCoreEntity` | `goal`, `id`, `name`, `position`, `target_date` | `owner`, `story_map`, `user_stories` |
+| `InitiativeCoreEntity` | `id`, `kind`, `name`, `status` | `author`, `boundary`, `kind`, `user_stories` |
+| `InitiativeKindEnumEntity` | `code`, `display_name` | — |
+| `UserStoryCoreEntity` | `id`, `position`, `status`, `text`, `title` | `initiative`, `owner`, `plan_steps`, `release_slice`, `software_system`, `stage` |
+| `PlanStepCoreEntity` | `id`, `position`, `status`, `text`, `title` | `container`, `user_story` |
 
-Within `story_map`, `UserStoryCoreEntity.stage` and `StoryMapStageCoreEntity.user_stories` form a two-way association using `Inverse`. The stage's links to its business area and owner cross domain boundaries and use `NoInverse`. A user's `owned_boundaries` and `granted_boundaries` are local to the core. Other plugins record ownership and authorship in their own `owner` and `author` fields.
+## Organization, users and access
 
-## Rules
+| Subject | Available in the core | What the concept shows |
+| --- | --- | --- |
+| Identity | One platform account owns one or more sign-ins and can join several organizations. | The platform owns credentials and login email. The concept describes the account in the user card and omits the platform tables. |
+| Organization | A unique permanent `code` identifies the workspace. Its creator becomes the first administrator. The last active administrator cannot be blocked or demoted. | `users` and `boundaries` are collections. Each member and boundary has exactly one organization. The summary omits invitations, invitation policy and plugin installations. |
+| User | At most one user per account and organization. Name, optional job title, administrator flag and status are local. | `active` ↔ `blocked` applies to one membership. `blocked` → `removed` is a declared terminal transition. The core offers no removal action. |
+| Boundary | An identifier, name, organization and associated users. The [membership table](../../packages/maxitor/maxitor-core/maxitor/core/migrations/organization/0001_organization.sql#L165) requires both parties to be in the same organization. | The card describes `Boundary.users` ↔ `User.boundaries`. The diagram separately shows proposed grants and ownership. |
 
-### Creation and change dates
+**Two clients.** A studio may have two independent boundaries before installing a business plugin. A boundary has no kind or parent. It can cover a company, division, process, product or team and represents the enterprise boundary in C4. A user blocked in Studio cannot enter Studio on the next request, even with another sign-in. Their membership in Agency is unaffected.
 
-- Every entity has `created_at` — when the record was created — and `updated_at` — when it last changed. An empty `updated_at` (`None`) means the record has not changed yet.
-- These two fields always come last in an entity, after all other fields and links.
-- Dictionaries and lifecycle states (`SoftwareSystemKindEnumEntity`, `InitiativeKindEnumEntity`, `InitiativeStateEntity`, `PlanStepStateEntity`, `UserStoryStateEntity`, `UserStateEntity`) do not have them: their values are declared in the model's code and change with it, not at work.
-- The fields are written in every class explicitly, not through a shared base class. A base class would put them first, and their place is at the bottom.
+**Proposed in [#16](https://github.com/bystrovmaxim/gnomon/issues/16).** The proposed fields are `description`, `is_open`, `owner` and `granted_users`, with the reciprocal user fields `owned_boundaries` and `granted_boundaries`. Only active members of the same organization qualify. An open boundary admits them all. A closed one requires an explicit grant for that boundary. Existing user associations, business assignments and access to a different client confer no grant.
 
-### Organization, users and access
+A boundary has at most one owner. An active owner manages grants and openness. If the owner is absent or blocked, an administrator can manage grants and appoint an owner. Reading closed content still requires a grant, including for the administrator.
 
-- Every boundary and every user belongs to exactly one organization (composition). Organizations are isolated from each other.
-- Access to a boundary is set by the `is_open` flag and the many-to-many link `granted_users` ↔ `granted_boundaries`. An open boundary is available to every user of its organization, and it needs no list. A closed one is available only to the users in `granted_users`. There are no other degrees of access yet.
-- While a boundary is open, the `granted_users` list is kept but has no effect. If the boundary is closed, the users in the list get access at once. If a closed one is opened, nobody loses access.
-- Explicit access is a plain association, not a separate entity: the link has no data of its own yet, only "listed or not".
-- An **organization administrator** is a user with `is_admin`. An administrator invites, blocks and unblocks users, appoints administrators, withdraws invitations, changes who may invite, creates boundaries, appoints the owner of a boundary that has no active owner. There may be several administrators, and the organization always keeps at least one active one.
-- An **invitation** is an entity of its own (spec 086): the organization's offer to one email, with its inviter, the administrator mark, when it was sent and its state — sent, accepted, declined, withdrawn, expired. No user exists until it is accepted; accepting makes an active user of the account that holds the invited email. The organization's setting **who may invite** — any user, as at registration, or administrators only — says who may send one; switching to administrators only withdraws the invitations ordinary users sent that are not yet accepted.
-- The boundary's owner (`owner`) opens and closes the boundary (`is_open`) and changes `granted_users`. If there is no active owner (`owner` is empty or blocked), the administrator does this.
-- The administrator changes a boundary's `owner`, and only when there is no active owner: when the boundary is created, or after the owner was blocked. An active owner cannot be replaced: otherwise the administrator would have a back door into a closed boundary whose access the owner grants.
-- A closed boundary without access is visible to the administrator only in administration: its name, `is_open`, owner and `granted_users`. The administrator sees its map and landscape only after adding themselves to `granted_users`. This is an ordinary catalog change, so it stays in the history with its author and time.
-- A person signs in to Maxitor by email and password or by a provider (Yandex ID, Mail.ru ID, Google, GitHub, Facebook) as spec 072 lays out; signing in is the core's, not an organization's, and users appear in an organization only by invitation or by registering it.
-- A user is not a C4 Person. A Person uses the digital products; a user works in Maxitor.
-- A user's state is kept in the `status` field and follows the `UserLifecycle`:
+## Business functions and responsibilities
 
-| State | Meaning | Can move to |
-|---|---|---|
-| `active` — Active (initial) | a real user: registered the organization or accepted its invitation | `blocked` |
-| `blocked` — Blocked | cannot work in Maxitor | `active` (unblock), `removed` (declared, never taken) |
-| `removed` — Removed (final) | the lifecycle's terminal state; no action enters it | — |
+Backbone places each `BusinessAreaCoreEntity` in one boundary. Its `name` and integer `position` describe the function and its order from zero. The optional `owner` refers to a user in that organization. Both references run one way. Appointing, replacing or clearing a person preserves the function, order, relationships and access grants.
 
-- There is one initial state: a user appears active. An invitation sent is not a state of the user but an entity of its own; a user is unique for an organization and an account and is never removed: plugins refer to a user by the organization and the account.
-- The final "Removed" state exists because AOA requires a final state reachable from every initial one; "Blocked" cannot be final, because a block can be lifted. Nothing moves a user to "Removed": a person who is to stop working in the organization is blocked.
-- A blocked user does not work in Maxitor from their next request on. What they owned stays theirs until the owner is changed, and it is visible that the owner is blocked.
+If Ivan loses access to Finance's boundary, access ends immediately. Authorized readers still see his assignment, history and the loss of access. Restoring his access clears the indication. Clearing the assignment leaves a vacancy. Finance still funds Payments and manages the bank integration throughout.
 
-### Owners
+### Landscape
 
-- A boundary, a release slice, a business area, a stage, a user story, a digital product and our container have an owner. Each of them has zero or one owner (`owner`, an optional link). An empty owner is a visible signal that nobody has been made accountable yet.
-- An external system and an external container have no owner: we do not run them.
-- A digital product's owner sits on the specialization, not on the Software System head, because an external system has no owner.
+A `SoftwareSystemCoreEntity` has one boundary, name, description and one classified variant. The `kind` dictionary maps `digital_product` to `DigitalProductSpecEntity` and `external_system` to `ExternalSystemSpecEntity`. Both point back through `software_system`. A product can name a responsible person separately.
 
-### Story map
+| System | One responsible function | Explicit functions served | Owned containers |
+| --- | --- | --- | --- |
+| Customer portal | Sales | Sales, Customer Support | Booking |
+| Platform | IT | IT | Authorization |
+| Payments | Finance | Sales, Finance | Payment service |
+| Bank (external) | Finance | Sales, Finance | Bank entry point |
 
-- A boundary has exactly one map, and every map belongs to exactly one boundary. So the link is a one-to-one composition.
-- Each story map stage references exactly one business area. The area's boundary determines the stage's map. Both stages and business areas are core entities in their respective domains.
-- Business areas, stages, release slices and user stories are ordered. A business area's `position` sets its place on the backbone from left to right, a stage's — its place inside the business area from left to right, a release slice's — the slice's place from top to bottom. A story's `position` is its priority inside the "stage × release slice" cell from top to bottom. So priority and slice never contradict each other.
+- `responsible_function` is required. It funds a product or manages an external integration. The independent `served_functions` set accepts zero or more distinct functions. Choose all of them from the system's boundary. One function may hold both roles.
+- Group systems only by `served_functions`, in Backbone order. An empty selection stays ungrouped. A portal with no containers or stories already appears under both selected functions. Changing its funding to Finance keeps those groups.
+- `containers` ↔ `software_system` gives each container exactly one owning system in the same boundary. An internal product can start empty. A bank requires exactly one entry container. Its entry has no personal owner. The technical `kind` of a container describes a service, database, app or queue.
+- One publisher owns each interface. It has a name, description and protocol. Other containers in the same boundary consume it through `used_interfaces` ↔ `consumers`. Follow Booking → login interface → Authorization → Platform. Payment service uses the same interface and also calls the bank entry. Neither consumer acquires Authorization or inherits Platform's business relationships.
+
+### C4 levels in the model
+
+C1 shows systems, grouped landscape and individual context. Derive a system dependency by following a consuming container to an interface and its publishing container, then reading their two systems. A group link summarizes these uses. C2 shows the owned containers, ports and neighboring providers. At C3 the linked graph describes the container's components, including AOA domains, actions and entities where available. C4 leads to the code behind them. A declared use alone cannot tell how often a call runs.
+
+### A container and its graph
+
+A repository, separate graph and running service are optional for either kind of container. The repository branch and relative file belong only to that project. An explicit graph file or live endpoint can report version 1.8 while repository history shows 2.0. Each binding has independent history. See [all combinations, replacement rules and old field names](catalog-filling.md#container-sources).
+
+## Story Map reference
+
+In the complete example one map covers a boundary across all product views. Selecting Portal or Payments filters the same map. `StoryMapCoreEntity.boundary` is one-way. Only Story Map declares `StoryMapStageCoreEntity`. A stage refers to one function through `business_area` and optionally to a responsible user. Its name and position are local to that function. Stages list zero or more stories. A story requires exactly one stage and keeps its identity when moved.
 
 ### Release slices
 
-- A release slice is a horizontal slice of the map below the backbone: which stories under all the stages make up one portion of value, for example an MVP or "Release 2". A slice belongs to the map (composition), and a map has any number of them.
-- A story lies in zero or one slice (`release_slice`). An empty slice means the story is not planned yet: on the map it lies below all the lines. If a story was not finished, it moves to the next slice; it is never put into two at once.
-- A slice has a goal (`goal`) — what people will get when its stories are done — and an optional target date (`target_date`).
-- A release slice is not a code version. A container's version (`version.toml`, a GitHub Release) is another idea: one slice holds work in many containers with their own versions.
-- A slice has no lifecycle of its own yet. It will be added later.
-- Slices belong to the map, not to the boundary.
-- A user story is a thing of its own. It can be moved under another stage and stays the same story. So a stage only aggregates stories and does not contain them.
+A map owns ordered slices of value such as an MVP. Each slice has a name, goal, position and optional target date and owner. An unplanned story has no slice. A planned story occupies one slice on its map. Its position orders it in its stage and slice. Slices may involve multiple containers with different code versions. They have no lifecycle in this model.
 
 ### Initiatives
 
-- An initiative answers "why" for a group of stories. It belongs to the boundary (composition).
-- An initiative has a kind from the `InitiativeKindEnumEntity` dictionary; for now there is one, PR/FAQ. The kind is a dictionary, not a lifecycle: it is a kind of justification, not a state, and it has no moves.
-- An initiative has zero or more stories, and a story has zero or one initiative (`initiative`). A story without an initiative happens, for example an idea before its PR/FAQ or a technical story, and it is a visible signal.
-- An initiative has exactly one author — the user who created it (`author`). The author never changes and stays the author even if blocked. The author is not an owner; an initiative has no owner yet.
-- For now an initiative has only a name. Its content will be designed separately: it will be a set of nodes, not a document.
-- An initiative's state is kept in the `status` field and follows the simplified `InitiativeLifecycle`:
+An initiative explains why a group of stories exists. Its required one-way links identify a boundary, a kind (`pr_faq`) and an immutable author from the same organization. The author remains recorded after blocking. A story can have zero or one initiative in this boundary. Initiative content is reserved for later design.
 
 | State | Meaning | Can move to |
 |---|---|---|
@@ -163,16 +149,9 @@ Within `story_map`, `UserStoryCoreEntity.stage` and `StoryMapStageCoreEntity.use
 | `done` — Done (final) | what it was started for is done | — |
 | `rejected` — Rejected (final) | it was decided not to do it | — |
 
-- The lifecycle is simplified: it has no move back from approved to draft and no pause. If they are needed, they are added to the lifecycle, and the field stays the same.
-
 ### A story and its plan
 
-- A story points to zero or one Software System (`software_system`): the digital product or external system where the requirement arises. The link sits on the Software System head, not on the digital product, because a requirement may concern an external system too. It is empty only before mob elaboration.
-- On mob elaboration a story is split into plan steps. Steps belong to the story (composition) and are ordered (`position`). Every step points to exactly one container.
-- A step's container does not have to belong to the story's Software System. A story of one product may need work in a container of another, and this makes the cross-product impact visible.
-- A step on an external container is not our work but a request to the other side.
-- A step's readiness follows the `PlanStepLifecycle`: for now it has two states, `todo` (not done, initial) and `done` (done, final). A new step is not done, because `todo` is the initial state. A lifecycle rather than a flag was chosen so that it can grow: a new state is one line and its moves, and the step's field stays the same. A lifecycle rather than a dictionary, because the path between the states matters for a step too, and Maxitor draws it as a diagram.
-- A story's state is kept in the `status` field and follows the `UserStoryLifecycle`. It is not a dictionary but an AOA lifecycle: it sets not only which states exist but also which moves are allowed. Maxitor draws it as a state diagram: as a separate view in the sidebar and as a miniature in the story's card.
+A story can identify a product or external system. It may have an owner. It owns ordered steps. Each step names one container in the same boundary through a one-way link. A portal story can require work on Platform's Authorization. A step at the bank describes a request to the partner. A step goes from `todo` to `done`.
 
 | State | Meaning | Can move to |
 |---|---|---|
@@ -183,149 +162,79 @@ Within `story_map`, `UserStoryCoreEntity.stage` and `StoryMapStageCoreEntity.use
 | `done` — Done (final) | all steps are done, the story is accepted | — |
 | `rejected` — Rejected (final) | it was decided not to do it | — |
 
-- A story's state is tied to its plan steps by two rules. "Ready" — only if the story has a Software System and at least one step. "Done" — only if all steps are done.
-- Why the story's state is stored rather than derived from its steps: a story has states its steps do not show — idea, elaboration, rejected. And "done" also means "accepted": done steps are needed for it but are not enough.
-- A story can be rejected from any unfinished state. From elaboration it can go back to the ideas, and from "ready" and "in progress" back to elaboration if the plan had to be revised.
+Ready requires a system and at least one step. Done requires every step to be done and the story accepted. The story records why a change is needed. Its steps identify where to make it.
 
-Why two levels of linking instead of one: neither follows from the other. A story's containers do not tell which Software System it was made for: the residents' mobile app is shared by FSM and billing. The Software System does not tell which containers the story changes: a product has many of them, and the story touches only some. So the "why" is recorded on the story, and the "where the work is" on its steps.
+## Comparing two moments
 
-### Landscape
+Match records by stable identifier at A and B. A rename, a stage move or a container transfer changes one record. Show the previous and current field values, author and time. Only records missing from one snapshot are additions or removals. A rejection changes status. Comparison writes nothing.
 
-- The **boundary's edge** is a rule, not an entity. Digital products and our containers lie inside the boundary's edge; external systems and their containers stand on it. Each of them is recorded in exactly one boundary, so the boundary is always unambiguous.
-- A **Software System** is a generalization. The name, description and boundary live in the `SoftwareSystemCoreEntity` head, and what sets a kind apart lives in the specializations. A digital product gathers our containers; an external system has exactly one container. Every Software System has exactly one kind, the `SoftwareSystemKindEnumEntity` dictionary sets it, and a specialization has the same `id` as its head.
-- Every container has exactly one **business area** (`business_area`, mandatory): the business that pays for it. An external container has one too: the business area that answers for the integration with that partner or bank. This is how the landscape depends on the backbone.
-- All containers, ours and external, belong to the boundary. A product only gathers containers (many to many), because one container may work for several products: the residents' mobile app works for both FSM and billing. An external system only refers to its container.
-- A container is one of two sorts. An **external** one has `external_system` set and belongs to no product. **Ours** has an empty `external_system` (`None`). There is no separate "sort" field: the link defines the sort.
-- An external system has exactly one container — its entry point. At C1 the system itself is visible, and at C2 and below that container takes part instead of it.
-- A container publishes its interfaces: there may be many, and every interface is published by exactly one container (composition, `published_interfaces` ↔ `publisher`). Other containers use these interfaces: many to many (`used_interfaces` ↔ `consumers`). The same set of endpoints on another protocol is a separate interface. In an AOA service one interface is one adapter.
-- **What is entered by hand and what is derived.** By hand: the list of Software Systems, which containers each one holds, the containers themselves and their links — none of this is in the code. The interfaces of our container and what it uses are derived from its code. An external container has no source code, so its interfaces and what it uses are entered by hand. Details are in `catalog-filling.md`.
-- A container's `kind` is a string for now (service, database, mobile app, web app, queue). When the list of kinds settles, it can become an enumeration.
-- In the model's code `ContainerCoreEntity` and `UserCoreEntity` are declared before the Software System classes. If an entity is declared after the specializations that refer to it, loading the model recurses forever. This is an AOA bug, bystrovmaxim/aoa#415.
+## Editing and deletion
 
-### Comparing two moments
+A refusal leaves all records, interfaces and references intact. The responsible plugin checks each [protected reference](../../docs/plugins/protected-references.md). Reservations, confirmed uses and pending releases still protect the target when a consumer is offline.
 
-- A comparison takes two saved states of the catalog, A and B, and matches records by `id`, as the graph comparison in the protocol does. A record only in B is added, only in A — removed, in both but with a difference — changed.
-- Moving a story is a change of its `stage` or `release_slice`, not a removal plus an addition. A rename is a change of `name` or `title`.
-- For a changed record the comparison names every changed field with its value in A and in B, and the author and time of the change.
-- Stories and initiatives are never deleted, so in a comparison they are only added or changed. A rejection is a change of `status`.
-- A comparison is not catalog data: it is computed from two states and writes nothing.
+### Business function deletion
 
-### Editing and deletion
+| Blocking use | How the consumer releases that use |
+| --- | --- |
+| Product funding | Select a replacement funder in the same boundary. |
+| External integration responsibility | Assign another function in that boundary. |
+| A system serves the function | Explicitly remove this selection on this system. |
+| A stage references the function | Move the stage to a replacement in the same boundary or delete the stage if permitted. |
 
-- Every edit is one catalog change with its author and time. The time track is built from the changes, and any of them can be undone. A past snapshot is read only.
-- Any user with access to the boundary may edit. The owner is accountable for what they own, but others edit too.
-- The model's proposals on mob elaboration are not catalog data. An accepted proposal becomes an ordinary edit by whoever accepted it: a step or a story's link to a Software System carries no separate "from the model" mark.
-- Only what nothing refers to is deleted:
+Protect each replacement before releasing the required old reference. With only the portal, switching funding from Sales to Finance releases one use. The portal still serves Sales. Clearing that selection releases the second. In the full example the Payments and bank selections still protect Sales. Only the last release clears the block.
 
-| What | When it can be deleted | What to do instead |
-|---|---|---|
-| `ContainerCoreEntity` | it has no plan steps (`plan_steps`) and nobody uses its interfaces (`consumers`) | remove the steps or the links, then delete |
-| `SoftwareSystemCoreEntity` | it has no stories (`user_stories`) | move the stories to another Software System |
-| `StoryMapStageCoreEntity`, `ReleaseSliceCoreEntity` | they have no stories | move the stories |
-| `BusinessAreaCoreEntity` | it has no stages | delete or move the stages |
-| `PlanStepCoreEntity` | always: nothing refers to a step | — |
-| `UserStoryCoreEntity`, `InitiativeCoreEntity` | never | reject: `rejected` is a final state of their lifecycle |
+### Software system deletion
 
-- A container's interfaces are deleted together with it (composition).
-- An external system is deleted only together with its container, because without it the container would become ours. So both conditions apply to it: it has no stories, and its container can be deleted. An external system's container is never deleted on its own.
-
-### Constraints checked separately
-
-The type of a link cannot express them:
-
-- a user in `granted_users` and the boundary are from the same organization;
-- only a record nothing refers to is deleted (the table in "Editing and deletion");
-- an organization always has at least one active user with `is_admin`: the last one cannot be blocked or lose the flag;
-- the owner of a closed boundary is in its `granted_users`;
-- an owner has access to the boundary that holds what they own: the boundary is open, or the owner is in `granted_users`;
-- an external container has neither products nor an owner;
-- graph links (`live_graph_url`, `graph_history_url`) exist only on our container, and `service_url` only on an external one;
-- all containers of a product and all interfaces a container uses are from the same boundary;
-- every external system has exactly one container, and that container is external;
-- a container does not use its own interface;
-- a story's Software System and the containers of its steps are from the same boundary as the story;
-- a story's release slice lies on the same map as its stage;
-- a story's initiative is from the same boundary as the story;
-- an initiative's author is a user of the same organization as its boundary;
-- a story in the "ready" state or later has a Software System and at least one step;
-- a story in the "done" state has only done steps.
-
-## C4 levels in the model
-
-The model stores only the two upper C4 levels. Everything below, Maxitor takes from the container's graph through its links.
-
-| C4 level | What it is for us | Where it comes from |
-|---|---|---|
-| C1 — System Context | Software Systems: digital products and external systems on the boundary's edge | stored in the model |
-| C2 — Container | containers and the interfaces that link them | stored in the model |
-| C3 — Component | how a container is built: for an AOA service its domains, actions, entities and adapters | the container's graph via `live_graph_url` and `graph_history_url` |
-| C4 — Code | the steps of actions and their bodies | the same graph and the code itself |
-
-The line runs along the container, because below the container only its code knows the truth. C3 and Code are not copied into the catalog: a copy would drift away from the code with the first commit. A container only points to its graph, and Maxitor reads it from where the code itself builds it. So going down to C3 is following the container's link, not another level kept by hand.
-
-## A container and its graph
-
-This is what ties the landscape to the code. Without these links a container is just a row in the catalog. With them it points to its real graph, and Maxitor opens it the same way it opens any service or history today.
-
-| Field | What it holds | How Maxitor opens it |
-|---|---|---|
-| `live_graph_url` | the address of the running container's live graph: the service or its graph-json | like the address in the "AOA SERVICE URL" field: the graph the service serves now |
-| `graph_history_url` | a link to the container's graph file on GitHub | as a public history: every graph version by commit; with the component's version number if the link comes with its `version.toml` (the `version_link` parameter) |
-| `service_url` | a web link to an external service, for example its website or API documentation | as an ordinary link: an external container has no graph |
-
-- Graph links exist only on our container, and both are optional: it may have neither a running service nor a graph in a repository, for example a database. An external container has no graph; instead it has the `service_url` link to the service itself.
-- `graph_history_url` holds only a public link to the graph file. It holds no access keys: for a private history Maxitor puts the key after `#key=`, and a key in the data model would be a leak. How a container with a private history gets access is to be decided separately.
-- Both links point to the same container from two sides: live is what runs now, the history is what lies in the code and how it changed. If they differ, that is a difference between the code and what is running, and Maxitor can already show it.
-
-## What is derived for viewing
-
-The interface shows these things, but the model does not store them: they are derived from what is already there.
-
-| What | Derived from |
-|---|---|
-| A Software System's group on the C1 landscape | the business area where the Software System's stories lie (`UserStoryCoreEntity.software_system` → stage → business area). A Software System without stories has no group, and neither has an external system |
-| A link between two groups on the landscape | the sum of the interfaces between the Software Systems of these groups |
-| An initiative's products | the Software Systems of its stories |
-| Links between Software Systems | the links of their containers (see below) |
-
-## Links are built at the container level
-
-A Software System and its kinds are logical labels. Only containers have real links, and all of them work the same way: a container uses an interface of another container. Links between Software Systems are derived from them.
-
-| What is linked | How it is recorded |
-|---|---|
-| Container → container (ours or external) | Recorded: container A uses, in `used_interfaces`, an interface whose `publisher` is container B. For our A this is derived from its code; for an external one it is entered by hand |
-| Digital product → digital product | Derived: some container of one product uses an interface of some container of the other |
-| Digital product → external system | Derived: some container of the product uses an interface of the external system's container |
-
-The links and interfaces of our container are derived from its code and are not entered by hand. An external container has no source code, so its interfaces and what it uses are entered by hand. How this works, and what the graph lacks for it today, is described in `catalog-filling.md`. There is no direct "container → container" field and there will not be one: the link from A to B is derived from the pair "A uses an interface that B publishes". A separate field would be a second record of the same fact.
-
-`SoftwareSystemCoreEntity` and its specializations have no fields linking one Software System to another, and they will not have them.
-
-### Why
-
-1. **Only what runs can call anything.** A digital product has no process, port or code of its own. When people say "FSM calls the state housing system", a specific service makes the call. A link recorded on the product would describe something that does not actually happen.
-2. **One source of truth.** If links were recorded both on products and on containers, the two records would drift apart over time, and nobody would know which one is right. When a Software System's link is derived, it always matches the containers' links.
-3. **The source of truth is the code.** A container link can eventually be checked against the code and against tracing. A product link has nothing to be checked against: a product has no code. So links declared by hand on products would again become YAML kept by hand.
-4. **This is how C4 works.** Links between systems on the System Context diagram are a roll-up of the links of their containers.
-5. **An external system has a container too, so there are no exceptions.** An external system is needed at C1. If it took part in links directly, a second link, "container → system", would live next to "container → container", and the rule would have an exception. When an external system has its own container, all links at C2 are of one kind. That container, like ours, has interfaces, a protocol and, if known, a place on GitHub.
-6. **A link goes through an interface, not directly.** Two containers may have several links between them: over different protocols and for different tasks, for example an admin API over HTTP and the same set of actions over MCP. A "container → container" link without an interface would glue them into one. Through an interface every link shows its protocol and its meaning. In AOA an interface is the same as an adapter, so it can be found in the code.
-
-### What a derived link does not say
-
-A container may work for several products, so its link counts for each of them. If the residents' mobile app belongs to both FSM and billing and calls the payment service, both "FSM → payments" and "billing → payments" are derived. A derived link says the products can exchange data, but not that they do so for this particular product. If one needs to know which product a call is made for, that information has to appear on the container link itself.
+- **Product.** Require zero containers and no incoming stories or other blocking references. Even with no stories, Booking blocks deleting the portal. Explicitly transfer Booking to another product in the same boundary, or remove it separately after its checks. The transfer to Payments preserves Booking's identifier, interfaces, history and both products' business roles. The empty portal stays until explicitly deleted. Its former use of Authorization leaves Platform intact.
+- **Internal container.** Resolve plan steps, consumers of published interfaces and protected references. Remove eligible owned interfaces with the container. A product never automatically deletes its containers.
+- **External system.** The bank and its entry point must be removed together in one operation. A story targeting the bank or a call to its entry blocks both. Never transfer or delete the entry separately.
+- **Story Map.** Move stories before removing a stage or release slice. A step may be removed subject to story readiness. Reject a story or initiative to retain its history.
 
 ## How to build and view the graph
 
-Build the graph (the result is written to `model/graph.json`):
+Use a checkout with the pinned AOA submodule and the [workspace dependencies](../098-maxitor-concept/quickstart.md#check-the-starting-point). After changing the declarations run `./update-graphs.sh` at the repository root. The `maxitor-concept` entry in [graph-builder.toml](../../graph-builder.toml) validates and writes the graph. History reads [the model version](model/version.toml).
+
+Start each block in a separate terminal at the repository root. The static server exposes only the model directory. Use the built preview so the diagram layout worker is bundled.
 
 ```bash
-cd /Users/bystrovmaxim/PythonDev/gnomon/specs/059-maxitor-concept/model && uv run python build_graph.py > graph.json && cd /Users/bystrovmaxim/PythonDev/gnomon && uv run graph-builder validate specs/059-maxitor-concept/model/graph.json
+uv run --extra dev graph-builder validate specs/059-maxitor-concept/model/graph.json
+python3 -m http.server 8899 --bind 127.0.0.1 --directory specs/059-maxitor-concept/model
 ```
 
-View the graph: start `design-preview`, `maxitor` and `maxitor-client` from `.claude/launch.json` and open the ERD of the domain you need:
+```bash
+uv run --extra dev uvicorn maxitor.web.api.app:app --host 127.0.0.1 --port 8000
+```
 
-- organization: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.OrganizationDomain`
-- backbone: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.BackboneDomain`
-- story_map: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.StoryMapDomain`
-- landscape: `http://localhost:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fspecs%2F059-maxitor-concept%2Fmodel%2Fgraph.json&view=domain-erd&domain=enterprise_model.LandscapeDomain`
+```bash
+cd packages/maxitor/maxitor-web/client
+npm ci
+npm run build
+npm run preview -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open the [all-domain diagram](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd). Switch between **Logical** and **Physical**. Disable **1-hop** on a domain page to see just its own tables. Enable it on Landscape to follow both system roles to Backbone. Hover over the Boundary header and `is_open` to compare existing and proposed behavior. Stop each process with Ctrl+C.
+
+**Reading the ends.** A one-way edge has no declared inverse. The viewer infers the opposite marker. For `served_functions` the inferred reverse “one” cannot express that multiple systems serve Sales. Likewise the rule of one map per boundary in the complete example comes from the business model. Check the named fields and examples above.
+
+### Identifier mapping
+
+The file path of the [graph](model/graph.json) is unchanged. For a saved link replace the `domain` query value with the current identifier. The links assume the ports above.
+
+| Open domain | Before extraction | Current identifier |
+| --- | --- | --- |
+| [BackboneDomain](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd&domain=domains.backbone.backbone_domain.BackboneDomain) | `enterprise_model.BackboneDomain` | `domains.backbone.backbone_domain.BackboneDomain` |
+| [LandscapeDomain](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd&domain=domains.landscape.landscape_domain.LandscapeDomain) | `enterprise_model.LandscapeDomain` | `domains.landscape.landscape_domain.LandscapeDomain` |
+| [OrganizationDomain](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd&domain=domains.organization.organization_domain.OrganizationDomain) | `enterprise_model.OrganizationDomain` | `domains.organization.organization_domain.OrganizationDomain` |
+| [StoryMapDomain](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd&domain=domains.story_map.story_map_domain.StoryMapDomain) | `enterprise_model.StoryMapDomain` | `domains.story_map.story_map_domain.StoryMapDomain` |
+
+Match older revisions by unique node type and label, then by field. `enterprise_model.<Class>` became `domains.<domain>.<snake_case_class>.<Class>` or `storage.<snake_case_class>.<Class>`. Lifecycles live with their entity. For example, `enterprise_model.UserCoreEntity:status` became `domains.organization.user_core_entity.UserCoreEntity:status`. Leave historical graphs intact.
+
+Earlier names `EnterpriseCoreEntity`, `enterprises`, `granted_enterprises` and `enterprise` correspond to `BoundaryCoreEntity`, `boundaries`, `granted_boundaries` and `boundary`.
+
+| Previous model | How to update the example |
+| --- | --- |
+| `UserCoreEntity.email` | Read sign-in email on the platform account. Keep the membership's own name and optional job title. |
+| `ContainerCoreEntity.business_area` | Review the owning system's responsibility and choose the functions served separately. The stage still has its own `business_area` field. |
+| Container fields `digital_products` and `external_system` | Choose one `software_system`. Identify the publisher and consumers of a shared interface explicitly. |
+| `DigitalProductSpecEntity.containers` and `ExternalSystemSpecEntity.container` | Follow `SoftwareSystemCoreEntity.containers` on the head. Check the single entry rule for the external kind. |
+| Earlier graph and service links | Review each address against the [source mapping](catalog-filling.md#reading-earlier-examples). |

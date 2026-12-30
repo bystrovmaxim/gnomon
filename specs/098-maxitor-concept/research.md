@@ -2,7 +2,7 @@
 
 [Specification](spec.md) · [Plan](plan.md) · [Data model](data-model.md)
 
-The baseline is `fe0b05ed`, concept version `0.4.0`, AOA revision `5036ae06`. The decisions in [the clarification session](spec.md#clarifications) govern the revised model. Measurements below describe the current graph or small in-memory experiments. The revised concept still needs to be built and checked.
+The baseline is `fe0b05ed`, concept version `0.4.0`, AOA revision `5036ae06`. The decisions in [the clarification session](spec.md#clarifications) govern the revised model. The design notes refer to that baseline and small in-memory experiments. The phase reviews below describe the rebuilt graph and its verification.
 
 ## 1. Describe the shipped core accurately
 
@@ -35,7 +35,7 @@ These four [US1 cases](spec.md#user-story-1---understand-who-can-work-inside-a-b
 
 **Decision** Put the mandatory responsible function and the independently selected functions served on the software system. Give each container a single owning system. Use the existing interface relationships for consumption. Trace a bank integration through its external system and authorization through its platform.
 
-**Evidence** The current [model](../059-maxitor-concept/model/enterprise_model.py) puts `business_area` on a container and permits several products to collect it. The [UX description](../059-maxitor-concept/ux.md) also groups systems by story placement. Neither identifies what an empty product serves before Story Map is installed. The revised [#64](https://github.com/bystrovmaxim/gnomon/issues/64), [#23](https://github.com/bystrovmaxim/gnomon/issues/23) and [roadmap](https://github.com/bystrovmaxim/gnomon/issues/72) agree on the new direction.
+**Evidence** In 0.4.0 a container had a direct `business_area` and could belong to several products. The old interaction notes grouped systems by story placement. That left an empty product without a group. The [revised model](../059-maxitor-concept/data-model.md#landscape) and [interaction notes](../059-maxitor-concept/ux.md#backbone-and-landscape) use the explicit selection on the system. The revised [#64](https://github.com/bystrovmaxim/gnomon/issues/64), [#23](https://github.com/bystrovmaxim/gnomon/issues/23) and [roadmap](https://github.com/bystrovmaxim/gnomon/issues/72) agree on the new direction.
 
 **Alternatives considered** Inferring groups from financing would move a product between groups when a budget changes. Shared ownership would cause every client of the platform to appear to own authorization. Requiring stories would block the first Landscape release.
 
@@ -53,7 +53,7 @@ These four [US1 cases](spec.md#user-story-1---understand-who-can-work-inside-a-b
 
 **Decision** Retain three destinations. Place the branch and relative graph path with the repository. Treat live data and the service address independently. Identify the container separately from the location of its code, even when two containers share a file.
 
-**Evidence** The [catalog guide](../059-maxitor-concept/catalog-filling.md) still requires a link at registration. Its GitHub-only examples conflate a repository and a graph file. [#26](https://github.com/bystrovmaxim/gnomon/issues/26) needs a stable container and source identity. [#84](https://github.com/bystrovmaxim/gnomon/issues/84) needs a resolved branch and file for import. The [mapping](data-model.md#container-sources) records exactly what can be carried forward.
+**Evidence** The 0.4.0 examples required a link at registration and conflated a GitHub project with a graph file. The [revised catalog guide](../059-maxitor-concept/catalog-filling.md#container-sources) separates the destinations. [#26](https://github.com/bystrovmaxim/gnomon/issues/26) needs a stable container and source identity. [#84](https://github.com/bystrovmaxim/gnomon/issues/84) needs a resolved branch and file for import. The [mapping](data-model.md#container-sources) records exactly what can be carried forward.
 
 **Alternatives considered** A single graph location loses the distinction between committed and running versions. A uniqueness rule on the file would make independent bindings impossible. Following a service address as a graph would invent a source.
 
@@ -122,4 +122,13 @@ The client at `7de22dbe` (Maxitor 4.29.0) displayed the saved concept from that 
 - Chromium showed all 17 tables on both axes with the expected resource per table. The Boundary card described existing associations. The `is_open` row identified the proposal in #16. The system dictionary and both variants appeared in Landscape. AOA supplies a synthetic identifier row on each closed dictionary. The declared codes are available in the graph.
 - Landscape with one hop returned 11 tables. The response and diagram showed both paths from system to function. For a bank, follow the entry's `software_system` and then `responsible_function` to Finance. Payments also serves Finance. The inferred reverse marker on `served_functions` cannot limit a function to one system.
 - The one stage type belongs to Story Map. Follow `business_area` to its function, `user_stories` and `stage` in both directions, then `plan_steps` to a step and `container` into Landscape. Two product views filter the same map. One map per boundary in the complete example is a business rule. The core can still have a boundary without plugins. If a stage is the last protected use of a function, moving it to a replacement in that boundary or deleting it when permitted releases the final protection.
-- The earlier spec 059 pages need the new domain links, conditional map presence, current membership fields, distinct system roles, exclusive ownership, deletion checks and independent sources. The early mockup remains a historical reference.
+- The phase 4 comparison identified outdated domain links, assumptions about map presence, membership fields, system roles, ownership, deletion checks and sources in the earlier spec 059 pages. The early mockup remains a historical reference.
+
+## Phase 5 documentation review
+
+The [scenario matrix](quickstart.md#review-the-examples) covers the four membership cases, eleven Landscape cases and four graph and Story Map cases. The [five concept pages](../059-maxitor-concept/data-model.md) now follow the same examples. The record-level decisions describe future plugins. The viewer checks exercise the existing Maxitor build.
+
+- Compared each row of the field and ownership tables with the generated graph, including both dictionaries and the two system variants. Checked the diagram's entity pairs, local links and all eight destination subsets for each kind of container.
+- Opened all five published local addresses in Chromium. The full view matched all 17 identifiers. With neighbors off, the four domain links showed exactly the 3, 1, 6 and 7 expected tables listed above.
+- Substituted the old shared ownership example in a temporary copy of the glossary. It produced one conflict. The original passed. The five local Russian drafts remain ignored.
+- Reviewed the [Core API](../../docs/plugins/core-api.md), [responsibilities](../../docs/plugins/responsibilities.md), [tutorial index](../../docs/plugins/tutorial/index.md) and [plugin tests](../../docs/plugins/tutorial/13-tests.md). This model introduces no plugin-facing calls or tutorial chapter. The tests here read the concept graph independently of plugin installations.
