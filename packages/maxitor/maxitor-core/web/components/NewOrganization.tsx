@@ -22,7 +22,7 @@ function quoted(chars: string[]): string {
   return q.length > 1 ? `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}` : q[0];
 }
 
-export function NewOrganization({ email }: { email: string }) {
+export function NewOrganization({ email, sample = false }: { email: string; sample?: boolean }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [touched, setTouched] = useState(false);
@@ -36,17 +36,18 @@ export function NewOrganization({ email }: { email: string }) {
   }, [name, touched]);
 
   useEffect(() => {
-    if (!code) return setCheck(null);
+    if (!code || sample) return setCheck(null);
     const n = ++asked.current;
     const t = setTimeout(async () => {
       const answer = await checkAddressCode(code, name);
       if (n === asked.current && !("refused" in answer)) setCheck(answer);
     }, 250);
     return () => clearTimeout(t);
-  }, [code, name]);
+  }, [code, name, sample]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (sample) return;
     setBusy(true);
     const answer = await registerOrganization(name.trim(), code);
     setBusy(false);
@@ -78,10 +79,10 @@ export function NewOrganization({ email }: { email: string }) {
         {refusal?.error === "taken" && refusal.moment ? <Alert kind="bad"><b>Someone took “{code}” a moment ago.</b> Nothing was created. Choose another address.</Alert> : null}
         {refusal?.error === "limit" ? <Alert kind="warn"><b>You have registered {String(refusal.limit)} organizations,</b> the most one account may. Nothing was created.</Alert> : null}
         {refusal && !["taken", "limit", "not_allowed"].includes(refusal.error) ? <Alert kind="bad">Maxitor cannot register it right now. Try again in a minute.</Alert> : null}
-        <Field label="Organization’s name" value={name} onChange={(v) => { setName(v); setRefusal(null); }} autoComplete="organization" autoFocus />
+        <Field label="Organization’s name" value={name} onChange={(v) => { setName(v); setRefusal(null); }} autoComplete={sample ? "off" : "organization"} autoFocus={!sample} />
         <Field label="Address" aside={<span className="opt">{touched ? "your choice" : "suggested from the name"}</span>} prefix="maxitor.aoa.run/w/" value={code} onChange={(v) => { setTouched(true); setCode(v); setRefusal(null); }} bad={state === "taken" || state === "not_allowed"} status={status} />
         {hint}
-        <button className="btn" type="submit" disabled={busy || !name.trim() || state !== "free"}>Register and enter</button>
+        <button className="btn" type="submit" disabled={sample || busy || !name.trim() || state !== "free"}>Register and enter</button>
       </form>
     </div>
   );

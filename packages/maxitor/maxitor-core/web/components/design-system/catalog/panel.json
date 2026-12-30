@@ -1,0 +1,1508 @@
+{
+  "entries": [
+    {
+      "id": "tokens.ink",
+      "group": "foundations",
+      "name": "Ink and surfaces",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-ink", "--mx-ink-2", "--mx-ink-3", "--mx-muted", "--mx-faint", "--mx-on-ink", "--mx-surface",
+            "--mx-surface-glass", "--mx-page", "--mx-sidebar", "--mx-workspace", "--mx-canvas", "--mx-dot", "--mx-line",
+            "--mx-line-2", "--mx-line-3", "--mx-hover", "--mx-selected"
+          ]
+        }
+      ],
+      "purpose": "Distinguish readable text, stacked surfaces and interaction feedback.",
+      "placement": "Frame, canvas, cards and glass filter panels.",
+      "states": ["rest", "hover", "selected", "overlap"],
+      "consumers": ["FrameView", "PanelDocument", "PanelPage shell"],
+      "variants": ["ink", "muted and faint text", "inverse text", "opaque and translucent surfaces", "lines", "dots"]
+    },
+    {
+      "id": "tokens.feedback",
+      "group": "foundations",
+      "name": "Feedback colors",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": ["--mx-ok", "--mx-bad", "--mx-bad-line", "--mx-disk-line", "--mx-warn"]
+        }
+      ],
+      "purpose": "Distinguish success, warning and failure alongside a sign or message.",
+      "placement": "Action borders, status disks and Notes change messages.",
+      "states": ["positive", "warning", "negative"],
+      "consumers": ["Notes cards", "Button", "PanelPage shell"],
+      "variants": ["success ink", "warning ink", "error ink and outline", "disk outline"]
+    },
+    {
+      "id": "tokens.palette",
+      "group": "foundations",
+      "name": "PALETTE",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-palette-grey", "--mx-palette-blue", "--mx-palette-green", "--mx-palette-amber", "--mx-palette-red",
+            "--mx-palette-violet", "--mx-palette-teal", "--mx-palette-pink"
+          ]
+        },
+        { "path": "packages/maxitor-tokens/index.ts", "symbols": ["PALETTE", "paletteColour", "PaletteColour"] }
+      ],
+      "purpose": "Keep people, organizations and named categories recognizable across views.",
+      "placement": "Person disks, Authors rows, navigation and table cells.",
+      "states": ["named", "missing or unknown falls back to grey in panel rows"],
+      "consumers": ["PersonDisk", "Filters", "Organization colorOf", "Notes paletteOf"],
+      "variants": ["grey", "blue", "green", "amber", "red", "violet", "teal", "pink"]
+    },
+    {
+      "id": "tokens.radii",
+      "group": "foundations",
+      "name": "Radii",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": ["--mx-radius-xs", "--mx-radius-sm", "--mx-radius-md", "--mx-radius-lg", "--mx-radius-round"]
+        }
+      ],
+      "purpose": "Show how corners vary with control size and shape.",
+      "placement": "Filters, buttons, cards, dialogs and pills.",
+      "states": ["rest", "open"],
+      "consumers": ["PanelPage shell", "Button", "PanelDocument"],
+      "variants": ["extra small", "small", "medium", "large", "round"]
+    },
+    {
+      "id": "tokens.shadows",
+      "group": "foundations",
+      "name": "Shadows and blur",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": ["--mx-shadow-disk", "--mx-shadow-float", "--mx-shadow-card", "--mx-shadow-pop", "--mx-blur"]
+        }
+      ],
+      "purpose": "Read depth where content remains visible behind controls.",
+      "placement": "Disk, floating filters, list cards and nested overlays.",
+      "states": ["rest", "overlapping", "open"],
+      "consumers": ["FrameView", "PanelPage shell", "PanelDocument", "Date pickers"],
+      "variants": ["disk ring", "float", "card", "popup", "backdrop blur"]
+    },
+    {
+      "id": "tokens.type",
+      "group": "foundations",
+      "name": "Type",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-font", "--mx-mono", "--mx-text-xs", "--mx-text-count", "--mx-text-sm", "--mx-text-md", "--mx-text-lg",
+            "--mx-text-xl", "--mx-text-tiny", "--mx-weight-medium", "--mx-weight-bold", "--mx-weight-heavy",
+            "--mx-tracking-caps", "--mx-text-badge", "--mx-text-huge"
+          ]
+        }
+      ],
+      "purpose": "Compare text hierarchy, numeric alignment and wrapping in real content.",
+      "placement": "Labels, badges, small counters, table headings, body text and large frame messages.",
+      "states": ["short", "long", "truncated", "wrapped"],
+      "consumers": ["FrameView", "PanelDocument", "PanelPage shell"],
+      "variants": ["system font", "monospace", "type scale", "weights", "capital tracking"]
+    },
+    {
+      "id": "tokens.spacing",
+      "group": "foundations",
+      "name": "Spacing",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-space-1", "--mx-space-2", "--mx-space-3", "--mx-space-4", "--mx-space-5", "--mx-space-6",
+            "--mx-space-7"
+          ]
+        }
+      ],
+      "purpose": "Measure gaps and padding in adjacent and nested groups.",
+      "placement": "Rows, sections, card interiors and dialog footers.",
+      "states": ["regular", "dense", "wrapped"],
+      "consumers": ["PanelDocument", "PanelPage shell", "Button"],
+      "variants": ["space 1 through 7", "horizontal gaps", "vertical gaps", "insets"]
+    },
+    {
+      "id": "tokens.sizes",
+      "group": "foundations",
+      "name": "Frame and control sizes",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-line-width", "--mx-control", "--mx-action-height", "--mx-action-height-phone", "--mx-control-sm",
+            "--mx-row", "--mx-icon", "--mx-icon-sm", "--mx-top-row", "--mx-tree-width", "--mx-filter-width",
+            "--mx-filter-pad", "--mx-badge", "--mx-bar-button", "--mx-bar-hairline", "--mx-empty-width",
+            "--mx-card-min", "--mx-empty-pad-y", "--mx-empty-pad-x", "--mx-dashed-width", "--mx-icon-lg", "--mx-ring",
+            "--mx-tree-row", "--mx-tree-group", "--mx-tree-slot", "--mx-tree-row-phone", "--mx-menu-width",
+            "--mx-drawer-width"
+          ]
+        }
+      ],
+      "purpose": "Keep touch targets, rails and content dimensions consistent.",
+      "placement": "Tree, top row, menus, filters, toolbar and empty results.",
+      "states": ["desktop", "phone", "collapsed", "expanded"],
+      "consumers": ["FrameView", "PanelPage shell", "Button", "PanelDocument"],
+      "variants": ["rows and rails", "action heights", "icons and rings", "toolbar", "card and empty widths", "drawer"]
+    },
+    {
+      "id": "tokens.stacking",
+      "group": "foundations",
+      "name": "Shell layers",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        { "path": "packages/maxitor-tokens/tokens.css", "symbols": ["--mx-layer-shell", "--mx-layer-shell-pop"] }
+      ],
+      "purpose": "Check overlap using computed stacking levels within the panel document.",
+      "placement": "Page content below fixed controls, then menus, dialogs and picker sheets.",
+      "states": ["content alone", "controls over content", "overlay over controls", "nested overlay"],
+      "consumers": ["PanelPage shell", "PanelDocument", "Date pickers", "DiffCard and ChangeStepper"],
+      "variants": ["shell", "shell popover"]
+    },
+    {
+      "id": "tokens.dots",
+      "group": "foundations",
+      "name": "Dot spacing and size",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        { "path": "packages/maxitor-tokens/tokens.css", "symbols": ["--mx-dot-step", "--mx-dot-size"] }
+      ],
+      "purpose": "Read the production grid interval and dot radius against the canvas surface.",
+      "placement": "Frame fallback and canvas background.",
+      "states": ["visible", "covered by canvas", "hidden panel"],
+      "consumers": ["FrameView", "MaxitorCanvas"],
+      "variants": ["dot size", "repeat interval"]
+    },
+    {
+      "id": "tokens.phone",
+      "group": "foundations",
+      "name": "PHONE_MEDIA",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        { "path": "packages/maxitor-tokens/tokens.css", "symbols": ["--mx-phone"] },
+        { "path": "packages/maxitor-tokens/index.ts", "symbols": ["PHONE_MEDIA"] }
+      ],
+      "purpose": "Keep the shell threshold aligned with its layout measurements.",
+      "placement": "Viewport media queries and the layer rail container.",
+      "states": ["above 520px", "at 520px", "below 520px"],
+      "consumers": ["PanelPage", "PanelPage shell", "Scale", "returnToolbar"],
+      "variants": ["CSS property", "media query for scripts"]
+    },
+    {
+      "id": "tokens.calendar",
+      "group": "foundations",
+      "name": "Calendar and sheet tokens",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-band", "--mx-cal-side", "--mx-cal-accent", "--mx-cal-link", "--mx-cal-off", "--mx-scrim",
+            "--mx-cal-presets", "--mx-cal-main", "--mx-cal-main-one", "--mx-cal-cell", "--mx-cal-cell-phone",
+            "--mx-cal-day", "--mx-cal-field", "--mx-cal-wheels", "--mx-cal-wheel-row", "--mx-cal-wheel-pad",
+            "--mx-sheet-radius"
+          ]
+        }
+      ],
+      "purpose": "Read day emphasis, range bands and sheet geometry in a picker.",
+      "placement": "Date controls, calendar wheels, filter sheets and dialog scrims.",
+      "states": ["rest", "in range", "selected", "unavailable", "sheet open"],
+      "consumers": ["Date pickers", "PanelPage shell", "PanelDocument"],
+      "variants": ["accent and link", "day and cell sizes", "presets", "wheel dimensions", "scrim", "sheet corners"]
+    },
+    {
+      "id": "tokens.changes",
+      "group": "foundations",
+      "name": "Comparison marks",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-change-added", "--mx-change-changed", "--mx-change-removed", "--mx-change-unchanged",
+            "--mx-halo-blur", "--mx-halo-spread", "--mx-halo-strength", "--mx-faded", "--mx-absent", "--mx-text-sign",
+            "--mx-icon-dim", "--mx-text-status", "--mx-diff-card", "--mx-stepper-list", "--mx-stepper-height"
+          ]
+        }
+      ],
+      "purpose": "Connect status color, halo and contrast to their rendered context.",
+      "placement": "Rows, cards, filter labels, pictograms and change navigation.",
+      "states": ["added", "changed", "removed", "unchanged", "absent", "marked"],
+      "consumers": ["Comparison marks", "DiffCard and ChangeStepper", "PanelPage shell", "FrameView"],
+      "variants": ["four status colors", "halo", "fading", "sign and icon sizes", "diff and stepper dimensions"],
+      "usage": "Read the sign size properties as declared tokens. The four SVG signs use paths from status-disks.js."
+    },
+    {
+      "id": "tokens.moment",
+      "group": "foundations",
+      "name": "Moment pill",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-pill", "--mx-pill-open", "--mx-pill-ink", "--mx-pill-arrow", "--mx-pill-off", "--mx-pill-hairline",
+            "--mx-pill-height", "--mx-pill-height-phone", "--mx-pill-arrow-width", "--mx-pill-arrow-phone",
+            "--mx-pill-hairline-height", "--mx-text-pill", "--mx-text-scale", "--mx-live", "--mx-live-ring",
+            "--mx-past", "--mx-now-link", "--mx-mark", "--mx-ring-wide"
+          ]
+        }
+      ],
+      "purpose": "Read time navigation colors and spacing at Now and in the past.",
+      "placement": "Core time controls and the panel stepper.",
+      "states": ["live", "past", "open", "boundary"],
+      "consumers": ["Scale", "DiffCard and ChangeStepper"],
+      "variants": ["pill surface and dividers", "arrows", "type", "live and past marks", "phone sizes"]
+    },
+    {
+      "id": "tokens.scale",
+      "group": "foundations",
+      "name": "Time scale",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-scale-gap", "--mx-scale-card", "--mx-scale-card-radius", "--mx-scale-pad-top", "--mx-scale-pad-x",
+            "--mx-scale-pad-bottom", "--mx-scale-edge", "--mx-shadow-scale", "--mx-shadow-tip", "--mx-scale-hatch",
+            "--mx-scale-axis", "--mx-scale-day", "--mx-scale-hour", "--mx-scale-range", "--mx-scale-brush",
+            "--mx-scale-brush-line", "--mx-zoom-height", "--mx-zoom-height-phone", "--mx-zoom-radius",
+            "--mx-zoom-inner-radius", "--mx-modes-height", "--mx-modes-height-phone", "--mx-text-axis",
+            "--mx-sheet-grab", "--mx-sheet-grab-height", "--mx-sheet-height"
+          ]
+        }
+      ],
+      "purpose": "Compare the track, range selection, mode buttons and their overlay.",
+      "placement": "Core scale card and bottom sheet.",
+      "states": ["open", "brush active", "zoom selected", "comparison active"],
+      "consumers": ["Scale", "Track"],
+      "variants": ["track and grid", "brush", "zoom", "modes", "card and tip shadows", "sheet grip and height"]
+    },
+    {
+      "id": "tokens.tones",
+      "group": "foundations",
+      "name": "Milestone tones",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-tone-neutral", "--mx-tone-neutral-tint", "--mx-tone-neutral-ink", "--mx-tone-purple",
+            "--mx-tone-purple-tint", "--mx-tone-purple-ink", "--mx-tone-blue", "--mx-tone-blue-tint",
+            "--mx-tone-blue-ink", "--mx-tone-green", "--mx-tone-green-tint", "--mx-tone-green-ink", "--mx-tone-amber",
+            "--mx-tone-amber-tint", "--mx-tone-amber-ink", "--mx-tone-red", "--mx-tone-red-tint", "--mx-tone-red-ink"
+          ]
+        },
+        { "path": "packages/maxitor-panel/src/protocol.ts", "symbols": ["TONES", "LOOKS", "LEADS"] }
+      ],
+      "purpose": "Pair each milestone kind with a point, tinted badge and readable caption.",
+      "placement": "Scale points, milestone cards and legend.",
+      "states": ["filled", "hollow", "dashed"],
+      "consumers": ["Point", "Tip", "Legend"],
+      "variants": ["neutral", "purple", "blue", "green", "amber", "red"]
+    },
+    {
+      "id": "tokens.milestones",
+      "group": "foundations",
+      "name": "Milestone details",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-chip-bg", "--mx-message-bg", "--mx-scale-tip", "--mx-scale-card-tip", "--mx-scale-grid",
+            "--mx-badge-height", "--mx-badge-icon", "--mx-badge-outline", "--mx-message-max", "--mx-text-card-title",
+            "--mx-legend-width", "--mx-legend-keys"
+          ]
+        }
+      ],
+      "purpose": "Read the sizing of timeline labels, badges and explanations.",
+      "placement": "Scale tip, message, card and legend.",
+      "states": ["short", "long", "expanded"],
+      "consumers": ["Scale", "Tip", "Legend"],
+      "variants": ["chip and message fills", "grid", "badge dimensions", "title", "tip and legend widths"]
+    },
+    {
+      "id": "tokens.comparison",
+      "group": "foundations",
+      "name": "Cross-panel emphasis",
+      "owner": "@maxitor/tokens",
+      "sources": [
+        {
+          "path": "packages/maxitor-tokens/tokens.css",
+          "symbols": [
+            "--mx-glow", "--mx-glow-colour", "--mx-glow-line", "--mx-glow-tint", "--mx-side-a", "--mx-side-b",
+            "--mx-side-head", "--mx-track-on", "--mx-note", "--mx-note-code"
+          ]
+        }
+      ],
+      "purpose": "Identify the related item and distinguish the two comparison sides.",
+      "placement": "Marked card or row, panel headers, tracking switch and note.",
+      "states": ["pointed at", "marked", "A active", "B active", "tracking"],
+      "consumers": ["Comparison marks", "FrameView"],
+      "variants": ["glow and tint", "side colors", "header height", "tracking highlight", "note background"]
+    },
+    {
+      "id": "panel.canvas",
+      "group": "page-controls",
+      "name": "MaxitorCanvas",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/canvas/MaxitorCanvas.tsx",
+          "symbols": ["MaxitorCanvas", "useCanvas", "CanvasProjection", "Locator"]
+        },
+        { "path": "packages/maxitor-panel/src/canvas/camera.ts", "symbols": ["key", "pinch", "wheel", "fitInside"] },
+        { "path": "packages/maxitor-panel/src/canvas/canvas.css", "symbols": [".mx-canvas", ".mx-canvas-scene"] }
+      ],
+      "purpose": "Pan by dragging, scrolling or using arrows. Zoom with a pinch, Ctrl/Meta-wheel or plus and minus.",
+      "placement": "Inside PanelPage, filling the panel or a bounded diagram region. Keep form controls interactive.",
+      "states": [
+        "initial fit", "moving", "zoom limits", "focused", "resized", "hidden then shown",
+        "adjacent active and inactive regions"
+      ],
+      "consumers": [
+        "DraftView",
+        "PublishedView",
+        "DiagramPanel",
+        "DataTable",
+        "Map",
+        "ERD",
+        "Use cases",
+        "Lifecycles",
+        "Events"
+      ],
+      "variants": ["transformed scene", "initialCamera", "projected drawing", "registered anchors"],
+      "usage": "Press 0 to fit. CSS dots sit on the container. Check that one field moves with each camera."
+    },
+    {
+      "id": "panel.filters",
+      "group": "page-controls",
+      "name": "Filters",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Filters", "Section"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["FilterSection", "RangeFilter"] },
+        {
+          "path": "packages/maxitor-panel/src/shell/shell.css",
+          "symbols": [".mx-filters", ".mx-filters-button", ".mx-filters-body"]
+        }
+      ],
+      "purpose": "Expand a section or close it. On phones count active parameters and dismiss with Done or the scrim.",
+      "placement": "Upper left of PanelPage. The same sections open in a bottom sheet on a phone.",
+      "states": ["no sections", "one open", "collapsed", "scrolling", "active count", "sheet open", "sheet closed"],
+      "consumers": [
+        "PanelPage",
+        "DraftView",
+        "PublishedView",
+        "panelControls",
+        "AdministrationPanel",
+        "Map",
+        "ERD",
+        "Use cases",
+        "Lifecycles",
+        "Events"
+      ],
+      "variants": ["standard", "illustrated", "choice", "text", "number", "date"]
+    },
+    {
+      "id": "panel.choice-filter",
+      "group": "page-controls",
+      "name": "ChoiceFilter",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Choice", "Magnifier"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["ChoiceFilter", "FilterRow"] },
+        { "path": "packages/maxitor-panel/src/shell/address.ts", "symbols": ["filterOn", "toggleFilter", "visibleRows"] }
+      ],
+      "purpose": "Toggle ordered rows. Search longer lists, reveal the remaining rows and fold them back.",
+      "placement": "One filter section. The host supplies labels, keys, markers and absent flags.",
+      "states": [
+        "all", "partial", "none", "absent label", "empty section", "first eight", "expanded", "search hit", "no match",
+        "long label"
+      ],
+      "consumers": ["DraftView", "PublishedView", "AdministrationPanel", "panelControls", "TestList fixture"],
+      "variants": ["one row", "multiple rows", "showAll", "custom search hint"],
+      "usage": "Omit the parameter when all rows are on. Diagram filters use showAll and keep search above eight rows."
+    },
+    {
+      "id": "panel.paint",
+      "group": "page-controls",
+      "name": "Paint by",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Filters"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["ChoiceFilter"] },
+        { "path": "packages/maxitor-panel/src/shell/address.ts", "symbols": ["PAINT", "chosen", "writeChoice"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-paint"] }
+      ],
+      "purpose": "Select which dimension colors the scene and open that section while preserving row selection.",
+      "placement": "Below the accordion when at least two choice sections can paint.",
+      "states": ["hidden", "default", "another source selected", "back to default"],
+      "consumers": ["PublishedView", "panelControls"],
+      "variants": ["standard radio choices", "illustrated rail", "explicit defaultPaint", "first eligible section"]
+    },
+    {
+      "id": "panel.text-filter",
+      "group": "page-controls",
+      "name": "TextFilter",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Text", "Magnifier", "TYPING_MS"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["TextFilter"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-filter-input"] }
+      ],
+      "purpose": "Search after 400 ms without another edit. Clear the query when the input contains only whitespace.",
+      "placement": "Inside a filter section or its phone sheet, with the touch keyboard open.",
+      "states": ["empty", "typing", "applied", "cleared", "restored by navigation"],
+      "consumers": ["Filters", "TestList fixture"],
+      "variants": ["text field", "custom placeholder"],
+      "usage": "TestList supplies the Account or email fixture."
+    },
+    {
+      "id": "panel.number-filter",
+      "group": "page-controls",
+      "name": "Numbers",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Numbers", "Hash"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["RangeFilter"] },
+        { "path": "packages/maxitor-panel/src/shell/address.ts", "symbols": ["readNumbers", "writeNumbers", "numberIn"] }
+      ],
+      "purpose": "Type decimal bounds and commit on blur or Enter. Omit invalid bounds and remove an empty range.",
+      "placement": "From and To rows inside Filters, with decimal input on phones.",
+      "states": ["open", "lower only", "upper only", "bounded", "invalid", "cleared"],
+      "consumers": ["Filters", "TestList fixture"],
+      "variants": ["inclusive lower bound", "inclusive upper bound"],
+      "usage": "TestList supplies the Balance fixture."
+    },
+    {
+      "id": "panel.date-filter",
+      "group": "page-controls",
+      "name": "Dates",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Dates", "CalendarMark"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["RangeFilter"] },
+        { "path": "packages/maxitor-panel/src/pickers/dates.ts", "symbols": ["readRange", "writeRange", "howSet"] },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/published/page.tsx",
+          "symbols": ["PublishedNotesPage"]
+        }
+      ],
+      "purpose": "Open the range picker from either row, apply the result or clear one bound.",
+      "placement": "Named for the date column in Filters. The picker can open over the phone filter sheet.",
+      "states": ["open bounds", "one bound", "both bounds", "picker open", "applied", "cancelled", "cleared"],
+      "consumers": ["PublishedView", "TestList fixture"],
+      "variants": ["Written", "Last change", "Created fixture", "host limits and presets"],
+      "usage": "Published sends both date filters to the server for each compared moment. Authors and Changes filter locally."
+    },
+    {
+      "id": "panel.date",
+      "group": "page-controls",
+      "name": "openDatePicker",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/pickers/DatePickers.tsx",
+          "symbols": ["openDatePicker", "DatePicker", "DatePickerOptions"]
+        },
+        { "path": "packages/maxitor-panel/src/pickers/dates.ts", "symbols": ["DATE_PRESETS"] },
+        { "path": "packages/maxitor-panel/src/pickers/pickers.css", "symbols": [".mx-cal.single"] }
+      ],
+      "purpose": "Choose a single date and apply it, or cancel to keep the previous value.",
+      "placement": "Below the anchor on desktop or in a sheet on phones.",
+      "states": ["empty", "preselected", "typed", "outside limits", "applied", "dismissed"],
+      "consumers": ["TestList fixture"],
+      "variants": ["fixed date", "moving date", "built-in and host presets"],
+      "usage": "TestList opens a single calendar from the review date field."
+    },
+    {
+      "id": "panel.date-range",
+      "group": "page-controls",
+      "name": "openDateRangePicker",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/pickers/DatePickers.tsx",
+          "symbols": ["openDateRangePicker", "DateRangePicker", "RangePickerOptions"]
+        },
+        { "path": "packages/maxitor-panel/src/pickers/dates.ts", "symbols": ["RANGE_PRESETS", "pickDay", "rangeSummary"] },
+        { "path": "packages/maxitor-panel/src/pickers/pickers.css", "symbols": [".mx-cal-months", ".mx-cal-summary"] }
+      ],
+      "purpose": "Edit From and To, review the range summary and apply or cancel both together.",
+      "placement": "To the right of the anchor when space permits. One month in the phone sheet.",
+      "states": [
+        "empty", "active start", "active end", "partial", "selected span", "moving bounds", "applied", "cancelled"
+      ],
+      "consumers": ["Filters", "PublishedView", "TestList fixture"],
+      "variants": ["two months", "one month", "typed bounds", "built-in and host presets"]
+    },
+    {
+      "id": "panel.calendar",
+      "group": "page-controls",
+      "name": "Month and Wheels",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/pickers/DatePickers.tsx",
+          "symbols": ["Month", "Nav", "Wheels", "Field", "Presets", "MovingIcon", "useDismiss"]
+        },
+        { "path": "packages/maxitor-panel/src/pickers/dates.ts", "symbols": ["toggleMoving", "parseTyped"] },
+        {
+          "path": "packages/maxitor-panel/src/pickers/pickers.css",
+          "symbols": [".mx-cal-day", ".mx-cal-wheels", ".mx-cal-presets"]
+        }
+      ],
+      "purpose": "Navigate months, click the title to jump by wheel, type a date or switch between fixed and moving bounds.",
+      "placement": "Shared by both pickers. Presets move from the side to a horizontal strip on phones.",
+      "states": [
+        "today", "selected", "range interior", "disabled day", "month limit", "jump open", "typing", "Escape",
+        "outside press"
+      ],
+      "consumers": ["DatePicker and DateRangePicker"],
+      "variants": ["day grid", "month and year wheels", "preset list", "date field"]
+    },
+    {
+      "id": "panel.status",
+      "group": "page-controls",
+      "name": "StatusDisk and StatusIcon",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/compare/StatusDisk.tsx", "symbols": ["StatusDisk"] },
+        { "path": "packages/maxitor-panel/src/compare/StatusIcon.tsx", "symbols": ["StatusIcon"] },
+        { "path": "packages/maxitor-tokens/status-disks.js", "symbols": ["statusDiskSvg", "statusDiskUri"] },
+        { "path": "packages/maxitor-tokens/index.ts", "symbols": ["CHANGE_SIGN", "changeFilterRows"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-status-disk", ".mx-filter-row.absent"] },
+        { "path": "packages/maxitor-panel/src/compare/compare.css", "symbols": [".mx-status"] }
+      ],
+      "purpose": "Render production signs from the shared SVG. Use changeFilterRows for every Changes filter.",
+      "placement": "Filters, change details, state counts, diagram rows and generated standalone mockups.",
+      "states": ["added +", "changed ~", "removed −", "unchanged =", "present", "absent with sign retained", "off"],
+      "consumers": [
+        "Filters",
+        "PersonDisk",
+        "DiffCard",
+        "AdministrationPanel",
+        "PublishedView",
+        "StateDisk",
+        "panelControls",
+        "changeRowsFor and changeDiskUri",
+        "Standalone mockups via sync-status-disks.mjs",
+        "Map",
+        "ERD",
+        "Use cases",
+        "Lifecycles",
+        "Events"
+      ],
+      "variants": ["labeled StatusIcon", "inline StatusDisk", "resolved-color URI", "plain disk", "initials"],
+      "usage": "Fade only the label for an absent choice. Draft has three states. Changes always shows all four signs, including in the test drawing."
+    },
+    {
+      "id": "panel.person",
+      "group": "page-controls",
+      "name": "PersonDisk",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/content/PersonDisk.tsx", "symbols": ["PersonDisk", "personColour"] },
+        { "path": "packages/maxitor-panel/src/content/list.ts", "symbols": ["initials"] },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/people.ts",
+          "symbols": ["paletteOf", "initials"]
+        }
+      ],
+      "purpose": "Show a person’s initials with the same palette color for that writer across views.",
+      "placement": "Card bylines and person cells. Authors filter rows reuse the initials via StatusDisk.",
+      "states": ["one name", "two initials", "long name", "unknown color", "missing color"],
+      "consumers": ["DataTable", "Writer", "PublishedView"],
+      "variants": ["labeled disk", "person cell", "Authors row"]
+    },
+    {
+      "id": "panel.domain",
+      "group": "page-controls",
+      "name": "FilterRow domain and kind markers",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["FilterRow"] },
+        { "path": "packages/maxitor-panel/src/shell/Filters.tsx", "symbols": ["Choice", "colourOf"] },
+        { "path": "packages/gnomon-graph-viewer/src/panel/tools.tsx", "symbols": ["panelControls", "FilterSlot"] },
+        {
+          "path": "packages/gnomon-graph-viewer/src/lib/icons/graph_node_disk_icons.ts",
+          "symbols": ["svgDataUriForInterchangeDomainLegend"]
+        },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-filter-symbol"] }
+      ],
+      "purpose": "Display a domain or kind with the drawing’s original SVG. Use a palette disk when the row has no SVG.",
+      "placement": "Illustrated choice rows in the diagram panel. The diagram owns the asset and row order.",
+      "states": ["selected", "off", "absent", "long label", "no SVG"],
+      "consumers": ["panelControls", "mapFilterRows", "EventsExplorer", "Filters", "TestList fixture"],
+      "variants": ["data:image/svg+xml", "plain palette disk", "marked disk"],
+      "usage": "The adapter preserves iconSrc and absent. The standalone viewer owns its hidden-row explanation and reveal action."
+    },
+    {
+      "id": "panel.layers",
+      "group": "page-controls",
+      "name": "Layers",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Layers.tsx", "symbols": ["Layers"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["LayerOption", "Layers"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-layer-rail", ".mx-layer-pill"] },
+        { "path": "packages/maxitor-panel/src/shell/address.ts", "symbols": ["LAYER", "writeChoice"] }
+      ],
+      "purpose": "Choose a page layer. Omit the default from the address and replace a stale selection once.",
+      "placement": "At the top center of the page, inside the layer rail.",
+      "states": ["default", "selected", "stale parameter", "narrow rail", "label overflow"],
+      "consumers": ["PanelPage", "TestDrawing fixture", "diagramLayers", "AdministrationPanel"],
+      "variants": ["default or named parameter", "label and count", "icon and label", "icon-only on narrow rails"],
+      "usage": "At 520px or less the rail hides labels only if every option has an icon. Label-only groups can scroll."
+    },
+    {
+      "id": "panel.pills",
+      "group": "page-controls",
+      "name": "Pills",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/content/Pills.tsx", "symbols": ["Pills", "PillOption"] },
+        { "path": "packages/maxitor-panel/src/content/pills.css", "symbols": [".mx-pills", ".mx-count"] }
+      ],
+      "purpose": "Select by click, Left, Right, Home or End. Arrow keys wrap and move focus.",
+      "placement": "Inside Layers. The caller owns placement and address changes.",
+      "states": ["selected", "unselected", "focused", "count absent", "count zero", "count present"],
+      "consumers": ["Layers"],
+      "variants": ["radiogroup", "tablist", "optional icon", "optional count"],
+      "usage": "Layers uses radiogroup. The internal component also supports tablist."
+    },
+    {
+      "id": "panel.zoom",
+      "group": "page-controls",
+      "name": "BottomBar zoom and fit",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/BottomBar.tsx", "symbols": ["BottomBar"] },
+        { "path": "packages/maxitor-panel/src/shell/ShellContext.tsx", "symbols": ["Zoom"] },
+        { "path": "packages/maxitor-panel/src/canvas/MaxitorCanvas.tsx", "symbols": ["MaxitorCanvas"] },
+        { "path": "packages/maxitor-panel/src/canvas/camera.ts", "symbols": ["zoomAround", "fitInside"] }
+      ],
+      "purpose": "Zoom in or out, fit the scene clear of measured controls and read the live percentage.",
+      "placement": "First in the lower-left toolbar of the active canvas, ahead of page sections.",
+      "states": ["initial", "zoomed in", "zoomed out", "fitted", "region switched", "no active canvas"],
+      "consumers": ["PanelPage", "MaxitorCanvas", "DiagramPanel", "Map", "ERD", "Use cases", "Lifecycles", "Events"],
+      "variants": ["Fit", "Fit to window", "projected zoom callbacks", "rounded percentage"]
+    },
+    {
+      "id": "panel.sections",
+      "group": "page-controls",
+      "name": "BottomBar sections",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/BottomBar.tsx", "symbols": ["BottomBar", "Section"] },
+        {
+          "path": "packages/maxitor-panel/src/shell/types.ts",
+          "symbols": ["BarSection", "ChoiceSection", "ButtonSection", "SwitchSection", "DrawingSection"]
+        },
+        { "path": "packages/maxitor-panel/src/shell/fold.ts", "symbols": ["foldsOnPhone", "itemsOf", "PHONE_BAR_ITEMS"] },
+        {
+          "path": "packages/maxitor-panel/src/shell/shell.css",
+          "symbols": [".mx-bar-sections", ".mx-bar-menu", ".mx-bar-tools"]
+        }
+      ],
+      "purpose": "Choose a view, invoke an action, flip a switch or mount the active drawing’s toolbar.",
+      "placement": "After zoom when present. On phones more than three section items fold into More.",
+      "states": [
+        "no sections", "selected", "disabled button", "switch on", "switch off", "menu closed", "menu open",
+        "active drawing changed"
+      ],
+      "consumers": [
+        "PanelPage",
+        "TestDrawing fixture",
+        "useDiagramControls",
+        "Map",
+        "ERD",
+        "Use cases",
+        "Lifecycles",
+        "Events"
+      ],
+      "variants": ["choice radio group", "button group", "switch", "drawing portal", "hover-card switch"],
+      "usage": "The host supplies callbacks and counts drawing items. Folding keeps the drawing tools mounted."
+    },
+    {
+      "id": "panel.actions",
+      "group": "page-controls",
+      "name": "Actions",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/Actions.tsx", "symbols": ["Actions"] },
+        { "path": "packages/maxitor-panel/src/shell/types.ts", "symbols": ["PageAction"] },
+        { "path": "packages/maxitor-panel/src/shell/address.ts", "symbols": ["actionsShown", "milestoneActions"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-actions"] }
+      ],
+      "purpose": "Invoke a page action at Now or an offered action at the exact matching milestone.",
+      "placement": "Upper right on desktop, above the bottom bar on phones. PanelPage assigns this slot.",
+      "states": ["Now", "past without action", "matching milestone", "comparison", "read-only"],
+      "consumers": ["PanelPage", "DraftView", "PublishedView"],
+      "variants": ["title alone", "icon and title", "milestone action", "stepper only during comparison"]
+    },
+    {
+      "id": "panel.stepper",
+      "group": "page-controls",
+      "name": "ChangeStepper",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/compare/ChangeStepper.tsx", "symbols": ["ChangeStepper", "Arrow"] },
+        {
+          "path": "packages/maxitor-panel/src/compare/changes.ts",
+          "symbols": ["changeLines", "nextChange", "stepperText", "countsOf"]
+        },
+        { "path": "packages/maxitor-panel/src/hooks.ts", "symbols": ["useChangeStep"] },
+        {
+          "path": "packages/maxitor-panel/src/compare/compare.css",
+          "symbols": [".mx-stepper", ".mx-stepper-list", ".mx-stepper-row"]
+        }
+      ],
+      "purpose": "Cycle with arrows or Shift+Up/Down. Open the count, choose a change or dismiss with Escape or outside press.",
+      "placement": "Comparison slot in place of page actions. Its list opens below on desktop and above on phones.",
+      "states": [
+        "zero hidden", "count only", "one change", "selected position", "grouped list", "long list",
+        "wrap at either end", "dismissed"
+      ],
+      "consumers": ["DraftView", "PublishedView", "DiagramPanel", "TestHistory fixture", "Diagram comparisons"],
+      "variants": ["full position", "compact position", "optional detail", "virtualized groups"]
+    },
+    {
+      "id": "panel.button",
+      "group": "page-controls",
+      "name": "Button",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/content/Button.tsx", "symbols": ["Button", "ButtonProps"] },
+        { "path": "packages/maxitor-panel/src/content/button.css", "symbols": [".mx-button"] }
+      ],
+      "purpose": "Trigger a named action. The caller owns the callback, button type and location.",
+      "placement": "Page actions, card tools, dialogs, retry controls and core forms.",
+      "states": ["rest", "hover", "focus-visible", "disabled", "touch target"],
+      "consumers": ["Actions", "DraftView", "PublishedView", "EventLogView", "PluginsPage"],
+      "variants": ["secondary", "primary", "danger", "link", "icon"],
+      "usage": "Secondary and type button are the defaults. Non-link variants gain phone height at 600px and below."
+    },
+    {
+      "id": "panel.icon",
+      "group": "page-controls",
+      "name": "Icon",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/shell/icons.tsx", "symbols": ["Icon", "GLYPHS", "hasIcon", "IconName"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-icon"] }
+      ],
+      "purpose": "Use the shell glyph by its production name. Keep the accessible label on the parent control.",
+      "placement": "Layer choices, toolbar items, actions and section titles.",
+      "states": ["known name", "unknown name falls back to dot", "development diagnostic"],
+      "consumers": ["Actions", "Layers", "BottomBar", "Filters", "RevisionDialog"],
+      "variants": [
+        "cards",
+        "table",
+        "list",
+        "layout-lr",
+        "layout-tb",
+        "close-ports",
+        "hover-cards",
+        "plus",
+        "domain",
+        "event",
+        "action",
+        "note",
+        "chevron",
+        "dot"
+      ]
+    },
+    {
+      "id": "panel.dialog",
+      "group": "page-controls",
+      "name": "Dialog",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/content/Dialog.tsx", "symbols": ["Dialog"] },
+        {
+          "path": "packages/maxitor-panel/src/panel.css",
+          "symbols": [".mx-dialog", ".mx-dialog-scrim", ".mx-dialog-title"]
+        }
+      ],
+      "purpose": "Present a labeled modal. Escape or the scrim requests close. Keep pointer and wheel events off the canvas.",
+      "placement": "Portal to the document body. Centered on desktop, a scrollable bottom sheet on phones.",
+      "states": ["open", "long content", "text entry", "keyboard visible", "nested content", "dismissed"],
+      "consumers": ["DraftView", "PublishedView", "RevisionDialog", "AdminDialog", "TopRow"],
+      "variants": ["heading", "label only", "private follow surface", "phone sheet"]
+    },
+    {
+      "id": "panel.empty",
+      "group": "page-controls",
+      "name": "EmptyState",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/content/EmptyState.tsx", "symbols": ["EmptyState"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-empty-state"] }
+      ],
+      "purpose": "Announce a page result and supply an explanation or recovery action when available.",
+      "placement": "In place of page content. The host supplies status text and any retry callback.",
+      "states": ["loading", "empty", "filters hide all", "denied", "retry offered", "retrying", "read-only"],
+      "consumers": ["EventLogView", "ItemTitle", "NotesHome", "DraftView", "PublishedView"],
+      "variants": ["title only", "title and detail", "title and action", "Notes grid using the same class"]
+    },
+    {
+      "id": "panel.card",
+      "group": "content",
+      "name": "Card",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/content/Card.tsx", "symbols": ["Card"] },
+        { "path": "packages/maxitor-panel/src/panel.css", "symbols": [".mx-card", ".mx-card-head", ".mx-cards"] }
+      ],
+      "purpose": "Present related content with an optional heading and room for metadata or actions.",
+      "placement": "On the page canvas, in a responsive grid or an anchored card. Notes uses the same classes on its own articles.",
+      "states": ["body only", "heading", "tools present", "long unbroken text", "multiple cards", "read-only"],
+      "consumers": ["ItemTitle", "Overview", "AnchoredDetail", "DraftView", "PublishedView"],
+      "variants": ["article", "optional head", "auto-fill grid"]
+    },
+    {
+      "id": "panel.list",
+      "group": "content",
+      "name": "DataTable",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/content/DataTable.tsx",
+          "symbols": ["DataTable", "Card", "Cell", "Column", "CellKind"]
+        },
+        {
+          "path": "packages/maxitor-panel/src/content/list.ts",
+          "symbols": ["LIST_HEAD", "LIST_ROW", "LIST_WIDTH", "listHeight", "rowsInView", "headOffset", "rowBounds"]
+        },
+        {
+          "path": "packages/maxitor-panel/src/panel.css",
+          "symbols": [".mx-list", ".mx-list-head", ".mx-list-row", ".mx-list-empty"]
+        }
+      ],
+      "purpose": "Keep the list heading in view and render only nearby rows as the canvas moves. Locate a row by anchor.",
+      "placement": "At a host-provided point on a canvas. Outside a canvas the table supplies its own.",
+      "states": [
+        "all rows", "filtered count", "empty", "long values", "scrolled", "marked row", "changed row",
+        "off-screen anchor"
+      ],
+      "consumers": ["PublishedView", "TestList fixture"],
+      "variants": [
+        "text",
+        "mono",
+        "number",
+        "date",
+        "person disk",
+        "status dot",
+        "weighted columns",
+        "custom empty message"
+      ],
+      "usage": "Published uses writer, note and dates. TestList exercises additional cell kinds. Status dots indicate categories."
+    },
+    {
+      "id": "panel.table",
+      "group": "content",
+      "name": "mx-table",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/panel.css", "symbols": [".mx-table", ".mx-page", ".mx-empty"] }
+      ],
+      "purpose": "Lay out a compact table with column headers, wrapped cells and an optional empty message.",
+      "placement": "On the page canvas. Use DataTable for long lists that need row virtualization.",
+      "states": ["headings", "body rows", "last row", "long cells", "empty document"],
+      "consumers": ["PanelDocument"],
+      "variants": ["header cells", "body cells", "document spacing", "empty text"],
+      "usage": "PanelDocument loads these public CSS classes. No first-party mx-table instance was found in the page components."
+    },
+    {
+      "id": "panel.anchored-card",
+      "group": "content",
+      "name": "AnchoredDetail",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/content/AnchoredCards.tsx",
+          "symbols": ["AnchoredDetail", "useAnchoredCards", "CardsContext"]
+        },
+        { "path": "packages/maxitor-panel/src/panel.css", "symbols": [".mx-anchor-detail"] },
+        { "path": "packages/maxitor-panel/src/compare/place.ts", "symbols": ["besideBox"] }
+      ],
+      "purpose": "Resolve hover, tap or pinned details from a visible anchor. Keep personal and leader cards distinguishable.",
+      "placement": "Next to a visible item, offset when two cards share the same anchor.",
+      "states": ["off", "hover", "keyboard focus", "tap", "pinned", "anchor gone", "same anchor", "long body"],
+      "consumers": ["PanelPage", "DraftView", "PublishedView"],
+      "variants": ["personal tooltip", "leader preview", "host card switch", "drawing card switch"],
+      "usage": "Use synthetic preview data and in-memory preferences in the catalog."
+    },
+    {
+      "id": "panel.marks",
+      "group": "content",
+      "name": "data-change and data-marked",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/compare/marks.css",
+          "symbols": [
+            "[data-change=\"added\"]", "[data-change=\"changed\"]", "[data-change=\"removed\"]",
+            "[data-paint=\"changes\"]", "[data-change=\"unchanged\"]", "[data-marked]"
+          ]
+        }
+      ],
+      "purpose": "Show changed borders and halos. Under Changes paint, hover or mark an unchanged item to restore full opacity.",
+      "placement": "Cards, rows and anchored elements inside the matching panel document.",
+      "states": ["added", "changed", "removed", "unchanged", "faded", "hovered", "marked", "paint switched"],
+      "consumers": ["PanelDocument", "DataTable", "DraftView", "PublishedView"],
+      "variants": ["element glow", "row tint and inset outline", "status halo", "unchanged fade"]
+    },
+    {
+      "id": "panel.diff",
+      "group": "content",
+      "name": "DiffCard",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/compare/DiffCard.tsx",
+          "symbols": ["DiffCard", "DifferenceRow", "shownValue", "grouped"]
+        },
+        {
+          "path": "packages/maxitor-panel/src/compare/compare.css",
+          "symbols": [".mx-diff-card", ".mx-diff-row", ".mx-diff-group"]
+        }
+      ],
+      "purpose": "Show paths, values and grouped parts. Strike the old value when a property changes.",
+      "placement": "Beside the selected anchor or at a fallback position. Stepping can advance the open card.",
+      "states": [
+        "added", "removed", "reading", "changed", "no property differs", "nested parts", "anchor moved",
+        "hidden by card preference", "dismissed"
+      ],
+      "consumers": ["DraftView", "PublishedView", "TestHistory fixture"],
+      "variants": ["whole element", "property diff", "grouped children", "note", "custom newer label"],
+      "usage": "Display values as text. Escape and outside press dismiss the card."
+    },
+    {
+      "id": "panel.versions",
+      "group": "content",
+      "name": "VersionsBetween",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/compare/VersionsBetween.tsx", "symbols": ["VersionsBetween", "Between"] },
+        {
+          "path": "packages/maxitor-panel/src/compare/compare.css",
+          "symbols": [".mx-between-list", ".mx-between-toggle", ".mx-between-text"]
+        }
+      ],
+      "purpose": "Expand intermediate revisions newest first, then open a row to read its full text.",
+      "placement": "Inside comparison details when at least one version lies between A and B.",
+      "states": ["zero hidden", "singular", "plural", "collapsed", "expanded", "row with text", "row without text"],
+      "consumers": ["@maxitor/panel export only"],
+      "variants": ["default version names", "custom noun pair"],
+      "usage": "The panel entry point exports this component. No current first-party screen call was found."
+    },
+    {
+      "id": "panel.note-heading",
+      "group": "content",
+      "name": "DraftHead and RevisionCard",
+      "owner": "maxitor-notes-web",
+      "sources": [
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx",
+          "symbols": ["DraftHead"]
+        },
+        { "path": "packages/maxitor-plugin-template/web/app/[org]/notes/revision.tsx", "symbols": ["RevisionCard"] },
+        { "path": "packages/maxitor-plugin-template/web/app/[org]/notes/marking.tsx", "symbols": ["StateDisk"] },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/notes/draft.ts",
+          "symbols": ["STATE_MARK", "stateRows"]
+        },
+        { "path": "packages/maxitor-plugin-template/web/app/notes.css", "symbols": [".nt-revision", ".nt-count"] }
+      ],
+      "purpose": "Show the draft or publication in force and summarize the changes with production disks.",
+      "placement": "Above the grid or list on the Notes canvas.",
+      "states": ["no publication", "published revision", "empty draft", "pending changes", "new", "changed", "deleted"],
+      "consumers": ["DraftView", "PublishedView"],
+      "variants": ["Draft state counts", "Published revision metadata", "link to draft"],
+      "usage": "Use stateRows for Draft’s three states. Published comparisons use the four Changes rows."
+    },
+    {
+      "id": "panel.note-tools",
+      "group": "content",
+      "name": "nt-tools",
+      "owner": "maxitor-notes-web",
+      "sources": [
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx",
+          "symbols": ["DraftView"]
+        },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/published/PublishedView.tsx",
+          "symbols": ["PublishedView"]
+        },
+        { "path": "packages/maxitor-plugin-template/web/app/[org]/notes/parts.tsx", "symbols": ["Writer"] },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/notes.css",
+          "symbols": [".nt-tools", ".nt-more", ".nt-sheet-button", ".nt-edit"]
+        }
+      ],
+      "purpose": "Edit or revert a draft change, or edit and delete published content in a personal draft.",
+      "placement": "After the writer in the card header. At phone width a More button opens a sheet.",
+      "states": [
+        "editable", "editing", "empty input", "saving", "disabled", "menu open", "deleted", "historical", "read-only"
+      ],
+      "consumers": ["DraftView", "PublishedView"],
+      "variants": ["Draft Edit and Revert", "Published Edit and Delete", "phone action sheet", "inline editor"],
+      "usage": "The host decides which commands to offer for a change and whether writing is allowed."
+    },
+    {
+      "id": "panel.note-marking",
+      "group": "content",
+      "name": "Marking",
+      "owner": "maxitor-notes-web",
+      "sources": [
+        { "path": "packages/maxitor-plugin-template/web/app/[org]/notes/marking.tsx", "symbols": ["Marking"] },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/notes.css",
+          "symbols": [".nt-marking", ".nt-came", ".nt-went", ".nt-gone", ".nt-kind"]
+        }
+      ],
+      "purpose": "Distinguish additions and word-level changes from the deletion of a whole note.",
+      "placement": "Draft card body, revert confirmation and publication conflict details.",
+      "states": ["new", "unchanged words", "inserted words", "struck words", "whole deletion", "multiline", "long text"],
+      "consumers": ["DraftView"],
+      "variants": ["inline insertion", "inline deletion", "whole-note strikethrough", "state caption"],
+      "usage": "Keep the original word order and preserve line breaks."
+    },
+    {
+      "id": "panel.note-warning",
+      "group": "content",
+      "name": "Alert and Refusal",
+      "owner": "maxitor-notes-web",
+      "sources": [
+        { "path": "packages/maxitor-plugin-template/web/app/[org]/notes/marking.tsx", "symbols": ["Alert"] },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/notes/draft.ts",
+          "symbols": ["raceLine", "conflictLine"]
+        },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/[org]/notes/RevisionDialog.tsx",
+          "symbols": ["Refusal", "LinkDetails", "RevisionDialog"]
+        },
+        {
+          "path": "packages/maxitor-plugin-template/web/app/notes.css",
+          "symbols": [".nt-race", ".nt-meet", ".nt-conflict", ".nt-reference-notice"]
+        }
+      ],
+      "purpose": "Explain competing changes or a refused publication or rollback. Offer conflict choices or permitted link details.",
+      "placement": "Above draft cards, inside the affected card, or in the active revision dialog.",
+      "states": [
+        "publication changed", "conflict", "undecided", "overwrite", "give up", "refused", "reading links",
+        "permitted links", "no visible links", "return"
+      ],
+      "consumers": ["DraftView", "PublishedView"],
+      "variants": ["draft banner", "card warning", "conflict choices", "reference warning and details"],
+      "usage": "Use a local fixture for each branch. Link details stay within the dialog."
+    },
+    {
+      "id": "panel.form-preview",
+      "group": "content",
+      "name": "FormMirror",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/windows/FormMirror.tsx", "symbols": ["FormMirror"] },
+        {
+          "path": "packages/maxitor-panel/src/windows/WindowLayer.tsx",
+          "symbols": ["WindowLayer", "placement", "applyScroll"]
+        },
+        { "path": "packages/maxitor-panel/src/windows/editorPaint.ts", "symbols": ["passiveInput"] }
+      ],
+      "purpose": "Present a passive copy of allowed fields and window geometry without invoking the original action.",
+      "placement": "In the target document or its existing inert renderer, above page content.",
+      "states": ["no preview", "read-only fields", "disabled actions", "scrolled form", "nested window", "dismissed"],
+      "consumers": ["TopRow", "PageFrame", "PluginsPage"],
+      "variants": ["native fields", "nested windows", "menu", "dialog fallback", "inline editor fallback"],
+      "usage": "Only synthetic fields and local previews belong in the catalog. Keep live Follow disconnected."
+    },
+    {
+      "id": "panel.pointers",
+      "group": "content",
+      "name": "watchGroupPointers",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/canvas/GroupPointers.ts", "symbols": ["watchGroupPointers", "ripple"] },
+        { "path": "packages/maxitor-panel/src/canvas/anchors.ts", "symbols": ["pointerPlacement"] },
+        { "path": "packages/maxitor-panel/src/canvas/canvas.css", "symbols": [".mx-peer-layer", ".mx-peer-pointer"] }
+      ],
+      "purpose": "Place a named pointer over the matching visible surface and indicate a remote press.",
+      "placement": "Inert overlay above the panel. Keep private targets and inactive projections out of pointer reports.",
+      "states": ["on screen", "off-screen edge", "anchor absent", "click ripple", "expired", "hidden"],
+      "consumers": ["PageFrame"],
+      "variants": ["anchor-relative pointer", "canvas background", "viewport", "edge initials"],
+      "usage": "Use synthetic positions with a local callback. Do not mount presence or send peer events."
+    },
+    {
+      "id": "panel.focus-preview",
+      "group": "content",
+      "name": "reflectPanelFocus",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/canvas/panelFocus.ts",
+          "symbols": ["observePanelFocus", "reflectPanelFocus", "highlight"]
+        }
+      ],
+      "purpose": "Outline a public selection and reflect legend visibility without changing the viewer’s own selection.",
+      "placement": "On the authorized anchored element or legend in the panel document.",
+      "states": ["selected", "cleared", "legend open", "legend closed", "private target skipped", "target removed"],
+      "consumers": ["PageFrame"],
+      "variants": ["element outline", "native details", "controlled legend"],
+      "usage": "Use local selection and legend fixtures with no live Follow connection."
+    },
+    {
+      "id": "panel.document",
+      "group": "placement",
+      "name": "PanelDocument",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/PanelDocument.tsx", "symbols": ["PanelDocument"] },
+        { "path": "packages/maxitor-panel/src/PanelProvider.tsx", "symbols": ["PanelProvider"] },
+        { "path": "packages/maxitor-panel/src/panel.css", "symbols": ["body.mx-panel-document"] }
+      ],
+      "purpose": "Load shared styles and the panel protocol in a transparent page document.",
+      "placement": "Inside the core frame. Mount page content on MaxitorCanvas. Keep the top row and navigation in the frame.",
+      "states": [
+        "document loading", "mounted", "canvas covering the frame", "hidden then visible"
+      ],
+      "consumers": [
+        "Notes layout",
+        "Core panel layout",
+        "Diagram A layout",
+        "Diagram B layout",
+        "Dashboard layout",
+        "Event Log layout"
+      ],
+      "variants": ["core panel document", "plugin document"],
+      "usage": "Use only local example routes and sample messages in the catalog. Leave draft recovery disabled."
+    },
+    {
+      "id": "panel.page",
+      "group": "placement",
+      "name": "PanelPage",
+      "owner": "@maxitor/panel",
+      "sources": [
+        { "path": "packages/maxitor-panel/src/PanelPage.tsx", "symbols": ["PanelPage", "edge"] },
+        { "path": "packages/maxitor-panel/src/shell/ShellContext.tsx", "symbols": ["ShellContext", "Reserve"] },
+        {
+          "path": "packages/maxitor-panel/src/shell/shell.css",
+          "symbols": [".mx-shell-content", ".mx-filters", ".mx-layer-rail", ".mx-bar", ".mx-actions"]
+        }
+      ],
+      "purpose": "Reserve space around the active scene and keep each page control in its assigned slot.",
+      "placement": "Filters upper left, layers top center, toolbar lower left, actions upper right. The core owns the row above.",
+      "states": [
+        "document", "canvas", "no controls", "Now", "exact milestone", "comparison", "phone", "adjacent regions"
+      ],
+      "consumers": ["DraftView", "PublishedView", "AdministrationPanel", "DiagramPage"],
+      "variants": [
+        "padded document",
+        "canvas insets",
+        "illustrated filters and narrow rail",
+        "phone actions above the toolbar"
+      ],
+      "usage": "In a comparison, remove page actions before placing the stepper. Reserve phone filters above and actions below."
+    },
+    {
+      "id": "panel.overlays",
+      "group": "placement",
+      "name": "Panel sheets and overlays",
+      "owner": "@maxitor/panel",
+      "sources": [
+        {
+          "path": "packages/maxitor-panel/src/shell/shell.css",
+          "symbols": [".mx-filters-body", ".mx-filters-scrim", ".mx-bar-menu"]
+        },
+        { "path": "packages/maxitor-panel/src/panel.css", "symbols": [".mx-dialog", ".mx-dialog-scrim"] },
+        { "path": "packages/maxitor-panel/src/pickers/pickers.css", "symbols": [".mx-cal.sheet", ".mx-cal-scrim"] },
+        { "path": "packages/maxitor-panel/src/compare/compare.css", "symbols": [".mx-stepper-list"] }
+      ],
+      "purpose": "Keep controls reachable while overlays overlap. Open and dismiss the inner surface with the keyboard visible.",
+      "placement": "In the owning panel, over content and fixed controls. Phone sheets rise from the bottom.",
+      "states": [
+        "filter sheet", "date picker above filters", "keyboard visible", "long scrolling dialog", "toolbar menu",
+        "open stepper list", "dismissed"
+      ],
+      "consumers": ["Filters", "DatePicker and DateRangePicker", "BottomBar", "Dialog", "ChangeStepper"],
+      "variants": ["fixed popup", "scrim and sheet", "nested picker", "upward phone menu"],
+      "usage": "Check the active layer, focus and scroll after dismissal. A portal must leave the underlying camera alone."
+    }
+  ],
+  "references": [
+    { "from": "panel.page", "to": "panel.filters" },
+    { "from": "panel.page", "to": "panel.layers" },
+    { "from": "panel.page", "to": "panel.zoom" },
+    { "from": "panel.page", "to": "panel.sections" },
+    { "from": "panel.page", "to": "panel.actions" },
+    { "from": "panel.page", "to": "panel.stepper" },
+    { "from": "panel.page", "to": "panel.anchored-card" },
+    { "from": "panel.filters", "to": "panel.choice-filter" },
+    { "from": "panel.filters", "to": "panel.text-filter" },
+    { "from": "panel.filters", "to": "panel.number-filter" },
+    { "from": "panel.filters", "to": "panel.date-filter" },
+    { "from": "panel.filters", "to": "panel.paint" },
+    { "from": "panel.date-filter", "to": "panel.date-range" },
+    { "from": "panel.date", "to": "panel.calendar" },
+    { "from": "panel.date-range", "to": "panel.calendar" },
+    { "from": "panel.choice-filter", "to": "panel.status" },
+    { "from": "panel.choice-filter", "to": "panel.domain" },
+    { "from": "panel.person", "to": "panel.status" },
+    { "from": "panel.layers", "to": "panel.pills" },
+    { "from": "panel.actions", "to": "panel.button" },
+    { "from": "panel.actions", "to": "panel.icon" },
+    { "from": "panel.sections", "to": "panel.icon" },
+    { "from": "panel.list", "to": "panel.canvas" },
+    { "from": "panel.list", "to": "panel.person" },
+    { "from": "panel.list", "to": "panel.marks" },
+    { "from": "panel.diff", "to": "panel.status" },
+    { "from": "panel.anchored-card", "to": "panel.card" },
+    { "from": "panel.note-heading", "to": "panel.status" },
+    { "from": "panel.note-heading", "to": "panel.card" },
+    { "from": "panel.note-tools", "to": "panel.card" },
+    { "from": "panel.note-tools", "to": "panel.dialog" },
+    { "from": "panel.note-tools", "to": "panel.person" },
+    { "from": "panel.note-warning", "to": "panel.dialog" },
+    { "from": "panel.note-warning", "to": "panel.note-marking" },
+    { "from": "panel.overlays", "to": "panel.filters" },
+    { "from": "panel.overlays", "to": "panel.dialog" },
+    { "from": "panel.overlays", "to": "panel.calendar" },
+    { "from": "panel.overlays", "to": "panel.stepper" },
+    { "from": "panel.document", "to": "panel.page" },
+    { "from": "panel.canvas", "to": "tokens.dots" },
+    { "from": "panel.page", "to": "tokens.stacking" },
+    { "from": "panel.page", "to": "tokens.phone" },
+    { "from": "panel.status", "to": "tokens.changes" },
+    { "from": "panel.person", "to": "tokens.palette" },
+    { "from": "panel.calendar", "to": "tokens.calendar" },
+    { "from": "panel.stepper", "to": "tokens.moment" },
+    { "from": "panel.marks", "to": "tokens.comparison" },
+    { "from": "panel.marks", "to": "tokens.changes" },
+    { "from": "panel.overlays", "to": "tokens.stacking" }
+  ],
+  "exports": [
+    {
+      "package": "@maxitor/tokens",
+      "path": "packages/maxitor-tokens/index.ts",
+      "bindings": {
+        "panel.status": ["CHANGE_SIGN", "changeFilterRows"],
+        "tokens.palette": ["PALETTE", "PaletteColour", "paletteColour"],
+        "tokens.phone": ["PHONE_MEDIA"]
+      }
+    },
+    {
+      "package": "@maxitor/tokens/tokens.css",
+      "path": "packages/maxitor-tokens/tokens.css",
+      "styles": [
+        "tokens.ink", "tokens.feedback", "tokens.palette", "tokens.radii", "tokens.shadows", "tokens.type",
+        "tokens.spacing", "tokens.sizes", "tokens.stacking", "tokens.dots", "tokens.phone", "tokens.calendar",
+        "tokens.changes", "tokens.moment", "tokens.scale", "tokens.tones", "tokens.milestones", "tokens.comparison"
+      ]
+    },
+    {
+      "package": "@maxitor/tokens/status-disks",
+      "path": "packages/maxitor-tokens/status-disks.js",
+      "types": "packages/maxitor-tokens/status-disks.d.ts",
+      "bindings": { "panel.status": ["statusDiskSvg", "statusDiskUri"] }
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "bindings": {
+        "panel.document": ["PanelDocument"],
+        "panel.page": ["PanelPage"],
+        "panel.icon": ["Icon", "IconName"],
+        "panel.filters": ["FilterSection", "RangeFilter"],
+        "panel.choice-filter": ["ChoiceFilter", "FilterRow"],
+        "panel.text-filter": ["TextFilter"],
+        "panel.layers": ["LayerOption", "Layers"],
+        "panel.sections": ["BarSection", "ButtonSection", "ChoiceSection", "SwitchSection"],
+        "panel.actions": ["PageAction"],
+        "panel.canvas": ["MaxitorCanvas", "CanvasProjection"],
+        "panel.card": ["Card"],
+        "panel.dialog": ["Dialog"],
+        "panel.empty": ["EmptyState"],
+        "panel.person": ["PersonDisk", "personColour"],
+        "panel.list": ["DataTable", "CellKind", "Column", "LIST_HEAD", "LIST_ROW", "LIST_WIDTH"],
+        "panel.date": ["openDatePicker", "DatePickerOptions"],
+        "panel.date-range": ["openDateRangePicker", "RangePickerOptions"],
+        "panel.stepper": ["ChangeStepper"],
+        "panel.diff": ["DiffCard"],
+        "panel.status": ["StatusDisk", "StatusIcon", "CHANGE_SIGN", "changeFilterRows"],
+        "panel.versions": ["VersionsBetween"],
+        "panel.button": ["Button", "ButtonProps"],
+        "tokens.tones": ["TONES", "LOOKS", "LEADS"]
+      }
+    },
+    {
+      "package": "@maxitor/panel/windows",
+      "path": "packages/maxitor-panel/src/windows/index.ts",
+      "bindings": {
+        "panel.form-preview": ["FormMirror", "passiveInput"],
+        "panel.focus-preview": ["observePanelFocus", "reflectPanelFocus"],
+        "panel.pointers": ["watchGroupPointers"]
+      }
+    },
+    {
+      "package": "@maxitor/panel/protocol",
+      "path": "packages/maxitor-panel/src/protocol.ts",
+      "bindings": { "tokens.tones": ["TONES", "LOOKS", "LEADS"] }
+    },
+    {
+      "package": "@maxitor/panel/panel.css",
+      "path": "packages/maxitor-panel/src/panel.css",
+      "styles": [
+        "panel.dialog", "panel.card", "panel.list", "panel.table", "panel.anchored-card", "panel.document",
+        "panel.overlays"
+      ]
+    }
+  ],
+  "exclusions": [
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": ["hasIcon", "isReserved", "LAYER", "PAINT"],
+      "reason": "Checks icon and parameter names. Layers and Filters own the visible choices."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": [
+        "useBackToNow", "useChangeStep", "useCounts", "useMoment", "useNotify", "useOpenPanel", "usePanelHidden",
+        "usePageUnavailable", "usePanelPath", "usePanelQuery", "usePanelRouter", "useWatermark", "momentFrom",
+        "useTabReadOnly"
+      ],
+      "reason": "Exposes page navigation, events and access state to consumers. The caller renders the response."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": ["useCanvas", "Bounds", "Camera", "Insets", "Point", "Locator"],
+      "reason": "Describes coordinates and access to the active camera. MaxitorCanvas renders the scene."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": [
+        "usePersonalCards", "usePersonalCardsEnabled", "useSharedDialog", "useSharedDialogFields",
+        "useSharedDialogInputs"
+      ],
+      "reason": "Exposes card preferences, shared dialog identity and field state to host controls."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": ["listHeight"],
+      "reason": "Computes list geometry for DataTable."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": [
+        "Anchor", "inRange", "readRange", "writeRange", "resolveBound", "Bound", "Preset", "Range", "numberIn",
+        "readNumbers"
+      ],
+      "reason": "Defines picker inputs and encodes or tests bounds. The index exports resolve from dates.ts as resolveBound."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": [
+        "coreMessage", "pageMessage", "trusted", "CoreMessage", "MomentContext", "PageMessage", "Query", "Side"
+      ],
+      "reason": "Validates panel protocol messages, origins and query data."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": [
+        "checkHistory", "COMPARISONS", "historyOf", "NO_HISTORY", "Comparison", "HistoryAllowed", "Kind", "Lead",
+        "Look", "MilestoneAction", "PageHistory", "Tone", "BADGE_ICONS", "Bar", "BadgeIcon", "CardBlock", "Chip",
+        "LinePart", "Milestone"
+      ],
+      "reason": "Describes and validates the available history, modes, badges and card data for the core timeline."
+    },
+    {
+      "package": "@maxitor/panel",
+      "path": "packages/maxitor-panel/src/index.ts",
+      "symbols": [
+        "shownValue", "ChangedPart", "Difference", "DiffTarget", "Between", "changeLines", "countsOf", "nextChange",
+        "stepperText", "Change", "ChangeEntry", "ChangeLine"
+      ],
+      "reason": "Provides comparison data, formatting and stepping logic to DiffCard, VersionsBetween and ChangeStepper."
+    },
+    {
+      "package": "@maxitor/panel/collaboration",
+      "path": "packages/maxitor-panel/src/collaboration.ts",
+      "symbols": [
+        "TabContext", "tabContext", "setTabContext", "watchTab", "useTabReadOnly", "tabWriteHeaders", "useFollowEditor",
+        "EditorChoice", "resolveFollowEditors", "preserveDrafts", "usePrivateDraft"
+      ],
+      "reason": "Keeps tab permissions, private drafts, editor state and write headers outside the presentation."
+    },
+    {
+      "package": "@maxitor/panel/windows",
+      "path": "packages/maxitor-panel/src/windows/index.ts",
+      "symbols": ["Field", "FormPreview", "Previews", "Surface", "WindowBox", "WindowLayout", "watchForm"],
+      "reason": "Defines preview data and captures window geometry. FormMirror renders allowed fields."
+    },
+    {
+      "package": "@maxitor/panel/protocol",
+      "path": "packages/maxitor-panel/src/protocol.ts",
+      "symbols": [
+        "Query", "CameraFrame", "CameraPane", "DialogFields", "DialogInput", "SharedCard", "PaneCards", "CameraFrames",
+        "cameraFrame", "cameraScope", "CANVAS_BACKGROUND", "PANEL_VIEWPORT", "AnchorPoint", "PanelFocus", "PeerPoint",
+        "STEP_KEYS", "StepKeyName", "PageMessage", "Side", "MomentContext", "CoreMessage", "MAX_HIDDEN", "MAX_CHAIN",
+        "MAX_ANCHOR", "pageMessage", "coreMessage", "trusted", "COMPARISONS", "Comparison", "Tone", "Look", "Lead",
+        "Kind", "MilestoneAction", "PageHistory", "HistoryAllowed", "MAX_KINDS", "historyOf", "checkHistory",
+        "NO_HISTORY"
+      ],
+      "reason": "Validates frame messages, permitted history and limits. PageFrame and Scale display the results."
+    },
+    {
+      "package": "@maxitor/panel/address",
+      "path": "packages/maxitor-panel/src/shell/address.ts",
+      "symbols": [
+        "LAYER", "PAINT", "isReserved", "reservedIn", "filterOn", "toggleFilter", "chosen", "isMissing", "writeChoice",
+        "readNumbers", "writeNumbers", "numberIn", "filtersOn", "visibleRows", "withParam", "actionsShown",
+        "milestoneActions", "frameInstallations", "changedReserved", "checkWrite"
+      ],
+      "reason": "Reads and writes URL parameters and validates host ownership. PanelPage renders the controls."
+    },
+    {
+      "package": "@maxitor/panel/keys",
+      "path": "packages/maxitor-panel/src/keys.ts",
+      "symbols": ["StepKeyName", "stepOfKey", "changeStepOfKey"],
+      "reason": "Translates arrow shortcuts into navigation directions for the frame and stepper."
+    },
+    {
+      "package": "@maxitor/panel/history",
+      "path": "packages/maxitor-panel/src/history.ts",
+      "symbols": [
+        "Bar", "Milestone", "BADGE_ICONS", "BadgeIcon", "LinePart", "Chip", "CardBlock", "barsOf", "acceptMilestones",
+        "blocksOf", "inForce"
+      ],
+      "reason": "Describes timeline data, permitted badge names and parsers. Core renders badges, bars and cards."
+    }
+  ]
+}

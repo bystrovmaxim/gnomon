@@ -5,6 +5,7 @@
 //   /p/<name>/<organization>/**      ──► the plugin's frontend   the same
 //   /api/v1/gateway/pass, /exchange  ──► 404 from outside: only the gateway itself asks them, at the backend's address
 //   /api/**                          ──► the core's backend (next.config.ts)
+//   /design-system, listed examples ──► public reads with no session lookup or renewal
 //   every other page                 ──► the core's pages; the session is renewed when half of it is gone
 //
 // A request to a plugin loses the core's cookies and any Authorization it came with; the plugin gets the token
@@ -12,6 +13,7 @@
 // A plugin's page lives only inside the right panel (spec 077, R12): opened as a document of its own it is sent to
 // its panel address /w/<organization>/<name>/..., and no other site may frame it.
 import { NextResponse, type NextRequest } from "next/server";
+import { isExampleId } from "./components/design-system/catalog";
 
 const SESSION_COOKIE = "__Host-maxitor_session";
 const SESSION_SECONDS = 8 * 60 * 60;
@@ -271,6 +273,12 @@ export async function proxy(request: NextRequest) {
   if (plugin) return gateway(request, plugin);
   if (path.startsWith("/p/")) return refused(404, "not_found");
   if (path.startsWith("/api/")) return NextResponse.next();
+  // RSC and document reads share the same exact paths. Query strings and headers do not grant access.
+  if (request.method === "GET" || request.method === "HEAD") {
+    if (path === "/design-system") return NextResponse.next();
+    const example = /^\/design-system\/examples\/([^/]+)$/.exec(path);
+    if (example) return isExampleId(example[1]) ? NextResponse.next() : refused(404, "not_found");
+  }
   return keepSession(request);
 }
 

@@ -1,0 +1,1408 @@
+{
+  "entries": [
+    {
+      "id": "diagram.layout",
+      "group": "placement",
+      "name": "MainLayout",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/layout/MainLayout/MainLayout.tsx",
+          "symbols": ["MainLayout", "MainLayoutBody", "TOP_ROW_COMPACT_BELOW"]
+        },
+        { "path": "packages/maxitor/maxitor-web/client/src/app/App.tsx", "symbols": ["App"] }
+      ],
+      "purpose": "Reserve the navigation drawer and the top row around the diagram.",
+      "placement": "Standalone viewer frame. Compact the top row below 1000 px.",
+      "states": ["expanded sidebar", "collapsed rail", "temporary drawer open or closed"],
+      "consumers": ["App"],
+      "variants": ["permanent navigation on desktop", "phone opens the drawer with the menu button"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.navigation",
+      "group": "page-controls",
+      "name": "LeftSidebar",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/LeftSidebar.tsx",
+          "symbols": ["LeftSidebar", "TruncatingListLabel", "OnlyMark"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/SidebarRowIcon.tsx",
+          "symbols": ["SidebarRowIcon"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/SidebarToggleIcon.tsx",
+          "symbols": ["SidebarToggleIcon"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/SwitchServiceIcon.tsx",
+          "symbols": ["SwitchServiceIcon"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/ReloadServiceButton.tsx",
+          "symbols": ["ReloadServiceButton"]
+        }
+      ],
+      "purpose": "Choose a diagram or lifecycle entity, reload a service or switch sources.",
+      "placement": "Viewer drawer above the project footer.",
+      "states": [
+        "open or closed branch",
+        "active row",
+        "truncated label with tooltip",
+        "reloading",
+        "Changed only",
+        "no changes",
+        "empty row",
+        "loading or error"
+      ],
+      "consumers": ["App", "MainLayout"],
+      "variants": [
+        "direct and domain groups",
+        "map, ERD, use case, lifecycle and event icons",
+        "changed, only in A or only in B"
+      ],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.service",
+      "group": "page-controls",
+      "name": "ServiceUrlInput",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/ServiceUrlInput.tsx",
+          "symbols": ["ServiceUrlInput"]
+        }
+      ],
+      "purpose": "Open a service or history and manage recent addresses.",
+      "placement": "Viewer drawer before a graph is open.",
+      "states": ["blank", "ready", "loading", "error", "key masked or revealed", "copy feedback"],
+      "consumers": ["LeftSidebar"],
+      "variants": ["submit by button or Enter", "choose, copy or remove a recent address"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.footer",
+      "group": "page-controls",
+      "name": "ProjectFooter",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/components/navigation/LeftSidebar/ProjectFooter.tsx", "symbols": ["ProjectFooter"] }
+      ],
+      "purpose": "Identify the build and link to the project.",
+      "placement": "Foot of the viewer drawer.",
+      "states": ["expanded", "collapsed"],
+      "consumers": ["LeftSidebar"],
+      "variants": ["project name and version", "icon with tooltip"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.workspace",
+      "group": "placement",
+      "name": "DiagramWorkspacePage",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/pages/DiagramWorkspacePage/DiagramWorkspacePage.tsx",
+          "symbols": ["DiagramWorkspacePage", "DiagramOf"]
+        },
+        { "path": "packages/maxitor/maxitor-web/client/src/api/viewerWorkspace.ts", "symbols": ["viewerWorkspace"] },
+        { "path": "packages/maxitor/maxitor-web/client/src/app/App.tsx", "symbols": ["App", "WorkspaceNote"] }
+      ],
+      "purpose": "Bind the selected scope and revisions to the standalone drawing.",
+      "placement": "MainLayout content below the top row.",
+      "states": ["empty dotted area", "drawing", "history has no versions", "refused version A or B"],
+      "consumers": ["App"],
+      "variants": ["single revision", "Diff", "Side by side"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.halves",
+      "group": "placement",
+      "name": "SideBySide",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/diagrams/SideBySide/SideBySide.tsx",
+          "symbols": ["SideBySide", "HalfPane", "TrackSwitch", "FlipSwitch"]
+        }
+      ],
+      "purpose": "Compare separate layouts and locate the counterpart under the pointer.",
+      "placement": "Standalone comparison area. Track sits in the B header on desktop.",
+      "states": ["Track on or off", "phone starts on B", "phone switches to A or B"],
+      "consumers": ["DiagramWorkspacePage"],
+      "variants": ["A left and B right", "one visible half with a personal phone switch"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.version",
+      "group": "page-controls",
+      "name": "VersionButton",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionButton/VersionButton.tsx",
+          "symbols": ["VersionButton", "StepArrow", "HistoryIcon", "countsText", "Key"]
+        }
+      ],
+      "purpose": "Open history or step to an adjacent version.",
+      "placement": "Left of the viewer top row when history has a selectable point.",
+      "states": [
+        "picker open or closed",
+        "first or last step disabled",
+        "new version dot",
+        "problem dot",
+        "change counts or no changes"
+      ],
+      "consumers": ["App"],
+      "variants": ["single name", "comparison pair", "compact names with counts"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.picker",
+      "group": "page-controls",
+      "name": "VersionPicker",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionPicker/VersionPicker.tsx",
+          "symbols": ["VersionPicker", "HistoryName", "ModeSwitch", "SmallPointsToggle", "VersionProblem"]
+        }
+      ],
+      "purpose": "Select one version or an ordered pair and inspect history details.",
+      "placement": "Below VersionButton or in the phone bottom sheet.",
+      "states": [
+        "copy path feedback",
+        "comparison unavailable",
+        "same graph",
+        "refusal",
+        "dismiss with Escape or outside click"
+      ],
+      "consumers": ["App"],
+      "variants": [
+        "One, Diff or Side by side",
+        "show or hide versions without graph changes in a version file",
+        "paired messages side by side or stacked"
+      ],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.track",
+      "group": "page-controls",
+      "name": "VersionTrack",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionTrack/VersionTrack.tsx",
+          "symbols": ["VersionTrack", "Knob", "Chip"]
+        }
+      ],
+      "purpose": "Choose a point, drag the interval or pan along history.",
+      "placement": "VersionPicker timeline with older versions on the left.",
+      "states": [
+        "selected point",
+        "A and B handles exchange sides when crossed",
+        "offscreen selection",
+        "release flag",
+        "refused point"
+      ],
+      "consumers": ["VersionPicker"],
+      "variants": [
+        "click, drag or wheel",
+        "arrows, Home and End",
+        "Shift with arrows to move the pair",
+        "larger touch targets"
+      ],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.legend",
+      "group": "content",
+      "name": "TrackLegend",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionPicker/TrackLegend.tsx",
+          "symbols": ["TrackLegend", "Marks", "Shortcuts"]
+        }
+      ],
+      "purpose": "Explain history marks and selection shortcuts.",
+      "placement": "Information control in VersionPicker.",
+      "states": ["closed", "open"],
+      "consumers": ["VersionPicker"],
+      "variants": ["point styles and release flags", "keyboard shortcuts"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.version-tip",
+      "group": "content",
+      "name": "VersionTip",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionTrack/VersionTip.tsx",
+          "symbols": ["VersionTip", "Person", "Pill", "FlagIcon"]
+        }
+      ],
+      "purpose": "Inspect a point's author, change size, flags and availability.",
+      "placement": "Over a point on the standalone version track.",
+      "states": ["hovered", "refused", "release attached or carried"],
+      "consumers": ["VersionTrack"],
+      "variants": ["live", "merged", "direct", "proposal with review state"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.version-message",
+      "group": "content",
+      "name": "VersionMessage",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionMessage/VersionMessage.tsx",
+          "symbols": ["VersionMessage", "LiveIcon"]
+        }
+      ],
+      "purpose": "Read the selected version's message and linked references.",
+      "placement": "Inside the viewer history picker.",
+      "states": ["live", "message present", "long scrollable message"],
+      "consumers": ["App", "VersionPicker"],
+      "variants": ["one message", "paired A and B messages"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.stepper",
+      "group": "page-controls",
+      "name": "ChangeStepper",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/diagrams/MapViewer/ChangeStepper.tsx",
+          "symbols": ["ChangeStepper", "ChangeList", "GroupRow", "ChangeRow"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/components/history/VersionButton/VersionButton.tsx",
+          "symbols": ["PillArrow", "PillDivider", "PillChevron", "pillSx"]
+        }
+      ],
+      "purpose": "Step through comparison changes or choose a row in the grouped list.",
+      "placement": "Beside VersionButton on desktop. Floats at the lower right on phones.",
+      "states": [
+        "no steps hides the control",
+        "position displayed",
+        "list open or closed",
+        "hovered or chosen row"
+      ],
+      "consumers": ["App"],
+      "variants": ["previous and next buttons", "Shift with Up or Down", "scroll and pick a change"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.room",
+      "group": "page-controls",
+      "name": "RoomBar",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/RoomBar/RoomBar.tsx", "symbols": ["RoomBar"] }
+      ],
+      "purpose": "Show room membership and actions for a shared diagram.",
+      "placement": "Right of the viewer top row.",
+      "states": ["Open room", "in a room", "reconnecting", "pointers shown or hidden"],
+      "consumers": ["App"],
+      "variants": ["desktop copy, pointer and leave buttons", "compact menu"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.circles",
+      "group": "page-controls",
+      "name": "Circles",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/Circles/Circles.tsx", "symbols": ["Circles", "visibleCount"] },
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/Circles/Avatar.tsx", "symbols": ["Avatar"] }
+      ],
+      "purpose": "Locate participants and open their cards.",
+      "placement": "RoomBar participants and overflow list.",
+      "states": ["on this page", "elsewhere", "ringed", "followers count", "overflow open or closed"],
+      "consumers": ["RoomBar"],
+      "variants": ["regular and compact visible counts", "additional people grouped under +N"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.participant",
+      "group": "content",
+      "name": "ParticipantCard",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/ParticipantCard/ParticipantCard.tsx", "symbols": ["ParticipantCard"] }
+      ],
+      "purpose": "Inspect a participant, their page and who follows them.",
+      "placement": "Card attached to a viewer room participant.",
+      "states": ["self", "other participant", "following", "following someone else"],
+      "consumers": ["Circles"],
+      "variants": ["rename", "go to page", "follow, switch or stop following"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.invite",
+      "group": "content",
+      "name": "InviteCard",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/InviteCard/InviteCard.tsx", "symbols": ["InviteCard"] }
+      ],
+      "purpose": "Show the room link and who can use it.",
+      "placement": "RoomBar link card.",
+      "states": ["copied", "shared", "manual copy"],
+      "consumers": ["RoomBar"],
+      "variants": ["desktop copy on open", "phone share or copy"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.room-name",
+      "group": "page-controls",
+      "name": "NameDialog",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/NameDialog/NameDialog.tsx", "symbols": ["NameDialog"] }
+      ],
+      "purpose": "Enter a display name for the viewer room.",
+      "placement": "Modal over the standalone viewer.",
+      "states": ["initial name", "editing", "error", "cancel or confirm"],
+      "consumers": ["App"],
+      "variants": ["open a room", "join a room", "rename"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.room-leave",
+      "group": "page-controls",
+      "name": "LeaveForServiceDialog",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/RoomBar/LeaveForServiceDialog.tsx", "symbols": ["LeaveForServiceDialog"] }
+      ],
+      "purpose": "Confirm leaving the current room before changing services.",
+      "placement": "Modal over the standalone viewer.",
+      "states": ["open", "cancelled", "confirmed"],
+      "consumers": ["App"],
+      "variants": ["stay in the room", "leave and change service"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.room-banner",
+      "group": "content",
+      "name": "RoomBanner",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/RoomBar/RoomBanner.tsx", "symbols": ["RoomBanner"] }
+      ],
+      "purpose": "Explain a room, model or page event and offer recovery when available.",
+      "placement": "Viewer workspace banner.",
+      "states": ["visible", "dismissed", "Open room available"],
+      "consumers": ["App"],
+      "variants": ["information", "warning", "error"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.follow",
+      "group": "placement",
+      "name": "FollowFrame",
+      "owner": "maxitor-client",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-web/client/src/rooms/FollowFrame/FollowFrame.tsx", "symbols": ["FollowFrame"] }
+      ],
+      "purpose": "Identify whose view is followed and allow the participant to stop.",
+      "placement": "Colored border and label over the viewer workspace.",
+      "states": ["following", "stopped"],
+      "consumers": ["App"],
+      "variants": ["participant color and name", "stop button"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.pointers",
+      "group": "placement",
+      "name": "PointerLayer",
+      "owner": "maxitor-client",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-web/client/src/rooms/PointerLayer/PointerLayer.tsx",
+          "symbols": ["PointerLayer", "place", "pointerVisible"]
+        }
+      ],
+      "purpose": "Show where other participants point or click on the drawing.",
+      "placement": "Overlay on the viewer surface with arrows at its edges.",
+      "states": ["visible", "hidden", "offscreen"],
+      "consumers": ["App"],
+      "variants": ["mouse pointer", "click ripple", "touch ring", "edge arrow"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.region",
+      "group": "placement",
+      "name": "Diagram",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/shared/Diagram.tsx", "symbols": ["Diagram", "Drawing", "Mount", "Boundary"] },
+        { "path": "packages/gnomon-graph-viewer/src/shared/lifetime.ts", "symbols": ["selectionGesture"] },
+        { "path": "packages/gnomon-graph-viewer/src/shared/workspace.ts", "symbols": ["createWorkspace"] }
+      ],
+      "purpose": "Mount one drawing and report selection, camera and navigation changes.",
+      "placement": "One isolated region per scope and revision choice inside either host.",
+      "states": [
+        "visible or hidden",
+        "select a hit",
+        "clear on empty space",
+        "drag without selecting",
+        "invalid input",
+        "denied",
+        "retryable failure",
+        "released"
+      ],
+      "consumers": ["DiagramOf", "DiagramPanel"],
+      "variants": ["one revision", "ordered Diff", "split side A or B"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.panel",
+      "group": "placement",
+      "name": "DiagramPanel",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/panel/DiagramPanel.tsx",
+          "symbols": ["DiagramPanel", "createPanelWorkspace", "useDiagramPage", "revisionsFor"]
+        },
+        { "path": "packages/gnomon-graph-viewer/src/panel/camera.ts", "symbols": ["projectionFor"] },
+        {
+          "path": "packages/gnomon-graph-viewer/src/panel/tools.tsx",
+          "symbols": ["useDiagramControls", "panelControls", "ToolbarSlot", "diagramLayers"]
+        }
+      ],
+      "purpose": "Project the drawing onto one panel canvas and bind page controls.",
+      "placement": "Active panel region. The host owns the filter and toolbar slots.",
+      "states": [
+        "active",
+        "inactive",
+        "read-only suppresses personal hover cards",
+        "selection reported or cleared",
+        "access denied"
+      ],
+      "consumers": ["DiagramPage", "TwoRegions"],
+      "variants": [
+        "scope from a diagram layer",
+        "counts and stepping in Diff or split B",
+        "split A without the stepper",
+        "Events start and direction or lifecycle direction in the panel query"
+      ],
+      "hosts": ["panel"]
+    },
+    {
+      "id": "diagram.shell",
+      "group": "content",
+      "name": "DiagramShell",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/shared/DiagramShell/DiagramShell.tsx", "symbols": ["DiagramShell"] }
+      ],
+      "purpose": "Show drawing progress and a family error without replacing the frame.",
+      "placement": "Overlay over the drawing with an error strip above its contents.",
+      "states": ["loading", "error", "content"],
+      "consumers": ["MapViewer", "ErdViewer", "UseCaseDiagramViewer", "LifecycleFsmViewer", "EventsExplorer"],
+      "variants": ["centered spinner", "error text"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.half-note",
+      "group": "content",
+      "name": "HalfNote",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/shared/HalfNote.tsx", "symbols": ["HalfNote"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/halfPicking.ts", "symbols": ["noteOf", "useHalfPicking"] }
+      ],
+      "purpose": "Explain a missing selection or object in a comparison half.",
+      "placement": "Top center of the affected drawing.",
+      "states": ["hidden", "visible"],
+      "consumers": [
+        "MapViewer",
+        "ErdGraphvizCanvas",
+        "UseCaseDiagramViewer",
+        "LifecycleFsmViewer",
+        "EventsExplorer"
+      ],
+      "variants": ["Brought to the centre", "Hidden by the filters", "Not in this version"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.filters",
+      "group": "page-controls",
+      "name": "ErdFilterPanel",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/components/ui/ErdFilterPanel/ErdFilterPanel.tsx",
+          "symbols": ["ErdFilterPanel", "ViewerFilters", "SectionHeader", "FilterRow", "RowLabel"]
+        },
+        { "path": "packages/gnomon-graph-viewer/src/panel/tools.tsx", "symbols": ["FilterSlot"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdFilterPresence.ts", "symbols": ["changeRowsFor"] }
+      ],
+      "purpose": "Use row symbols as a legend and filter the drawing while preserving absent status signs.",
+      "placement": "Upper left in the viewer. FilterSlot publishes choices to the panel.",
+      "states": [
+        "open section",
+        "all sections folded",
+        "on or off",
+        "absent with the production sign",
+        "clipped label",
+        "resource ID hint",
+        "Changes section omitted without change rows"
+      ],
+      "consumers": [
+        "MapViewer",
+        "ErdGraphvizCanvas",
+        "UseCaseDiagramViewer",
+        "LifecycleFsmViewer",
+        "EventsExplorer"
+      ],
+      "variants": [
+        "viewer accordion or phone Filter pill",
+        "viewer hides filters on split B except Events",
+        "panel choices on either side without viewer hints or HiddenMark"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.paint",
+      "group": "page-controls",
+      "name": "GearShift",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/components/ui/ErdFilterPanel/ErdFilterPanel.tsx",
+          "symbols": ["GearShift", "ViewerFilters"]
+        }
+      ],
+      "purpose": "Choose which eligible section supplies the drawing colors.",
+      "placement": "Foot of the viewer filter panel when two or more sections can supply colors.",
+      "states": ["active paint source", "switch opens its section", "opening a section alone retains paint"],
+      "consumers": ["ViewerFilters"],
+      "variants": ["choices follow the family's paintable sections"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.hidden-mark",
+      "group": "page-controls",
+      "name": "HiddenMark",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/ui/ErdFilterPanel/HiddenMark.tsx", "symbols": ["HiddenMark", "Disk"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/mapFilterRows.ts", "symbols": ["rowState", "shownReason", "mapFilterRows"] }
+      ],
+      "purpose": "Explain why an enabled Map row has no visible matches and restore the blocking choices.",
+      "placement": "At the end of the affected viewer filter row, with a popover of named causes and disks.",
+      "states": ["absent", "enabled but hidden", "hover or click to explain", "reveal and close"],
+      "consumers": ["MapViewer", "FilterRow"],
+      "variants": ["Show followed by one blocking choice", "Show all followed by the number of choices"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.zoom",
+      "group": "page-controls",
+      "name": "ZoomToolbar",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/ui/ZoomToolbar/ZoomToolbar.tsx", "symbols": ["ZoomToolbar", "zoomBtnSx"] }
+      ],
+      "purpose": "Show scale, zoom in or out and fit the drawing to the viewport.",
+      "placement": "Lower left of the viewer, before the family tools.",
+      "states": ["scale displayed", "zoomed in or out", "fit to window"],
+      "consumers": [
+        "MapViewer",
+        "ErdGraphvizCanvas",
+        "UseCaseDiagramViewer",
+        "LifecycleFsmViewer",
+        "EventsExplorer"
+      ],
+      "variants": ["desktop buttons", "larger phone buttons"],
+      "hosts": ["viewer"]
+    },
+    {
+      "id": "diagram.hover-cards",
+      "group": "page-controls",
+      "name": "HoverCardsButton",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/ui/ZoomToolbar/ToolbarIcons.tsx", "symbols": ["HoverCardsButton"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/hoverCardsOn.ts", "symbols": ["createHoverCards"] },
+        { "path": "packages/gnomon-graph-viewer/src/panel/DiagramPanel.tsx", "symbols": ["DiagramPanel"] }
+      ],
+      "purpose": "Switch personal element cards on or off.",
+      "placement": "End of the family toolbar in the viewer or the active panel slot.",
+      "states": ["enabled", "disabled", "suppressed in read-only panel"],
+      "consumers": ["MapViewer", "ErdGraphvizCanvas", "EventsExplorer"],
+      "variants": ["viewer preference", "panel personal card setting"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.card",
+      "group": "content",
+      "name": "ElementCard",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/shared/ElementCard/ElementCard.tsx",
+          "symbols": ["ElementCard", "Breakable", "CopyName", "RelationEnds"]
+        },
+        { "path": "packages/gnomon-graph-viewer/src/lib/useHoverCard.ts", "symbols": ["useHoverCard"] }
+      ],
+      "purpose": "Inspect an element, its description, endpoints, links and changes.",
+      "placement": "Anchored to the subject and kept within the drawing.",
+      "states": [
+        "waiting for details",
+        "visible",
+        "held under the pointer",
+        "dismissed with Escape",
+        "unchanged or changed"
+      ],
+      "consumers": ["MapViewer", "ErdGraphvizCanvas", "EventsExplorer"],
+      "variants": [
+        "wrapped names",
+        "relation endpoints and multiplicities",
+        "grouped navigation links",
+        "copy name on touch"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.fields",
+      "group": "content",
+      "name": "FieldList",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/shared/ElementCard/ElementCard.tsx", "symbols": ["FieldList"] }
+      ],
+      "purpose": "Expand a card's rows and inspect the pointed field's type and description.",
+      "placement": "Below element details in the card.",
+      "states": ["folded", "expanded", "pointed", "change counts"],
+      "consumers": ["ElementCard"],
+      "variants": ["hover a row", "tap a row", "changed fields with signs"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.miniature",
+      "group": "content",
+      "name": "LifecycleMiniature",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/shared/ElementCard/LifecycleMiniature.tsx", "symbols": ["LifecycleMiniature"] }
+      ],
+      "purpose": "Preview an associated lifecycle and open the full state diagram.",
+      "placement": "Inside an element card with a lifecycle.",
+      "states": ["preview available", "open full lifecycle"],
+      "consumers": ["ElementCard"],
+      "variants": ["natural width for short diagrams", "scaled to fit for long diagrams"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.diff-card",
+      "group": "content",
+      "name": "DiffCard",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/history/DiffCard/DiffCard.tsx", "symbols": ["DiffCard"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/useGraphvizChangeStepping.ts", "symbols": ["useGraphvizChangeStepping"] }
+      ],
+      "purpose": "Inspect the change selected by a click or a step.",
+      "placement": "At the selected element in a comparison.",
+      "states": ["open", "change step moves it", "dismiss with outside click or Escape"],
+      "consumers": ["MapViewer", "ErdGraphvizCanvas", "UseCaseDiagramViewer", "LifecycleFsmViewer"],
+      "variants": ["direct selection", "step through changes"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.diff-body",
+      "group": "content",
+      "name": "DiffBody",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/components/history/DiffCard/DiffCard.tsx",
+          "symbols": ["DiffBody", "DifferenceRow", "groupedParts"]
+        }
+      ],
+      "purpose": "Compare values by property path and group changed parts.",
+      "placement": "Inside the diagram detail cards.",
+      "states": ["reading", "added", "removed", "changed", "no property differs", "parts alone changed"],
+      "consumers": ["DiffCard", "ElementCard"],
+      "variants": ["single addition or removal", "struck old value and replacement", "grouped parts"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.status",
+      "group": "content",
+      "name": "StatusIcon",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/history/DiffCard/StatusIcon.tsx", "symbols": ["StatusIcon"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdFilterPresence.ts", "symbols": ["changeDiskUri"] }
+      ],
+      "purpose": "Identify a diagram element's change with its production disk.",
+      "placement": "In the diagram card header.",
+      "states": ["added", "removed", "changed", "unchanged"],
+      "consumers": ["DiffCard", "ElementCard"],
+      "variants": ["disk with a status title and alternative text"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.layouts",
+      "group": "page-controls",
+      "name": "Layout",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/erd/parts/ErdGraphvizCanvas/layoutEngineGlyphs.tsx",
+          "symbols": [
+            "LayoutGlyphDotLR",
+            "LayoutGlyphDotTB",
+            "LayoutGlyphNeato",
+            "LayoutGlyphFdp",
+            "LayoutGlyphCirco"
+          ]
+        },
+        { "path": "packages/gnomon-graph-viewer/src/erd/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx", "symbols": ["LAYOUT_TOOLS"] },
+        { "path": "packages/gnomon-graph-viewer/src/use-cases/UseCaseDiagramViewer.tsx", "symbols": ["USE_CASE_LAYOUT_TOOL_ROW"] },
+        { "path": "packages/gnomon-graph-viewer/src/lifecycle/LifecycleFsmViewer.tsx", "symbols": ["LifecycleFsmViewer"] },
+        { "path": "packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx", "symbols": ["ExplorerCanvas"] }
+      ],
+      "purpose": "Change the active layout with a labeled preset button and its production glyph.",
+      "placement": "After zoom and fit in the active toolbar.",
+      "states": ["selected preset", "hover tooltip", "redraw on switch"],
+      "consumers": ["ErdGraphvizCanvas", "UseCaseDiagramViewer", "LifecycleFsmViewer", "ExplorerCanvas"],
+      "variants": [
+        "Dot left to right or top to bottom",
+        "Neato and FDP for ERD or unframed use cases",
+        "Circo for ERD"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.boundary",
+      "group": "page-controls",
+      "name": "OneHopToggle",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/ui/OneHopToggle/OneHopToggle.tsx", "symbols": ["OneHopToggle"] }
+      ],
+      "purpose": "Show domain boundaries or include neighboring elements for one domain.",
+      "placement": "After the layout presets in ERD and use cases.",
+      "states": ["checked", "unchecked", "omitted outside its scope"],
+      "consumers": ["ErdGraphvizCanvas", "UseCaseDiagramViewer"],
+      "variants": ["Boundary in Logical ERD and use cases", "1-hop on single-domain pages"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.fold-frames",
+      "group": "page-controls",
+      "name": "CollapseFramesButton",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/ui/ZoomToolbar/ToolbarIcons.tsx", "symbols": ["CollapseFramesButton"] }
+      ],
+      "purpose": "Fold or unfold all boundaries together.",
+      "placement": "Family toolbar when ERD frames are drawn or use-case Boundary is on.",
+      "states": ["expanded or mixed", "all folded"],
+      "consumers": ["ErdGraphvizCanvas", "UseCaseDiagramViewer"],
+      "variants": ["domain frames", "physical ERD resource frames"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.neighbors",
+      "group": "content",
+      "name": "bindUseCaseHover",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/lib/useCaseHover.ts", "symbols": ["bindUseCaseHover", "litBy"] }
+      ],
+      "purpose": "Highlight connected elements while reading a drawing.",
+      "placement": "On SVG nodes and links in use cases and lifecycles.",
+      "states": ["resting", "hover a node", "hover a link", "leave the drawing"],
+      "consumers": ["UseCaseDiagramViewer", "LifecycleFsmViewer"],
+      "variants": ["node, adjoining links and neighbors", "link and both ends"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.map",
+      "group": "content",
+      "name": "MapViewer",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/map/MapViewer.tsx", "symbols": ["MapViewer"] },
+        { "path": "packages/gnomon-graph-viewer/src/map/mapEngine.ts", "symbols": ["MapEngine"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/mapFilterRows.ts", "symbols": ["mapFilterRows"] }
+      ],
+      "purpose": "Explore domain areas, nodes and links at different zoom levels.",
+      "placement": "Graph map inside Diagram.",
+      "states": [
+        "laying out",
+        "folded domain",
+        "expanded detail",
+        "hovered node or link",
+        "selected or cleared",
+        "counterpart absent"
+      ],
+      "consumers": ["Drawing"],
+      "variants": [
+        "swipe or wheel to pan",
+        "pinch or modified wheel to zoom",
+        "tap for details",
+        "click a change for its card"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.map-area",
+      "group": "content",
+      "name": "MapEngine",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/map/mapEngine.ts",
+          "symbols": ["MapEngine", "drawBadges", "onClickStage", "flyToAreaAt", "onHoverBundle"]
+        }
+      ],
+      "purpose": "Find a folded domain's changes and inspect bundles of links.",
+      "placement": "Over domain areas and bundles on the map.",
+      "states": ["folded", "count badges visible", "bundle hovered", "changes marked"],
+      "consumers": ["MapViewer"],
+      "variants": [
+        "click a folded area to fly to it",
+        "click its count to reach the first change",
+        "bundle label with counts"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.map-fallback",
+      "group": "page-controls",
+      "name": "Open the ERD",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/map/MapViewer.tsx", "symbols": ["MapViewer"] }
+      ],
+      "purpose": "Explain why the map cannot be drawn and offer an ERD when the host supplies it.",
+      "placement": "Alert over the map when WebGL is unavailable.",
+      "states": ["alert only", "Open the ERD available"],
+      "consumers": ["Drawing"],
+      "variants": ["without a callback", "with onOpenErd"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.erd",
+      "group": "content",
+      "name": "ErdViewer",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/erd/ErdViewer.tsx", "symbols": ["ErdViewer"] },
+        { "path": "packages/gnomon-graph-viewer/src/erd/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx", "symbols": ["ErdGraphvizCanvas"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdLayoutClient.ts", "symbols": ["createLayoutClient"] },
+        { "path": "packages/gnomon-graph-viewer/src/erd/erdLayout.worker.ts", "symbols": ["onmessage"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdLayout.ts", "symbols": ["layOutErd"] }
+      ],
+      "purpose": "Inspect tables and relationships for all domains or a single qualifier.",
+      "placement": "Graphviz canvas inside Diagram.",
+      "states": [
+        "loading",
+        "no entities",
+        "none in selected domains",
+        "render error",
+        "drawing fitted",
+        "filtered",
+        "absent in a half"
+      ],
+      "consumers": ["Drawing"],
+      "variants": [
+        "workspace layout worker with on-page fallback",
+        "Logical domain view",
+        "Physical resource view"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.model",
+      "group": "page-controls",
+      "name": "ErdModelPill",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/erd/parts/ErdGraphvizCanvas/ErdModelPill.tsx", "symbols": ["ErdModelPill"] }
+      ],
+      "purpose": "Switch between logical entities and copies grouped by their storage resource.",
+      "placement": "Top center of the ERD, omitted in split B.",
+      "states": ["Logical selected", "Physical selected", "unknown storage", "no resource stores these tables"],
+      "consumers": ["ErdGraphvizCanvas"],
+      "variants": ["domain or resource counts", "disabled Physical option with reason"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.table",
+      "group": "content",
+      "name": "ERD table",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/erd/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx", "symbols": ["ErdGraphvizCanvas"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/buildDotSource.ts", "symbols": ["buildDotSource"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdCollapse.ts", "symbols": ["erdFolds"] }
+      ],
+      "purpose": "Read an entity's kind and fields or fold the table to essential rows.",
+      "placement": "ERD table header and field rows.",
+      "states": [
+        "kind tooltip",
+        "expanded",
+        "collapsed",
+        "hover highlights every physical copy",
+        "selected field retained"
+      ],
+      "consumers": ["ErdViewer"],
+      "variants": [
+        "keep keys and connected fields",
+        "retain changed rows in Diff",
+        "fold one table with its header control"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.fold-tables",
+      "group": "page-controls",
+      "name": "CollapseAllButton",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/components/ui/ZoomToolbar/ToolbarIcons.tsx", "symbols": ["CollapseAllButton"] }
+      ],
+      "purpose": "Collapse or expand table fields together, clearing per-table exceptions.",
+      "placement": "ERD toolbar when a table has hideable rows.",
+      "states": ["expanded or mixed", "all collapsed"],
+      "consumers": ["ErdGraphvizCanvas"],
+      "variants": ["separate field settings for Logical and Physical"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.relationship",
+      "group": "content",
+      "name": "bindLineHover",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        {
+          "path": "packages/gnomon-graph-viewer/src/lib/erdPostPass.ts",
+          "symbols": ["bindLineHover", "addEdgeHitAreas", "addEndLabelBadgesLazily"]
+        },
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdCard.ts", "symbols": ["erdSubject", "litBy"] }
+      ],
+      "purpose": "Read the two ends of a relationship and trace the connected tables.",
+      "placement": "On ERD lines and their endpoint labels.",
+      "states": ["resting", "line hovered", "connected tables highlighted", "relationship card open"],
+      "consumers": ["ErdGraphvizCanvas"],
+      "variants": ["individual relationship", "bundled lines between folded areas"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.contour",
+      "group": "content",
+      "name": "clickFolds",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdPostPass.ts", "symbols": ["clickFolds", "addContourHitAreas"] },
+        { "path": "packages/gnomon-graph-viewer/src/erd/parts/ErdGraphvizCanvas/ErdGraphvizCanvas.tsx", "symbols": ["ErdGraphvizCanvas"] }
+      ],
+      "purpose": "Fold one frame or open the boxes at the ends of a bundle.",
+      "placement": "Empty part of an ERD frame, its folded box or a connecting bundle.",
+      "states": ["expanded", "folded", "bundle clicked"],
+      "consumers": ["ErdGraphvizCanvas"],
+      "variants": ["domain boundary", "physical resource frame"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.copy-name",
+      "group": "page-controls",
+      "name": "bindNameCopy",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/lib/erdCopy.ts", "symbols": ["bindNameCopy", "bareName"] },
+        { "path": "packages/gnomon-graph-viewer/src/shared/ElementCard/ElementCard.tsx", "symbols": ["CopyName"] }
+      ],
+      "purpose": "Copy a bare table, field or resource name without a Diff sign.",
+      "placement": "ERD name with transient feedback or a copy button in the touch card.",
+      "states": ["copied", "clipboard unavailable with manual selection", "drag ignored"],
+      "consumers": ["ErdGraphvizCanvas", "ElementCard"],
+      "variants": ["click a name", "tap to open the card and copy"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.use-cases",
+      "group": "content",
+      "name": "UseCaseDiagramViewer",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/use-cases/UseCaseDiagramViewer.tsx", "symbols": ["UseCaseDiagramViewer"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/useCaseDiff.ts", "symbols": ["USE_CASE_ELEMENTS", "useCaseCard", "useCaseIdAt"] },
+        {
+          "path": "packages/gnomon-graph-viewer/src/lib/buildDomainUseCaseDotSource.ts",
+          "symbols": [
+            "buildDomainUseCaseDotBundle",
+            "buildRoleActorDataUrl",
+            "buildActionGlyphDataUrl",
+            "nodeMark",
+            "edgeMark"
+          ]
+        }
+      ],
+      "purpose": "Trace roles, actions and their links across one or all domains.",
+      "placement": "Use-case drawing inside Diagram.",
+      "states": [
+        "no actions",
+        "filtered out",
+        "render error",
+        "hovered name or link endpoints",
+        "marked element selected in Diff"
+      ],
+      "consumers": ["Drawing"],
+      "variants": [
+        "role actor and action glyphs",
+        "signed labels and dashed removals",
+        "action parts grouped in the change card"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.domain-fold",
+      "group": "page-controls",
+      "name": "Collapse or expand domain",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/use-cases/UseCaseDiagramViewer.tsx", "symbols": ["UseCaseDiagramViewer"] }
+      ],
+      "purpose": "Collapse a domain or restore its actions while Boundary is enabled.",
+      "placement": "Domain title or folded box in the use-case drawing.",
+      "states": ["expanded", "collapsed", "Boundary off hides the control"],
+      "consumers": ["Drawing"],
+      "variants": ["click", "Enter or Space when focused"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.lifecycles",
+      "group": "content",
+      "name": "LifecycleFsmViewer",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/lifecycle/LifecycleFsmViewer.tsx", "symbols": ["LifecycleFsmViewer", "STATE_NODE_TYPE"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/lifecycleDiff.ts", "symbols": ["LIFECYCLE_KINDS", "lifecycleCard", "lifecycleIdAt"] },
+        {
+          "path": "packages/gnomon-graph-viewer/src/lib/buildLifecycleFsmDotSource.ts",
+          "symbols": ["buildLifecycleFsmDotSource", "paletteForStateType"]
+        }
+      ],
+      "purpose": "Inspect the selected entity's states and transitions.",
+      "placement": "Lifecycle drawing inside Diagram. The host chooses the entity.",
+      "states": [
+        "missing version",
+        "filtered out",
+        "render error",
+        "hovered state or arrow",
+        "changed state or transition selected in Diff"
+      ],
+      "consumers": ["Drawing"],
+      "variants": [
+        "initial, intermediate and final states",
+        "entry and exit dots",
+        "change signs and dashed removals"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.events",
+      "group": "content",
+      "name": "EventsExplorer",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx", "symbols": ["EventsExplorer", "ExplorerCanvas", "linkStyle"] },
+        {
+          "path": "packages/gnomon-graph-viewer/src/lib/eventsExplorer.ts",
+          "symbols": ["explore", "roots", "links", "offeredSections", "paintOf"]
+        }
+      ],
+      "purpose": "Trace vocabulary membership and event emissions for one domain or all domains.",
+      "placement": "Events drawing inside Diagram.",
+      "states": [
+        "first layer",
+        "expanded",
+        "filtered out",
+        "render error",
+        "neighbors highlighted",
+        "method shown on hover"
+      ],
+      "consumers": ["Drawing"],
+      "variants": [
+        "vocabulary links",
+        "emission links",
+        "comparison marks and closed-port counts",
+        "event status by vocabulary and emissions",
+        "method kind bands",
+        "with or without events"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.start",
+      "group": "page-controls",
+      "name": "ModePill",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/events/ModePill.tsx", "symbols": ["ModePill"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/eventsExplorer.ts", "symbols": ["explorerCounts"] }
+      ],
+      "purpose": "Choose the first layer, close open ports and refit the drawing.",
+      "placement": "Top center of Events under Start from.",
+      "states": ["selected mode", "root counts displayed", "mode changed"],
+      "consumers": ["ExplorerCanvas"],
+      "variants": ["Domains", "Events", "Actions"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.event-node",
+      "group": "content",
+      "name": "ExplorerNode",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/events/ExplorerNode.tsx", "symbols": ["ExplorerNode", "DomainLine", "KindStrip"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/eventsExplorer.ts", "symbols": ["MAIN_PORT"] },
+        { "path": "packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx", "symbols": ["cardOf"] },
+        { "path": "packages/gnomon-graph-viewer/src/events/explorerLook.ts", "symbols": ["METHOD_LABEL", "STATUS_LABEL"] }
+      ],
+      "purpose": "Inspect a node or click its body to toggle the main available port.",
+      "placement": "Events node with details in the shared element card.",
+      "states": ["hovered", "unrelated nodes dimmed", "vocabulary empty or absent", "change marked"],
+      "consumers": ["ExplorerCanvas"],
+      "variants": [
+        "domain with vocabulary or emissions",
+        "event with fields and emitters",
+        "action with method bands and emitted events"
+      ],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.ports",
+      "group": "page-controls",
+      "name": "PortPill",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/events/ExplorerNode.tsx", "symbols": ["PortPill"] },
+        { "path": "packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx", "symbols": ["PortChanges"] },
+        { "path": "packages/gnomon-graph-viewer/src/lib/eventsExplorer.ts", "symbols": ["PORTS"] }
+      ],
+      "purpose": "Expand or close related nodes and join nodes already on screen.",
+      "placement": "Right of the node in horizontal layout or below it in vertical layout.",
+      "states": [
+        "empty",
+        "closed",
+        "open",
+        "some hidden",
+        "all on screen",
+        "join or unjoin",
+        "Diff counts on closed ports"
+      ],
+      "consumers": ["ExplorerCanvas"],
+      "variants": ["domain to events or actions", "event to actions or domains", "action to events or its domain"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.close-ports",
+      "group": "page-controls",
+      "name": "Close every port",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx", "symbols": ["ExplorerCanvas"] }
+      ],
+      "purpose": "Close every port and refit the first layer.",
+      "placement": "Events toolbar between layout presets and hover cards.",
+      "states": ["disabled with no open ports", "enabled", "all ports closed"],
+      "consumers": ["EventsExplorer"],
+      "variants": ["Close every port button with tooltip"],
+      "hosts": ["viewer", "panel"]
+    },
+    {
+      "id": "diagram.event-links",
+      "group": "page-controls",
+      "name": "LinkList",
+      "owner": "gnomon-graph-viewer",
+      "sources": [
+        { "path": "packages/gnomon-graph-viewer/src/shared/ElementCard/ElementCard.tsx", "symbols": ["LinkList"] },
+        { "path": "packages/gnomon-graph-viewer/src/events/EventsExplorer.tsx", "symbols": ["cardOf"] }
+      ],
+      "purpose": "Follow an emitter or a domain from the event explorer.",
+      "placement": "Grouped link rows in a node's element card.",
+      "states": ["emitter listed", "holding or emitting domain listed", "no domain to open"],
+      "consumers": ["ElementCard"],
+      "variants": [
+        "Emitted by opens domain use cases",
+        "Actions that emit and Emits open domain use cases",
+        "Domains opens that domain's Events"
+      ],
+      "hosts": ["viewer", "panel"]
+    }
+  ],
+  "shared": {
+    "both": ["diagram.region", "diagram.shell", "diagram.half-note", "diagram.filters"],
+    "viewer": [
+      "diagram.layout",
+      "diagram.navigation",
+      "diagram.workspace",
+      "diagram.halves",
+      "diagram.zoom",
+      "diagram.paint"
+    ],
+    "panel": ["diagram.panel"]
+  },
+  "families": [
+    {
+      "id": "map",
+      "scopes": ["interchange_graph"],
+      "entry": "diagram.map",
+      "filters": ["Domains", "Node types when several are available", "Changes in a comparison"],
+      "paint": ["Domains", "Node types", "Changes"],
+      "controls": [
+        "diagram.map-area",
+        "diagram.map-fallback",
+        "diagram.hover-cards",
+        "diagram.card",
+        "diagram.diff-card"
+      ],
+      "viewer": ["diagram.hidden-mark"],
+      "interaction": "Revealing a hidden row restores the listed choices. Filter changes preserve map positions."
+    },
+    {
+      "id": "erd",
+      "scopes": ["erd"],
+      "entry": "diagram.erd",
+      "filters": [
+        "Domains",
+        "Kinds when several are available",
+        "Resources in Physical",
+        "Changes in a comparison"
+      ],
+      "paint": ["Domains", "Kinds", "Resources", "Changes"],
+      "controls": [
+        "diagram.model",
+        "diagram.table",
+        "diagram.relationship",
+        "diagram.contour",
+        "diagram.copy-name",
+        "diagram.layouts",
+        "diagram.boundary",
+        "diagram.fold-frames",
+        "diagram.fold-tables",
+        "diagram.hover-cards",
+        "diagram.card",
+        "diagram.diff-card"
+      ],
+      "interaction": "Boundary applies to Logical. A domain qualifier enables 1-hop independently of the model."
+    },
+    {
+      "id": "use-cases",
+      "scopes": ["use_case", "use_case_all"],
+      "entry": "diagram.use-cases",
+      "filters": ["Domains", "Elements with Actions and Roles", "Changes in a comparison"],
+      "paint": ["Domains", "Changes"],
+      "controls": [
+        "diagram.layouts",
+        "diagram.boundary",
+        "diagram.domain-fold",
+        "diagram.fold-frames",
+        "diagram.neighbors",
+        "diagram.diff-card"
+      ],
+      "interaction": "Boundary keeps Dot directions. Turn it off for Neato or FDP. A single domain enables 1-hop."
+    },
+    {
+      "id": "lifecycles",
+      "scopes": ["lifecycle_fsm"],
+      "entry": "diagram.lifecycles",
+      "filters": [
+        "Elements when several of Initial, Intermediate and Final are present",
+        "Changes in a comparison"
+      ],
+      "paint": ["Elements", "Changes"],
+      "controls": ["diagram.layouts", "diagram.neighbors", "diagram.diff-card"],
+      "interaction": "Choose an entity in the host, switch Dot direction and inspect changed states and transitions."
+    },
+    {
+      "id": "events",
+      "scopes": ["events", "events_all"],
+      "entry": "diagram.events",
+      "filters": [
+        "Domains",
+        "Coverage from Domains",
+        "Events when the unfiltered layers contain events",
+        "Methods when an action emits",
+        "Actions when an action has no events",
+        "Changes in a comparison"
+      ],
+      "paint": ["Domains", "Coverage", "Events", "Methods", "Actions", "Changes"],
+      "controls": [
+        "diagram.start",
+        "diagram.event-node",
+        "diagram.ports",
+        "diagram.close-ports",
+        "diagram.event-links",
+        "diagram.layouts",
+        "diagram.hover-cards",
+        "diagram.card"
+      ],
+      "interaction": "Switch Dot direction, expand ports and follow emitter or domain links. Open ports determine the available sections."
+    }
+  ],
+  "references": [
+    { "from": "diagram.workspace", "to": "diagram.region" },
+    { "from": "diagram.workspace", "to": "diagram.halves" },
+    { "from": "diagram.panel", "to": "diagram.region" },
+    { "from": "diagram.panel", "to": "panel.canvas" },
+    { "from": "diagram.panel", "to": "panel.filters" },
+    { "from": "diagram.panel", "to": "panel.zoom" },
+    { "from": "diagram.panel", "to": "panel.status" },
+    { "from": "diagram.panel", "to": "core.stepper" },
+    { "from": "diagram.stepper", "to": "panel.stepper" },
+    { "from": "diagram.filters", "to": "panel.filters" },
+    { "from": "diagram.filters", "to": "panel.status" },
+    { "from": "diagram.filters", "to": "diagram.paint" },
+    { "from": "diagram.filters", "to": "diagram.hidden-mark" },
+    { "from": "diagram.paint", "to": "panel.filters" },
+    { "from": "diagram.zoom", "to": "panel.zoom" },
+    { "from": "diagram.card", "to": "diagram.fields" },
+    { "from": "diagram.card", "to": "diagram.miniature" },
+    { "from": "diagram.card", "to": "diagram.diff-body" },
+    { "from": "diagram.card", "to": "diagram.status" },
+    { "from": "diagram.card", "to": "diagram.event-links" },
+    { "from": "diagram.diff-card", "to": "diagram.diff-body" },
+    { "from": "diagram.diff-card", "to": "diagram.status" },
+    { "from": "diagram.diff-card", "to": "panel.diff" },
+    { "from": "diagram.status", "to": "panel.status" },
+    { "from": "diagram.event-node", "to": "diagram.card" },
+    { "from": "diagram.event-node", "to": "diagram.fields" }
+  ],
+  "exclusions": [
+    {
+      "path": "packages/maxitor/maxitor-web/client/src/components/ui/DomainLegend/DomainLegend.tsx",
+      "symbols": ["DomainLegend"],
+      "reason": "No active drawing uses this legend. The filter sections provide the current diagram legends."
+    },
+    {
+      "path": "packages/maxitor/maxitor-web/client/src/components/ui/CollapsibleLegendPanel/CollapsibleLegendPanel.tsx",
+      "symbols": ["CollapsibleLegendPanel"],
+      "reason": "Only DomainLegend consumes this wrapper."
+    },
+    {
+      "path": "packages/maxitor/maxitor-web/client/src/api/ViewerTestPage.tsx",
+      "symbols": ["ViewerTestPage"],
+      "reason": "Test wrapper outside the production diagram page."
+    }
+  ]
+}

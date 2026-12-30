@@ -6,8 +6,7 @@ on:
       - main
       - "feature/**"
 
-# A first job reads what changed, then the jobs below run in parallel. Each one calls the same runner, so the local
-# run and CI run the same commands from one table (`scripts/check_run.py`):
+# Changes checks design coverage and selects the heavy jobs. The checks and packaging jobs use scripts/check_run.py.
 #   checks     — the deterministic gate (static checks, client build and unit tests, ERD scripts, Python tests minus
 #                benchmarks, graph files check);
 #   checks-314 — the same gate on Python 3.14, the newest version the project supports;
@@ -15,13 +14,12 @@ on:
 #   template-lower-bound — the plugin template's frontend built by the released core at the lower bound of its
 #                requires.maxitor (the check run builds it with this checkout's core, the upper bound);
 #   versions   — version-gate, on pull requests into main only.
-# AOA comes from the submodule external/aoa, so every checkout takes the submodules.
+# Jobs using AOA check out the pinned external/aoa submodule.
 # The three-engine layout check is not here: these machines have no graphics card, so Firefox has no WebGL and the
 # map cannot be drawn. It runs locally with `scripts/check_before_pr.sh`, whose commit status `Local check run` the
 # merge rule of main requires.
 jobs:
-  # A pull request that changes only text proves nothing the checks below could test. A job skipped by its `if`
-  # counts as passed for the merge rule, so nothing is left waiting.
+  # Design review covers every PR, including mockups and specifications. Only code changes start the heavy jobs.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -32,7 +30,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check design system sources and approval coverage
+        id: design-system
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-design-system.mjs --base "$BASE"
 
       - name: Anything but text changed
         id: diff

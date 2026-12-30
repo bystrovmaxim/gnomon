@@ -74,7 +74,11 @@ function blocksOf(point: Point, now: number): CardBlock[] {
   ];
 }
 
-const SETS: Record<string, Point[]> = { list_test_history: PUBLICATIONS, list_graph_history: GRAPH, list_odd_history: ODD };
+// Keep the regular test history intact. A second sample marks just one publication as minor.
+const SETS: Record<string, Point[]> = {
+  list_test_history: PUBLICATIONS, list_graph_history: GRAPH, list_odd_history: ODD,
+  list_sample_history: PUBLICATIONS.map(point => point.id === "v2" ? { ...point, small: true } : point),
+};
 
 /** The test page's history, answered from the fixtures its setup names. */
 export function fixtureSource(history: PageHistory, watermark: string): HistorySource {
@@ -117,3 +121,19 @@ export function fixtureSource(history: PageHistory, watermark: string): HistoryS
     } : null,
   };
 }
+
+/** Public, reproducible time and history for the catalog. No organization clock or actions. */
+export const exampleWatermark = "2026-04-30T12:00:00.000000Z";
+export const exampleHistory: PageHistory = {
+  read: "list_test_notes", milestones: "list_test_history", card: "test_milestone_card",
+  kinds: {
+    published: {tone: "purple", look: "filled", lead: "solid", term: "Published", def: "The published version."},
+    rollback: {tone: "red", look: "filled", lead: "solid", term: "Rolled back", def: "Restores a previous version."},
+  },
+  compare: ["diff", "side_by_side"],
+};
+
+export const exampleSmallHistory: PageHistory = {
+  ...exampleHistory, milestones: "list_sample_history",
+  small: "A smaller point marks a minor publication.",
+};

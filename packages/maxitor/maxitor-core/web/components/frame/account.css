@@ -1,0 +1,15 @@
+/* Keep the account commands in view even with a long list of workspaces. */
+.mx-menu.mx-account-menu {
+  max-height: calc(100dvh - var(--mx-top-row) - var(--mx-space-4));
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.mx-account-organizations { max-height: min(34dvh, calc(7 * var(--mx-control))); overflow: auto; }
+.mx-account-menu button:disabled { cursor: default; }
+.mx-top > .mx-logo + .mx-avatar { margin-left: auto; }
+.mx-frame.mx-account-page { height: 100dvh; }
+.mx-account-page > .auth, .mx-account-page > .pick { min-height: 0; overflow: auto; flex: 1; }
+
+@media (max-width: 520px) {
+  .mx-account-organizations { max-height: min(28dvh, calc(5 * var(--mx-control))); }
+}

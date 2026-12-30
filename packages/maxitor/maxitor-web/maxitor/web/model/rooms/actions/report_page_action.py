@@ -117,6 +117,10 @@ class ReportPageAction(BaseAction[ReportPageParams, RoomAnswerResult]):
                 tab.visible = params.visible
             if params.page is not None:
                 arrived = params.page != tab.page
+                if arrived:
+                    # A follower can arrive before the first draw. Never replay coordinates from the previous page.
+                    tab.viewport = None
+                    tab.pointer = None
                 tab.page = params.page
                 tab.settings_digest = params.settings_digest or ""
                 tab.build = params.build or ""

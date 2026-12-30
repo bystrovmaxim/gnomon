@@ -128,7 +128,11 @@ open(sys.argv[1], "wb").write(pem)
   say "Country database: ${MAXITOR_GEOIP_DATABASE:-none, every address counts as Russia}"
   say "Running the core's migrations as maxitor_core"
   (cd "$ROOT" && uv run --all-extras --all-packages maxitor-core migrate)
-  [ -d "$WEB/node_modules" ] || (cd "$WEB" && npm ci --no-audit --no-fund)
+  if [ ! -x "$WEB/node_modules/.bin/next" ] ||
+    ! node "$WEB/scripts/check-renderer.mjs" >/dev/null 2>&1 ||
+    ! diff -qr "$ROOT/packages/maxitor-panel/src" "$WEB/node_modules/@maxitor/panel/src" >/dev/null; then
+    (cd "$WEB" && npm ci --no-audit --no-fund)
+  fi
   local -a api_env installer_env runner_env installer_command
   local removal_helper="packages/maxitor/maxitor-core/tests/events_host/removal_browser_setup.py" removal_dir
   installer_command=(.venv/bin/maxitor-plugin-installer run)

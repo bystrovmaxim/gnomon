@@ -5,6 +5,16 @@ All notable changes to `maxitor` (until 2.3.0 published as `aoa-maxitor`) are do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.29.0 — 2026-12-30 15:54
+
+### Added
+
+Open **Design system** from the account menu or go straight to [the catalog](../../docs/design-system/README.md) at `/design-system` without signing in. Search 166 entries across six groups, try a state on the canvas and share a link. The examples use sample data and leave your workspace alone.
+
+### Fixed
+
+Canvas dots follow each view when you pan and zoom. Closing a picker or change list with Escape returns focus to its control. The catalog demonstrates these interactions with the same components used in Notes and the diagram viewer.
+
 ## 4.28.0 — 2026-12-29 18:01
 
 ### Added

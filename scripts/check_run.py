@@ -323,6 +323,13 @@ STEPS: tuple[Step, ...] = (
         after=(README_GUARD,),
         ci_command="uv run --extra dev ruff check packages/ tests/ scripts/",
     ),
+    # CI runs the same command once in Changes, including on text-only pull requests.
+    _after_fix(
+        "Maxitor design system: sources and approval coverage",
+        'node scripts/check-design-system.mjs --base "${GNOMON_DESIGN_BASE:-origin/main}"',
+        "static",
+        home=LOCAL,
+    ),
     _after_fix("Mypy typecheck", "uv run --extra dev task typecheck", "static"),
     _after_fix("Pylint", "uv run --extra dev task pylint", "static"),
     _after_fix(
@@ -376,6 +383,11 @@ STEPS: tuple[Step, ...] = (
             "maxitor-plugin-dashboard",
             "maxitor-extension-events",
         )
+    ),
+    _after_fix(
+        "Maxitor design system: review and registration tests",
+        "node --test tests/scripts/design-system*.test.mjs",
+        "tests",
     ),
     # Include the viewer comparison and paired timing verdict tests. Production GPU timings run separately.
     Step(

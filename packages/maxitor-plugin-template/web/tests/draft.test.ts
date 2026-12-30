@@ -45,6 +45,12 @@ test("the State filter starts with every state on and keeps only the states chos
   assert.deepEqual(visibleChanges(changes, "new,deleted").map((one) => one.note_id), ["n1", "n3"]);
 });
 
+test("clearing every State row leaves an empty draft selection", () => {
+  const rows = [change({ state: "changed" })];
+  assert.deepEqual(visibleChanges(rows, ""), []);
+  assert.deepEqual(visibleChanges(rows, undefined), rows);
+});
+
 test("a state with no change behind it is faint in the filter", () => {
   const rows = stateRows([change({ state: "changed" })]);
   assert.deepEqual(rows.map((row) => [row.key, row.label, row.absent]), [

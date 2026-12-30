@@ -104,10 +104,10 @@ export function PublishedView({
   });
   const marks = marksInDraft(changes);
   const authors = [...new Map(notes.map((note) => [note.writer_id, note.writer_name])).entries()];
-  const chosen = author ? new Set(author.split(",").filter(Boolean)) : null;
+  const chosen = author !== undefined ? new Set(author.split(",").filter(Boolean)) : null;
   // A comparison: what happened to each note, the notes B lost drawn as ghosts in Diff, and the steps through them.
   const compared = compareNotes(notes, other, side);
-  const changesChosen = change ? new Set(change.split(",").filter(Boolean)) : null;
+  const changesChosen = change !== undefined ? new Set(change.split(",").filter(Boolean)) : null;
   const all = [...notes, ...compared.ghosts];
   const shown = all.filter((note) => (!chosen || chosen.has(note.writer_id)) && (!changesChosen || changesChosen.has(compared.status.get(note.id) ?? "")));
   const linked = publishedAnchor(linkedId, shown, !at && other === null);

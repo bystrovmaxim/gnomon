@@ -15,7 +15,12 @@ export function day(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export function InvitationChoice({ invitation }: { invitation: WaitingInvitation }) {
+export function InvitationChoice({ invitation, sample }: { invitation: WaitingInvitation; sample?: () => void }) {
+  return sample ? <InvitationRow invitation={invitation} onAccept={sample} onDecline={sample} />
+    : <WaitingChoice invitation={invitation} />;
+}
+
+function WaitingChoice({ invitation }: { invitation: WaitingInvitation }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -43,6 +48,16 @@ export function InvitationChoice({ invitation }: { invitation: WaitingInvitation
     router.refresh();
   }
 
+  return <InvitationRow invitation={invitation} busy={busy} problem={problem} onAccept={accept} onDecline={decline} />;
+}
+
+function InvitationRow({ invitation, busy, problem, onAccept, onDecline }: {
+  invitation: WaitingInvitation;
+  busy?: boolean;
+  problem?: string | null;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
   return (
     <div className="orow inv" data-invitation={invitation.id}>
       <span className="oa" style={{ background: colorOf(invitation.organization.code) }}>{invitation.organization.name[0]}</span>
@@ -54,8 +69,8 @@ export function InvitationChoice({ invitation }: { invitation: WaitingInvitation
         </div>
       </div>
       <div className="ia">
-        <button type="button" className="btn2 pri" disabled={busy} onClick={() => void accept()}><Icon.check />Accept</button>
-        <button type="button" className="btn2" disabled={busy} onClick={() => void decline()}>Decline</button>
+        <button type="button" className="btn2 pri" disabled={busy} onClick={onAccept}><Icon.check />Accept</button>
+        <button type="button" className="btn2" disabled={busy} onClick={onDecline}>Decline</button>
       </div>
     </div>
   );

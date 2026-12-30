@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { statusDiskSvg, statusDiskUri } from "../../maxitor-tokens/status-disks.js";
-import { checkStatusDisks, checkMockupDiskFrames, sharedDiskFrames } from "../../../scripts/sync-status-disks.mjs";
+import { checkStatusDisks, checkMockupDiskFrames, sharedDiskFrames, sharedDisks } from "../../../scripts/sync-status-disks.mjs";
+import { changeFilterRows } from "../../maxitor-tokens/index.ts";
 
 test("status signs use centred SVG geometry instead of font baselines", () => {
   for (const sign of ["+", "−", "~", "="]) {
@@ -25,6 +27,21 @@ test("a label cannot insert SVG markup or attributes into a shared disk", () => 
 
 test("no application or standalone mockup brings back a private status disk", () => {
   assert.deepEqual(checkStatusDisks(), []);
+});
+
+test("the Notes mockup embeds one generated renderer and keeps a path for every absent change", () => {
+  const file = new URL("../../../specs/084-notes-draft-published/mockup/index.html", import.meta.url);
+  const html = readFileSync(file, "utf8");
+  assert.equal(html.split(sharedDisks()).length, 2);
+  assert.deepEqual(checkMockupDiskFrames(html), []);
+  const rows = changeFilterRows(["added", "removed"]);
+  const choices = html.match(/const CHANGE_FILTER = (\[.*\]);/)?.[1];
+  assert.ok(choices, "The historical example needs its generated change choices");
+  assert.deepEqual(JSON.parse(choices), rows.map(({ key, label, colour, mark }) => ({ key, label, colour, mark })));
+  assert.deepEqual(rows.map(row => [row.mark, !!row.absent]), [["+", false], ["~", true], ["−", false], ["=", true]]);
+  for (const { mark } of rows) {
+    assert.match(statusDiskSvg("grey", mark), /<path d="[^"]+"/);
+  }
 });
 
 test("every mockup style scope preserves the white gap and outer contour", () => {

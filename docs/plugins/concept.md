@@ -28,7 +28,7 @@ In short: a plugin is a Python package (pip or a ready wheel) that carries a pas
 | **right panel** | the grey field with dots on the right; a plugin's page opens in it |
 | **canvas** | `<MaxitorCanvas>`: one field for all of Maxitor with moving, zooming and a camera; a plugin puts only its content into it |
 | **shell** | `PanelPage` of `@maxitor/panel`, the root of every page: it draws the page's controls from what the page gives it, in the same places for every plugin |
-| **controls** | the filters, the layer pills, the bottom bar and the page's actions; a page gives them to the shell when it opens, and each is an address parameter |
+| **controls** | The page supplies filters, layer pills, toolbar sections and actions to the shell. Filter and choice values travel in the address. |
 | **reserved names** | the address parameters that belong to the core — `at`, `mode`, `from` and every name starting with `_`; a page may not change them |
 | **organization** | the area inside which data lives and changes are ordered; a person may belong to several; it is the first segment of every panel address and is checked by membership on every request. A person becomes its user by registering it or by accepting its invitation; a user is active or blocked, and only an active user is a member; the declared terminal removed state has no application action |
 | **panel address** | the page's address in the browser's address bar: `/w/<organization>/<owner>/<path>?<parameters>`; the only source of the panel's state |
@@ -70,15 +70,15 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-Maxitor 4.28.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
+Maxitor 4.29.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.28.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
-| Maxitor 4.28.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
-| Maxitor 4.28.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
+| Maxitor 4.29.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
+| Maxitor 4.29.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
+| Maxitor 4.29.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
 
 In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
 
@@ -162,7 +162,7 @@ The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.ya
 ```yaml
 passport: 2
 id: maxitor
-version: 4.28.0
+version: 4.29.0
 reads:
   plugin-passport: [3, 4, 5, 6, 7]
   plugin-schema: [1]
@@ -369,7 +369,7 @@ A plugin’s backend connects as its version’s user through its own resource. 
 
 #### Guarding writes
 
-Maxitor 4.28.0 and SDK 2.5.0 let a plugin reject a write that waited while its installation was removed. [Notes 0.23.0](../../packages/maxitor-plugin-template/pyproject.toml) shows the complete setup.
+Maxitor 4.29.0 and SDK 2.5.0 let a plugin reject a write that waited while its installation was removed. [Notes 0.23.1](../../packages/maxitor-plugin-template/pyproject.toml) shows the complete setup.
 
 1. After verifying the bearer and its organization, use `InstallationAuthority.from_claims` to keep the signed `organization_id`, `installation_id`, `release` and `enabled_since` in `user.installation`. Never reconstruct them from a later lookup.
 2. Expose the SDK’s `lock_write_selection` on the [storage resource](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage.py) and [wrapper](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage_wrapper.py). Include [CheckInstallationWriteAction](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/check_installation_write_action.py) in every managed write transaction before the first change. It takes the organization lock and then reads the selection in a fresh statement. Missing authority or a mismatch aborts the write.
@@ -682,14 +682,14 @@ Every page in the right panel has one address in the browser's address bar:
 - **Reserved** are `at` (the moment) and every name starting with `_`; the rest belong to the page.
 - No `at` means "now": the page reads at the watermark and rereads itself when it moves ([versioned-storage, section 4](versioned-storage.md)). The moment's string is opaque and never passes through `Date`.
 - From the address the core finds the node by matching the templates backwards, opens the path to it in the tree, highlights it and loads the titles of the instances on the way.
-- The address is **the only source of the panel's state**: a reload, a link to a colleague, Back and Forward give exactly what was there.
+- The address restores the page, moment, filters and choices for a reload, a shared link, Back and Forward. Each viewer keeps a local camera (7.7).
 - The core's own pages live under the owner `core`: Settings → Plugins is `/w/<organization>/core/settings/plugins`.
 
-**History entries.** A discrete change is a new entry (`push`): the mode changed, a filter was applied, a record opened, a tab chosen. A continuous one replaces the entry as it goes (`replace`) and adds one new entry at the end: typing a search, zooming, dragging.
+**History entries.** Use `push` for a discrete selection such as a filter, record or tab. Use `replace` for intermediate values while typing in a search field. Moving the camera leaves the address alone.
 
 ### 7.6. How a plugin gets the panel
 
-The core draws the grey field with dots and lays a transparent `iframe` over it with the address `/p/<name>/<organization>/<path>?<parameters>&at=…`. The plugin's page draws only its content on the field — with the components of `@maxitor/panel`, so that cards, tables and toolbars look as everywhere else in Maxitor. `@maxitor/panel` makes the document's background transparent; a plugin sets no background of its own.
+The core hosts the page in a transparent `iframe` at `/p/<name>/<organization>/<path>?<parameters>&at=…`. Wrap it once with `PanelDocument` from `@maxitor/panel`. The frame’s dotted background remains visible while the page loads and wherever there is no canvas. A mounted canvas covers that background and draws a single moving field in its own region.
 
 Why an `iframe`, and not shared components in one application, nor separate sites with a header of their own:
 
@@ -747,17 +747,13 @@ export function NoteRow({ note }) {
 
 ### 7.7. The canvas
 
-A plugin has no canvas of its own. There is one canvas for all of Maxitor — the component `<MaxitorCanvas>` of `@maxitor/panel`, released by the core. Its first user is the graph viewer: the ERD, the map, the events explorer and the lifecycle, which today each draw their own field, move onto it when they become a plugin. So all plugins behave alike not by agreement but because it is one piece of code.
+Use `MaxitorCanvas` from `@maxitor/panel` for the page’s content. Pan one region in [Side by side](../design-system/placement.md). Its dots travel with the content and change spacing as you zoom. The frame and the other region keep their positions.
 
-The core's canvas gives everything that belongs to the canvas itself:
+- **Pan** by dragging, moving the wheel or swiping with two fingers. **Zoom** with a pinch or Ctrl or Command plus the wheel.
+- With the canvas focused, use the arrows to pan, `+` and `-` to zoom and `0` to fit. The default range is 10% to 400%. The shell puts zoom and Fit first in the bottom bar.
+- Use `useCanvas()` to convert between screen and scene coordinates. Give records stable anchors for navigation and shared pointers (section 8).
 
-- **moving and zooming** — dragging, the wheel, pinching, keys, zoom limits, inertia; a plugin writes no gestures of its own and cannot change them;
-- **fit** and the zoom, which stands first in the shell's bottom bar (7.8); the keys `+` and `-` zoom, `0` fits, the arrows move; the zoom stays between 10% and 400%;
-- **the field of dots**, standing still as the ERD's while the picture moves over it;
-- **the camera**: converting screen coordinates into canvas coordinates and back;
-- the leader’s camera and the private group’s pointers on readable records (section 8).
-
-A plugin puts only its **content** into the canvas, in canvas coordinates — nodes, lines, labels — and may ask the canvas to show a place:
+Supply bounds in scene coordinates. Call `fit` with the selected region to reveal it.
 
 ```tsx
 <MaxitorCanvas bounds={scene.bounds}>
@@ -765,26 +761,28 @@ A plugin puts only its **content** into the canvas, in canvas coordinates — no
 </MaxitorCanvas>
 
 const canvas = useCanvas();
-canvas.fit(scene.boundsOf(selected));   // show the selection; the gestures stay shared
+canvas.fit(scene.boundsOf(selected));
 ```
 
 The viewport — position and zoom — **is not written into the address**: everyone has their own screen. An attached follower sees the same scene point at the top-left corner and the same absolute zoom. A narrower window crops the right edge. The layer tabs keep their distance from the same records in either window.
 
-**The way out.** A plugin with its own rendering engine (WebGL, its own graph library) draws inside `<MaxitorCanvas engine={adapter}>`: the adapter gets the camera from the canvas and draws by it. The gestures, the field, zoom controls and camera reporting come from the canvas.
+**Projected drawings.** For a drawing with its own camera, supply a `CanvasProjection` through `MaxitorCanvas.projection`. The drawing renders the moving field and reports its camera. The canvas suppresses its own field. See [Canvas and shared views](core-api.md#canvas-and-shared-views) and the [diagram panel](http://localhost:3000/design-system#placement/diagram.panel).
 
 Lists, cards and forms also use `MaxitorCanvas`, including core administration. A page may supply `initialCamera={{x, y, zoom: 1}}` to start at readable 100% without automatic refitting when data changes. Explicit user zoom and Fit remain available. Editing forms use the shared `Dialog` portal outside the transformed scene.
 
 ### 7.8. Controls: the shell of every page
 
-Every page of every plugin shows its controls in the same places and with the same look, and every page sets its own. What a page offers depends on its data — a drawing of events has three layers with counts read from its graph and a filter section only in a comparison — so no file written beforehand describes it. **The page gives, the shell draws.** `PanelPage` of `@maxitor/panel` is the root of every page; the page gives it data when it opens, and it draws each part in its place and writes each value into the address. The core draws nothing over the panel, and `navigation.yaml` says nothing of controls.
+Start with the [Maxitor design system](../design-system/README.md). Under [rule 72](../../.specify/memory/constitution.md#shared-user-interface-components), reuse a matching control, supported variant or composition. For missing behavior, follow the [review procedure](../design-system/review.md) before using it on a screen.
+
+The page supplies `PanelPage` with the controls its data supports. For example, Published supplies an Authors section when the result contains writers. The shell positions each control and writes filter and choice values to the address. `navigation.yaml` describes the tree.
 
 | Part | Place | What the page gives | What the shell decides |
 |---|---|---|---|
 | filters | top left | sections of three kinds — a choice of values (a colour disk of the palette, a label, absent from the data), a text, a range of numbers or dates — and which choices paint | 148 px, an accordion with one section open; a long choice's search and "N more"; the paint switch when two sections paint; one button and a sheet from below on a phone |
 | layer pills | fixed top centre, outside the canvas | options with optional icons and counts; optional `param` and accessible `label` | one chosen; `layer` unless `param` names a page choice such as `tab`; icon-bearing choices compact on phones, text-only choices keep their labels |
 | bottom bar | bottom left | sections after the zoom, each behind a hairline: a choice of one, buttons, a switch; each item an icon of the shell's set | zoom out, the percentage, zoom in and fit first on a canvas; sections that do not fit fold into "⋯" on a phone |
-| page actions | top right, bottom right on a phone | buttons such as "New note" | shown only now: in the past and in a comparison everything is read only |
-| change stepper | the page actions' place | nothing: the time scale puts it there in a comparison (7.9) | the actions and the stepper never stand together |
+| page actions | top right, above the bottom toolbar on a phone | `actions` such as New note, or `onMilestoneAction` for a declared milestone action | ordinary actions at Now, a matching milestone action at its exact moment |
+| change stepper | page action slot | `ChangeStepper` through `PanelPage.stepper` in a comparison (7.9) | hide page actions during comparison and leave the slot empty when there are no changes |
 
 ```tsx
 <PanelPage
@@ -808,12 +806,12 @@ Every page of every plugin shows its controls in the same places and with the sa
 
 The rules of controls:
 
-- **Each control is an address parameter.** The layer is `?layer=jobs`, a choice `?view=table`, a filter `?state=running` (the options switched on are listed; no parameter — everything is on), the paint switch `?paint=<section>`. The default is not written. So Back, a link and following work for controls by themselves (7.5, section 8).
+- **Preserve selection in the address.** Examples include `?layer=jobs`, `?view=table`, `?state=running` and `?paint=<section>`. For a choice filter, omitting the parameter selects every value and `?state=` selects none. Buttons and switches call the page’s handlers.
 - **What a server page gives is data.** Filters, layers and choices are plain values the shell turns into writes of the address; only a button, a switch and an action carry a function, and come from a client component.
 - **A value that is gone gives way.** A layer or a choice the page no longer offers falls back to its default, written once in place, so Back does not return to it.
 - **The core's names are the core's.** `at`, `mode`, `from` and every `_…` are written by the core; a page carries them as the address holds them and may not change them. The panel router refuses such a write — an error in development and in tests, a line in the console in production — and the core refuses it too, and a parameter named like one of the node's path parameters.
 - **Colours come from the palette** (`colour: green`), icons from the shell's set: a plugin's buttons look like every other plugin's.
-- **The content field is the plugin's.** Every page keeps its canvas content clear of the shell controls. Inside it a plugin lays out what it likes.
+- **Keep page content on the canvas.** Use the [shared content components](../design-system/content.md) and leave space for the [shell controls](../design-system/placement.md). In a Changes filter use `changeFilterRows`. Absent categories keep their signs. Use `StatusDisk` or `StatusIcon` for change marks.
 
 **Three kinds of filter.** A section is a choice of values, a text or a range, and that is all; a filter that is on or off is a choice of one value.
 
@@ -829,7 +827,7 @@ A range of dates is named by its column ("Created"), never "Time", and never tak
 
 **A list lies whole on the canvas.** `DataTable` is a card at its full length in canvas units, moved and zoomed by the camera like everything else: no scroll of its own, no pages. Only the rows inside the view are drawn, and the canvas knows every row's place by its anchor (`useCanvas().locate`). Its head — the list's name, how many rows pass of how many, the column names — sticks to the top of the view while the rows go up under it. A column has a title and a kind of cell: text, mono, number, date, person, status. Several lists, a scheme and a picture lie on one canvas, each list with its own head.
 
-**The shell's boundary.** `maxitor-plugin-check` refuses a frontend whose page does not render `<PanelPage>`, which places an element `fixed`, or which raises a layer to the shell's (`--mx-layer-shell`, 30) or above, naming the file and the line; positioning, another component kit and the plugin's own colours inside the content field pass. `panel.ready` carries `shell` and the shell's version; a page without the shell opens under a red strip "This page has no Maxitor frame" on the local stand and in development, and is written to the console elsewhere.
+**The shell’s boundary.** The [frontend check](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/frontend.py) reports missing `PanelPage` usage, fixed positioning and layers at or above the shell’s `--mx-layer-shell` level. A passing check still needs a review of the actual controls and their behavior. The page reports the shell and its version in `panel.ready`.
 
 **Styles come from one place.** The package `@maxitor/tokens` holds colours, the palette (`grey`, `blue`, `green`, `amber`, `red`, `violet`, `teal`, `pink`), radii, shadows, blur, type sizes and spacing as CSS custom properties `--mx-*`; the core's frame and the shell and components of `@maxitor/panel`, with which a plugin draws its controls and its content (cards, tables, nodes on the canvas), draw with them. The core's check `check-tokens.mjs` holds the frame and `@maxitor/panel` to them.
 
@@ -1100,76 +1098,27 @@ async with storage.write_transaction():
 
 The resource stores the draft and its version together. If the check refuses the request, the transaction rolls back. The action emits the event only after commit.
 
-**5. Tree nodes.** In `navigation.yaml` — the section "Notes" in the root of the tree, under it the list node `item` whose instances come from the action `list_items`, and under every item its two pages: "Draft" (`page: /items/{item_id}`) and "Published" (`page: /items/{item_id}/published`), as in section 7.2 — the tree only. The page's controls and its history are its own (sections 7.8, 7.9): Draft gives the State filter and its changes, Published gives the Authors filter and reads its writers from the action `list_note_authors`. `maxitor plugin check` checks every `{item_id}` against the list node above it.
+**5. Tree nodes.** In `navigation.yaml`, the Notes section contains the list node `item`. `list_items` supplies its instances. Each item opens two pages, Draft (`/items/{item_id}`) and Published (`/items/{item_id}/published`). `maxitor plugin check` checks each `{item_id}` against the list node above it. The pages supply their own controls and history (sections 7.8 and 7.9).
 
 **The draft and its revisions.** An item's published notes change only when a revision is published: every edit, deletion and new note waits in the person's own draft, one versioned row per (person, note) in `note_change`, with its state and the published version it was made over. Publishing takes the whole draft as the item's next revision in one transaction and finds its conflicts by value — the published note no longer reads as the change's base, or is deleted — which the person overwrites or gives up for each note. Draft and Published are read at any moment from the version tables. The common data environment of bystrovmaxim/gnomon#106 grows this model: four states and a lifecycle of every record.
 
-**6. The page.** It opens in the right panel at `/w/<organization>/notes/items/<id>?view=…&author=…&at=…`; everything that changes the view is in the address. The plugin's routes start with the organization: `app/[org]/items/[item_id]/page.tsx`.
+**6. The pages.** Open [Draft](../../packages/maxitor-plugin-template/web/app/%5Borg%5D/items/%5Bitem_id%5D/DraftView.tsx) at `/w/<organization>/notes/items/<id>`. Its `PanelPage` receives the State filter through `filters={[{ title: "State", param: "state", rows: stateRows(changes) }]}`. The three rows describe the person’s pending work. New, Changed and Deleted keep their signs even when one has no matches. At Now, New note opens a `Dialog`. Edit works inside the card. Publish opens a dialog with the revision details and any conflicts to resolve.
 
-```tsx
-// web/app/[org]/items/[item_id]/page.tsx — a server component
-import { momentFrom } from "@maxitor/panel";
-import { read } from "../../notes/server";
-import { DraftView } from "./DraftView";
+Open [Published](../../packages/maxitor-plugin-template/web/app/%5Borg%5D/items/%5Bitem_id%5D/published/PublishedView.tsx) by appending `/published`. Its Authors filter takes each distinct writer from the returned notes. Written and Last change filter by date. In a comparison, `changeFilterRows(compared.status.values())` supplies the four Changes rows. Append `?view=table` to see the same notes in `DataTable`. The [page exercise](tutorial/08-the-page.md#create-page-pills-through-the-core-api) adds a visible Cards/Table choice.
 
-export default async function ItemNotesPage({ params, searchParams }) {
-  const { org, item_id } = await params;
-  const query = await searchParams;                       // view, author, at
-  const auth = (await headers()).get("authorization") ?? "";
-  const url = new URL(`${process.env.MAXITOR_PLUGIN_API}/p/notes/api/${org}/items/${item_id}/notes`);
-  url.searchParams.set("at", momentFrom(query));
-  if (query.author) url.searchParams.set("author", query.author);
-  const notes = await fetch(url, { headers: { authorization: auth } }).then((r) => r.json());
+Both pages keep their content inside `MaxitorCanvas`. A note has the stable anchor `note:<id>`. Each page looks up the note among visible rows in `PanelPage.readCard` before returning its details.
 
-  const authors = await fetch(`${process.env.MAXITOR_PLUGIN_API}/p/notes/api/${org}/lists/list_note_authors?item_id=${item_id}`,
-    { headers: { authorization: auth } }).then((r) => r.json());
-
-  const filters = [{ title: "Authors", param: "author", rows: authors.entries.map((a) => ({ key: a.key, label: a.title })) }];
-  const bar = [{ kind: "choice", param: "view", default: "cards", options: [
-    { value: "cards", title: "Cards", icon: "cards" }, { value: "table", title: "Table", icon: "table" },
-  ] }];
-  return <NotesView org={org} itemId={item_id} notes={notes} filters={filters} bar={bar} />;
-}
-```
-
-```tsx
-// web/app/[org]/items/[item_id]/NotesView.tsx — a client component: the shell, the canvas, writing and now
-"use client";
-import { DataTable, Dialog, MaxitorCanvas, PanelPage, usePanelQuery } from "@maxitor/panel";
-
-export function NotesView({ org, itemId, notes, filters, bar }) {
-  const { view = "cards", at } = usePanelQuery();          // the shell writes ?view=; the page only reads it
-  const fresh = useFresh(notes.map((n) => n.id), !at);     // panel.watermark: read again, mark a colleague's note new
-  return (
-    <PanelPage title="Notes" filters={filters} bar={bar} actions={[{ title: "New note", icon: "plus", onClick: openDialog }]}>
-      {view === "table"
-        ? <DataTable name="Notes" rows={notes} anchor={(n) => `note:${n.id}`} columns={columns} />   // whole on the canvas
-        : <MaxitorCanvas bounds={grid}>{notes.map((n) => <NoteCard key={n.id} note={n} fresh={fresh.has(n.id)} />)}</MaxitorCanvas>}
-      {writing ? <Dialog title="New note">…</Dialog> : null}
-    </PanelPage>
-  );
-}
-```
-
-The shell draws the State filter on Draft and the Authors filter on Published, and writes `?state=`, `?author=` and `?view=` into the address; the page rebuilds from it. Every note lies on the canvas with its anchor `note:<id>`, so a pointer lands on it on every screen. "New note" opens the shell's `Dialog` — a sheet on a phone — and a card edits its change in place; Revert asks once. Publishing is a dialog with a title, a comment, an optional release and, when someone published over the draft's base, the conflict list: two marked sides for each note and the choice to overwrite or give up. Published is read only and marks what waits in the person's draft.
-
-**7. Running it locally.**
-
-```bash
-maxitor dev --plugin .
-```
-
-Starts the core with an empty database, installs the plugin from its sources by the same steps as the installer (user, schema, tables from `schema.yaml`, keys, rights), runs the backend and `next dev` behind the gateway inside the core's frame. Sign in as the core's test user; a second signed-in user can select the first user in the header and choose Follow.
+**7. Running it locally.** Follow [Run Maxitor core locally](../how-to/run-the-core-locally.md). Start the events profile, create a disposable organization and install Notes from the marketplace. Open Draft and Published on the same item. Compare their filters with the [page control examples](../design-system/page-controls.md).
 
 **8. Checking and building.**
 
 ```bash
-maxitor plugin check . --core 4.28.0
-maxitor plugin build . --core 4.28.0
+maxitor plugin check . --core 4.29.0
+maxitor plugin build . --core 4.29.0
 uv build --wheel
 ```
 
-Run these commands from the project root with Maxitor 4.28.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.29.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 
@@ -1206,8 +1155,8 @@ Run these commands from the project root with Maxitor 4.28.0 installed. The chec
 27. The organization is the first segment of every address; the gateway checks the person's membership in it, an organization-scoped action checks it again in its `@access_decide`, and every query is bound to it.
 28. Access is split three ways: the role in `@check_roles`, the organization and the object in one `@access_decide`, the work in aspects.
 29. The core frame owns presence. Participating tabs exchange authorized public navigation, and pointers use fractions within readable anchors.
-30. A plugin has no canvas of its own: moving, zooming, the field and the camera come from the core's `<MaxitorCanvas>`, one for every plugin.
-31. A page's controls — filters, layer pills, the bottom bar's sections, its actions — are given by the page to the shell of `@maxitor/panel`, which draws them in the same places for every plugin; each is an address parameter; the core's names are refused; `maxitor-plugin-check` keeps the shell's boundary.
+30. Use `MaxitorCanvas` for page content. Each region has one moving dot field and its own camera.
+31. Reuse shared controls and give them to `PanelPage`. Keep filter and choice values in the address and preserve the core’s parameters. Follow [rule 72](../../.specify/memory/constitution.md#shared-user-interface-components) before adding a control.
 32. Colours and sizes come from `@maxitor/tokens` and the core's palette; no code has numbers of its own.
 
 ## 14. What the tests check

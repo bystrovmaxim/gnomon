@@ -16,11 +16,11 @@ Use a checkout containing the two fixture commits and the pinned AOA submodule. 
 | --- | --- |
 | Library source and tests | Node 22.23.1, npm 11.11.1, TypeScript 5.9.3, React and React DOM 19.2.6, Vitest 4.1.12 |
 | Existing viewer | Vite 6.4.2, React 19.2.6, TypeScript 5.7.3 |
-| Diagrams A and B | Plugin wheels 1.0.5, Next.js 16.4.6, React 19.3.1 and panel 0.18.0 |
-| Maxitor 4.24.0 | Viewer 1.31.0, core web 1.22.1 and tokens 0.6.0 |
+| Diagrams A and B | Plugin wheels 1.0.6, Next.js 16.4.6, React 19.3.1 and panel 0.21.0 |
+| Maxitor 4.29.0 | Viewer 1.34.2, core web 1.27.0 and tokens 0.6.0 |
 | Repository checks | Python 3.12, uv, Playwright 1.64.1 and its Chromium build. Docker and a local PostgreSQL 16 stand for installed checks. |
 
-The renderer and example locks record the local tokens package as 0.5.2 at the time of their original builds. These are local file references. A clean install in this checkout resolves 0.6.0. Maxitor supplies its own tokens and panel packages during plugin installation. The tokens source used in the diagram tests is unchanged. Keep the reviewed locks with their releases.
+The renderer and example locks resolve the sibling tokens package at 0.6.0. Maxitor supplies the panel and tokens packages during plugin installation. With Maxitor running locally, open the [map in the catalog](http://localhost:3000/design-system#content/diagram.map). It uses the same pinned renderer as the viewer and the two example plugins.
 
 Run from the repository root. The guide check itself needs no running database, browser or network once dependencies are installed.
 
@@ -89,8 +89,8 @@ The [release manifest](../release.json) lists the source and asset hashes. Each 
 
 | Build | Version | SHA-256 |
 | --- | --- | --- |
-| R1 in the viewer and the two demo packages | 1.0.7 | `7414cc7039bfd36aaba7498a479b08c3ab4a01ee01309b8170f7c8ee84ded3a0` |
-| R2 for the independent build exercise only | 1.0.8 | `eb2bf5353347f4d8eca8922c2a8b7428ee12402249111522bde5df9d5e82db2e` |
+| R1 in the viewer, core web and the two demo packages | 1.0.9 | `cbfeae5177a8c80fba75a468e0250e9111f5c0ddd80ba6f3a580912b970737f5` |
+| R2 for the independent build exercise only | 1.0.10 | `19a724bdadf2f716c9aa27c594d29a10c800f2fd26411b77e8ff616783317ca4` |
 
 From the repository root verify the existing pin and reproduce the version change with Docker and Chromium available. Choose an empty output directory. The runner builds both wheels by default. To repeat with reviewed wheels append `--wheels` and a directory containing the approved pair.
 

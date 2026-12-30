@@ -1,5 +1,15 @@
 # Changelog of @maxitor/panel
 
+## 0.21.0 — 2026-12-30 15:54
+
+### Added
+
+For an isolated preview, pass `persistCardPreference={false}` to `PanelDocument`. Ordinary pages keep the reader's card setting for the session.
+
+### Fixed
+
+The dotted background follows the camera. A projected drawing supplies its own dots without a second layer. Closing a picker, filter sheet or change list with Escape restores keyboard focus. The panel reports its package version in `panel.ready`.
+
 ## 0.20.0 — 2026-12-29 18:01
 
 ### Changed

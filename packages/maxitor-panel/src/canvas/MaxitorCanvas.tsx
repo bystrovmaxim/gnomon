@@ -1,6 +1,6 @@
 // @maxitor/panel — one canvas for every plugin (the plugin concept, 7.7): moving and zooming by drag, the wheel, a
-// two-finger swipe, a pinch, Ctrl/⌘ with the wheel and keys, within limits; fit; the field of dots standing still
-// under the picture, as the ERD's; the camera. Its zoom stands first in the shell's bottom bar (spec 078, FR-006), and a fit keeps the scene
+// two-finger swipe, a pinch, Ctrl/⌘ with the wheel and keys. The dots follow the camera. Its zoom stands first
+// in the shell's bottom bar (spec 078, FR-006), and a fit keeps the scene
 // clear of the shell's controls. A page puts only its content in canvas coordinates; it cannot change the
 // gestures. The viewport is never written into the address: everyone has their own screen.
 "use client";
@@ -75,6 +75,7 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   const [camera, setCamera] = useState<Camera>(initialCamera ?? { x: 0, y: 0, zoom: 1 });
   /** The person moved or zoomed the camera: the scene is no longer fitted by itself. */
   const touched = useRef(Boolean(initialCamera));
+  const [fitZoom, setFitZoom] = useState(initialCamera?.zoom ?? 1);
   const personal = useRef(false);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<{ camera: Camera; from: Point[] } | null>(null);
@@ -104,7 +105,11 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
       const reserve = shell?.reserve() ?? { left: 0, top: 0, bottom: 0 };
       // The shell measures in the window; the canvas fits in its own box.
       const insets = { left: Math.max(0, reserve.left - left), top: Math.max(0, reserve.top - top), bottom: reserve.bottom };
-      if (width && height) setCamera(fitInside(target ?? bounds, width, height, insets));
+      if (width && height) {
+        const fitted = fitInside(target ?? bounds, width, height, insets);
+        if (!target) setFitZoom(fitted.zoom);
+        setCamera(fitted);
+      }
     },
     [bounds, shell, size, projection],
   );
@@ -311,12 +316,25 @@ export function MaxitorCanvas({ bounds, children, label = "Canvas", initialCamer
   }, [camera.zoom, fitTo, middle, shell, active, range, projection]);
   useEffect(() => { if (active) return () => shell?.setZoom(null); }, [shell, active]);
 
+  // Projected diagrams already paint a field with their own camera.
+  // At Fit the step is the design token. Halve or double the dot count at extreme zooms.
+  const pitch = useMemo(() => {
+    const factor = camera.zoom / fitZoom;
+    return `calc(var(--mx-dot-step) * ${factor / 2 ** Math.trunc(Math.log2(factor))})`;
+  }, [camera.zoom, fitZoom]);
+  const dots = projection
+    ? { position: "absolute" as const, backgroundImage: "none" }
+    : {
+        backgroundSize: `${pitch} ${pitch}`,
+        backgroundPosition: `calc(${camera.x}px - ${pitch} / 2) calc(${camera.y}px - ${pitch} / 2)`,
+      };
+
   return (
     <CanvasContext.Provider value={api}>
       <div
         ref={field}
         className="mx-canvas"
-        style={projection ? { position: "absolute" } : undefined}
+        style={dots}
         role="application"
         aria-label={label}
         tabIndex={0}

@@ -15,7 +15,7 @@ import { TopRow } from "@/components/frame/TopRow";
 import { Notifications } from "@/lib/notifications";
 import { NotificationStack, PanelNotifications } from "./NotificationStack";
 import { WorkspaceCamera, workspaceLink } from "./WorkspaceCamera";
-import { colorOf as leaderColor } from "@/lib/colors";
+import { ReturnCamera } from "./PresenceView";
 import { Dialog, Button } from "@maxitor/panel";
 import { useBranchView } from "./useBranchView";
 import { Tree, type Level } from "@/components/frame/Tree";
@@ -121,6 +121,21 @@ function FrameView({
   const search = useSearchParams();
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const dismissDrawer = useCallback(() => {
+    setDrawer(false);
+    frame.current?.querySelector<HTMLButtonElement>(".mx-burger")?.focus();
+  }, []);
+  useEffect(() => {
+    if (!drawer) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismissDrawer();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [drawer, dismissDrawer]);
   // Collapsed lives only in this visit: a new visit opens the tree expanded.
   const [localCollapsed, setCollapsed] = useState(false);
   const [navigationNotice, setNavigationNotice] = useState(false);
@@ -430,7 +445,7 @@ function FrameView({
   return (
     <WorkspaceCamera.Provider value={{ returnButton, blockNavigation:guard, panels:presence.shell?.panels, observeFocus:presence.observeFocus, sharingPreview:presence.sharingPreview, previews:presence.previews, observePreview:presence.observePreview, motion: presence.motion, pointerEpoch:presence.pointerEpoch, observe: presence.observe, observeCard: presence.observeCard, cards: presence.cards, frames: presence.detached || presence.blocked ? undefined : presence.cameras }}>
     <ScaleContext.Provider value={bridge}>
-    <div className="mx-frame" onClickCapture={event => {
+    <div ref={frame} className="mx-frame" onClickCapture={event => {
       if (!guard || !workspaceLink(event.nativeEvent)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -456,16 +471,12 @@ function FrameView({
         </PanelNotifications.Provider>
         <NotificationStack notices={notices} />
         {presence.detached && presence.leader && !presence.blocked ? (
-          <button ref={setReturnButton} type="button" className="mx-return-camera" style={{color: leaderColor(presence.leaderId ?? presence.leader)}}
-            aria-label={`Return to ${presence.leader}’s view`} title={`Return to ${presence.leader}’s view`} onClick={presence.returnToCamera}>
-            <svg viewBox="0 0 24 24" className="mx-pict" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
-            </svg>
-          </button>
+          <ReturnCamera buttonRef={setReturnButton} leaderId={presence.leaderId}
+            leader={presence.leader} onReturn={presence.returnToCamera}/>
         ) : null}
         {drawer ? (
           <>
-            <div className="mx-scrim" onClick={() => setDrawer(false)} />
+            <div className="mx-scrim" onClick={dismissDrawer} />
             <aside className="mx-tree drawer">
               <TreeHead collapsed={null} onCollapse={() => undefined} onBack={back} />
               {tree}

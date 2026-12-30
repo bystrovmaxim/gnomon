@@ -38,7 +38,7 @@ This rejects a plugin's own fixed-position element. Controls declared through `P
 8. **Its frontend builds the way Maxitor builds it.** `maxitor plugin build` runs the installer's own step: the core's `@maxitor/panel` in place of the plugin's, only packages on the core's npm list, no network while the plugin's code runs. The plugin's CI runs it with the core at the lower and at the upper bound of `requires.maxitor`; the template's CI does both — the check run with the checkout's core, the job `template-lower-bound` with the newest release of the lowest minor the range allows:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.28.0
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.29.0
 ```
 
 9. **Its filters read the address the way the shell writes it.** A range of dates is `from..to` with bounds that may move with today; a test of the page's filtering reads `?written=now-30d..now` on a fixed day and expects exactly the notes of those 30 days, and a note with no date only while both ends are open — `inRange` of `@maxitor/panel` gives the same answer the core's test list relies on:
@@ -60,6 +60,17 @@ node --experimental-strip-types --test packages/maxitor-plugin-template/web/test
 13. **A viewer cannot write.** Test the active tab, a following tab, an old revision and an unavailable write check. Refused calls must leave storage unchanged. Verify the independent tab can still save. Confirm local draft recovery without sending draft storage, passwords or codes to another person.
 14. **Shared feedback stays local.** In the two-session browser check, send the same `useNotify` message twice. Expect one source-labelled card, no copy on the other screen and a fresh card after dismissal. Try a forged owner and a message from another window. Neither can create a notice. See the [API reference](../core-api.md) and [ownership rules](../responsibilities.md).
 15. **Page pills belong to the shell and preserve the address.** If a page uses the [chapter 8 example](08-the-page.md#create-page-pills-through-the-core-api), verify selection, counts, keyboard navigation, reload and Back. Table writes `view=table`. Cards removes the default parameter. In the past and A/B, switching views preserves the selected moments. Verify zero and omitted counts separately.
+
+## Verify the catalog choice
+
+Repeat [chapter 8’s filter exercise](08-the-page.md#choose-a-filter-before-drawing) with the [catalog](../../design-system/README.md) and the approved screen at matching sizes. Try a desktop at 1360 × 840 and a phone at 375 × 812. Record the entry ID, state, viewport, reviewed revision, expected result and actual result for each applicable case in the [review record](../../design-system/review.md#keep-the-evidence-with-the-feature).
+
+- **Filter selection.** In `panel.choice-filter`, switching off Mina Park removes her card. Clearing the search leaves the selection in place. In **Empty**, clearing filters restores all ten cards. In an installed Published page, switch off every author. The address contains `author=` and no notes match. Restore every author and check that the parameter disappears.
+- **Missing status.** Open `panel.status`. The sample has no removed note. Check that the **Removed** label fades and its disk keeps the minus sign. Switching the row off dims the entire row. In a disposable copy, remove the sign from one absent row. Confirm the sign check fails and restore the row before continuing.
+- **Focus.** On a phone open `panel.overlays`, then **Filters** and **From**. Press Escape to return to **From** and again to return to **Filters**. In a comparison open the change list and press Escape. Focus returns to its toggle.
+- **Canvas.** Pan and zoom one side of a comparison. Check that one field of dots moves with its content while the fixed controls and the other side keep their positions. Repeat with touch.
+
+The [status tests](../../../packages/maxitor-panel/tests/status-disks.test.ts) check the production paths and the generated mockup. The [placement](../../../packages/maxitor/maxitor-core/web/scripts/design-system-placement.mjs) and [background](../../../packages/maxitor/maxitor-core/web/scripts/design-system-backgrounds.mjs) checks exercise the running controls. Compare any affected consumers and record fresh approval for changed cases. See the [stand instructions](../../how-to/run-the-core-locally.md#check-it-in-a-browser).
 
 ## Exercise the shell controls
 

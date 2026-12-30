@@ -15,6 +15,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -448,10 +449,111 @@ def test_ci_does_not_wait_for_the_proof() -> None:
         runner._parser().parse_args(["--await-sign-off", "abc123"])
 
 
-def test_text_only_changes_skip_every_gate_job_but_versions() -> None:
+def _ci_workflow() -> dict:
+    """Keep the GitHub Actions ``on`` key as text when reading YAML."""
+    return yaml.load((REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+
+def test_design_system_runs_once_locally_and_leaves_browser_and_stand_checks_separate() -> None:
+    runner = _runner()
+    for where in ("local", "ci"):
+        selected = runner._select(runner.STEPS, where, False, None, "packaging")
+        checks = [step for step in selected if "scripts/check-design-system.mjs" in step.command]
+        assert len(checks) == (1 if where == "local" else 0)
+        if checks:
+            assert checks[0].group == "static" and checks[0].after == (runner.AUTO_FIX,)
+        assert sum(step.command == "node --test tests/scripts/design-system*.test.mjs" for step in selected) == 1
+        assert all("check-core.mjs" not in step.command for step in selected)
+    for browser, group in ((True, None), (False, "packaging")):
+        narrow = runner._select(runner.STEPS, "ci", browser, group, None)
+        assert not any("design-system" in step.command for step in narrow)
+
+
+def test_design_system_pr_step_uses_full_pr_history_and_node_without_installing_the_apps() -> None:
+    workflow = _ci_workflow()
+    assert {"paths", "paths-ignore"}.isdisjoint(workflow["on"]["pull_request"])
+    jobs = workflow["jobs"]
+    changes = jobs["changes"]
+    steps = changes["steps"]
+    (checkout,) = (step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    (node,) = (step for step in steps if step.get("uses", "").startswith("actions/setup-node@"))
+    assert checkout["with"]["fetch-depth"] == "0"
+    assert checkout["with"]["ref"] == "${{ github.event.pull_request.head.sha }}"
+    assert checkout["with"]["persist-credentials"] == "false"
+    assert node["with"] == {"node-version": "22"}
+    checks = [
+        step
+        for job in jobs.values()
+        for step in job["steps"]
+        if "scripts/check-design-system.mjs" in step.get("run", "")
+    ]
+    assert len(checks) == 1
+    check = checks[0]
+    assert check in steps and steps.index(checkout) < steps.index(node) < steps.index(check)
+    assert check["env"]["BASE"] == "${{ github.event.pull_request.base.sha }}"
+    for item in [changes, *steps]:
+        assert "if" not in item and not item.get("continue-on-error")
+    assert set(step.get("id") for step in steps if "run" in step) == {"diff", "design-system"}
+
+
+def test_design_system_checks_the_same_inputs_and_propagates_text_only_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Use a probe at the CLI boundary to exercise both launchers independently of the design rules."""
+    runner = _runner()
+    base = _git_repo(tmp_path, runner, monkeypatch)
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "check-design-system.mjs").write_text(
+        """import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+const [flag, base] = process.argv.slice(2)
+assert.equal(flag, '--base')
+const file = execFileSync('git', ['diff', '--name-only', base + '...HEAD'], { encoding: 'utf8' }).trim()
+console.log('checked', base, file)
+if (file.startsWith('specs/') || file.startsWith('docs/')) process.exitCode = 1
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", base], cwd=tmp_path, check=True)
+    steps = {step["id"]: step["run"] for step in _ci_workflow()["jobs"]["changes"]["steps"] if "run" in step}
+    (check,) = (step for step in runner.STEPS if "scripts/check-design-system.mjs" in step.command)
+    monkeypatch.setattr(runner, "STEPS", (check, runner.Step("other", "false", "unselected")))
+    monkeypatch.setattr(runner, "LOG_FILE", tmp_path / ".git" / "check.log")
+    monkeypatch.delenv("GNOMON_DESIGN_BASE", raising=False)
+    output = tmp_path / ".git" / "outputs"
+    for file in ("docs/guide.md", "specs/ui/spec.md", "specs/ui/mockup/index.html", "packages/page.ts"):
+        path = tmp_path / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("exercise", encoding="utf-8")
+        subprocess.run(["git", "add", file], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "fixture"], cwd=tmp_path, check=True)
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
+        env = dict(os.environ, BASE=base, HEAD=head, GITHUB_OUTPUT=str(output))
+        output.write_text("", encoding="utf-8")
+        subprocess.run(["bash", "-ec", steps["diff"]], cwd=tmp_path, env=env, check=True)
+        code = file.startswith("packages/")
+        assert output.read_text(encoding="utf-8").strip() == f"code={str(code).lower()}"
+        pr = subprocess.run(
+            ["bash", "-ec", steps["design-system"]], cwd=tmp_path, env=env, capture_output=True, text=True
+        )
+        expected = 0 if code else 1
+        assert pr.returncode == expected and pr.stdout.strip() == f"checked {base} {file}", pr.stderr
+        assert runner.main(["--only-group", "static"]) == expected
+        target = os.environ.get("GNOMON_DESIGN_BASE", "origin/main")
+        assert f"checked {target} {file}" in runner.LOG_FILE.read_text(encoding="utf-8")
+        assert not runner.RECEIPT_FILE.exists()
+        base = head
+        monkeypatch.setenv("GNOMON_DESIGN_BASE", base)
+
+
+def test_text_only_changes_skip_the_four_heavy_jobs() -> None:
     """Each heavy job names the ``changes`` job, so a text-only pull request does not run it."""
-    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert workflow.count("needs.changes.outputs.code == 'true'") == 4
+    jobs = _ci_workflow()["jobs"]
+    assert jobs["changes"]["outputs"]["code"] == "${{ steps.diff.outputs.code }}"
+    for job in ("checks", "checks-314", "packaging", "template-lower-bound"):
+        assert jobs[job]["needs"] == "changes"
+        assert jobs[job]["if"] == "needs.changes.outputs.code == 'true'"
 
 
 def _pr_repo(tmp_path: Path) -> tuple[Path, Path]:

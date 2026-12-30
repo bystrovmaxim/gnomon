@@ -22,7 +22,8 @@ type Scope = Record<string, string>;
 /** A level of the panel: the node entered at its head, or the root when there is none, with the scope of its children. */
 export type Level = { node: TreeNode; scope: Scope; title: string };
 
-type Part = { state: "loading" } | { state: "failed" } | { state: "ready"; entries: Instance[]; next: string | null; more: boolean };
+type ListPage = { entries: Instance[]; next: string | null };
+type Part = { state: "loading" } | { state: "failed" } | ({ state: "ready"; more: boolean } & ListPage);
 
 /** The key of one place in the tree: a node and the scope of the instances above it. */
 function placeOf(node: TreeNode, scope: Scope): string {
@@ -56,6 +57,7 @@ export function Tree({
   blockNavigation,
   onChosen,
   onTitles,
+  local,
 }: {
   code: string;
   nodes: TreeNode[];
@@ -78,6 +80,11 @@ export function Tree({
   onChosen: () => void;
   /** The titles of a list's instances as they load, by "<node>=<key>": the top row's path names them. */
   onTitles: (titles: Record<string, string>) => void;
+  /** A local tree has neither workspace lists to fetch nor workspace links to visit or prefetch. */
+  local?: {
+    open: (path: string) => void;
+    list: (after: string | null, retry: boolean) => Promise<ListPage>;
+  };
 }) {
   const {setOpen} = branches;
   const expanded = useExpandedBranches(branches);
@@ -126,23 +133,28 @@ export function Tree({
   }, [nodes, at, parts, selected, onRecheck]);
 
   const load = useCallback(
-    async (node: TreeNode, scope: Scope, after: string | null) => {
+    async (node: TreeNode, scope: Scope, after: string | null, retry = false) => {
       if (!node.each) return;
       const epoch = generation.current;
       const place = placeOf(node, scope);
       setParts((was) => (after ? was : { ...was, [place]: { state: "loading" } }));
-      const query = new URLSearchParams();
-      for (const name of node.scope) query.set(name, scope[name] ?? "");
-      if (at) query.set("at", at);
-      query.set("limit", String(PART));
-      if (after) query.set("after", after);
       try {
-        const answer = await fetch(`/p/${encodeURIComponent(node.owner)}/api/${encodeURIComponent(code)}/lists/${encodeURIComponent(node.each.source)}?${query}`, {
-          headers: { accept: "application/json", ...(node.installation_id ? {"x-maxitor-installation": node.installation_id} : {}) },
-          cache: "no-store",
-        });
-        if (!answer.ok) throw new Error(String(answer.status));
-        const data = (await answer.json()) as { entries: Instance[]; next: string | null };
+        let data: ListPage;
+        if (local) {
+          data = await local.list(after, retry);
+        } else {
+          const query = new URLSearchParams();
+          for (const name of node.scope) query.set(name, scope[name] ?? "");
+          if (at) query.set("at", at);
+          query.set("limit", String(PART));
+          if (after) query.set("after", after);
+          const answer = await fetch(`/p/${encodeURIComponent(node.owner)}/api/${encodeURIComponent(code)}/lists/${encodeURIComponent(node.each.source)}?${query}`, {
+            headers: { accept: "application/json", ...(node.installation_id ? {"x-maxitor-installation": node.installation_id} : {}) },
+            cache: "no-store",
+          });
+          if (!answer.ok) throw new Error(String(answer.status));
+          data = await answer.json();
+        }
         if (epoch !== generation.current) return;
         onTitles(Object.fromEntries(data.entries.map((entry) => [`${node.name}=${entry.key}`, entry.title || entry.key])));
         setParts((was) => {
@@ -154,7 +166,7 @@ export function Tree({
         setParts((was) => ({ ...was, [place]: { state: "failed" } }));
       }
     },
-    [at, code, onTitles],
+    [at, code, onTitles, local],
   );
 
   const toggle = (place: string) => {
@@ -217,6 +229,11 @@ export function Tree({
       if (path !== null) onChosen();
     };
     if (path !== null) {
+      if (local) {
+        return <button type="button" className={className} style={indent}
+          aria-current={isSelected(node, scope) ? "page" : undefined}
+          onClick={() => { chosen(); local.open(path); }}>{inner}</button>;
+      }
       return (
         <Link className={className} style={indent} href={windowAddress(code, node.owner, path, carry, at, installationScope(nodes, node.owner, path))} aria-current={isSelected(node, scope) ? "page" : undefined} onClick={event => {
           if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) chosen();
@@ -300,7 +317,7 @@ function ListBranch({ node, scope, depth, part, load, children }: {
   scope: Scope;
   depth: number;
   part: Part | undefined;
-  load: (node: TreeNode, scope: Scope, after: string | null) => Promise<void>;
+  load: (node: TreeNode, scope: Scope, after: string | null, retry?: boolean) => Promise<void>;
   children: (entry: Instance) => React.ReactNode;
 }) {
   useEffect(() => {
@@ -311,7 +328,7 @@ function ListBranch({ node, scope, depth, part, load, children }: {
     return (
       <div className="mx-node-note bad" role="alert" style={{ paddingLeft: `calc(${depth} * var(--mx-space-6))` }}>
         This list could not be read.
-        <button type="button" onClick={() => void load(node, scope, null)}>Try again</button>
+        <button type="button" onClick={() => void load(node, scope, null, true)}>Try again</button>
       </div>
     );
   }

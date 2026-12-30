@@ -1,7 +1,7 @@
 {
   "name": "maxitor-core-web",
   "private": true,
-  "version": "1.26.0",
+  "version": "1.27.0",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "next dev --port 3000",
@@ -12,6 +12,8 @@
   "dependencies": {
     "@maxitor/panel": "file:../../../maxitor-panel",
     "@maxitor/tokens": "file:../../../maxitor-tokens",
+    "diff": "^8.0.4",
+    "gnomon-graph-viewer": "file:../../../gnomon-graph-viewer",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -1,0 +1,11 @@
+
+.mx-catalog-scene {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mx-space-5);
+  width: max(var(--mx-menu-width), 100vw);
+}
+.mx-catalog-scene > .mx-empty-state { margin: 0 auto; }
+@media (max-width: 520px) {
+  .mx-catalog-scene { width: var(--mx-menu-width); }
+}

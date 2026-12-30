@@ -48,8 +48,9 @@ export function baseLine(change: Change): string {
 
 /** The states the person has switched on in the shell's filter; all of them when the parameter is absent. */
 export function visibleStates(param: string | undefined): Set<ChangeState> {
-  const chosen = param ? (param.split(",").filter(Boolean) as ChangeState[]) : [];
-  return chosen.length ? new Set(chosen) : new Set(STATES);
+  if (param === undefined) return new Set(STATES);
+  const chosen = new Set(param.split(","));
+  return new Set(STATES.filter(state => chosen.has(state)));
 }
 
 /** The changes the State filter lets stand. */

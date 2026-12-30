@@ -1,4 +1,5 @@
 import { createLayoutClient } from "../lib/erdLayoutClient";
+import type { CardFieldsMemory } from "../lib/cardFieldsOpen";
 import type { ErdDomainsBundle } from "../lib/loadErdDomainsBundle";
 import { createContext, useContext, useCallback, useMemo, useSyncExternalStore } from "react";
 import { createCounts } from "../lib/diffCounts";
@@ -50,6 +51,7 @@ export function createWorkspace(host?: Host, onLocalSettings?: (values: Settings
   }
   return {
     panel: false,
+    cardFields: null as CardFieldsMemory | null,
     changePersonalCards: null as ((enabled: boolean) => void) | null,
     ToolbarSlot: null as ComponentType<{ children?: ReactNode }> | null,
     FilterSlot: null as ComponentType<DrawingFilters> | null,

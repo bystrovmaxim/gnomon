@@ -282,14 +282,14 @@ function LinkList({ links }: { links: readonly CardLink[] }) {
  */
 export function ElementCard({ subject, newer, onEnter, onLeave, onClose }: ElementCardProps) {
   const { fetchElementCard, diffing, region } = useReads();
-  const { panel, isFollowing, reportPanels, useShownPanel } = useWorkspace();
+  const { panel, cardFields, isFollowing, reportPanels, useShownPanel } = useWorkspace();
   const [read, setRead] = useState<ElementCardRead | null>(null);
   const [failed, setFailed] = useState(false);
   const [answered, setAnswered] = useState(subject.nodeId === null);
   const [drawn, setDrawn] = useState<Readonly<Record<string, number>>>({});
   const [waited, setWaited] = useState(false);
   const side = useHalf()?.side ?? null;
-  const [ownInside, setOwnInside] = useState<CardPanel>(() => ({ ref: subject.ref, fields: cardFieldsOpen(), field: null, scroll: 0, at: null }));
+  const [ownInside, setOwnInside] = useState<CardPanel>(() => ({ ref: subject.ref, fields: cardFieldsOpen(cardFields), field: null, scroll: 0, at: null }));
   // A follower sees inside the card too: the list, the field pointed at and the scroll (FR-010).
   const inside = useShownPanel<CardPanel>(ownInside, setOwnInside, (panels) => panels.card ?? ownInside, (value) => ({ card: value, cardHalf: side }));
   useEffect(() => () => reportPanels({ card: null, cardHalf: null }), []);
@@ -453,7 +453,7 @@ export function ElementCard({ subject, newer, onEnter, onLeave, onClose }: Eleme
           pointed={inside.field}
           onOpen={() => {
             if (!inside.fields) region?.notify({ kind: "detail", target: subject.ref });
-            rememberCardFieldsOpen(!inside.fields);
+            rememberCardFieldsOpen(!inside.fields, cardFields);
             setOwnInside((now) => ({ ...now, fields: !now.fields }));
           }}
           onPoint={(row) => setOwnInside((now) => ({ ...now, field: row }))}

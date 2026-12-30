@@ -13,7 +13,8 @@ import { InviteDialog } from "@/components/InviteDialog";
 import { SignInMethods } from "@/components/SignInMethods";
 import { Icon } from "@/components/marks";
 import { waitForPanels } from "./PageFrame";
-import { colorOf, initials } from "@/lib/colors";
+import { AccountMenu, OrganizationItems, TopRowView } from "./TopRowView";
+import { FollowButton, FollowingDialogs, PresenceView } from "./PresenceView";
 import type { Me } from "@/lib/core";
 
 import { resolveFollowEditors, type EditorChoice } from "@maxitor/panel/collaboration";
@@ -71,6 +72,7 @@ export function TopRow({
   const [busy, setBusy] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   useEffect(() => {
+    if (pop === "me") return; // AccountMenu handles Escape and restores focus to its own button.
     const escape = (event: Event) => {
       if (event instanceof KeyboardEvent && (event.key !== "Escape" || event.defaultPrevented)) return;
       if (document.querySelector('[role="dialog"], dialog[open], [aria-haspopup][aria-expanded="true"]')) return;
@@ -116,13 +118,6 @@ export function TopRow({
     } catch { setTarget(person); setProblem("Changes could not be saved. Your editor is still open."); }
     finally { setBusy(false); }
   };
-  const person = presence.people.find(row => pop === `person:${row.id}`);
-  const showPeople = pop === "people" && presence.people.length > 0;
-  const togglePerson = (id: string) => setPop(pop === `person:${id}` ? null : `person:${id}`);
-  const overflowButton = (hidden: number, className: string) => hidden > 0 && (
-    <button type="button" className={`mx-people-button ${className}`} aria-label="More people on this page"
-      aria-expanded={showPeople} onClick={() => setPop(showPeople ? null : "people")}>+{hidden}</button>
-  );
   const [leadSheet, setLeadSheet] = useState(false);
   const cooldownUntil = presence.cooldownUntil ?? 0;
   const [now, setNow] = useState(Date.now);
@@ -145,129 +140,40 @@ export function TopRow({
   ) : null;
   const orgs = preview ? account.organizations.filter(o => o.code === current.code) : account.organizations;
 
-  const orgItems = orgs.map((o) => (
-    <Link key={o.code} className="mx-menu-item" href={switchTo(o.code)} onClick={() => setPop(null)}>
-      <span className="mx-menu-mark" style={{ background: colorOf(o.code) }}>{o.name[0]}</span>
-      {o.name}
-      {current.code === o.code ? <span className="mx-tick"><Icon.check /></span> : <span className="mx-code">/w/{o.code}</span>}
-    </Link>
-  ));
-
+  const dismiss = pop === "me" || pop === "orgs" || presence.people.some(row => pop === "people" || pop === `person:${row.id}`) ? () => setPop(null) : undefined;
   return (
     <>
-      <div className="mx-top">
-        <button type="button" className="mx-burger" aria-label="The organization's tree" onClick={onMenu}>
-          <Icon.menu />
-        </button>
-        <span className="mx-logo"><span className="mx-logo-mark">M</span><span className="mx-logo-name">Maxitor</span></span>
-        <span className="mx-org">
+      <TopRowView onMenu={onMenu} path={path} onCrumb={onCrumb} moment={moment} onDismiss={dismiss}
+        organization={<>
           <Link title={current.name} className="mx-org-name" href={`/w/${current.code}`}><span className="mx-org-kind">org</span>{current.name}</Link>
           {orgs.length > 1 ? (
             <button type="button" className="mx-org-switch" title="Your organizations" aria-label="Your organizations" onClick={() => setPop(pop === "orgs" ? null : "orgs")}>
               <Icon.down />
             </button>
           ) : null}
-        </span>
-        <nav className="mx-path" aria-label="Path">
-          {path.map((step, index) => (
-            <span key={`${index}-${step.title}`} style={{ display: "contents" }}>
-              <span className="mx-path-sep">›</span>
-              {step.level === null ? (
-                <span title={step.title} className="mx-path-step">{step.title}</span>
-              ) : (
-                <button type="button" className="mx-path-step mx-path-link" onClick={() => onCrumb(step.level as number)} title={`${step.title} — Step the panel out to this level`}>
-                  {step.title}
-                </button>
-              )}
-            </span>
-          ))}
-        </nav>
-        <span className="mx-slot mx-people" data-slot="presence">
-          {presence.leader ? <>
-            <span className="mx-follow-desktop">
-              <span className="mx-follow-status" title={presence.leader}>Following <strong>{presence.leader}</strong></span>
-              <Button title="Stop following" onClick={() => setConfirmStop(true)}>Stop</Button>
-              {takeLead}
-            </span>
-            <Button className="mx-follow-mobile" onClick={() => setLeadSheet(true)} aria-haspopup="dialog"
-              aria-label={`Following ${presence.leader} · actions`}>Following{seconds ? ` (${seconds}s)` : ""}<Icon.down /></Button>
-          </> : null}
-          {presence.blocked ? <span className="mx-presence-notice" role="status">This section is unavailable</span> : null}
-          {presence.error || problem ? <span className="mx-presence-notice" role="status">{problem || presence.error}</span> : null}
-          {presence.unavailable ? <span role="status" className="mx-presence-notice">Collaborative viewing is temporarily unavailable</span> : null}
-          {presence.people.slice(0, 3).map((row, index) => (
-            <button key={row.id} type="button" className={`mx-person${row.away ? " away" : ""}${index > 0 ? " mx-desktop-person" : ""}`}
-              style={{ background: colorOf(row.id) }} title={row.name} aria-label={`View ${row.name}`}
-              aria-expanded={person?.id === row.id} onClick={() => togglePerson(row.id)}>
-              {initials(row.name)}<small>{row.followers}</small>
-            </button>
-          ))}
-          {overflowButton(presence.people.length - 3, "mx-more-desktop")}
-          {overflowButton(presence.people.length - 1, "mx-more-mobile")}
-          {showPeople ? (
-            <div className="mx-menu mx-people-list" inert={preview || undefined} role="group" aria-label="People on this page">
-              <div className="mx-menu-group">People on this page</div>
-              {presence.people.map(row => <button key={row.id} type="button" className="mx-menu-item" onClick={() => togglePerson(row.id)}>
-                {row.name}<span className="mx-code">{row.away ? "Reconnecting" : row.id === presence.self ? "You" : ""}</span>
-              </button>)}
-            </div>
-          ) : null}
-          {person ? (
-            <div className="mx-menu mx-people-list" inert={preview || undefined} role="group" aria-label={person.name}>
-              <div className="mx-menu-who"><b>{person.name}{person.id === presence.self ? " · You" : ""}</b>
-                {person.followers} {person.followers === 1 ? "follower" : "followers"}
-              </div>
-              {person.away ? <div className="mx-menu-item">Reconnecting…</div>
-                : person.id === presence.self ? null
-                : presence.self && presence.followSupported ? <FollowOffer key={JSON.stringify([current.code, owner, installation, person.id])} owner={owner} installation={installation} organization={current.code} busy={busy} onFollow={() => void prepare(person.id, "probe")} />
-                : <div className="mx-menu-item" role="status">{presence.followSupported === false ? "This server does not support following." : "Connecting…"}</div>}
-            </div>
-          ) : null}
-        </span>
-        <span className="mx-slot mx-slot-moment" data-slot="moment">{moment}</span>
-        <button
-          type="button"
-          className={`mx-avatar${pop === "me" ? " on" : ""}`}
-          style={{ background: colorOf(account.account_id) }}
-          title={`${account.name}\n${account.email}`}
-          aria-label={`${account.name}, ${account.email}`}
-          onClick={() => setPop(pop === "me" ? null : "me")}
-        >
-          {initials(account.name)}
-        </button>
-        {pop === "me" ? (
-          <div className="mx-menu" inert={preview || undefined}>
-            <div className="mx-menu-who"><b>{preview ? presence.leader : account.name}</b>{!preview && account.email}</div>
-            <div className="mx-menu-group">Organizations</div>
-            {orgItems}
-            <a className="mx-menu-item" href="/new"><Icon.plus />Register an organization</a>
-            {current.mayInvite && !presence.leader ? (
-              <button type="button" className="mx-menu-item" onClick={() => setPop("invite")}><Icon.mail />Invite to {current.name}</button>
-            ) : null}
-            <hr />
-            {account.event_operator && !preview && !presence.leader ? (
-              <a className="mx-menu-item" href="/events"><Icon.info />Event delivery</a>
-            ) : null}
-            <button type="button" className="mx-menu-item" onClick={() => setPop("methods")}><Icon.key />Sign-in methods</button>
-            <button type="button" className="mx-menu-item" onClick={() => void signOut()}><Icon.out />Sign out</button>
-          </div>
-        ) : null}
+        </>}
+        people={<PresenceView presence={presence} pop={pop} setPop={setPop} preview={preview}
+          seconds={seconds} problem={problem} takeLead={takeLead} onStop={() => setConfirmStop(true)}
+          onActions={() => setLeadSheet(true)}
+          offer={person => <FollowOffer key={JSON.stringify([current.code, owner, installation, person.id])}
+            owner={owner} installation={installation} organization={current.code} busy={busy}
+            onFollow={() => void prepare(person.id, "probe")} />}/>}>
+        <AccountMenu account={{ ...account, organizations: orgs }} current={current.code}
+          open={pop === "me"} onOpenChange={visible => setPop(visible ? "me" : null)}
+          mirror={preview ? { name: presence.leader ?? null } : undefined}
+          invite={current.mayInvite && !presence.leader ? { name: current.name, onClick: () => setPop("invite") } : undefined}
+          actions={{ switchTo, events: account.event_operator && !presence.leader,
+            onMethods: () => setPop("methods"), onSignOut: () => void signOut() }} />
         {pop === "orgs" ? (
           <div className="mx-menu left" inert={preview || undefined}>
             <div className="mx-menu-group">Your organizations</div>
-            {orgItems}
+            <OrganizationItems organizations={orgs} current={current.code} switchTo={switchTo} onClose={() => setPop(null)} />
           </div>
         ) : null}
-      </div>
-      {pop === "me" || pop === "orgs" || showPeople || person ? <div className="mx-veil" onClick={() => setPop(null)} /> : null}
-      {leadSheet && presence.leader ? <Dialog title={`Following ${presence.leader}`} onClose={() => setLeadSheet(false)}>
-        {takeLead}
-        <Button onClick={() => { setLeadSheet(false); setConfirmStop(true); }}>Stop following</Button>
-      </Dialog> : null}
-      {confirmStop && presence.leader ? <Dialog title="Stop following?" onClose={() => setConfirmStop(false)}>
-        <Button onClick={() => { setConfirmStop(false); presence.command(null); }}>Stop following</Button>
-        <Button onClick={() => setConfirmStop(false)}>Keep following</Button>
-      </Dialog> : null}
+      </TopRowView>
+      <FollowingDialogs leader={presence.leader} takeLead={takeLead} leadSheet={leadSheet}
+        setLeadSheet={setLeadSheet} confirmStop={confirmStop} setConfirmStop={setConfirmStop}
+        stop={() => presence.command(null)}/>
       {target ? <Dialog title="Unsaved changes" onClose={() => setTarget(null)}><p>Save or discard your changes before following.</p>
         <Button disabled={busy} onClick={() => void prepare(target,"save")}>Save and follow</Button>
         <Button disabled={busy} onClick={() => void prepare(target,"discard")}>Discard and follow</Button>
@@ -315,7 +221,7 @@ function FollowOffer({ owner, installation, organization, busy, onFollow }: {
     return () => controller.abort();
   }, [plugin, organization, installation]);
 
-  if (status === "ready") return <button type="button" className="mx-menu-item" disabled={busy} onClick={onFollow}>Follow</button>;
+  if (status === "ready") return <FollowButton busy={busy} onFollow={onFollow}/>;
   const message = status === "checking" ? "Checking whether you can follow…"
     : status === "unsupported" ? "This plugin version does not support following."
     : "Following is temporarily unavailable on this page.";

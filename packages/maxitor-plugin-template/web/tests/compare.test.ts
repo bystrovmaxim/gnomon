@@ -26,6 +26,13 @@ test("one moment compares nothing; a long note is named by its first words", () 
   assert.equal(snippet("a ".repeat(50), 10), "a a a a a…");
 });
 
+test("a change of draft state counts even with identical text and leaves a readable step title", () => {
+  const note = { id: "p2", writer_name: "Olga", body: "Title | subtitle" };
+  const result = compareNotes([{ ...note, state: "changed" }], [{ ...note, state: "deleted" }], null);
+  assert.equal(result.status.get("p2"), "changed");
+  assert.equal(result.steps[0].title, note.body);
+});
+
 test("a draft's change the other moment lacks wears its own state: a changed note is changed, a deletion removed", () => {
   const states: Record<string, "added" | "changed" | "removed"> = { c1: "changed", c2: "removed", c3: "added" };
   const arrival = (note: { id: string }) => states[note.id];

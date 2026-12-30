@@ -1,16 +1,16 @@
 # Maxitor plugin template
 
-This release pairs Notes 0.23.0 with Maxitor 4.28.0, SDK 2.5.0 and events 1.5.0. The [Notes walkthrough](../../docs/extensions/events/plugins.md) explains the event offers. A successful item change emits its fact after the storage transaction. An unchanged title adds nothing. Only item creation and rename are public offers. A draft edit identifies the editor, item and note without sending draft text. Two worker calls for one invitation leave one count. See [the receipt test](../../docs/plugins/tutorial/13-tests.md#event-receivers).
+This release pairs Notes 0.23.1 with Maxitor 4.29.0, SDK 2.5.0 and events 1.5.0. The [Notes walkthrough](../../docs/extensions/events/plugins.md) explains the event offers. A successful item change emits its fact after the storage transaction. An unchanged title adds nothing. Only item creation and rename are public offers. A draft edit identifies the editor, item and note without sending draft text. Two worker calls for one invitation leave one count. See [the receipt test](../../docs/plugins/tutorial/13-tests.md#event-receivers).
 
 Notes (`notes`) keeps notes on its own items, organized like folders. It reports item and note changes through the events extension and counts accepted invitations. To start a new plugin, copy this package and change the names.
 
 A Maxitor plugin is an independent application packaged as a wheel. It carries a passport, an AOA backend, Next.js sources and a table declaration. Maxitor builds the frontend with its own `@maxitor/panel`. The installer checks the dependencies and deploys each version once. It creates the schema `notes_<version>`, database user `plg_notes_<version>`, tables and version tables from `schema.yaml`, and the service key. The database user sees only its own schema. Core functions provide the organization lock, change time, watermark, membership and member names.
 
-An organization administrator finds Notes in **Settings → Plugins**. The [local stand](../../docs/how-to/run-the-core-locally.md) adds this package’s wheel to its marketplace. Maxitor runs the backend and frontend in separate containers. The gateway serves the API at `/p/notes/api/<organization>/…` with the signed-in user’s identity. From this folder, run `maxitor-plugin-check .` to validate the plugin and `maxitor plugin check . --core 4.28.0 --extension events=1.5.0` to check compatibility.
+An organization administrator finds Notes in **Settings → Plugins**. The [local stand](../../docs/how-to/run-the-core-locally.md) adds this package’s wheel to its marketplace. Maxitor runs the backend and frontend in separate containers. The gateway serves the API at `/p/notes/api/<organization>/…` with the signed-in user’s identity. From this folder, run `maxitor-plugin-check .` to validate the plugin and `maxitor plugin check . --core 4.29.0 --extension events=1.5.0` to check compatibility.
 
 ## Protecting a published note
 
-Notes 0.23.0 declares `references.version: 1` and `targets: [note]` in its [format 7 passport](src/maxitor_notes/maxitor-plugin.yaml). It offers published notes to any authorized plugin with a direct dependency and matching use. No consumer names appear in the Notes schema. The event offers remain separate.
+Notes 0.23.1 declares `references.version: 1` and `targets: [note]` in its [format 7 passport](src/maxitor_notes/maxitor-plugin.yaml). It offers published notes to any authorized plugin with a direct dependency and matching use. No consumer names appear in the Notes schema. The event offers remain separate.
 
 [NotesStorage](src/maxitor_notes/storage/notes_storage.py) and [NotesStorageWrapper](src/maxitor_notes/storage/notes_storage_wrapper.py) bind SDK methods on the publication connection. [Startup](src/maxitor_notes/app.py) registers `NoteReferenceAccessAction` and the internal `/items/{item_id}/published` panel. A saved link checks read access again before opening the exact lifetime. Only the destination and the note key go back to the consumer.
 
@@ -72,15 +72,15 @@ Published rereads its content on a watermark update whenever its selected moment
 ## Building a release
 
 ```bash
-uv run --all-extras maxitor plugin build . --core 4.28.0
+uv run --all-extras maxitor plugin build . --core 4.29.0
 uv build
 ```
 
 The first command builds the frontend the way Maxitor's installer will — in the core's builder image, with the core's `@maxitor/panel`, through its npm list, without a network — and prints the image or the first error; the second builds the wheel, which carries `web/` as sources. Maxitor builds them again when it installs the version, and again for every core it is upgraded to.
 
-Notes 0.23.0 declares event offers and a subscription in its [format 7 passport](src/maxitor_notes/maxitor-plugin.yaml). Maxitor 4.28.0 also accepts the original Notes 0.18.0 on SDK 1. The [event subscription guide](../maxitor-plugin-sdk/README.md#checking-event-subscriptions) explains how an author can declare an offer or receiver.
+Notes 0.23.1 declares event offers and a subscription in its [format 7 passport](src/maxitor_notes/maxitor-plugin.yaml). Maxitor 4.29.0 also accepts the original Notes 0.18.0 on SDK 1. The [event subscription guide](../maxitor-plugin-sdk/README.md#checking-event-subscriptions) explains how an author can declare an offer or receiver.
 
-The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.23.0, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both offer `business/info` to eligible subscribers. See the [ordinary observer example](../maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml) for the two subscriptions.
+The build also exports the [typed Notes events](src/maxitor_notes/events.py) into `maxitor_notes/event-contract.json`. In 0.23.1, `ItemAddedEvent` and `ItemRenamedEvent` belong to the organization's catalog. Both offer `business/info` to eligible subscribers. See the [ordinary observer example](../maxitor/maxitor-core/tests/events_host/fixtures/notes_observer/maxitor-plugin.yaml) for the two subscriptions.
 
 The backend checks its installed SDK, registered receivers and typed catalog against the packaged evidence at startup. With recording enabled, [creation](src/maxitor_notes/actions/add_item_action.py) and [rename](src/maxitor_notes/actions/rename_item_action.py) bind the UUID returned by the membership check. Creation publishes the item id and title. A rename publishes the id and both titles. The text of a note stays in Notes. Saving the current title again adds no entry. The shared SDK submits the event to the core API. The item transaction can commit before the [central PostgreSQL queue](../../docs/extensions/events/index.md) records the event. See the [recovery exercise](../../specs/091-plugin-events/quickstart.md#phase-3-writer-recovery).
 
@@ -97,7 +97,7 @@ The organization journal can also record six changes to notes. After the storage
 
 The [invitation receiver](src/maxitor_notes/actions/invitation_accepted_action.py) handles `InvitationAcceptedEvent` from the core. Its single service counter per organization starts at zero. The SDK records the receipt with the increment. A repeated delivery has no further effect, even after receipt cleanup. This action stores no invitation details and changes no items or notes. It works independently of the [organization journal](../maxitor-plugin-event-log/README.md).
 
-From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.23.0` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
+From the repository root, run `uv run python -m maxitor_notes.build_graph --event-contract 0.23.1` to inspect the same evidence. The exporter creates the adapter without entering the database lifespan. It derives the payload from the serialized event type. Keep the passport and package versions in sync when preparing a release.
 
 ### Following a colleague
 

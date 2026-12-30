@@ -1,0 +1,50 @@
+/* Only the example document contains this grid. The values come from the production token sheet. */
+/* Let the canvas reveal keyboard focus without moving its viewport a second time. */
+.mx-canvas:has(.mx-catalog-token-page) { overflow: clip; }
+.mx-catalog-token-page {
+  display: flex; flex-direction: column; gap: var(--mx-space-5); font-size: var(--mx-text-md);
+  width: calc(100dvw - 4 * var(--mx-space-6)); margin: calc(2 * var(--mx-space-6));
+}
+.mx-catalog-token-page code { font: var(--mx-text-md)/1.5 var(--mx-mono); }
+.mx-catalog-tokens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11.5em, 100%), 1fr)); gap: var(--mx-space-4); }
+.mx-catalog-tokens.palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mx-catalog-token {
+  text-align: left; border: var(--mx-line-width) solid transparent; border-radius: var(--mx-radius-md);
+  background: transparent; padding: var(--mx-space-3); font: inherit; color: inherit;
+  cursor: pointer; min-width: 0; overflow-wrap: anywhere;
+}
+.mx-catalog-token[aria-pressed=true], .mx-catalog-token:hover { background: var(--mx-surface); border-color: var(--mx-line-3); }
+.mx-catalog-token[aria-pressed=true] { box-shadow: var(--mx-shadow-float); }
+.mx-catalog-token > span {
+  display: flex; height: var(--mx-action-height-phone);
+  border-radius: var(--mx-radius-sm); margin-bottom: var(--mx-space-3);
+  justify-content: center; align-items: center; background: var(--mx-surface);
+}
+.mx-catalog-tokens.palette .mx-catalog-token > span {
+  height: clamp(var(--mx-action-height-phone), calc(50dvh - 6 * var(--mx-space-7) - var(--mx-space-5)), calc(4 * var(--mx-space-7) + var(--mx-space-2)));
+}
+.mx-catalog-token b, .mx-catalog-chosen strong { text-transform: capitalize; }
+.mx-catalog-token code { display: block; font-size: var(--mx-text-sm); color: var(--mx-muted); }
+.mx-catalog-chosen {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: var(--mx-space-4); flex-wrap: wrap;
+  padding: var(--mx-space-6); background: var(--mx-surface); border-radius: var(--mx-radius-md);
+  border: var(--mx-line-width) solid var(--mx-line);
+}
+.mx-catalog-chosen code { margin-left: auto; overflow-wrap: anywhere; }
+.mx-catalog-tone { border-radius: var(--mx-radius-round); padding: var(--mx-space-2) var(--mx-space-4); }
+.mx-catalog-stack { display: flex; align-items: start; isolation: isolate; }
+.mx-catalog-stack > article + article { margin-left: calc(-1 * var(--mx-space-5)); margin-top: var(--mx-space-6); }
+.mx-catalog-stack > article:last-child { margin-top: calc(2 * var(--mx-space-6)); }
+.mx-catalog-stack [aria-current=true] { border-color: var(--mx-palette-blue); }
+@media (max-width: 520px) {
+  .mx-catalog-tokens, .mx-catalog-tokens.palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mx-catalog-token-page { gap: var(--mx-space-4); }
+  .mx-catalog-tokens.palette { gap: var(--mx-space-2); }
+  .mx-catalog-tokens.palette .mx-catalog-token { padding: var(--mx-space-2); }
+  .mx-catalog-tokens.palette .mx-catalog-token > span {
+    height: clamp(var(--mx-control), calc(25dvh - var(--mx-action-height-phone) - 2 * var(--mx-space-7)), var(--mx-action-height-phone));
+    margin-bottom: var(--mx-space-2);
+  }
+  .mx-catalog-chosen { gap: var(--mx-space-3); padding: var(--mx-space-4); }
+  .mx-catalog-chosen code { font-size: var(--mx-text-sm); }
+}

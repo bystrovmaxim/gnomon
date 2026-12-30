@@ -14,12 +14,13 @@ Use this page to find a contract. For a complete implementation, follow the [Not
 | Enable following and check a record | [Follow support and record access](#follow-support-and-record-access) |
 | Save safely during Follow | [Writes and private editors](#writes-and-private-editors) |
 | Read versioned data | [Organization and time](#organization-and-time) |
+| Find an existing control and try its states | [Maxitor design system](../design-system/README.md) |
 | Build the page, move or filter it | [Page and address](#page-and-address) |
 | Follow a camera, card or field | [Canvas and shared views](#canvas-and-shared-views) |
 | Supply the scale and comparisons | [History](#history) |
 | Diagnose messages between the page and its host | [Transport](#transport) |
 
-This edition covers Maxitor 4.28.0, `maxitor-plugin-sdk` 2.5.0 and `@maxitor/panel` 0.20.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
+This edition covers Maxitor 4.29.0, `maxitor-plugin-sdk` 2.5.0 and `@maxitor/panel` 0.21.0. The core builds a plugin’s frontend with the panel it supplies. The plugin passport declares the compatible **core** range and SDK **major**. These numbers are independent of the plugin’s own version. If a page imports `useNotify`, require a core that supplies it, for example `requires.maxitor: ">=4.21,<5"`. An older frame can ignore an unknown message. An older panel package cannot build a named import it lacks.
 
 ## Notifications
 
@@ -53,7 +54,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Maxitor 4.28.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.29.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 
@@ -432,7 +433,7 @@ Import from [@maxitor/panel](../../packages/maxitor-panel/src/index.ts) unless a
 
 | Contract | Use and effect |
 |---|---|
-| `PanelDocument` | Wrap the layout once, for example `<PanelDocument build="0.18.0">{children}</PanelDocument>`. It loads tokens and `@maxitor/panel/panel.css`, runs the provider and announces readiness. `lang` defaults to English and `prefixSegments` to one organization segment for a plugin. |
+| `PanelDocument` | Wrap the layout once, for example `<PanelDocument build="0.18.0">{children}</PanelDocument>`. It loads tokens and `@maxitor/panel/panel.css`, runs the provider and announces readiness. `lang` defaults to English and `prefixSegments` to one organization segment for a plugin. [Card preference](#card-preference) is local to the tab by default. |
 | `PanelPage` | Supply a `title` and content. Add `filters`, `layers`, `bar`, `actions`, `history`, `readCard`, `stepper` and `onMilestoneAction` as needed. The host and shell reserve space and render the controls. Use `FilterSection` with `ChoiceFilter`, `TextFilter`, `RangeFilter` and `FilterRow`, `Layers` with `LayerOption`, `BarSection` with `ButtonSection`, `ChoiceSection` or `SwitchSection`, and `PageAction` for page operations. |
 | `usePanelPath()`, `usePanelQuery()` | Read the owner-relative path and `Query` string map, including an optional `at`. `momentFrom(query)` also works on the server and returns the exact string or `null`. Keep the original precision. |
 | `usePanelRouter()` | For a discrete action use `router.push({ path: "/items", query: { view: "table" } })`. Use `router.replace({ query: { ...query, search: "pay" } })` while typing. Supply the full desired query. A missing path keeps the current path. A follower cannot redirect the host. |
@@ -442,23 +443,37 @@ Import from [@maxitor/panel](../../packages/maxitor-panel/src/index.ts) unless a
 | `openDatePicker(options)`, `openDateRangePicker(options)` | Pass `DatePickerOptions` or `RangePickerOptions` with the appropriate `Anchor` and optional `Preset` choices. Await a `Bound` or `Range`, or `null` on cancellation. `readRange(value)`, `writeRange(range)` and `resolveBound(bound, end, today)` convert address values and edges. `inRange(day, range)` tests a row. |
 | `readNumbers(value)` and `numberIn(value, range)` | Read numeric endpoints or test a row against a range. An open endpoint becomes `null`. Use the same encoding in a custom filter as in the shell. |
 
+For a `ChoiceFilter`, supply stable keys in display order. With `const keys = ["mina", "sam"]`, `filterOn(undefined, keys)` returns both keys, `filterOn("", keys)` returns an empty set and `toggleFilter("mina", keys, "sam")` returns `null` to remove the parameter. [Try these states](../design-system/page-controls.md) with **Authors**. In the phone filter sheet, Escape closes an open date picker first and returns focus to the selected bound. Another Escape closes the sheet and returns focus to **Filters**.
+
 The [address helpers](../../packages/maxitor-panel/src/shell/address.ts) are available at `@maxitor/panel/address`. `filterOn` reads an option set, `toggleFilter` writes a change, `chosen` and `isMissing` handle absent choices, and `writeChoice` and `writeNumbers` serialize options and ranges. `withParam(query, name, null)` removes a parameter. `filtersOn` counts active filters and `visibleRows` returns matching rows and a remaining count. `reservedIn`, `changedReserved` and `checkWrite` protect host names. The shell uses `actionsShown` and `milestoneActions` to choose eligible controls.
 
 ## Canvas and shared views
 
 | Contract | Use and effect |
 |---|---|
-| `MaxitorCanvas`, `useCanvas()` | Wrap content in a canvas with its world `Bounds`, optional label and `initialCamera`. Inside it, read the `Camera` and viewport. `toCanvas(point)` and `toScreen(point)` translate a `Point`. Account for the shell’s `Insets`. Let the shared canvas publish pan and zoom. |
-| `CanvasProjection` | If a drawing controls its own camera, pass `projection` to `MaxitorCanvas`. Set `active` on the drawing that owns the zoom controls. Supply its zoom `range`, `fit()` and `apply(camera)`. In `subscribe(change)`, report the initial fitted camera and later changes, then return an unsubscribe function. Use `encode` and `decode` to convert zoom between drawing and room coordinates. See the [diagram adapter](../../packages/gnomon-graph-viewer/src/panel/camera.ts). |
+| `MaxitorCanvas`, `useCanvas()` | Wrap content in a canvas with its world `Bounds`, optional label and `initialCamera`. Inside it, read the `Camera` and viewport. `toCanvas(point)` and `toScreen(point)` translate a `Point`. Account for the shell’s `Insets`. The shared canvas publishes pan and zoom. Its single dot field follows the scene. |
+| `CanvasProjection` | If a drawing controls its own camera, pass `projection` to `MaxitorCanvas`. Set `active` on the drawing that owns the zoom controls. Supply its zoom `range`, `fit()` and `apply(camera)`. In `subscribe(change)`, report the initial fitted camera and later changes, then return an unsubscribe function. Use `encode` and `decode` to convert zoom between drawing and room coordinates. The projected drawing supplies its own moving field. The canvas suppresses its background image. See the [diagram adapter](../../packages/gnomon-graph-viewer/src/panel/camera.ts). |
 | `register(locator)`, `locate(anchor)` | A `Locator` returns bounds or `null` for a stable anchor. Return the unregister function from your effect. `fit(bounds)` fits the region, `show(point)` reveals a point and `bring(anchor)` attempts to reveal the named target. Missing anchors must remain inaccessible. |
 | `Card`, `Dialog`, `Button`, `EmptyState` | Render standard content, modal actions, controls and empty results. `ButtonProps` includes native attributes and the shared variant. Use `Icon` with an `IconName` and check dynamic names with `hasIcon`. `PersonDisk` uses the shared palette through `personColour`. |
 | `DataTable` | Supply rows, total, a stable row key, position and typed `Column` definitions with `CellKind`. `LIST_HEAD`, `LIST_ROW`, `LIST_WIDTH` and `listHeight(rows)` keep list bounds aligned with camera tracking. |
 | `PanelPage.readCard` | Resolve a shared card or tooltip from the **viewer’s** authorized records by anchor and kind. Return no details for an unknown or hidden record. Closing it clears the shared target. |
 | `usePersonalCardsEnabled()` | Read the viewer’s preference before showing a local hover card. The default is `true` outside a card provider. |
-| `usePersonalCards()` | For a drawing with its own switch, read `enabled` and call `setEnabled(on)` to save the preference for this tab. Use `pin(anchor)` to keep a card selected and `pin(null)` to release it. The hook returns `null` outside a card provider. |
+| `usePersonalCards()` | For a drawing with its own switch, read `enabled` and call `setEnabled(on)` to change the preference. Use `pin(anchor)` to keep a card selected and `pin(null)` to release it. The hook returns `null` outside a card provider. |
 | `useSharedDialog(anchorOrNull)` | For a custom dialog, publish its stable identity or close it with `null`. The return value identifies the remote dialog, if any. Resolve it using current access. `useSharedDialogFields(anchor, fields)` exchanges declared non-secret `DialogFields`. `useSharedDialogInputs(anchor)` returns approved passive `DialogInput` values for that remote dialog or `undefined`. Never feed them into the local editor or its submit handlers. |
 
 The standard panel handles cameras, pointer movement, click feedback and supported windows. A viewer may temporarily move their own camera and return to the leader. A restricted destination leaves the last accessible page in place. The core resumes when the leader returns to a permitted page. Cursors belong to the connected Follow group only. Preserve stable anchors across renders. Mark sensitive regions `data-follow-private` and use correct password and one-time-code semantics. Never send the contents of a private draft store. Eligible visible input may be previewed while the form is open.
+
+### Card preference
+
+`PanelDocument` accepts the optional boolean `persistCardPreference` from `@maxitor/panel` 0.21.0, supplied by Maxitor 4.29.0. If the page passes this prop, set its minimum compatible core to 4.29.0 or later. Omit it on a normal page. The personal hover-card switch then reads, updates and listens for changes to `maxitor.personalCards` in the tab’s session storage. The [catalog layout](../../packages/maxitor/maxitor-core/web/app/%28examples%29/layout.tsx) uses a temporary setting.
+
+```tsx
+<PanelDocument build="sample" prefixSegments={2} draftRecovery={false} persistCardPreference={false}>
+  {children}
+</PanelDocument>
+```
+
+With `false`, the switch starts on. Calling `setEnabled(false)` turns it off in the mounted example. A fresh document starts with it on again. The [card tests](../../packages/maxitor-panel/tests/anchored-cards.test.ts) verify zero storage reads or writes for that switch, even when the tab already stores an off preference. The option only affects this switch. It grants no record access and leaves the page’s `readCard` checks in place. Without a card provider `usePersonalCards()` returns `null`. Older panel types reject the prop.
 
 ## History
 
@@ -473,6 +488,8 @@ Start with [Now and the past](tutorial/09-now-and-the-past.md), [history on the 
 | `historyOf(value)`, `checkHistory(history, allowed)` | The frame parses the declaration or receives `null`. It then checks `HistoryAllowed` actions and comparisons and gets `kept` and `refused`. Omit unsupported capabilities. |
 | `useCounts(counts)`, `useChangeStep(listener)`, `usePanelHidden(anchors)` | Report totals to the scale, receive a step of −1 or +1, and declare filtered anchors for comparison tracking. `countsOf(entries)` totals each `Change` status. Render `StatusIcon` or `StatusDisk`, use `CHANGE_SIGN` and build the complete filter with `changeFilterRows(present)`. |
 | `ChangeStepper`, `DiffCard`, `VersionsBetween` | Turn ordered `ChangeEntry` values into `ChangeLine` rows with `changeLines`. With changes available, `nextChange(position, by, total)` wraps and `stepperText(position, total)` labels the position. A `DiffTarget` holds `Difference` or `ChangedPart` details. `shownValue(value)` formats a field. Supply `Between` entries to show intervening versions. |
+
+For example, `changeFilterRows(["added", "removed"])` returns all four [change rows](http://localhost:3000/design-system#page-controls/status). Changed and Unchanged have `absent` set to `true` and keep their signs. Use the resulting rows as the `Changes` section. In comparison mode pass the page’s `ChangeStepper` to `PanelPage.stepper`. The shell hides page actions in that slot. Escape in the change list restores focus to its toggle.
 
 ## Transport
 

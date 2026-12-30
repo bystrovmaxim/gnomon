@@ -12,6 +12,7 @@ import { seedMessages } from "@/rooms/seed";
 import { setUrlRoom } from "@/lib/urlState";
 import { closeSentence } from "@/rooms/closeCodes";
 import { RoomConnection, type ConnectionState } from "@/rooms/connection";
+import { nameIsValid } from "@/rooms/roomName";
 import { useHalfSurface, type DiagramSurface } from "@/rooms/diagramSurface";
 import { checkNotice, decideCheck, lastLayoutReload, lastSelfReload, pageReport, reloadKeepingView, takeSavedView } from "@/rooms/pageCheck";
 import { clearFocus, putFocus, reportHover } from "@/rooms/focusStore";
@@ -80,11 +81,7 @@ function rememberName(name: string): void {
   }
 }
 
-/** A name the server accepts: 1 to 40 characters after trimming (FR-011). */
-export function nameIsValid(name: string): boolean {
-  const length = [...name.trim()].length;
-  return length >= 1 && length <= 40;
-}
+export { nameIsValid };
 
 type Action = { kind: "event"; event: ServerEvent } | { kind: "reset" } | { kind: "dismiss"; id: number } | { kind: "own-page"; page: string };
 

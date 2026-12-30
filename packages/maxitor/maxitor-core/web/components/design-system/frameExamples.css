@@ -1,0 +1,5 @@
+.mx-catalog-sample-frame { height: 100dvh; background: var(--mx-surface); font-size: var(--mx-text-md); }
+.mx-catalog-sample-frame .mx-avatar { margin-left: auto; }
+.mx-catalog-sample-frame .mx-scrim { border: none; }
+.mx-catalog-sample-frame .pick, .mx-catalog-sample-frame .auth { overflow: auto; min-height: 0; flex: 1; }
+.mx-catalog-sample-frame .orow { width: 100%; text-align: left; }

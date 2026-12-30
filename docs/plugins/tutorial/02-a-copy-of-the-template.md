@@ -32,7 +32,7 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.23.0
+version: 0.23.1
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
 
@@ -84,7 +84,7 @@ database:
 - `backend.app` is the factory Maxitor's runner starts; `frontend.source` is where the frontend's sources travel inside the wheel: the installer builds them with the core's own `@maxitor/panel` before it deploys the version;
 - there is no `roles` section: a plugin works with the core's roles (chapter 6).
 
-Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. Notes 0.23.0 requires Maxitor `>=4.28,<5` and `maxitor-plugin-sdk>=2.5,<3` so each write can check the original installation while holding the organization lock. Keep those bounds. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. Notes 0.23.1 requires Maxitor `>=4.28,<5` and `maxitor-plugin-sdk>=2.5,<3` so each write can check the original installation while holding the organization lock. Keep those bounds. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
 
 Keep the two entry point names in `pyproject.toml` aligned with the passport's `name`. The first identifies the module containing the passport. The second declares that the reviewed release protects its writes, including event receipts. The installer reads these declarations from the wheel.
 
@@ -118,11 +118,11 @@ passport: a plugin declares no roles of its own; its actions check the core's me
 Check the project against the installed core.
 
 ```bash
-uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.28.0 --extension events=1.4.0
+uv run --all-extras maxitor plugin check packages/maxitor-plugin-template --core 4.29.0 --extension events=1.4.0
 ```
 
 ```text
-the plugin fits maxitor 4.28.0
+the plugin fits maxitor 4.29.0
 ```
 
 To try another core offline, use a local Maxitor 4.21.1 wheel. This example uses the [stand's historical target](../../how-to/run-the-core-locally.md#run-a-core-extension). Run the commands at the repository root with `RUN_DIR` set to that stand. You may substitute a real release wheel.
@@ -137,7 +137,7 @@ Expect exit 1 with `passport must be format 2`. SDK 2 checks the supplied core b
 
 | Change to the second command | Expected result |
 | --- | --- |
-| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.28.0 and asks for the option. |
+| Omit `--core-wheel "$OLD"` | Exit 2. The check names requested 4.21.1 and installed 4.29.0 and asks for the option. |
 | Pass a nonexistent path | Exit 1 with `cannot read core wheel`. |
 | Pass `$RUN_DIR/targets/maxitor-4.7.0-py3-none-any.whl` | Exit 1 with `requested maxitor 4.21.1, found 4.7.0`. |
 
@@ -148,11 +148,11 @@ Expect exit 1 with `passport must be format 2`. SDK 2 checks the supplied core b
 Your wheel carries `web/` as sources; Maxitor's installer builds them with the core's own `@maxitor/panel`, whatever version your `package.json` names, and installs only what the core's npm list allows. Run the same step yourself, with Docker running and the core you target installed:
 
 ```bash
-uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.28.0
+uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core 4.29.0
 ```
 
 ```text
-maxitor-plugin/notes_0_23_0-frontend:<source-hash>-4.28.0
+maxitor-plugin/notes_0_23_1-frontend:<source-hash>-4.29.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

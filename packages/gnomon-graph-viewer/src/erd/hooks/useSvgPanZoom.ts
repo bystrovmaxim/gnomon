@@ -1,4 +1,5 @@
 import { useWorkspace } from "../../shared/workspace";
+import { createDotField } from "../../lib/dotField";
 // src/erd/hooks/useSvgPanZoom.ts
 /**
  * Minimal pan / zoom / fit for Graphviz SVG.
@@ -186,6 +187,8 @@ export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const pannerRef = useRef<HTMLDivElement | null>(null);
   const panRef = useRef({ scale: 1, tx: 0, ty: 0 });
+  const [placeDots] = useState(() => createDotField(20));
+  const fitZoom = useRef(1);
   const movingTimerRef = useRef(0);
   const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
   const touchDragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
@@ -217,6 +220,8 @@ export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
     if (!panner) return;
     const { scale, tx, ty } = panRef.current;
     panner.style.transform = `matrix(${scale}, 0, 0, ${scale}, ${tx}, ${ty})`;
+    const field = viewportRef.current?.parentElement;
+    if (announce && field) placeDots(field, tx, ty, scale / fitZoom.current);
     // While the picture moves frame after frame — a drag, a follower's glide — it is one layer the browser moves as it
     // is: Safari otherwise paints the whole drawing again on every frame and the move comes in jumps. A moment after
     // it stops, the hint goes, so the drawing is painted sharp at its new zoom (spec 038).
@@ -228,7 +233,7 @@ export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
     if (publishZoom) setZoomPct(Math.round(scale * 100));
     if (!announce) return;
     for (const listener of transformListenersRef.current) listener();
-  }, []);
+  }, [placeDots]);
 
   /** Subscribe to every change of the transform; returns the unsubscribe. */
   const onTransform = useCallback((listener: () => void) => {
@@ -348,6 +353,7 @@ export function useSvgPanZoom(options?: UseSvgPanZoomOptions) {
       let s = Math.min((availW * pad) / box.width, (availH * pad) / box.height);
       s = Math.max(MIN_SCALE, Math.min(s, fitMaxScale));
 
+      fitZoom.current = s;
       panRef.current.scale = s;
       const tx = leftInset + fitMarginPx + (availW - box.width * s) / 2 - box.x * s;
       const ty = fitMarginPx + (availH - box.height * s) / 2 - box.y * s;

@@ -1,5 +1,10 @@
 <!-- Sync Impact Report
-  Version change 1.12.0 → 1.13.0 (MINOR).
+  Version 1.14.0 (1.13.0 → 1.14.0, MINOR).
+  New rule 72 in Shared user interface components covers reuse, admission
+  before first use, separate screen approval and evidence for each revision.
+  Earlier rules and sections are unchanged. No deferred items.
+
+  Version 1.13.0 (1.12.0 → 1.13.0, MINOR).
   Rule 7 “References” now defines how to name foreign keys that refer to
   the same target in distinct roles. Shared columns of composite keys
   keep their names. Single references keep the existing convention.
@@ -999,6 +1004,33 @@ an ordinary table.
     `Local check run`, set no later than CI's checks on it ended plus the
     length of one browser run.
 
+## Shared user interface components
+
+72. **Reuse a shared control before adding one.** Before designing a screen,
+    the author MUST check the catalog for an existing control, a supported
+    variant or a composition that provides the required behavior. The author
+    MUST reuse a match. A change of labels or business data alone does not
+    justify a separate implementation.
+
+    For a missing behavior, the author MUST present an isolated proposal,
+    the alternatives considered and the proposed owner to the maintainer.
+    Until the maintainer approves it, the proposal MUST remain isolated.
+    Before the first use in a screen mockup, the approved control or variant
+    MUST have a shared implementation, a working catalog example, documented
+    usage and passing regression tests. Each consuming screen MUST receive
+    separate maintainer approval before its production implementation.
+
+    A shared change MUST identify every affected consumer, preserve supported
+    uses, update examples and guidance, and verify those consumers. The team
+    MUST record the maintainer's decisions and verification results against
+    the reviewed revisions, states and screen sizes. A changed scope requires
+    a fresh decision for the affected cases. Automated checks MUST NOT stand
+    in for the maintainer's judgment.
+
+    Check that a reviewer can trace each use to the catalog, reconstruct the
+    order of approval, tests and first use, and verify the running result
+    against the approved screen at every applicable size.
+
 ## Governance
 
 - The constitution stands above all other practices. In a conflict between a
@@ -1032,4 +1064,4 @@ an ordinary table.
 - The sources of truth about the data structure are the constitution, `specs/`
   and `schema/`. There are no others.
 
-**Version**: 1.13.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-20
+**Version**: 1.14.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-30
