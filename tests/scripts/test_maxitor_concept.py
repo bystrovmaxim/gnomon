@@ -273,3 +273,102 @@ def test_membership_user_lifecycle_is_organization_local(concept_graph: dict[str
         if edge["type"] == "lifecycle_transition" and edge["source_id"] in states
     }
     assert transitions == {("active", "blocked"), ("blocked", "active"), ("blocked", "removed")}
+
+
+def test_landscape_groups_systems_by_explicit_functions(concept_graph: dict[str, Any]) -> None:
+    system = _relations(concept_graph, "SoftwareSystemCoreEntity")
+    assert set(system) == {"boundary", "responsible_function", "served_functions", "containers"}
+    _assert_link(concept_graph, system["boundary"], "BoundaryCoreEntity")
+    _assert_link(concept_graph, system["responsible_function"], "BusinessAreaCoreEntity")
+    _assert_link(concept_graph, system["served_functions"], "BusinessAreaCoreEntity", many=True)
+    assert set(_relations(concept_graph, "BusinessAreaCoreEntity")) == {"boundary", "owner"}
+    assert set(_relations(concept_graph, "BoundaryCoreEntity")) == {"organization", "owner", "granted_users"}
+
+
+def test_landscape_variants_share_the_system_identity(concept_graph: dict[str, Any]) -> None:
+    head = _entity(concept_graph, "SoftwareSystemCoreEntity")
+    fields = _fields(concept_graph, head["label"])
+    assert fields["id"]["primary_key_hint"]
+    assert fields["created_at"]["field_type"] == "datetime"
+    assert fields["updated_at"]["field_type"] == "datetime | None"
+    assert fields["name"]["field_type"] == fields["description"]["field_type"] == "str"
+    variants = {"digital_product": "DigitalProductSpecEntity", "external_system": "ExternalSystemSpecEntity"}
+    dictionary = _entity(concept_graph, "SoftwareSystemKindEnumEntity")
+    assert sorted(item["code"] for item in dictionary["properties"]["values"]) == sorted(variants)
+    choices = [
+        e for e in concept_graph["edges"] if e["type"] == "entity_specialization" and e["source_id"] == head["id"]
+    ]
+    assert sorted(e["properties"]["classifier_value"] for e in choices) == sorted(variants)
+    for choice in choices:
+        props = choice["properties"]
+        kind = props["classifier_value"]
+        variant = _entity(concept_graph, variants[kind])
+        assert props["dictionary_qualname"] == dictionary["id"]
+        assert props["field_name"] == "kind" and props["relation_type"] == "specialization"
+        assert props["cardinality"] == "one" and props["has_inverse"] is True
+        assert choice["target_id"] == variant["id"]
+        (parent,) = [
+            e for e in concept_graph["edges"] if e["type"] == "parent_entity" and e["source_id"] == variant["id"]
+        ]
+        assert parent["target_id"] == parent["properties"]["head_entity_id"] == head["id"]
+        assert parent["properties"]["classifier_value"] == kind
+        assert parent["properties"]["field_name"] == "software_system"
+        assert parent["properties"]["inverse_field"] == "kind"
+        own = _fields(concept_graph, variant["label"])
+        assert set(own) == {"id", "software_system"}
+        assert own["id"]["primary_key_hint"] and own["id"]["field_type"] == fields["id"]["field_type"]
+        assert own["software_system"]["field_type"] == head["label"]
+
+
+def test_landscape_only_one_system_owns_each_container(concept_graph: dict[str, Any]) -> None:
+    product = _relations(concept_graph, "DigitalProductSpecEntity")
+    assert set(product) == {"owner"}
+    _assert_link(concept_graph, product["owner"], "UserCoreEntity", optional=True)
+    assert not _relations(concept_graph, "ExternalSystemSpecEntity")
+    system = _relations(concept_graph, "SoftwareSystemCoreEntity")
+    _assert_link(
+        concept_graph,
+        system["containers"],
+        "ContainerCoreEntity",
+        many=True,
+        composition=True,
+        inverse="software_system",
+    )
+    container = _relations(concept_graph, "ContainerCoreEntity")
+    assert set(container) == {"boundary", "software_system", "owner", "published_interfaces", "used_interfaces"}
+    _assert_link(concept_graph, container["software_system"], "SoftwareSystemCoreEntity", inverse="containers")
+    _assert_link(concept_graph, container["boundary"], "BoundaryCoreEntity")
+    _assert_link(concept_graph, container["owner"], "UserCoreEntity", optional=True)
+
+
+def test_landscape_consumers_use_a_published_interface(concept_graph: dict[str, Any]) -> None:
+    fields = _fields(concept_graph, "InterfaceCoreEntity")
+    for field in ("name", "description", "protocol"):
+        assert fields[field]["field_type"] == "str"
+    container = _relations(concept_graph, "ContainerCoreEntity")
+    interface = _relations(concept_graph, "InterfaceCoreEntity")
+    assert set(interface) == {"publisher", "consumers"}
+    _assert_link(
+        concept_graph,
+        container["published_interfaces"],
+        "InterfaceCoreEntity",
+        many=True,
+        composition=True,
+        inverse="publisher",
+    )
+    _assert_link(concept_graph, interface["publisher"], "ContainerCoreEntity", inverse="published_interfaces")
+    _assert_link(concept_graph, container["used_interfaces"], "InterfaceCoreEntity", many=True, inverse="consumers")
+    _assert_link(concept_graph, interface["consumers"], "ContainerCoreEntity", many=True, inverse="used_interfaces")
+
+
+def test_landscape_container_sources_are_independent_and_optional(concept_graph: dict[str, Any]) -> None:
+    fields = _fields(concept_graph, "ContainerCoreEntity")
+    sources = {"repository_url", "repository_branch", "repository_graph_path", "graph_url", "service_url"}
+    assert set(fields) == sources | {"id", "name", "kind", "description", "created_at", "updated_at"}
+    for key in ("name", "kind", "description"):
+        assert fields[key]["field_type"] == "str"
+    for key in sources:
+        assert fields[key]["field_type"] == "str | None"
+    assert "relative" in fields["repository_graph_path"]["description"].lower()
+    assert "live" in fields["graph_url"]["description"].lower()
+    assert "running service" in fields["service_url"]["description"].lower()

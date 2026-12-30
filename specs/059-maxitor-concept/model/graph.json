@@ -144,7 +144,7 @@
       "is_dag": false,
       "properties": {
         "field_name": "created_at",
-        "ordinal": 7
+        "ordinal": 9
       },
       "relationship": "Composition",
       "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
@@ -164,15 +164,15 @@
       "type": "entity_field"
     },
     {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:graph_history_url",
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:graph_url",
       "is_dag": false,
       "properties": {
-        "field_name": "graph_history_url",
-        "ordinal": 5
+        "field_name": "graph_url",
+        "ordinal": 7
       },
       "relationship": "Composition",
       "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity:graph_history_url",
+      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity:graph_url",
       "type": "entity_field"
     },
     {
@@ -200,18 +200,6 @@
       "type": "entity_field"
     },
     {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:live_graph_url",
-      "is_dag": false,
-      "properties": {
-        "field_name": "live_graph_url",
-        "ordinal": 4
-      },
-      "relationship": "Composition",
-      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity:live_graph_url",
-      "type": "entity_field"
-    },
-    {
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:name",
       "is_dag": false,
       "properties": {
@@ -224,11 +212,47 @@
       "type": "entity_field"
     },
     {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:repository_branch",
+      "is_dag": false,
+      "properties": {
+        "field_name": "repository_branch",
+        "ordinal": 5
+      },
+      "relationship": "Composition",
+      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
+      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity:repository_branch",
+      "type": "entity_field"
+    },
+    {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:repository_graph_path",
+      "is_dag": false,
+      "properties": {
+        "field_name": "repository_graph_path",
+        "ordinal": 6
+      },
+      "relationship": "Composition",
+      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
+      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity:repository_graph_path",
+      "type": "entity_field"
+    },
+    {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:repository_url",
+      "is_dag": false,
+      "properties": {
+        "field_name": "repository_url",
+        "ordinal": 4
+      },
+      "relationship": "Composition",
+      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
+      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity:repository_url",
+      "type": "entity_field"
+    },
+    {
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_field|domains.landscape.container_core_entity.ContainerCoreEntity:service_url",
       "is_dag": false,
       "properties": {
         "field_name": "service_url",
-        "ordinal": 6
+        "ordinal": 8
       },
       "relationship": "Composition",
       "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
@@ -240,7 +264,7 @@
       "is_dag": false,
       "properties": {
         "field_name": "updated_at",
-        "ordinal": 8
+        "ordinal": 10
       },
       "relationship": "Composition",
       "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
@@ -253,7 +277,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The boundary the container is recorded in; the core does not list its containers",
+        "description": "The same boundary as the owning system",
         "field_name": "boundary",
         "has_inverse": false,
         "optional": false,
@@ -265,67 +289,12 @@
       "type": "entity_relation"
     },
     {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_relation|business_area",
-      "is_dag": false,
-      "properties": {
-        "cardinality": "one",
-        "deprecated": false,
-        "description": "The business area that pays for the container; for an external one — the area that answers for the integration",
-        "field_name": "business_area",
-        "has_inverse": false,
-        "optional": false,
-        "relation_type": "association"
-      },
-      "relationship": "Association",
-      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "target_id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity",
-      "type": "entity_relation"
-    },
-    {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_relation|digital_products",
-      "is_dag": false,
-      "properties": {
-        "cardinality": "many",
-        "deprecated": false,
-        "description": "The digital products our container works for; an external container has none",
-        "field_name": "digital_products",
-        "has_inverse": true,
-        "inverse_entity_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
-        "inverse_field": "containers",
-        "optional": false,
-        "relation_type": "association"
-      },
-      "relationship": "Association",
-      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "target_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
-      "type": "entity_relation"
-    },
-    {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_relation|external_system",
-      "is_dag": false,
-      "properties": {
-        "cardinality": "one",
-        "deprecated": false,
-        "description": "The external system this container is the entry point of; our container has none",
-        "field_name": "external_system",
-        "has_inverse": true,
-        "inverse_entity_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
-        "inverse_field": "container",
-        "optional": true,
-        "relation_type": "association"
-      },
-      "relationship": "Association",
-      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "target_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
-      "type": "entity_relation"
-    },
-    {
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_relation|owner",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The user who owns our container; an external container has no owner",
+        "description": "Optional person responsible for an internal container. External entry points have no personal owner.",
         "field_name": "owner",
         "has_inverse": false,
         "optional": true,
@@ -356,12 +325,31 @@
       "type": "entity_relation"
     },
     {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_relation|software_system",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "one",
+        "deprecated": false,
+        "description": "The one system that owns this container, regardless of who uses its interfaces",
+        "field_name": "software_system",
+        "has_inverse": true,
+        "inverse_entity_id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
+        "inverse_field": "containers",
+        "optional": false,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
+      "target_id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
+      "type": "entity_relation"
+    },
+    {
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity|entity_relation|used_interfaces",
       "is_dag": false,
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "Other containers' interfaces this container uses; this is how a container link arises",
+        "description": "Interfaces this container consumes from other containers in the same boundary",
         "field_name": "used_interfaces",
         "has_inverse": true,
         "inverse_entity_id": "domains.landscape.interface_core_entity.InterfaceCoreEntity",
@@ -382,18 +370,6 @@
       "source_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
       "target_id": "domains.landscape.landscape_domain.LandscapeDomain",
       "type": "domain"
-    },
-    {
-      "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity|entity_field|domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:created_at",
-      "is_dag": false,
-      "properties": {
-        "field_name": "created_at",
-        "ordinal": 2
-      },
-      "relationship": "Composition",
-      "source_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
-      "target_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:created_at",
-      "type": "entity_field"
     },
     {
       "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity|entity_field|domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:id",
@@ -420,43 +396,12 @@
       "type": "entity_field"
     },
     {
-      "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity|entity_field|domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:updated_at",
-      "is_dag": false,
-      "properties": {
-        "field_name": "updated_at",
-        "ordinal": 3
-      },
-      "relationship": "Composition",
-      "source_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
-      "target_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:updated_at",
-      "type": "entity_field"
-    },
-    {
-      "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity|entity_relation|containers",
-      "is_dag": false,
-      "properties": {
-        "cardinality": "many",
-        "deprecated": false,
-        "description": "The containers that together give the product's value, including supporting ones",
-        "field_name": "containers",
-        "has_inverse": true,
-        "inverse_entity_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-        "inverse_field": "digital_products",
-        "optional": false,
-        "relation_type": "association"
-      },
-      "relationship": "Association",
-      "source_id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
-      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "type": "entity_relation"
-    },
-    {
       "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity|entity_relation|owner",
       "is_dag": false,
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The user who owns the product; empty until an owner is appointed",
+        "description": "Optional person responsible for this product, independent of funding",
         "field_name": "owner",
         "has_inverse": false,
         "optional": true,
@@ -491,18 +436,6 @@
       "type": "domain"
     },
     {
-      "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity|entity_field|domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:created_at",
-      "is_dag": false,
-      "properties": {
-        "field_name": "created_at",
-        "ordinal": 2
-      },
-      "relationship": "Composition",
-      "source_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
-      "target_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:created_at",
-      "type": "entity_field"
-    },
-    {
       "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity|entity_field|domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:id",
       "is_dag": false,
       "properties": {
@@ -525,37 +458,6 @@
       "source_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
       "target_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:software_system",
       "type": "entity_field"
-    },
-    {
-      "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity|entity_field|domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:updated_at",
-      "is_dag": false,
-      "properties": {
-        "field_name": "updated_at",
-        "ordinal": 3
-      },
-      "relationship": "Composition",
-      "source_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
-      "target_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:updated_at",
-      "type": "entity_field"
-    },
-    {
-      "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity|entity_relation|container",
-      "is_dag": false,
-      "properties": {
-        "cardinality": "one",
-        "deprecated": false,
-        "description": "The external system's only container — its entry point",
-        "field_name": "container",
-        "has_inverse": true,
-        "inverse_entity_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-        "inverse_field": "external_system",
-        "optional": false,
-        "relation_type": "association"
-      },
-      "relationship": "Association",
-      "source_id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
-      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
-      "type": "entity_relation"
     },
     {
       "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity|parent_entity|domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
@@ -658,7 +560,7 @@
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "The containers that use the interface",
+        "description": "Other containers in the same boundary that use this interface without acquiring its publisher",
         "field_name": "consumers",
         "has_inverse": true,
         "inverse_entity_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
@@ -677,7 +579,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The container that publishes the interface; there is exactly one",
+        "description": "The one container that publishes and owns this interface",
         "field_name": "publisher",
         "has_inverse": true,
         "inverse_entity_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
@@ -786,7 +688,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The boundary inside whose boundary, or on whose boundary, it stands; the core does not list its systems",
+        "description": "The boundary in which the system and its business relationships are recorded",
         "field_name": "boundary",
         "has_inverse": false,
         "optional": false,
@@ -795,6 +697,59 @@
       "relationship": "Association",
       "source_id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
       "target_id": "domains.organization.boundary_core_entity.BoundaryCoreEntity",
+      "type": "entity_relation"
+    },
+    {
+      "id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity|entity_relation|containers",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "many",
+        "deprecated": false,
+        "description": "Containers owned by this system. A product can start empty. An external system has exactly one entry container.",
+        "field_name": "containers",
+        "has_inverse": true,
+        "inverse_entity_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
+        "inverse_field": "software_system",
+        "optional": false,
+        "relation_type": "composition"
+      },
+      "relationship": "Association",
+      "source_id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
+      "target_id": "domains.landscape.container_core_entity.ContainerCoreEntity",
+      "type": "entity_relation"
+    },
+    {
+      "id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity|entity_relation|responsible_function",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "one",
+        "deprecated": false,
+        "description": "One function in the same boundary funds the product or takes responsibility for the external integration.",
+        "field_name": "responsible_function",
+        "has_inverse": false,
+        "optional": false,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
+      "target_id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity",
+      "type": "entity_relation"
+    },
+    {
+      "id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity|entity_relation|served_functions",
+      "is_dag": false,
+      "properties": {
+        "cardinality": "many",
+        "deprecated": false,
+        "description": "Distinct functions selected in this boundary, optionally including the responsible function. Each can be served by many systems. Group only by this selection in Backbone order. An empty selection leaves the system ungrouped.",
+        "field_name": "served_functions",
+        "has_inverse": false,
+        "optional": false,
+        "relation_type": "association"
+      },
+      "relationship": "Association",
+      "source_id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
+      "target_id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity",
       "type": "entity_relation"
     },
     {
@@ -3128,7 +3083,7 @@
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity",
       "label": "ContainerCoreEntity",
       "properties": {
-        "description": "The C4 level below a Software System: what actually runs — a service, a database, an app, a queue",
+        "description": "A service, app, database or queue owned by one software system. Other containers can use its published interfaces.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
@@ -3157,10 +3112,10 @@
       "type": "EntityField"
     },
     {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity:graph_history_url",
-      "label": "graph_history_url",
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity:graph_url",
+      "label": "graph_url",
       "properties": {
-        "description": "Link to the container's graph file on GitHub, through which Maxitor opens its version history; no keys",
+        "description": "Independent graph file or live graph endpoint. Its version can differ from the repository.",
         "field_annotation": "Union[str, NoneType]",
         "field_type": "str | None",
         "primary_key_hint": false
@@ -3190,17 +3145,6 @@
       "type": "EntityField"
     },
     {
-      "id": "domains.landscape.container_core_entity.ContainerCoreEntity:live_graph_url",
-      "label": "live_graph_url",
-      "properties": {
-        "description": "Address of the running container's live graph: the service or its graph-json; empty if there is none",
-        "field_annotation": "Union[str, NoneType]",
-        "field_type": "str | None",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity:name",
       "label": "name",
       "properties": {
@@ -3212,10 +3156,43 @@
       "type": "EntityField"
     },
     {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity:repository_branch",
+      "label": "repository_branch",
+      "properties": {
+        "description": "Branch of this repository. Clear it when removing or replacing the project.",
+        "field_annotation": "Union[str, NoneType]",
+        "field_type": "str | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity:repository_graph_path",
+      "label": "repository_graph_path",
+      "properties": {
+        "description": "Repository-relative graph file. Clear it when removing or replacing the project.",
+        "field_annotation": "Union[str, NoneType]",
+        "field_type": "str | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "domains.landscape.container_core_entity.ContainerCoreEntity:repository_url",
+      "label": "repository_url",
+      "properties": {
+        "description": "GitHub or GitLab project. Recording it alone is valid. History requires a resolved project, branch and file.",
+        "field_annotation": "Union[str, NoneType]",
+        "field_type": "str | None",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
       "id": "domains.landscape.container_core_entity.ContainerCoreEntity:service_url",
       "label": "service_url",
       "properties": {
-        "description": "Web address of an external service, for example its website or API documentation; only on an external container",
+        "description": "Address that opens the running service. It supplies no graph or history.",
         "field_annotation": "Union[str, NoneType]",
         "field_type": "str | None",
         "primary_key_hint": false
@@ -3237,28 +3214,17 @@
       "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity",
       "label": "DigitalProductSpecEntity",
       "properties": {
-        "description": "A kind of Software System: something that gives people value by improving the boundary's business process",
+        "description": "A product can start empty. Before deletion, transfer or separately remove all its containers and clear incoming references.",
         "entity_kind": "spec",
         "entity_kind_label": "Specialization"
       },
       "type": "Entity"
     },
     {
-      "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:created_at",
-      "label": "created_at",
-      "properties": {
-        "description": "When the record was created",
-        "field_annotation": "datetime",
-        "field_type": "datetime",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
       "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:id",
       "label": "id",
       "properties": {
-        "description": "Digital product id; the same as its Software System's",
+        "description": "The shared identifier of the product and its software system",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": true
@@ -3277,42 +3243,20 @@
       "type": "EntityField"
     },
     {
-      "id": "domains.landscape.digital_product_spec_entity.DigitalProductSpecEntity:updated_at",
-      "label": "updated_at",
-      "properties": {
-        "description": "When the record last changed; empty if it has not changed yet",
-        "field_annotation": "Union[datetime, NoneType]",
-        "field_type": "datetime | None",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
       "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity",
       "label": "ExternalSystemSpecEntity",
       "properties": {
-        "description": "A kind of Software System: anything we integrate with that lies beyond the boundary's edge",
+        "description": "An external system owns exactly one entry container. Delete the pair together only when neither has incoming dependencies.",
         "entity_kind": "spec",
         "entity_kind_label": "Specialization"
       },
       "type": "Entity"
     },
     {
-      "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:created_at",
-      "label": "created_at",
-      "properties": {
-        "description": "When the record was created",
-        "field_annotation": "datetime",
-        "field_type": "datetime",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
       "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:id",
       "label": "id",
       "properties": {
-        "description": "External system id; the same as its Software System's",
+        "description": "The shared identifier of the external system and its software system",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": true
@@ -3326,17 +3270,6 @@
         "description": "The Software System this external system is a kind of",
         "field_annotation": "Generalization[SoftwareSystemCoreEntity]",
         "field_type": "SoftwareSystemCoreEntity",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
-      "id": "domains.landscape.external_system_spec_entity.ExternalSystemSpecEntity:updated_at",
-      "label": "updated_at",
-      "properties": {
-        "description": "When the record last changed; empty if it has not changed yet",
-        "field_annotation": "Union[datetime, NoneType]",
-        "field_type": "datetime | None",
         "primary_key_hint": false
       },
       "type": "EntityField"
@@ -3431,7 +3364,7 @@
       "id": "domains.landscape.software_system_core_entity.SoftwareSystemCoreEntity",
       "label": "SoftwareSystemCoreEntity",
       "properties": {
-        "description": "The top C4 level inside a boundary: something that makes sense on its own, without looking inside",
+        "description": "A digital product or an external system in one boundary. Each has one responsible function and can serve several functions.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },

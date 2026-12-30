@@ -22,10 +22,10 @@ class InterfaceCoreEntity(BaseCoreEntity):
     """
     AI-CORE-BEGIN
     ROLE: What links one container to another: a set of related endpoints on one protocol.
-    CONTRACT: Published by exactly one container and used by zero or more containers. The same set
-        of endpoints on another protocol (HTTP and MCP) is another interface.
-    INVARIANTS: In an AOA service one interface is one adapter. The interfaces of our container are
-        derived from its code; those of an external one are entered by hand.
+    CONTRACT: Exactly one container publishes this interface. Other containers in the same boundary
+        can consume it. A different protocol identifies a separate interface.
+    INVARIANTS: Trace a dependency from each consumer's system to the publisher's system.
+        Interface use leaves ownership and business roles unchanged.
     AI-CORE-END
     """
 
@@ -37,12 +37,14 @@ class InterfaceCoreEntity(BaseCoreEntity):
     publisher: Annotated[
         AssociationOne[ContainerCoreEntity],
         Inverse(ContainerCoreEntity, "published_interfaces"),
-    ] = Field(description="The container that publishes the interface; there is exactly one")
+    ] = Field(description="The one container that publishes and owns this interface")
 
     consumers: Annotated[
         AssociationMany[ContainerCoreEntity],
         Inverse(ContainerCoreEntity, "used_interfaces"),
-    ] = Field(description="The containers that use the interface")
+    ] = Field(
+        description="Other containers in the same boundary that use this interface without acquiring its publisher"
+    )
 
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(
