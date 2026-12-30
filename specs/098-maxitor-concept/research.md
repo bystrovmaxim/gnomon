@@ -1,0 +1,59 @@
+# Research · Maxitor concept model
+
+[Specification](spec.md) · [Plan](plan.md) · [Data model](data-model.md)
+
+The baseline is `fe0b05ed`, concept version `0.4.0`, AOA revision `5036ae06`. The decisions in [the clarification session](spec.md#clarifications) govern the revised model. Measurements below describe the current graph or small in-memory experiments. The revised concept still needs to be built and checked.
+
+## 1. Describe the shipped core accurately
+
+**Decision** Keep the four concept domains. Describe a user as a membership of a platform account in one organization. Show the planned boundary rules in the concept and label their status in graph descriptions and the comparison table.
+
+**Evidence** The [core entities](../../packages/maxitor/maxitor-core/maxitor/core/entities.py) separate accounts, sign-ins and organization users. The [organization baseline](../../packages/maxitor/maxitor-core/maxitor/core/migrations/organization/0001_organization.sql) already records boundaries and their users. The concept still puts a login email on the user and describes grants and ownership as available. An existing membership link alone says nothing about an explicit future grant. [#16](https://github.com/bystrovmaxim/gnomon/issues/16) owns that policy.
+
+**Alternative considered** Importing the complete core into the concept would register unrelated domains, expose fields unrelated to the business model and obscure the difference between design and delivery.
+
+## 2. Separate funding, value and use
+
+**Decision** Put the mandatory responsible function and the independently selected functions served on the software system. Give each container a single owning system. Use the existing interface relationships for consumption. Trace a bank integration through its external system and authorization through its platform.
+
+**Evidence** The current [model](../059-maxitor-concept/model/enterprise_model.py) puts `business_area` on a container and permits several products to collect it. The [UX description](../059-maxitor-concept/ux.md) also groups systems by story placement. Neither identifies what an empty product serves before Story Map is installed. The revised [#64](https://github.com/bystrovmaxim/gnomon/issues/64), [#23](https://github.com/bystrovmaxim/gnomon/issues/23) and [roadmap](https://github.com/bystrovmaxim/gnomon/issues/72) agree on the new direction.
+
+**Alternatives considered** Inferring groups from financing would move a product between groups when a budget changes. Shared ownership would cause every client of the platform to appear to own authorization. Requiring stories would block the first Landscape release.
+
+## 3. Express these roles in AOA and in the ERD
+
+**Decision** Use two named one-way associations to the same Backbone entity. Keep their meaning and cardinality in the field descriptions. Use a single local composition for system membership, with a reciprocal mandatory container link. State the external entry point constraint separately.
+
+**Evidence** An isolated model probe using the pinned AOA coordinator retained both fields. The [producer](../../external/aoa/packages/aoa-action-machine/src/aoa/action_machine/graph/edge_identity.py) identifies entity relations by the originating field. An in-memory graph passed protocol validation and the real [ListEntitiesAction](../../packages/maxitor/maxitor-web/maxitor/web/model/diagrams/actions/list_entities_action.py) returned both `responsible_function → one` and `served_functions → zero_many`, with no target fields. The [viewer merge](../../packages/gnomon-graph-viewer/src/lib/mergeErdRelations.ts) keeps distinct labels.
+
+**Limit** The existing ERD infers a source marker when the target has no inverse. In the probe, the reverse side of `served_functions` read as one. In the business model, several systems can serve the same function. The one-way map link similarly cannot prove uniqueness in reverse. State both rules in the link descriptions and the ERD reading guide. Verify the declared direction and test the reverse business constraints with examples. A change to generic rendering would need separate scope.
+
+**Alternatives considered** An inverse in Backbone would introduce a dependency on Landscape. A new entity for a pure link would violate rule 19. The one-way links span separate conceptual stores, with no association table in this issue.
+
+## 4. Keep graph sources independent
+
+**Decision** Retain three destinations. Place the branch and relative graph path with the repository. Treat live data and the service address independently. Identify the container separately from the location of its code, even when two containers share a file.
+
+**Evidence** The [catalog guide](../059-maxitor-concept/catalog-filling.md) still requires a link at registration. Its GitHub-only examples conflate a repository and a graph file. [#26](https://github.com/bystrovmaxim/gnomon/issues/26) needs a stable container and source identity. [#84](https://github.com/bystrovmaxim/gnomon/issues/84) needs a resolved branch and file for import. The [mapping](data-model.md#container-sources) records exactly what can be carried forward.
+
+**Alternatives considered** A single graph location loses the distinction between committed and running versions. A uniqueness rule on the file would make independent bindings impossible. Following a service address as a graph would invent a source.
+
+## 5. Organize declarations and protect the graph
+
+**Decision** Retain `enterprise_model.py` as the composition root. Move declarations into class-named files under their domains and a separate storage directory. Resolve postponed annotations after ordered imports. Register the existing exporter in [graph-builder.toml](../../graph-builder.toml) so [update-graphs.sh](../../update-graphs.sh) and the existing CI graph check cover it.
+
+**Evidence** The [AOA bootstrap example](../../external/aoa/packages/aoa-action-machine/tests/support/complete_relationships/bootstrap.py) resolves cyclic annotations using an explicit type namespace. A split-module probe produced both function roles and reciprocal ownership with the container declared before the system. The module path participates in graph identifiers. Record any changed qualified names, refresh deep links and compare semantic edges by class and field across the move. Keep all older graph revisions intact.
+
+The saved graph has **17 entities, 4 domains, 4 resources, 141 nodes and 236 edges**. Its raw exporter output matches the existing file. The [standard writer](../../packages/maxitor/tools/graph-builder/maxitor/graph_builder/writer.py) reformats the same JSON, so the first registered build will also have a formatting diff. Compare normalized content and report semantic changes separately. The [published schema](../../packages/open-gnomon-protocol/graph/2.0.json) matches the pinned exporter's 2.0. Version 2.1 adds event contracts and is unnecessary for this graph.
+
+**Alternatives considered** Keeping every entity in one file conflicts with rules 16 and 54. Continuing to redirect stdout into the tracked graph bypasses rule 67 and the standard freshness check. Adding the design to a running Maxitor service would contaminate its graph.
+
+## 6. Verify without provisioning applications
+
+**Decision** Run isolated graph and example checks in `tests/scripts/`, then open the exact generated graph in the existing viewer. Use the model directory as a local static source. The old `design-preview` launch name is absent from the current launch configuration.
+
+**Evidence** [Script tests](../../tests/scripts/test_graph_files.py) already validate saved graphs. [Resource listing tests](../../packages/maxitor/maxitor-web/tests/test_list_entities_resources.py) exercise the ERD action using in-memory DuckDB. [CI](../../.github/workflows/ci.yml) runs the full checks for paths outside docs and specs, including this change to tests and graph configuration.
+
+**Model check** At the baseline revision, the declared minimum on [the function position](https://github.com/bystrovmaxim/gnomon/blob/fe0b05eddb6030c7aba157b90194759b9b07b1f3/specs/059-maxitor-concept/model/enterprise_model.py#L357) rejects −1 and accepts 0 and 1. Removing only `ge=0` in an isolated in-memory copy allowed all three values while producing the same graph document. Test this constraint on the model and use the graph for relationship assertions.
+
+**Alternative considered** A screenshot alone could miss a reversed edge, a lost field or a second storage assignment. Runtime installation and database checks would exercise future plugins that are outside #64.
