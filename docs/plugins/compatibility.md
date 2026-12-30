@@ -4,6 +4,7 @@ A plugin says the cores it runs with in `requires.maxitor` of its passport and i
 
 | Part | Brought by | What a plugin writes |
 |---|---|---|
+| [Design system](../design-system/README.md) | Maxitor 4.29.0, core web 1.27.0, panel 0.21.0 and Notes 0.23.1 | Open `/design-system` to try the production controls. Set `persistCardPreference={false}` on `PanelDocument` only for isolated previews. Require Maxitor 4.29.0 or later when using this prop. |
 | [Permanent removal](core-api.md#remove-one-installation) | Maxitor 4.28.0, SDK 2.5.0, installer 1.11.0, panel 0.20.0, Notes 0.23.0 and Event Log 1.4.0 | Guard installation writes and declare the full storage scope. Review every deployed copy before removal. |
 | [Protected references](#protected-references) | Maxitor 4.27.0, `maxitor-plugin-sdk` 2.4.0, installer 1.10.0, runner 1.4.8 and Notes 0.22.0 | Use passport 7, SDK 2, `references.version: 1` and the plugin's database schema. |
 | [Optional event subscriptions](#optional-event-subscriptions) | Maxitor 4.26.0, `maxitor-plugin-sdk` 2.3.0, `events` 1.5.0 | Use passport 6, SDK 2 and a rule for the exact optional provider. |
@@ -30,7 +31,7 @@ History format 1 — a milestone's closed `kind`, `minor`, `release`, the legend
 
 ## Optional plugin dependencies
 
-Maxitor 4.28.0 publishes [core passport 2](../../packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml) through `GET /api/v1/core/passport`. The core accepts the following combinations. The navigation column lists the formats this release reads. Use navigation 4 for new pages.
+Maxitor 4.29.0 publishes [core passport 2](../../packages/maxitor/maxitor-core/maxitor/core/maxitor-core.yaml) through `GET /api/v1/core/passport`. The core accepts the following combinations. The navigation column lists the formats this release reads. Use navigation 4 for new pages.
 
 | Plugin passport | SDK major in the plugin | Navigation | Dependency declarations |
 | --- | --- | --- | --- |
@@ -124,7 +125,7 @@ For a project whose only dependency is the `probe` entry above, run the
 following from the project directory with `maxitor[plugins]` installed.
 
 ```bash
-maxitor plugin check . --core 4.28.0 --extension probe=1.1.0
+maxitor plugin check . --core 4.29.0 --extension probe=1.1.0
 ```
 
 | Supplied release | Result |
@@ -144,11 +145,11 @@ From the repository root use the current Notes project. The first check selects 
 ```bash
 PROJECT=packages/maxitor-plugin-template
 OLD="$RUN_DIR/targets/maxitor-4.21.1-py3-none-any.whl"
-maxitor plugin check "$PROJECT" --core 4.28.0 --extension events=1.5.0
+maxitor plugin check "$PROJECT" --core 4.29.0 --extension events=1.5.0
 maxitor plugin check "$PROJECT" --core 4.21.1 --core-wheel "$OLD"
 ```
 
-Expect `the plugin fits maxitor 4.28.0` followed by a refusal for 4.21.1 with `passport must be format 2`. A rejected wheel or invalid contract exits 1. Omitting the required wheel exits 2.
+Expect `the plugin fits maxitor 4.29.0` followed by a refusal for 4.21.1 with `passport must be format 2`. A rejected wheel or invalid contract exits 1. Omitting the required wheel exits 2.
 
 ### Read the result in Settings
 

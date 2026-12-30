@@ -106,7 +106,11 @@ node scripts/sync-status-disks.mjs
 node scripts/sync-mockup-icons.mjs
 ```
 
-The [planned local and PR check](../../specs/097-maxitor-design-system/contracts/review.md#local-and-pr-interface) will use `node scripts/check-design-system.mjs --base origin/main` when targeting `main`. Use the actual target ref with available history. Inspect the reported path, rule, expected source or missing pairs and remedy. Keep visual fidelity, accessibility, novel lookalikes, actual review order and the maintainer's judgment in the human review. See the [verification guide](../../specs/097-maxitor-design-system/quickstart.md) for phase tests and the distinct pushed-commit checks.
+The [local and PR check](../../specs/097-maxitor-design-system/contracts/review.md#local-and-pr-interface) runs `node scripts/check-design-system.mjs --base origin/main` when targeting `main`. Use the actual target ref with available history. Inspect the reported path, rule, expected source or missing pairs and remedy. Keep visual fidelity, accessibility, novel lookalikes, actual review order and the maintainer's judgment in the human review. See the [verification guide](../../specs/097-maxitor-design-system/quickstart.md) for phase tests and the distinct pushed-commit checks.
+
+The command prints a revision for each affected state and viewport. On the #123 branch compared with its original base, the final summary was `Design system · 274 affected pairs · 0 problems`. The 137 screen decisions and the 137 running decisions cover the same states at two review stages. An unrelated change can have zero affected pairs.
+
+For a new screen, declare the preview and scenarios before implementation. When you deliver the page, include its production paths in `implementation`, its entry points in `bindings`, any sample files in `fixtures` and the real verification commands and files in `tests`. Include phone-specific code in the appropriate scenario override. Import aliases and other dependencies invisible to local imports need explicit edges in `dependencies`. Keep the test result outside these inputs. The checker reads the evidence without running commands declared by a feature.
 
 ## Future plugin reviews
 

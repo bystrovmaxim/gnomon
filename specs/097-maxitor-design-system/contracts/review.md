@@ -60,7 +60,7 @@ Record the revision used for the run. Recompute it locally and on the PR. Reject
 
 ## Local and PR interface
 
-Run `node scripts/check-design-system.mjs --base <git-ref>` from the repository root with Node 22. This planned command reads tracked files and relevant working-tree additions, including untracked mockups. Compare against the merge base with the target branch. A missing base or unreadable input is an explicit failure. Report each affected pair and its calculated revision, gaps in coverage and stale test evidence without modifying approvals or regenerating files.
+Run `node scripts/check-design-system.mjs --base <git-ref>` from the repository root with Node 22. This read-only command reads tracked files and relevant working-tree additions, including untracked mockups. Compare against the merge base with the target branch. A missing base or unreadable input is an explicit failure. Report each affected pair and its calculated revision, gaps in coverage and stale test evidence without modifying approvals or regenerating files.
 
 | Independent input | Reject | Direct the author to |
 | --- | --- | --- |

@@ -856,6 +856,9 @@ async function comparePublished(v) {
   await a.locator(".nt-revision", { hasText: "Sandbox resets" }).waitFor({ state: "attached" });
   await b.locator(".nt-revision", { hasText: V7.title }).waitFor();
   assert.equal(await halves.count(), 2);
+  // Each panel loads its publication before the other revision arrives. The hidden
+  // phone half must also finish comparing before either side is measured.
+  await Promise.all([a, b].map(side => side.locator(".mx-stepper").waitFor({ state: "attached" })));
   if (v.mobile) {
     await activate(page.locator(".phone-shown .mx-flip .a"));
     await a.locator(".nt-revision").waitFor();

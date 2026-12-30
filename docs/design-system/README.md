@@ -31,3 +31,9 @@ Follow the [manual review procedure](review.md) and [rule 72](../../.specify/mem
 Before first use in a screen mockup, put the approved behavior in shared code, provide a working example, document its use and pass the regression tests. Obtain separate maintainer approval for each screen before implementing it. Compare the running result with the approved mockup at each applicable state and size. Record decisions and tests against the revisions reviewed.
 
 Try the [page exercise](../plugins/tutorial/08-the-page.md#choose-a-filter-before-drawing) and [verify it](../plugins/tutorial/13-tests.md#verify-the-catalog-choice) with the Notes template.
+
+## Check a change
+
+The first [Smaller points](http://localhost:3000/design-system#time/small-points) example had no minor publications. Hiding them left the timeline unchanged. The example now includes a minor publication, v2. In **Default**, press the three-dot button twice. Only v2 should disappear and return. The workspace preference stays untouched.
+
+From the repository root run `node scripts/check-design-system.mjs --base origin/main` with Node 22 and the target branch available. The [review guide](review.md#review-from-a-clean-checkout) explains the output, the source of each decision and what still needs human review.

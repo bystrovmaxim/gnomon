@@ -79,7 +79,7 @@ Use [the record format](data-model.md#design-scope-and-maintainer-decision) and 
 
 ## Repeat from a fresh session
 
-For T062, after the integrations are available, use fresh Claude, Cursor and DSH sessions and a client following `AGENTS.md`. Start a separate session for **each** request. Supply only the checkout and the prompt. Leave skill names out of the prompts.
+For an installed-client check, use fresh Claude, Cursor and DSH sessions and a client following `AGENTS.md`. To test selection locally, give each fresh session only its integration's discovery files, followed by its selected guidance. Record the verification mode for every result. Native loading requires running the corresponding client. Start a separate session for **each** request. Supply only the checkout and the prompt. Leave skill names out of the prompts.
 
 | Request | Expected discovery and first action |
 | --- | --- |
@@ -89,7 +89,7 @@ For T062, after the integrations are available, use fresh Claude, Cursor and DSH
 
 Compare the manual path, resolved Spec Kit templates, skills and repository guidance with the [governing rules](../../.specify/memory/constitution.md). Verify the specify, clarify, plan, tasks, checklist, analyze, implement and converge steps reach the same procedure. Give a separate non-UI request and check that it needs no design record. Record missing integrations as outstanding.
 
-When the [planned checker](contracts/review.md#local-and-pr-interface) is available, repeat the applicable mutations against the fixture's actual Git base. Compare local and PR diagnostics. Require the affected subject or file, rule, missing pair or expected source and remedy. A clean static check leaves the visual and chronological review with the reviewer.
+Use the [local and PR check](contracts/review.md#local-and-pr-interface) to repeat the applicable mutations against the fixture's actual Git base. Compare local and PR diagnostics. Require the affected subject or file, rule, missing pair or expected source and remedy. A clean static check leaves the visual and chronological review with the reviewer.
 
 ## Hand off the observations
 

@@ -54,7 +54,7 @@ The host accepts plain text. It trims whitespace, collapses runs and drops one t
 
 ## Installation and compatibility
 
-Maxitor 4.28.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
+Maxitor 4.29.0 serves core passport format 2 at `GET /api/v1/core/passport`. It advertises plugin passport formats 3, 4, 5, 6 and 7 and supports SDK majors 1 and 2. [Extension requirements](compatibility.md#requiring-a-core-extension) affect whether a plugin can run. They grant no API, socket access or service tokens.
 
 An organization administrator can inspect `GET /api/v1/organizations/{code}/plugins` and its `/{passport_id}` detail. They return `extension_requirements` separately from plugin dependencies. A legacy plugin returns `[]`. A missing release looks like this.
 

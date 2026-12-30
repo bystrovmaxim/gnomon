@@ -246,6 +246,35 @@
         "packages/gnomon-graph-viewer/src/map/mapEngine.ts",
         "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
         "packages/maxitor/maxitor-core/web/app/(panel)/panel-test/[code]/[[...path]]/TestPage.tsx"
+      ],
+      "bindings": [
+        "packages/maxitor/maxitor-core/web/components/design-system/ExampleHost.tsx",
+        "packages/maxitor/maxitor-core/web/components/design-system/examples.tsx"
+      ],
+      "fixtures": [
+        "packages/maxitor/maxitor-core/web/components/design-system/diagramFixtures.ts",
+        "packages/maxitor/maxitor-core/web/components/design-system/sample.ts"
+      ],
+      "tests": [
+        {
+          "command": "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system",
+          "paths": [
+            "packages/maxitor/maxitor-core/web/scripts/check-core.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-access.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-backgrounds.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-canvas.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-diagrams.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-notes-mockup.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-notes.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-placement.mjs"
+          ]
+        },
+        {
+          "command": "cd packages/maxitor/maxitor-web/client && npm test -- src/rooms/rooms.test.ts",
+          "paths": [
+            "packages/maxitor/maxitor-web/client/src/rooms/rooms.test.ts"
+          ]
+        }
       ]
     },
     {
@@ -318,6 +347,27 @@
         "packages/maxitor/maxitor-core/web/lib/notifications.ts",
         "packages/maxitor/maxitor-core/web/app/globals.css",
         "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx"
+      ],
+      "bindings": [
+        "packages/maxitor/maxitor-core/web/components/frame/TopRowView.tsx"
+      ],
+      "fixtures": [
+        "packages/maxitor/maxitor-core/web/components/design-system/SamplePeople.tsx"
+      ],
+      "tests": [
+        {
+          "command": "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system",
+          "paths": [
+            "packages/maxitor/maxitor-core/web/scripts/check-core.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-access.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-backgrounds.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-canvas.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-diagrams.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-notes-mockup.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-notes.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-placement.mjs"
+          ]
+        }
       ]
     },
     {
@@ -357,6 +407,28 @@
         "packages/maxitor-panel/src/pickers/DatePickers.tsx",
         "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
         "packages/maxitor/maxitor-core/web/components/frame/frame.css"
+      ],
+      "bindings": [
+        "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx",
+        "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/published/PublishedView.tsx"
+      ],
+      "fixtures": [
+        "packages/maxitor-plugin-template/web/app/[org]/notes/compare.ts"
+      ],
+      "tests": [
+        {
+          "command": "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system",
+          "paths": [
+            "packages/maxitor/maxitor-core/web/scripts/check-core.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-access.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-backgrounds.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-canvas.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-diagrams.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-notes-mockup.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-notes.mjs",
+            "packages/maxitor/maxitor-core/web/scripts/design-system-placement.mjs"
+          ]
+        }
       ]
     }
   ],
@@ -396,6 +468,9 @@
       "packages/maxitor-panel/src/keys.ts",
       "packages/maxitor-panel/src/windows/index.ts",
       "packages/maxitor-tokens/index.ts"
+    ],
+    "packages/maxitor/maxitor-web/client/src/rooms/rooms.test.ts": [
+      "packages/maxitor/maxitor-web/client/src/rooms/roomName.ts"
     ]
   }
 }

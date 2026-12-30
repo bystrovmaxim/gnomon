@@ -32,8 +32,10 @@ function localImports(path, bytes) {
   if (/\.(?:[cm]?[jt]sx?|html)$/.test(path)) {
     const modules = /(?:\bfrom\s*|\b(?:require|import)\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g;
     const assets = /\bnew URL\(\s*["'](\.{1,2}\/[^"']+)["']\s*,\s*import\.meta\.url/g;
-    for (const pattern of [modules, assets]) {
-      for (const match of text.matchAll(pattern)) sources.push(match[1]);
+    for (const [, source] of text.matchAll(modules)) sources.push(source.replace(/\/$/, ""));
+    for (const [, source] of text.matchAll(assets)) {
+      // The browser harness resolves its working directories relative to the script too.
+      if (!source.endsWith("/") && !source.split("/").includes(".core-stand")) sources.push(source);
     }
   }
   if (/\.(?:css|html)$/.test(path)) {
@@ -48,7 +50,20 @@ function localImports(path, bytes) {
     .map(source => posix.join(posix.dirname(path), source.split(/[?#]/)[0]));
 }
 
-function repository(directory, previewRoots = new Set()) {
+export function scenarioSource(path, data) {
+  let shell = "";
+  // Only the shared shell belongs to every pair. The JSON is projected onto one case below.
+  if (path.endsWith(".html")) {
+    const blocks = [...data.matchAll(/(<script\b(?=[^>]*\bid\s*=\s*["']design-scenarios["'])[^>]*>)([\s\S]*?)<\/script\s*>/gi)];
+    if (blocks.length !== 1) throw new Error(`${path}: expected one design-scenarios script`);
+    const [block, tag, body] = blocks[0];
+    shell = data.replace(block, () => tag + "</script>");
+    data = body;
+  }
+  return { shell, data };
+}
+
+function repository(directory, previewRoots) {
   const root = realpathSync(directory);
   const files = new Map();
   const scenarios = new Map();
@@ -83,17 +98,9 @@ function repository(directory, previewRoots = new Set()) {
   function cases(path) {
     if (scenarios.has(path)) return scenarios.get(path);
     const file = read(path);
-    let data = file.bytes.toString("utf8");
-    // Only the shared shell belongs to every pair. The JSON is projected onto one case below.
-    if (path.endsWith(".html")) {
-      const blocks = [...data.matchAll(/(<script\b(?=[^>]*\bid\s*=\s*["']design-scenarios["'])[^>]*>)([\s\S]*?)<\/script\s*>/gi)];
-      if (blocks.length !== 1) throw new Error(`${path}: expected one design-scenarios script`);
-      const [block, tag, body] = blocks[0];
-      file.bytes = Buffer.from(data.replace(block, () => tag + "</script>"));
-      data = body;
-    } else {
-      file.bytes = Buffer.alloc(0);
-    }
+    const { shell, data } = scenarioSource(path, file.bytes.toString("utf8"));
+    // A test that reads this file depends on the full contents, including the scenario data.
+    if (previewRoots) file.bytes = Buffer.from(shell);
     scenarios.set(path, required(json(path, data), path));
     return scenarios.get(path);
   }
@@ -121,7 +128,7 @@ function repository(directory, previewRoots = new Set()) {
       included.set(path, file.digest);
       file.imports ??= localImports(path, file.bytes).map(resolveImport);
       // A common dispatcher may import every preview. Follow just the roots selected for this pair.
-      for (const dependency of file.imports) if (!previewRoots.has(dependency)) visit(dependency);
+      for (const dependency of file.imports) if (!previewRoots?.has(dependency)) visit(dependency);
       for (const dependency of dependencies[path] ?? []) visit(dependency);
     }
     for (const path of roots) visit(path);
@@ -194,6 +201,10 @@ function byId(values, label) {
   return sorted(unique.keys()).map(id => unique.get(id));
 }
 
+function deliveredPaths(scope) {
+  return [...(scope.implementation ?? []), ...(scope.bindings ?? []), ...(scope.fixtures ?? [])];
+}
+
 function reviewCases(subject, repo, stage) {
   if (!["component", "screen"].includes(subject.kind) || (stage !== undefined && stage !== "running" && stage !== subject.kind)) {
     throw new Error(`${subject.id}: invalid review stage ${stage ?? subject.kind}`);
@@ -212,9 +223,8 @@ function reviewCases(subject, repo, stage) {
       const ids = sorted(override.entries ?? scenario.entries ?? subject.entries ?? []);
       const variants = { ...subject.variants, ...scenario.variants, ...override.variants };
       const preview = required(paths("preview"), `${subject.id}/${scenario.id}: preview`);
-      const implementation = paths("implementation");
-      if (key.stage === "running") required(implementation, `${subject.id}/${scenario.id}: implementation`);
-      const delivered = [...implementation, ...paths("bindings"), ...paths("fixtures")];
+      if (key.stage === "running") required(paths("implementation"), `${subject.id}/${scenario.id}: implementation`);
+      const delivered = scopes.flatMap(deliveredPaths);
       return { key, definition: caseDefinition(scenario, override), ids, variants, preview: [...preview, subject.scenarios], delivered };
     });
   });
@@ -223,10 +233,22 @@ function reviewCases(subject, repo, stage) {
 // Pass the parsed design.json. Each subject uses its own kind until the running catalog is reviewed.
 // A scenario and its byViewport[viewport] can narrow entries, select variants by entry ID and
 // add paths to the shared preview or implementation. The returned pairs contain no decisions.
-export function reviewedRevisions(root, design, stage) {
+export function reviewedRevisions(root, design, stage, onConsumed) {
   const previewRoots = new Set();
   const repo = repository(root, previewRoots);
-  const cases = byId(design.subjects, "subjects").flatMap(subject => reviewCases(subject, repo, stage));
+  const subjects = byId(design.subjects, "subjects");
+  // The full registration owns every row. The running pass can select only implemented subjects.
+  if (stage !== "running") {
+    const sources = new Map(subjects.map(subject => [subject.id, subject.scenarios]));
+    for (const path of new Set(sources.values())) {
+      for (const row of repo.cases(path)) {
+        if (sources.get(row?.subject) !== path) {
+          throw new Error(`${path}: unclaimed case ${row?.subject ?? "?"}/${row?.id ?? "?"}. Register its subject with this scenario file.`);
+        }
+      }
+    }
+  }
+  const cases = subjects.flatMap(subject => reviewCases(subject, repo, stage));
   for (const pair of cases) for (const path of pair.preview) previewRoots.add(path);
   const catalog = cases.some(pair => pair.ids.length) ? repo.catalog() : null;
   const dependencies = design.dependencies ?? {};
@@ -237,13 +259,14 @@ export function reviewedRevisions(root, design, stage) {
     const files = repo.contents(used.paths, dependencies, new Set(delivered));
     const roots = key.stage === "running" ? [...preview, ...delivered] : preview;
     for (const [path, hash] of repo.contents(roots, dependencies)) files.set(path, hash);
+    onConsumed?.(key, used.entries, sorted([...files.keys(), ...delivered, ...used.entries.map(entry => entry.index)]));
     const revision = digest({ ...key, definition, ids, entries: used.entries, files: sortedFiles(files) });
     return { ...key, revision };
   });
 }
 
 // Include the command's declared tests and their dependencies. Test evidence is never a hash input.
-export function testedRevision(root, subject, command, dependencies = {}) {
+export function testedRevision(root, subject, command, dependencies = {}, onInputs) {
   if (!subject.id || !command) throw new Error("Expected a subject ID and test command");
   const commands = (subject.tests ?? []).filter(test => test.command === command);
   if (commands.length !== 1) throw new Error(`${subject.id}: expected one test declaration for ${command}`);
@@ -251,6 +274,17 @@ export function testedRevision(root, subject, command, dependencies = {}) {
     ...required(subject.implementation, "implementation"), ...required(subject.bindings, "bindings"),
     ...(subject.fixtures ?? []), ...required(commands[0].paths, command),
   ];
-  const files = repository(root).contents(paths, dependencies);
+  const repo = repository(root);
+  if (subject.scenarios) {
+    for (const scenario of repo.cases(subject.scenarios)) {
+      if (scenario.subject !== subject.id) continue;
+      paths.push(...deliveredPaths(scenario));
+      for (const viewport of required(scenario.viewports, `${subject.id}/${scenario.id}: viewports`)) {
+        paths.push(...deliveredPaths(scenario.byViewport?.[viewport] ?? {}));
+      }
+    }
+  }
+  const files = repo.contents(paths, dependencies);
+  onInputs?.(sorted(files.keys()));
   return digest({ subject: subject.id, command, files: sortedFiles(files) });
 }

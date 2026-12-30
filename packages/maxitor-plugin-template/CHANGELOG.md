@@ -5,6 +5,12 @@ All notable changes to the Maxitor plugin template are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.23.1 — 2026-12-30 15:54
+
+### Fixed
+
+Clearing every change type or author in Notes now shows an empty result. Reset the filters to see all notes again. A draft comparison still detects a change in state when the text stays the same. The change list shows the note text without an internal state prefix.
+
 ## 0.23.0 — 2026-12-29 18:01
 
 ### Changed

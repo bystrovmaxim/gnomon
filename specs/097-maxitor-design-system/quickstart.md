@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Catalog behavior](contracts/catalog.md) · [Review rules](contracts/review.md) · [Success criteria](spec.md#measurable-outcomes)
 
-Run the commands in Bash from the repository root. The catalog routes, renderer pin, design tests, review command and `--design-system` selection arrive during implementation. This guide describes the planned checks.
+Run the commands in Bash from the repository root. For the completed walkthrough and the checked versions see [verification](verification.md#source-decision-and-runner-checks).
 
 ## Prepare a disposable checkout
 
@@ -157,7 +157,7 @@ uv run --frozen --extra dev pytest tests/scripts/test_tutorial_quotes.py tests/s
 
 ## 5. Verify enforcement and release evidence
 
-Planned local equivalents of the PR checks follow. Use the actual target branch as the base.
+The [review command](../../scripts/check-design-system.mjs) uses Git and Node 22 built-ins. It also works before installing the application. Fetch the actual target branch and its history, then run from the repository root. The PR job uses the same command with the base commit and the proposed head, including for changes confined to a mockup or documentation.
 
 ```sh
 node scripts/check-design-system.mjs --base origin/main

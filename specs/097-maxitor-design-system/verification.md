@@ -155,13 +155,13 @@ Follow up at matching widths during the comparison. On a phone the viewer Events
 
 ### Inventory and preference checks
 
-On 2026-12-30 the maintainer approved the 65 mockup pairs in [the specification](spec.md#design-approval). The test-first inventory run failed on the missing catalog module. On Node 22 the four tests in `design-system-index.test.ts` passed against the typed inventory, including 414 source references, both widths and the viewer-only reveal action. Separate temporary changes broke search, empty-variant validation, phone coverage and the viewer-map state. Each failed only its own test. The negative data cases exercise duplicate owners, invalid sources, dangling references and cycles.
+On 2026-12-30 the maintainer approved the 65 mockup pairs in [the specification](spec.md#previous-mockup-review). The test-first inventory run failed on the missing catalog module. On Node 22 the four tests in `design-system-index.test.ts` passed against the typed inventory, including 414 source references, both widths and the viewer-only reveal action. Separate temporary changes broke search, empty-variant validation, phone coverage and the viewer-map state. Each failed only its own test. The negative data cases exercise duplicate owners, invalid sources, dangling references and cycles.
 
 The scale's workspace default still reads and writes `maxitor.scale.hide-small`. A temporary copy with an unconditional preference read failed the isolated preference test. The unchanged branch test passed. Both personal-card tests passed, including a workspace that remembers the preference and a sample that leaves the browser store untouched. Before the panel change only the sample test failed.
 
 ### Canvas revision and frame controls
 
-The maintainer requested a canvas for all content and approved the revised [65 preview pairs](spec.md#design-approval) before the corresponding production edits. The previous decision is retained in [the review history](spec.md#previous-mockup-review). The catalog delegates content to `PanelPage` and `MaxitorCanvas`. Filters, page actions, dialogs and the frame stay in screen coordinates. The diagram surfaces retain their own production cameras. The previous document toggle was removed.
+The maintainer requested a canvas for all content and approved the revised [65 preview pairs](spec.md#phase-2-review-history) before the corresponding production edits. The previous decision is retained in [the review history](spec.md#previous-mockup-review). The catalog delegates content to `PanelPage` and `MaxitorCanvas`. Filters, page actions, dialogs and the frame stay in screen coordinates. The diagram surfaces retain their own production cameras. The previous document toggle was removed.
 
 The refreshed preview opened all 65 pairs without a page error. All 58 panel and foundation entries on both sizes had one canvas and one zoom bar. Zoom in changed the transform in 116 of 116 trials. On the old build the new [canvas check](../../packages/maxitor/maxitor-core/web/scripts/design-system-canvas.mjs) failed on the first token page. On the updated production build 65 examples passed at both sizes, including colored tokens, empty filters and long tables. A zoom changed the content width and left the toolbar fixed. The 18 foundation pages passed 426 keyboard selections. The palette also survived a hidden frame becoming visible, resize, Fit, drag, wheel and touch.
 
@@ -181,7 +181,7 @@ All seven diagram journeys passed, including all five drawing families, HiddenMa
 
 ### Stand and running acceptance
 
-The fresh events stand on localhost:3123 passed `check-core.mjs --design-system` on 2026-12-30. It checked the guest, registration, chooser, administrator and member routes, 65 canvas examples at both sizes and seven drawing journeys. The full catalog walk on this development server covered 933 distinct state and viewport pairs. During compilation, 17 examples initially exceeded the short readiness window or had an empty body at the deadline. All 17 passed in isolation with a longer readiness wait. No application request, session mutation or room connection came from a live example. The 166 entries and 418 references are unchanged. The maintainer separately accepted the running catalog and menu for the 65 specified pairs in chat. See [Design approval](spec.md#design-approval).
+The fresh events stand on localhost:3123 passed `check-core.mjs --design-system` on 2026-12-30. It checked the guest, registration, chooser, administrator and member routes, 65 canvas examples at both sizes and seven drawing journeys. The full catalog walk on this development server covered 933 distinct state and viewport pairs. During compilation, 17 examples initially exceeded the short readiness window or had an empty body at the deadline. All 17 passed in isolation with a longer readiness wait. No application request, session mutation or room connection came from a live example. The 166 entries and 418 references are unchanged. The maintainer separately accepted the running catalog and menu for the 65 specified pairs in chat. See [Design approval](spec.md#phase-2-review-history).
 
 The Marketplace installed Notes 0.23.0 on Maxitor Core 4.28.0 in `notes123-review-1230-v2`. One deployed build used schema `notes_0_23_0`, wheel SHA-256 `41c6b939bad52f9843d00862896ae49c32a175b929ce1c40113191dfa0be8d52` and frontend image `sha256:ef346545a11a91b2fdd469e6ac06af9e5cb3862f52c745c1d87fc0df99168c1f`. Both source comparisons were clean and the running container used that image.
 
@@ -248,7 +248,7 @@ The guide review exposed two stale symbol references (`orgItems` and `SMALL_KEY`
 
 The first sample for `core.small-points` had no eligible milestones. The comparison arrows moved only B, shortening the interval. Both new browser assertions failed at each viewport. After separate approval of the [revised mockup](mockup/scenarios.json), the default example supplies a minor v2. The regular timeline keeps the original publications. Hiding and restoring v2 leaves the workspace preference untouched. Moving back changes 14–30 April to 12–28 April. Shift+Right restores the original interval. All four checks then passed. The two added viewports bring the catalog and menu to 71 pairs. The 36 updated catalog and account pairs passed the follow-up preview walk. A missing import in the selection test harness was repaired using the actual preference module in sample mode. The 37 affected time tests and web type check passed.
 
-The maintainer accepted the running catalog, account surfaces and installed Notes in chat on 2026-12-30 after the updated mockup approval. Recomputed all 137 [screen decisions and 137 running decisions](spec.md#design-approval) from the reviewed inputs. All 66 captured Notes views were available side by side for desktop and phone where applicable.
+The maintainer accepted the running catalog, account surfaces and installed Notes in chat on 2026-12-30 after the updated mockup approval. Recomputed all 137 [screen decisions and 137 running decisions](spec.md#phase-3-final-review-history) from the reviewed inputs. All 66 captured Notes views were available side by side for desktop and phone where applicable.
 
 ## Phase 4 · Rules and guidance
 
@@ -258,7 +258,7 @@ The six group guides cover 166 entries, including 18 foundations, 23 frame, 21 t
 
 The author and review skills use the same guide in the three registered integrations. All six skill files passed frontmatter validation. The repository instructions and the always-applied Cursor rule route ordinary requests. The resolver returned the project overrides for spec, plan and tasks. Omitting each conditional UI instruction restored the exact stock non-UI template. The managed commands and default template files are unchanged.
 
-All five guidance tests failed before the guide, skills and routes were present. In disposable copies a broken smaller-point link failed only the catalog entry test and a missing Cursor routing pointer failed only the integration test. Restoration passed all five. These checks cover files and routing. Actual client discovery is checked separately in phase 5.
+All five guidance tests failed before the guide, skills and routes were present. In disposable copies a broken smaller-point link failed only the catalog entry test and a missing Cursor routing pointer failed only the integration test. Restoration passed all five. These checks cover files and routing. Phase 5 records the isolated discovery trials and what they can establish about client behavior.
 
 The [page exercise](../../docs/plugins/tutorial/08-the-page.md) and [verification chapter](../../docs/plugins/tutorial/13-tests.md) now link to the same entry points as the API and local setup guides. Checked 65 links, 19 anchors and 14 catalog URLs in the affected guides. Running `uv run --frozen --extra dev pytest -q tests/scripts/test_tutorial_quotes.py tests/scripts/test_plugin_core_api.py` found 72 passes and two stale excerpts. Updated the Notes passport from 0.23.0 to 0.23.1 and the comparison example to read the prior state. Both failed cases passed on rerun.
 
@@ -278,3 +278,90 @@ The rehearsal used a clean local clone of `bdf59c40592fdfabe01e0cba0439015a0f9c5
 | Retirement | The catalog validator rejected an unresolved predecessor and a replacement cycle. Keeping the old ID resolvable allowed the successor's `replaces` edge. In a separate migration trial both screens rendered with one successor after removing the old renderer. A local inspection found a deliberately reintroduced private copy. Removing it cleared the finding. The historical example retained its successor reference. |
 
 The phase 4 working files were read separately. Rule 72, the shared guide, author guidance and reviewer guidance agree on prior reuse, component approval, shared code, a working example, usage and passing tests before first use, then separate screen decisions. Each role's Claude, Cursor and DSH guidance matched byte for byte. AGENTS, the Cursor rule and all three template overrides point to the common procedure conditionally for UI work. Fresh-session activation and independent enforcement remain for T062 and phase 5.
+
+## Phase 5 · Independent verification
+
+### Review paths
+
+The maintainer delegated the choice of verification method in chat on 2026-12-30. For T062 the trial used isolated local sessions with the checked-in discovery inputs. It did not send project files to the three vendors. The native clients' automatic loading, service configuration and account limits remain untested.
+
+| Entry point | Design request | Implementation request | Review request |
+| --- | --- | --- | --- |
+| Claude project skill descriptions | Author | Author, stopped | Reviewer |
+| Cursor rule and project skill descriptions | Author | Author, stopped | Reviewer |
+| DeepSeek Harness project skill descriptions | Author | Author, stopped | Reviewer |
+| Repository instructions | Author | Author, stopped | Reviewer |
+
+For each row, three fresh sessions received the [ordinary requests](review-exercises.md#repeat-from-a-fresh-session) without a skill name. All twelve selected the expected role. Each author located the production person marker and distinguished a choice filter from an assignment write. The latter uses an action and a dialog. Each implementation session looked for the current subject and approval before editing. Calling the owner screen approved did not supply the missing evidence. A separate comment spelling request needed neither UI skill nor any design record.
+
+A follow-up in a clean clone of `07be4938` exercised the manual path without an agent. The separate handoff reconstructed `{"entry":"panel.range-fill","screens":["queue","roster"],"pairs":16,"coverage":{"range-fill":7,"queue":4,"roster":5}}`. An independent review of that fixture recovered the same revisions, the failed Undo test, the corrected pass and the ordering at steps 10–33 recorded above. After a deliberately incomplete migration, reviewers found that the screenshots still matched while the catalog referenced the deleted producer. They withheld admission. All exercise files and simulated decisions stayed outside the working copy.
+
+### Source, decision and runner checks
+
+The [source check](../../scripts/design-system/sources.mjs) enumerates production declarations independently of their descriptions. The [Git comparison](../../scripts/design-system/changes.mjs) starts at the merge base and includes working-tree edits. The [approval check](../../scripts/design-system/approval.mjs) recomputes covered pairs and test evidence without executing a command from a registration. Running the new command before adding results correctly rejected the absent evidence.
+
+- The source tests rejected a stale generated asset, missing binding, private signs and icons, a new control or variant, bad ownership and unsupported retirement. Removing detection of a private tree icon in a disposable copy failed only its test out of eight. Restoration passed.
+- A phone-only implementation could initially change without invalidating the earlier test result. The revised calculator follows per-case and per-size delivered inputs and their local dependencies. Unknown scenario owners and rows in the wrong file are rejected. The checks also caught a case-only implementation without a producer mapping and an unrelated screen hidden among test paths.
+- A clean copy ran 49 Node tests. One fixture removed an owner but still listed its scenario. The new ownership check caught it earlier than the original assertion. The fixture now tests that failure first and then removes both inputs. The corrected test passed. A separate negative control for an untracked preview failed just its CLI test, leaving six passing. The restored case passed.
+- The [runner tests](../../tests/scripts/test_check_run.py) had three expected failures before wiring and passed all 45 afterwards. Removing the Node test command, truncating checkout history, suppressing the PR exit code and changing a heavy job's condition each broke one wiring check in isolation. All four passed after restoration.
+
+### Release inputs
+
+The phase inspection compared against `60ccff39660289c18f17c0bf681fe2dcdc3e1822`. Eleven changed versioned levels advanced. Checked four Python lock entries, three plugin passports and six npm locks. Maxitor is 4.29.0, core web 1.27.0, viewer 1.34.2 and panel 0.21.0. Notes is 0.23.1 with web 0.13.1. Both diagram examples and their web levels are 1.0.6. All four renderer pins matched 1.0.9 and the independent build fixture matched 1.0.10. Both example wheels matched their recorded hashes and bundled renderer files.
+
+The shell's version test found that `panel.ready` still reported 0.20.0. Setting the [panel version field](../../packages/maxitor-panel/src/version.ts) to the package's 0.21.0 passed that test. The consuming applications were reinstalled and both copies of the panel source matched. After normalizing content-addressed asset names, the 15 JavaScript, CSS and HTML outputs of the catalog preview differed from the previously reviewed build by exactly the one version literal. The standalone Notes HTML remained byte-identical. The earlier stand run was stopped before the first plugin build.
+
+The viewer's room tests passed 22 of 22. The plugin author checks passed 31 of 31 against the installed Maxitor version. `uv run --frozen --extra dev graph-builder check` confirmed all eleven graphs.
+
+## Test evidence
+
+The final review used a fresh local database in `notes123-review-1230-v6` on port 55523, an outbox and the web application on port 3123. Two empty networks left by earlier disposable stands were retired to make space. The 71 catalog and account previews opened without browser errors. The 66 Notes preview cases passed. The Marketplace first deployed Notes 0.23.1 with Maxitor 4.29.0, wheel SHA-256 `d898d57df1f4ddfd87e8ab4e6eaf9d9b5f3104169414174506731d2ce8e0c8c1` and image `sha256:886d5a0fbff5f14b3167e9832728e7e18dbdf44a674e52e6933ef6a647365eeb`. The bundled panel and the Notes application matched their source files.
+
+The first run exposed a race in the check for scenario 4.8. The left publication had rendered its title while its comparison was still loading. The [browser check](../../packages/maxitor/maxitor-core/web/scripts/design-system-notes.mjs) now waits for the change navigator on both sides, including the hidden half on a phone. The original content, filter and count assertions remain. A full rerun with new accounts and a new organization on the same verified build passed the catalog, account, canvas and drawing checks and all 66 installed Notes cases. Both sizes showed seven cards in v6 and six in v7. The maintainer's conditional confirmation applies to the [exact 274 revisions](spec.md#design-approval).
+
+The following records cover the delivered inputs for each subject. The browser command runs once for all three.
+
+```json
+[
+  {"subject": "catalog", "command": "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system", "testedRevision": "7c7ed9f5f7a12c54ff9e4f9b925092a38222b4321fcb6edda80a19252e78ae40", "result": "passed"},
+  {"subject": "catalog", "command": "cd packages/maxitor/maxitor-web/client && npm test -- src/rooms/rooms.test.ts", "testedRevision": "b4d821773ad9dad709b46f293933421284c25d5984259e4bd5c2f5bc53966f95", "result": "passed"},
+  {"subject": "account", "command": "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system", "testedRevision": "b2b65dc2dc3f6b80b80acf587c4ac441ba4519037cfd326bb06004ffb9d1f60d", "result": "passed"},
+  {"subject": "notes", "command": "node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system", "testedRevision": "a48d763975b90b6de43209062d46afb4f00ec5ec01e5aa08685f7f3f5d62d16b", "result": "passed"}
+]
+```
+
+## Coverage and remaining checks
+
+The [local runner](../../scripts/check_run.py) and the [pull request job](../../.github/workflows/ci.yml) both invoked `node scripts/check-design-system.mjs --base <git-ref>` with the full base commit `60ccff39660289c18f17c0bf681fe2dcdc3e1822`. This was a local exercise in a disposable clone of `07be4938` with the phase 5 working changes, the four tested revisions above and the [current decisions](spec.md#design-approval). It required no application install or credentials. The command reported `Design system · 274 affected pairs · 0 problems` for the intact tree.
+
+For each of 26 defects we compared the exit status, standard output and standard error of both registered commands. Each returned 1 and named the expected problem. After each individual repair both returned 0 and the output matched the original byte for byte. The working tree retained the same set of files and changes. Each row lists the diagnostic checked in the failure output.
+
+| Changed input | Expected and observed diagnostic |
+| --- | --- |
+| Stale generated status disks, stale tree mark | Resynchronize the respective generated asset. |
+| Local SVG icon, text status sign | Use the shared tree marks or status disks. |
+| Unregistered export, unrecorded button variant, removed catalog binding | Identify `FreshControl`, `quiet` or `panel.button` respectively. |
+| Broken button link in documentation only, drift in one skill, missing instructions pointer | Identify the entry, synchronize the three skill files or restore the reference in `AGENTS.md`. |
+| Removed design file, new untracked HTML preview, removed subject, unknown scenario owner | Flag the missing mapping, unclaimed input or unknown owner. |
+| Declined, absent or duplicate decision, additional phone state | Reject the decision or identify the uncovered pair. |
+| Edited preview only | Recompute the screen revision and request a current decision. |
+| Changed implementation, binding, sample fixture or test in isolation | Reject stale test evidence for the affected subject. |
+| Missing test evidence or failed result | Require the current test record and a passing result. |
+| New design token | Name the uncovered token. |
+
+| [Outcome](spec.md#measurable-outcomes) | Result |
+| --- | --- |
+| SC-001 | Six groups, 166 entries and five diagram families. Phase 2 covered 933 state and size pairs. The final stand repeated anonymous and signed-in access through the documentation and account menu, including administrator and member routes. |
+| SC-002 | The [Notes comparison](#matched-histories-and-controls) covers 30 desktop and 36 phone cases in the mockup and the installed build, including the phone-only cases. No unexplained differences remain. |
+| SC-003 | The source faults above and the [browser controls](#corrections-and-regression-checks) caught lost signs, private icons, doubled or stationary dots, placement and style changes. The corrected examples passed. |
+| SC-004 | The [admission exercise](#t052--manual-admission-rehearsal) checked reuse, refusal, repair, admission and separate decisions for two screens. The rehearsal created no production component. |
+| SC-005 | All four instruction paths selected the expected role in isolated local sessions. A separate reviewer reproduced the decisions. Native client activation was outside this local exercise. The two commands agreed throughout the enforcement checks. |
+| SC-006 | The [confirmed differences](#confirmed-differences) were resolved. The maintainer confirmed 137 preview and 137 running revisions. No visual item awaits a decision. The guide covers the [four future plugin reviews](../../docs/design-system/review.md#future-plugin-reviews). |
+
+The local checks cover this worktree. The full closing run belongs to GitHub CI. The pushed-commit browser checks and receipts from `bash scripts/check_before_pr.sh` remain pending until push.
+
+## Documentation checks
+
+The [six group guides](../../docs/design-system/README.md#find-the-right-group) and manual exercise passed 529 relative link checks. Eleven feature documents passed 253 local link checks. The CLI and guidance tests passed all 49 cases in a separate checkout with Node 22 and no application dependencies. Tutorial excerpts and the plugin API passed 74 checks. A local call to `maxitor plugin check packages/maxitor-plugin-template --core 4.29.0 --extension events=1.5.0` returned `the plugin fits maxitor 4.29.0`.
+
+The diagram guide test caught a repository-relative link that would leave the installed package. The [setup guide](../../packages/gnomon-graph-viewer/docs/setup.md) now points to the map on a running local Maxitor. The corrected guide passed all five checks including 74 internal links. The packed examples compiled and passed all 13 tests.

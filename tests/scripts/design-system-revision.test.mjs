@@ -132,6 +132,21 @@ test("shared preview code can dispatch to separate subjects without hashing ever
   assert.deepEqual(revisions().slice(0, 2), original.slice(0, 2));
 });
 
+test("every scenario belongs to a registered subject using that file, even when running checks cover a subset", t => {
+  const { root, write, design, subject, open, pairs } = checkout(t);
+  const drawer = { subject: "menu", id: "drawer", viewports: ["phone"] };
+  write("cases.json", [open, drawer]);
+  assert.throws(() => pairs(), /cases\.json.*menu.*drawer/);
+  const proposal = { ...subject, id: "menu", kind: "component", scenarios: "proposal.json", implementation: [] };
+  design.subjects.push(proposal);
+  write("proposal.json", [drawer]);
+  assert.throws(() => pairs(), /cases\.json.*menu.*drawer/);
+  proposal.scenarios = "cases.json";
+  assert.equal(pairs().length, 3);
+  const running = reviewedRevisions(root, { subjects: [subject] }, "running");
+  assert.deepEqual(running.map(pair => pair.subject), ["account", "account"]);
+});
+
 test("a case consumes only its selected entries, variants and transitive catalog sources", t => {
   const { write, subject, open, menu, catalog, revisions } = checkout(t);
   subject.preview.push("catalog.ts");
@@ -239,4 +254,78 @@ test("test evidence covers the exact command, sources, binding, fixtures, tests 
     assert.notEqual(digest(), before, path);
   }
   assert.deepEqual(revisions(), approved);
+});
+
+test("test evidence includes delivered case and viewport inputs with their dependencies", t => {
+  const { root, subject, write, open } = checkout(t);
+  const command = "node --test account.test.mjs";
+  subject.bindings = ["TopRow.tsx"];
+  subject.tests = [{ command, paths: ["account.test.mjs"] }];
+  write("account.test.mjs", "export {}");
+  const shared = { implementation: ["Menu.tsx"], bindings: ["Example.tsx"], fixtures: ["people.json"] };
+  const phone = { implementation: ["Sheet.tsx"], bindings: ["Mobile.tsx"], fixtures: ["phone.json"] };
+  const other = { ...open, subject: "catalog", implementation: ["unrelated.tsx"] };
+  const scenario = { ...open, ...shared, byViewport: { phone } };
+  write("cases.json", [scenario, other]);
+  const inputs = [...Object.values(shared).flat(), ...Object.values(phone).flat()];
+  for (const path of inputs) write(path, "{}");
+  write("Sheet.tsx", 'import "./sheet.css";');
+  write("sheet.css", "dialog {}");
+  const digest = callback => testedRevision(root, subject, command, {}, callback);
+  const initial = digest(paths => assert.deepEqual(paths, [...inputs, "sheet.css", "TopRow.tsx", "account.test.mjs"].sort()));
+  write("cases.json", [{ ...scenario, title: "Another title" }, other]);
+  assert.equal(digest(), initial);
+  for (const path of ["sheet.css", ...inputs]) {
+    const before = digest();
+    write(path, "changed");
+    assert.notEqual(digest(), before, path);
+  }
+  delete subject.scenarios;
+  digest(paths => assert.deepEqual(paths, ["TopRow.tsx", "account.test.mjs"]));
+});
+
+test("a test importing its own scenario file uses the original data", t => {
+  const { root, subject, write, open } = checkout(t);
+  subject.bindings = ["TopRow.tsx"];
+  const command = "node --test account.test.mjs";
+  subject.tests = [{ command, paths: ["account.test.mjs"] }];
+  write("account.test.mjs", 'import cases from "./cases.json" with { type: "json" };');
+  const initial = testedRevision(root, subject, command);
+  write("cases.json", [{ ...open, title: "Another title" }]);
+  assert.notEqual(testedRevision(root, subject, command), initial);
+});
+
+test("the checker sees the catalog and transitive paths actually consumed by each pair", t => {
+  const { root, design, catalog, write } = checkout(t);
+  write("TopRow.tsx", 'import "./badge.css"');
+  write("badge.css", ".badge{}");
+  const uses = [];
+  reviewedRevisions(root, design, "running", (key, entries, paths) => {
+    uses.push({ key, ids: entries.map(entry => entry.id), paths });
+  });
+  assert.equal(uses.length, 2);
+  assert.deepEqual(uses[0].ids, ["ink", "menu"]);
+  assert.deepEqual(uses[0].paths, [
+    "TopRow.tsx", "badge.css", "cases.json", "frame.css", "menu.css",
+    catalog + "/core.json", catalog + "/panel.json", "preview.html", "tokens.css",
+  ]);
+});
+
+test("test scripts use runtime directories without making local stand data part of the checkout", t => {
+  const { root, subject, write } = checkout(t);
+  subject.bindings = ["TopRow.tsx"];
+  subject.tests = [{ command: "node journey.mjs", paths: ["journey.mjs"] }];
+  write("journey.mjs", `
+    import "./helpers/";
+    const cwd = new URL("./scratch/", import.meta.url);
+    const outbox = new URL("./.core-stand/outbox", import.meta.url);
+    const asset = new URL("./sample.svg", import.meta.url);
+  `);
+  write("helpers/index.ts", "export const test = true");
+  const digest = () => testedRevision(root, subject, "node journey.mjs");
+  assert.throws(digest, /sample.svg/);
+  write("sample.svg", "<svg/>");
+  const original = digest();
+  write("helpers/index.ts", "export const test = false");
+  assert.notEqual(digest(), original);
 });

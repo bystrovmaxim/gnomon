@@ -14,19 +14,19 @@ Imagine a dashboard with an independent overview. If an organization also uses N
 
 ## Check the packages
 
-Use Python 3.12 and uv. In a checkout with the pinned AOA submodule, run `uv sync --frozen --all-extras --all-packages` and `export GNOMON="$PWD"`. In the same shell, change to a fresh practice directory outside the checkout. Put the Maxitor 4.28.0 wheel, SDK 2.5.0 wheel, Dashboard 1.0.0 wheel and Dashboard source archive in `kit/`. Supply the compatible AOA wheels there if your index lacks them. The example uses `aoa-action-machine` 1.6.0b2 and `aoa-fastapi-adapter` 1.5.0. The [maintainer procedure](../../../specs/093-optional-plugin-dependencies/quickstart.md#reproduce-the-author-guide) builds these files locally. Use only its first preparation block and return here for the current versions.
+Use Python 3.12 and uv. In a checkout with the pinned AOA submodule, run `uv sync --frozen --all-extras --all-packages` and `export GNOMON="$PWD"`. In the same shell, change to a fresh practice directory outside the checkout. Put the Maxitor 4.29.0 wheel, SDK 2.5.0 wheel, Dashboard 1.0.0 wheel and Dashboard source archive in `kit/`. Supply the compatible AOA wheels there if your index lacks them. The example uses `aoa-action-machine` 1.6.0b2 and `aoa-fastapi-adapter` 1.5.0. The [maintainer procedure](../../../specs/093-optional-plugin-dependencies/quickstart.md#reproduce-the-author-guide) builds these files locally. Use only its first preparation block and return here for the current versions.
 
 ```bash
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install --find-links kit 'kit/maxitor-4.28.0-py3-none-any.whl[plugins]' \
+uv pip install --find-links kit 'kit/maxitor-4.29.0-py3-none-any.whl[plugins]' \
   kit/maxitor_plugin_sdk-2.5.0-py3-none-any.whl kit/maxitor_plugin_dashboard-1.0.0-py3-none-any.whl
 tar -xzf kit/maxitor_plugin_dashboard-1.0.0.tar.gz
 project=maxitor_plugin_dashboard-1.0.0
-maxitor plugin check "$project" --core 4.28.0
+maxitor plugin check "$project" --core 4.29.0
 ```
 
-Expect `the plugin fits maxitor 4.28.0`. This command reads a source directory. To check the installed versions and the actual wheel, use the SDK's wheel reader. The consumer includes an event contract even though it has no subscriptions.
+Expect `the plugin fits maxitor 4.29.0`. This command reads a source directory. To check the installed versions and the actual wheel, use the SDK's wheel reader. The consumer includes an event contract even though it has no subscriptions.
 
 ```bash
 python - <<'PY'
@@ -46,7 +46,7 @@ with ZipFile("kit/maxitor_plugin_dashboard-1.0.0-py3-none-any.whl") as archive:
 PY
 ```
 
-The three versions should be 4.28.0, 2.5.0 and 1.0.0. The printed declaration names Notes. The wheel check validates the packaged passport, dependency metadata and event evidence. The installer still checks navigation and the organization's live selection.
+The three versions should be 4.29.0, 2.5.0 and 1.0.0. The printed declaration names Notes. The wheel check validates the packaged passport, dependency metadata and event evidence. The installer still checks navigation and the organization's live selection.
 
 ## Keep the provider required
 
@@ -72,7 +72,7 @@ doc.update(yaml.safe_load(Path("required.yaml").read_text()))
 path.write_text(yaml.safe_dump(doc, sort_keys=False))
 PY
 result=0
-maxitor plugin check required --core 4.28.0 || result=$?
+maxitor plugin check required --core 4.29.0 || result=$?
 test "$result" = 1
 ```
 
@@ -133,7 +133,7 @@ tree = yaml.safe_load(path.read_text())
 tree["nodes"] = [node for node in tree["nodes"] if node["attach"] == "root"]
 path.write_text(yaml.safe_dump(tree, sort_keys=False))
 PY
-maxitor plugin check api-only --core 4.28.0
+maxitor plugin check api-only --core 4.29.0
 ```
 
 Expect success without Notes. In an independent action use the [provider resource](../../../packages/maxitor-plugin-dashboard/src/maxitor_dashboard/provider_gateway.py). Check `available` before offering the operation. When Notes is connected, discovery returns `{"available":true,"attachments":{}}`. Read the item through the resource as the current member. An API-only integration adds no pages to Notes.
@@ -221,11 +221,11 @@ Path("catalog.json").write_text(json.dumps(catalog))
 PY
 for folder in required api-only "$project"
 do
-  maxitor plugin check "$folder" --core 4.28.0 --extension events=1.5.0 --event-catalog catalog.json
+  maxitor plugin check "$folder" --core 4.29.0 --extension events=1.5.0 --event-catalog catalog.json
 done
 ```
 
-All three checks should print `the plugin fits maxitor 4.28.0`. The checker resolves required providers from the catalog. An optional provider can be absent during validation. To test the identity and range of an optional match directly, run this check against the two passports.
+All three checks should print `the plugin fits maxitor 4.29.0`. The checker resolves required providers from the catalog. An optional provider can be absent during validation. To test the identity and range of an optional match directly, run this check against the two passports.
 
 ```bash
 python - <<'PY'
@@ -247,7 +247,7 @@ assert edge.matches(provider)
 assert not edge.matches(replace(provider, id="org.unrelated.notes"))
 assert not edge.matches(replace(provider, name="another"))
 assert not edge.matches(replace(provider, version="1.0.0"))
-core = select_core("4.28.0").passport
+core = select_core("4.29.0").passport
 assert not decide(core, [consumer, provider], extensions=[Release("events", "1.5.0")])
 older = replace(core, reads={**core.reads, "plugin-passport": [3, 4, 5]})
 print([problem.kind for problem in decide(older, [consumer])])
@@ -423,14 +423,14 @@ First omit the catalog entirely.
 
 <!-- check: pending -->
 ```bash
-maxitor plugin check optional/standalone/project --core 4.28.0 --extension events=1.5.0
+maxitor plugin check optional/standalone/project --core 4.29.0 --extension events=1.5.0
 ```
 
 Expect exit 0 and two lines marked `pending` with `provider contract unavailable`. Maxitor already checks both local actions, their routes, roles, envelopes and filters. Now supply the catalog with Notes 0.23.1.
 
 <!-- check: connected -->
 ```bash
-maxitor plugin check optional/standalone/project --core 4.28.0 --extension events=1.5.0 --event-catalog catalog.json
+maxitor plugin check optional/standalone/project --core 4.29.0 --extension events=1.5.0 --event-catalog catalog.json
 ```
 
 Both lines now say `compatible` and the command exits 0. This tells you what that wheel can supply. To start delivery in an organization, review the proposed access in **Settings → Plugins** and enable both compatible releases there. The administrator can inspect each rule and its current reason. A working API connection alone grants no event access.
@@ -441,14 +441,14 @@ The mixed observer adds a core invitation and `ItemAddedEvent` from a different 
 
 <!-- check: mixed-missing -->
 ```bash
-maxitor plugin check optional/mixed/project --core 4.28.0 --extension events=1.5.0 --event-catalog catalog.json
+maxitor plugin check optional/mixed/project --core 4.29.0 --extension events=1.5.0 --event-catalog catalog.json
 ```
 
 Expect exit 1 and `io.test.optional-writer is not installed`. The builder kept this writer in a separate catalog. Supply both catalogs.
 
 <!-- check: mixed -->
 ```bash
-maxitor plugin check optional/mixed/project --core 4.28.0 --extension events=1.5.0 --event-catalog catalog.json --event-catalog optional/writers.json
+maxitor plugin check optional/mixed/project --core 4.29.0 --extension events=1.5.0 --event-catalog catalog.json --event-catalog optional/writers.json
 ```
 
 Expect exit 0 with two compatible Notes rules. In a separate organization install and enable the required writer first. All three sources share one ordered queue and one saved position for this subscriber.
@@ -471,14 +471,14 @@ Try this choice against the test writer instead of Notes. Version 1.0.0 offers o
 
 <!-- check: separate -->
 ```bash
-maxitor plugin check optional/separate/project --core 4.28.0 --extension events=1.5.0 --event-catalog optional/writers.json
+maxitor plugin check optional/separate/project --core 4.29.0 --extension events=1.5.0 --event-catalog optional/writers.json
 ```
 
 The first rule is `compatible`. The second is `incompatible` because a public rename offer is missing. The grouped project uses a single rule.
 
 <!-- check: grouped -->
 ```bash
-maxitor plugin check optional/grouped/project --core 4.28.0 --extension events=1.5.0 --event-catalog optional/writers.json
+maxitor plugin check optional/grouped/project --core 4.29.0 --extension events=1.5.0 --event-catalog optional/writers.json
 ```
 
 The whole list is `incompatible`. It receives no additions either. When the selected writer supports both events, both separate rules or the single grouped rule can become active. Each matching event still produces one copy. [Compare the two choices](../../extensions/events/plugins.md#choose-which-events-must-work-together).
@@ -507,7 +507,7 @@ PY
 
 <!-- check: invalid -->
 ```bash
-maxitor plugin check invalid --core 4.28.0 --extension events=1.5.0
+maxitor plugin check invalid --core 4.29.0 --extension events=1.5.0
 ```
 
 Expect exit 1 with `events: io.example.missing must be the core or a direct dependency`. The unchanged exported contract also records the original writer. Correct the declaration and regenerate the evidence before packaging.

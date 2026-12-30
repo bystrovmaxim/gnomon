@@ -19,6 +19,8 @@ export default function RootLayout({ children }) {
 
 `PanelDocument` renders `<html>` and `<body>` with a transparent background and `@maxitor/tokens`, and says `panel.ready` to the core once the page is mounted.
 
+The [design system](../../docs/design-system/README.md) demonstrates the controls with sample data. An ordinary page keeps the reader's card preference for the session. A catalog example can pass `persistCardPreference={false}` to [PanelDocument](src/PanelDocument.tsx) to leave the workspace preference untouched. Using the prop requires Maxitor 4.29.0 or later.
+
 ## Reading the address and changing it
 
 ```tsx

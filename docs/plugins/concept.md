@@ -70,15 +70,15 @@ Choose a plugin for an organization feature. An audit log, for example, can stor
 
 ### Socket list
 
-Maxitor 4.28.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
+Maxitor 4.29.0 declares three sockets reserved for the events extension. An administrator must install and approve the independent extension before the service can confirm events.
 
 | Build | Socket | Consumer and scope |
 | --- | --- | --- |
 | Main test host | `probe-read` | Only `probe`, capacity 1. The `version` right returns one string via `read_version()`. |
 | Separate approval test | `probe-read` | Same consumer and capacity. A second right, `sdk`, enables a separate read only after approval and restart. |
-| Maxitor 4.28.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
-| Maxitor 4.28.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
-| Maxitor 4.28.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
+| Maxitor 4.29.0 | `events-accept` | Only `events`, capacity 1. The `accept` right connects the [authenticated event intake](../extensions/events/index.md) to the extension's private PostgreSQL resource. The host inspects receipts and pending work with `inspect`. A private `skip` resolves one failed position. The `report` right accepts authenticated [writer reports](../extensions/events/index.md#diagnose-a-writer). |
+| Maxitor 4.29.0 | `core-reads` | Only `events`, capacity 1. The private `version-events` and `enabled-plugins` reads supply scoped contracts and installation periods. |
+| Maxitor 4.29.0 | `worker` | Only `events`, capacity 1. The `deliver` right enables [ordered delivery](../extensions/events/index.md#run-delivery) through the separately supervised worker. |
 
 In the [author walkthrough](../extensions/tutorial/index.md), both `maxitor-extension.yaml` and the profile entry for `probe` say `sockets: {probe-read: [version]}`. With `probe-read: {}` the administrator would grant a connection only, so setup refuses this wheel. A plugin dependency cannot grant or inherit a socket right. Follow [Making a socket in the core](../extensions/making-a-socket.md) to propose a new operation.
 
@@ -162,7 +162,7 @@ The core has the identifier `maxitor`. Its format 2 passport in `maxitor-core.ya
 ```yaml
 passport: 2
 id: maxitor
-version: 4.28.0
+version: 4.29.0
 reads:
   plugin-passport: [3, 4, 5, 6, 7]
   plugin-schema: [1]
@@ -369,7 +369,7 @@ A plugin’s backend connects as its version’s user through its own resource. 
 
 #### Guarding writes
 
-Maxitor 4.28.0 and SDK 2.5.0 let a plugin reject a write that waited while its installation was removed. [Notes 0.23.0](../../packages/maxitor-plugin-template/pyproject.toml) shows the complete setup.
+Maxitor 4.29.0 and SDK 2.5.0 let a plugin reject a write that waited while its installation was removed. [Notes 0.23.1](../../packages/maxitor-plugin-template/pyproject.toml) shows the complete setup.
 
 1. After verifying the bearer and its organization, use `InstallationAuthority.from_claims` to keep the signed `organization_id`, `installation_id`, `release` and `enabled_since` in `user.installation`. Never reconstruct them from a later lookup.
 2. Expose the SDK’s `lock_write_selection` on the [storage resource](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage.py) and [wrapper](../../packages/maxitor-plugin-template/src/maxitor_notes/storage/notes_storage_wrapper.py). Include [CheckInstallationWriteAction](../../packages/maxitor-plugin-sdk/src/maxitor_plugin_sdk/check_installation_write_action.py) in every managed write transaction before the first change. It takes the organization lock and then reads the selection in a fresh statement. Missing authority or a mismatch aborts the write.
@@ -1113,12 +1113,12 @@ Both pages keep their content inside `MaxitorCanvas`. A note has the stable anch
 **8. Checking and building.**
 
 ```bash
-maxitor plugin check . --core 4.28.0
-maxitor plugin build . --core 4.28.0
+maxitor plugin check . --core 4.29.0
+maxitor plugin build . --core 4.29.0
 uv build --wheel
 ```
 
-Run these commands from the project root with Maxitor 4.28.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
+Run these commands from the project root with Maxitor 4.29.0 installed. The check reads the project files. Use [`--core-wheel`](compatibility.md#check-another-build) to check another build and repeat `--extension` for each simulated release. The frontend build uses the installed core. The installer reviews the packaged wheel separately.
 
 **9. Releasing.** To PyPI (`uv publish`) or attached to a GitHub release; in the second case the file's `sha256` goes into the dependency declarations of those who depend on the plugin.
 
