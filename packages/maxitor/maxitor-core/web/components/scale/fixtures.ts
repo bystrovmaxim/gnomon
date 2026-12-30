@@ -74,7 +74,11 @@ function blocksOf(point: Point, now: number): CardBlock[] {
   ];
 }
 
-const SETS: Record<string, Point[]> = { list_test_history: PUBLICATIONS, list_graph_history: GRAPH, list_odd_history: ODD };
+// Keep the regular test history intact. A second sample marks just one publication as minor.
+const SETS: Record<string, Point[]> = {
+  list_test_history: PUBLICATIONS, list_graph_history: GRAPH, list_odd_history: ODD,
+  list_sample_history: PUBLICATIONS.map(point => point.id === "v2" ? { ...point, small: true } : point),
+};
 
 /** The test page's history, answered from the fixtures its setup names. */
 export function fixtureSource(history: PageHistory, watermark: string): HistorySource {
@@ -127,4 +131,9 @@ export const exampleHistory: PageHistory = {
     rollback: {tone: "red", look: "filled", lead: "solid", term: "Rolled back", def: "Restores a previous version."},
   },
   compare: ["diff", "side_by_side"],
+};
+
+export const exampleSmallHistory: PageHistory = {
+  ...exampleHistory, milestones: "list_sample_history",
+  small: "A smaller point marks a minor publication.",
 };

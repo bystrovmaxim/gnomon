@@ -519,7 +519,8 @@ export function DatePicker({ options, onDone }: { options: DatePickerOptions; on
 }
 
 /** Mount one picker over the page until it gives its answer; the answer resolves the promise. */
-function mount<Answer>(draw: (done: (answer: Answer | null) => void) => ReactNode): Promise<Answer | null> {
+function mount<Answer>(anchor: Anchor, draw: (done: (answer: Answer | null) => void) => ReactNode): Promise<Answer | null> {
+  const trigger = anchor instanceof HTMLElement && anchor.tabIndex >= 0 ? anchor : document.activeElement;
   return new Promise((resolveAnswer) => {
     const host = document.createElement("div");
     host.className = "mx-cal-host";
@@ -528,6 +529,10 @@ function mount<Answer>(draw: (done: (answer: Answer | null) => void) => ReactNod
     const done = (answer: Answer | null) => {
       root.unmount();
       host.remove();
+      // An outside press can focus another control after pointerdown. Keep that choice.
+      if (trigger instanceof HTMLElement) requestAnimationFrame(() => {
+        if (document.activeElement === document.body) trigger.focus();
+      });
       resolveAnswer(answer);
     };
     root.render(<>{isPhone() ? <div className="mx-cal-scrim" /> : null}{draw(done)}</>);
@@ -536,10 +541,10 @@ function mount<Answer>(draw: (done: (answer: Answer | null) => void) => ReactNod
 
 /** Open the date range picker beside ``anchor``; resolves to the range as the address writes it, or null when closed. */
 export function openDateRangePicker(options: RangePickerOptions): Promise<Range | null> {
-  return mount<Range>((done) => <DateRangePicker options={options} onDone={done} />);
+  return mount<Range>(options.anchor, (done) => <DateRangePicker options={options} onDone={done} />);
 }
 
 /** Open the date picker beside ``anchor``; resolves to the date as the address writes it, or null when closed. */
 export function openDatePicker(options: DatePickerOptions): Promise<Bound | null> {
-  return mount<Bound>((done) => <DatePicker options={options} onDone={done} />);
+  return mount<Bound>(options.anchor, (done) => <DatePicker options={options} onDone={done} />);
 }

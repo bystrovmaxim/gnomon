@@ -18,7 +18,7 @@ BUNDLE = ROOT / "bundle"
 BASELINE = ROOT / "baseline"
 OLD = "4.22.0"
 CURRENT_SDK = "2.5.0"
-CURRENT_NOTES = "maxitor-plugin-template==0.23.0"
+CURRENT_NOTES = "maxitor-plugin-template==0.23.1"
 
 
 def resolve(package, expected):

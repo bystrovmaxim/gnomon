@@ -609,7 +609,7 @@
         "Events"
       ],
       "variants": ["labeled StatusIcon", "inline StatusDisk", "resolved-color URI", "plain disk", "initials"],
-      "usage": "Fade the label only. Draft has three states. TestDrawing omits absent rows and cannot show all four."
+      "usage": "Fade only the label for an absent choice. Draft has three states. Changes always shows all four signs, including in the test drawing."
     },
     {
       "id": "panel.person",

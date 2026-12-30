@@ -221,6 +221,7 @@
         "packages/maxitor/maxitor-core/web/components/design-system/frameExamples.css",
         "packages/maxitor/maxitor-core/web/components/design-system/examples.tsx",
         "packages/maxitor/maxitor-core/web/components/scale/fixtures.ts",
+        "packages/maxitor/maxitor-core/web/lib/moment.ts",
         "packages/maxitor/maxitor-core/web/lib/notifications.ts",
         "packages/maxitor/maxitor-core/web/app/globals.css",
         "packages/maxitor/maxitor-core/web/components/design-system/DiagramExamples.tsx",
@@ -233,7 +234,18 @@
         "packages/maxitor/maxitor-core/web/components/design-system/diagramSamples/areas.json",
         "packages/maxitor/maxitor-core/web/components/design-system/diagramSamples/cards.json",
         "packages/maxitor/maxitor-core/web/components/design-system/diagramSamples/diagrams.json",
-        "packages/maxitor/maxitor-core/web/components/design-system/diagramSamples/map.json"
+        "packages/maxitor/maxitor-core/web/components/design-system/diagramSamples/map.json",
+        "packages/maxitor-panel/src/canvas/MaxitorCanvas.tsx",
+        "packages/maxitor-panel/src/canvas/canvas.css",
+        "packages/maxitor-panel/src/shell/Filters.tsx",
+        "packages/maxitor-panel/src/shell/shell.css",
+        "packages/maxitor-panel/src/compare/ChangeStepper.tsx",
+        "packages/maxitor-panel/src/pickers/DatePickers.tsx",
+        "packages/gnomon-graph-viewer/src/erd/hooks/useSvgPanZoom.ts",
+        "packages/gnomon-graph-viewer/src/lib/dotField.ts",
+        "packages/gnomon-graph-viewer/src/map/mapEngine.ts",
+        "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
+        "packages/maxitor/maxitor-core/web/app/(panel)/panel-test/[code]/[[...path]]/TestPage.tsx"
       ]
     },
     {
@@ -302,8 +314,49 @@
         "packages/maxitor/maxitor-core/web/components/design-system/frameExamples.css",
         "packages/maxitor/maxitor-core/web/components/design-system/examples.tsx",
         "packages/maxitor/maxitor-core/web/components/scale/fixtures.ts",
+        "packages/maxitor/maxitor-core/web/lib/moment.ts",
         "packages/maxitor/maxitor-core/web/lib/notifications.ts",
-        "packages/maxitor/maxitor-core/web/app/globals.css"
+        "packages/maxitor/maxitor-core/web/app/globals.css",
+        "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx"
+      ]
+    },
+    {
+      "id": "notes",
+      "kind": "screen",
+      "scenarios": "specs/097-maxitor-design-system/notes-scenarios.json",
+      "preview": [
+        "specs/084-notes-draft-published/mockup/index.html"
+      ],
+      "entries": [
+        "core.tree-marks",
+        "core.drawer",
+        "core.top-row",
+        "core.phone-side",
+        "core.scale",
+        "panel.canvas",
+        "panel.actions",
+        "panel.status",
+        "panel.note-tools",
+        "panel.note-heading",
+        "panel.note-warning",
+        "panel.stepper",
+        "panel.choice-filter",
+        "panel.date-filter",
+        "panel.dialog"
+      ],
+      "implementation": [
+        "packages/maxitor-plugin-template/web/app/[org]/notes/draft.ts",
+        "packages/maxitor-plugin-template/web/app/[org]/notes/compare.ts",
+        "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/DraftView.tsx",
+        "packages/maxitor-plugin-template/web/app/[org]/items/[item_id]/published/PublishedView.tsx",
+        "packages/maxitor-panel/src/canvas/MaxitorCanvas.tsx",
+        "packages/maxitor-panel/src/canvas/canvas.css",
+        "packages/maxitor-panel/src/shell/Filters.tsx",
+        "packages/maxitor-panel/src/shell/shell.css",
+        "packages/maxitor-panel/src/compare/ChangeStepper.tsx",
+        "packages/maxitor-panel/src/pickers/DatePickers.tsx",
+        "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
+        "packages/maxitor/maxitor-core/web/components/frame/frame.css"
       ]
     }
   ],
@@ -319,9 +372,14 @@
     "specs/097-maxitor-design-system/mockup/frame.tsx": [
       "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx",
       "packages/maxitor/maxitor-core/web/components/scale/fixtures.ts",
+      "packages/maxitor/maxitor-core/web/lib/moment.ts",
       "packages/maxitor/maxitor-core/web/components/frame/TreeHead.tsx",
       "packages/maxitor/maxitor-core/web/lib/colors.ts",
-      "packages/maxitor/maxitor-core/web/components/fields.tsx"
+      "packages/maxitor/maxitor-core/web/components/fields.tsx",
+      "packages/maxitor/maxitor-core/web/components/design-system/SamplePeople.tsx",
+      "packages/maxitor/maxitor-core/web/components/frame/PresenceView.tsx",
+      "packages/maxitor/maxitor-core/web/components/frame/NotificationStack.tsx",
+      "packages/maxitor/maxitor-core/web/lib/notifications.ts"
     ],
     "specs/097-maxitor-design-system/mockup/catalog.tsx": [
       "packages/maxitor/maxitor-core/web/components/frame/TreeHead.tsx",

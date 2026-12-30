@@ -1,16 +1,16 @@
 {
   "name": "gnomon-graph-viewer",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "contract": 1,
-  "sha256": "e1b322066def31ca21a616f9ba03444113dceeabedae504cf97a23173c369ded",
+  "sha256": "cbfeae5177a8c80fba75a468e0250e9111f5c0ddd80ba6f3a580912b970737f5",
   "files": [
     [
       "package-lock.json",
-      "7c48fcf0e7dfc56c421fd8a357d451b08652a84c9eb2ae4ef99e47df013b4aa6"
+      "7cd772d7a03491830d3eb191d187c43a30f2216d332abbfbce8fb51163e590f1"
     ],
     [
       "package.json",
-      "4d4fa737a8afe997b1d002e09d6aecb8d96d219ead6fae5cfba2e457145f4988"
+      "4b932e5e4a0b6c23018fb253b0577a1f193a8899efd4f1ced4be9c69eef1c4a5"
     ],
     [
       "src/assets/useCaseRoleActor.svg",
@@ -86,7 +86,7 @@
     ],
     [
       "src/erd/hooks/useSvgPanZoom.ts",
-      "d29da686ba3b417e2164d1f9ceb4cf8c4734fe92588a66d0e0028efb0b5308b3"
+      "ccbd1729f9940e581b41da953e5f230c525c52e9573603e0e43b609c8e41de7b"
     ],
     [
       "src/erd/index.ts",
@@ -179,6 +179,10 @@
     [
       "src/lib/domainTabKeys.ts",
       "ff1f3f2038305469440ae34fdbda887e8db8d7d997534a98b4a098e79163b41a"
+    ],
+    [
+      "src/lib/dotField.ts",
+      "acf0f00b4eac50dc7df9c986ae25b208c6522211510c0eac5b8559de38a32b6f"
     ],
     [
       "src/lib/dotWrap.test.ts",
@@ -538,7 +542,7 @@
     ],
     [
       "src/map/mapEngine.ts",
-      "9974760c717f4ef4db7eda0cfd835053719773f2c1e48f46aafffe161a915889"
+      "1fe5dfa5789c854af32747f22b1c7441d85cddee77654fee8220397085c25409"
     ],
     [
       "src/model/compare.ts",

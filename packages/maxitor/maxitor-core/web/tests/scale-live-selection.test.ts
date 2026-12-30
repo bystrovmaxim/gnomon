@@ -7,6 +7,7 @@ import * as geometry from "../components/scale/geometry.ts";
 import * as cache from "../components/scale/cache.ts";
 import * as moment from "../lib/moment.ts";
 import * as selection from "../components/scale/selection.ts";
+import * as smallPoints from "../components/scale/smallPoints.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -49,6 +50,7 @@ function mount(phone: boolean, mode: string) {
     "./scale.css": {}, "./selection": selection,
     "@maxitor/tokens": { PHONE_MEDIA: "(max-width: 640px)" },
     "@maxitor/panel/history": { inForce: () => null },
+    "./smallPoints": smallPoints,
     "@/components/scale/cache": cache, "@/components/scale/geometry": geometry,
     "@/components/scale/legendRows": { legendOf: () => [] },
     "@/components/scale/Pill": { Pill }, "@/components/scale/ScaleCard": { ScaleCard: () => null },
@@ -62,6 +64,7 @@ function mount(phone: boolean, mode: string) {
     ResizeObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {},
   });
   const props: any = {
+    persistPreference: false,
     watermark: "2026-11-19T10:00:00.123456Z", from: "2026-11-19T09:00:00.000000Z", at: null,
     mode, history: { compare: ["diff", "side_by_side"] }, source: null, title: "Published", page: "/published",
     counts: null, canStep: { older: true, newer: false },

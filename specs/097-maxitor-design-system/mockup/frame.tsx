@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { PersonDisk } from "@maxitor/panel";
+import { useSamplePeople } from "@/components/design-system/SamplePeople";
 import { Field } from "@/components/fields";
 import { Icon, Logo } from "@/components/marks";
 import { initials, colorOf } from "@/lib/colors";
 import { TreeMark } from "@/components/frame/treeMarks";
 import { TreeHead } from "@/components/frame/TreeHead";
 import { Scale } from "@/components/scale/Scale";
-import { fixtureSource } from "@/components/scale/fixtures";
+import { canStep, momentOf, msOf, stepMoment } from "@/lib/moment";
+import { exampleSmallHistory, fixtureSource } from "@/components/scale/fixtures";
 import type { Mode } from "@/components/scale/bridge";
 
 const account = {name:"Anna Meyer", email:"anna@example.com"};
@@ -21,24 +22,27 @@ const history: import("@maxitor/panel/protocol").PageHistory = {
   compare:["diff","side_by_side"],
 };
 const source = fixtureSource(history, watermark);
+const smallSource = fixtureSource(exampleSmallHistory, watermark);
 const noop = () => {};
 
-function Moment({mode, changeMode, show}: {mode:Mode, changeMode:(value:Mode)=>void,show:boolean}) {
+function Moment({mode, changeMode, show, small}: {small:boolean, mode:Mode, changeMode:(value:Mode)=>void,show:boolean}) {
   const [at,choose] = useState<string|null>(null);
   const [from,start] = useState(previous);
-  const moments=useRef<string[]>([]);
+  const [moments, changes]=useState<string[]>([]);
   const container=useRef<HTMLSpanElement>(null);
   useEffect(()=>{
     if(show)container.current?.querySelector<HTMLButtonElement>(".mx-pill-main")?.click();
   },[show]);
   return <span className="mx-slot mx-slot-moment" ref={container}>
-    <Scale title="Published" page="/sample/published" at={at} from={mode==="one"?null:from} mode={mode}
-      watermark={watermark} history={history} source={source} onChoose={choose} onMode={changeMode}
-      onRange={range=>{start(range.from);choose(range.at)}} onChanges={v=>{moments.current=v}}
+    <Scale persistPreference={false} title="Published" page="/sample/published" at={at} from={mode==="one"?null:from} mode={mode}
+      watermark={watermark} history={small ? exampleSmallHistory : history} source={small ? smallSource : source} onChoose={choose} onMode={changeMode}
+      onRange={range=>{start(range.from);choose(range.at)}} onChanges={changes}
       counts={mode==="one"?null:{added:2,removed:1,changed:3}} onMilestone={m=>choose(m.at)}
-      canStep={{older:true,newer:!!at}} onMilestones={noop} onStep={delta=>{
-        const values=[...moments.current].sort();
-        choose(delta<0 ? values.reverse().find(t=>t<(at??watermark))??previous : values.find(t=>t>(at??watermark))??null);
+      canStep={canStep(moments, at, watermark)} onMilestones={noop} onStep={delta=>{
+        const next = stepMoment(moments, at, watermark, delta);
+        if (next === undefined) return;
+        if (mode !== "one") start(momentOf(msOf(from) + msOf(next ?? watermark) - msOf(at ?? watermark)));
+        choose(next);
       }}/>
   </span>;
 }
@@ -93,6 +97,18 @@ function Registration(){
 export function FramePreview({state,entry,openCatalog}:{state:string,entry:string,openCatalog:()=>void}){
   const [work,select]=useState(state==="new"||entry==="core.registration"?"new":state==="choose"||entry==="core.chooser"?"choose":"Orchard");
   const [drawer,open]=useState((entry==="core.drawer"||entry==="core.tree")&&matchMedia("(max-width:520px)").matches);
+  const people = useSamplePeople(entry);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!drawer) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      open(false);
+      trigger.current?.focus();
+    }
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [drawer]);
   const [expanded,fold]=useState(true);
   const [collapsed,collapse]=useState(false);
   const [page,show]=useState("Published");
@@ -116,16 +132,17 @@ export function FramePreview({state,entry,openCatalog}:{state:string,entry:strin
   </div>;
   return <div className="mx-frame mx-catalog-sample-frame">
     <header className="mx-top">
-      {!welcome&&<button className="mx-burger" aria-label="Open tree" onClick={()=>open(!drawer)}><Icon.menu/></button>}
+      {!welcome&&<button ref={trigger} className="mx-burger" aria-label="Open tree" onClick={()=>open(!drawer)}><Icon.menu/></button>}
       <span className="mx-logo"><span className="mx-logo-mark">M</span><span className="mx-logo-name">Maxitor</span></span>
       {!welcome&&<>
         <span className="mx-org"><button type="button" className="mx-path-link mx-org-name" onClick={()=>select("choose")}>{work}</button></span>
         <nav className="mx-path"><span className="mx-path-sep">/</span>Notes<span className="mx-path-sep">/</span>{page}</nav>
-        <span className="mx-people"><PersonDisk name="Olivia King" colour="teal"/></span>
-        <Moment mode={mode} changeMode={changeMode} show={state==="scale"}/>
+        <span className="mx-slot mx-people" data-slot="presence">{people.people}</span>
+        <Moment mode={mode} changeMode={changeMode} small={entry==="core.small-points" && state==="default"} show={state==="scale" || entry==="core.small-points" && state==="default"}/>
       </>}
       <Account initial={entry==="core.avatar"} state={state} openCatalog={openCatalog} select={select}/>
     </header>
+    {!welcome && people.feedback}
     {work==="new"?<Registration/>:work==="choose"?<div className="pick"><div className="inner">
       <h2>Choose an organization</h2><div className="sub">{account.email} works in 2 organizations.</div>
       {teams.slice(0,2).map(o=><button key={o} className="orow" onClick={()=>select(o)}>

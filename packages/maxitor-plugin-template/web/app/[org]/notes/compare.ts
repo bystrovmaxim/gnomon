@@ -3,7 +3,7 @@
 // Pure functions, checked without a browser.
 
 /** A published note as the comparison reads it. */
-export type ComparedNote = { id: string; writer_name: string; body: string };
+export type ComparedNote = { id: string; writer_name: string; body: string; state?: string };
 
 /** What happened to a note between A and B. */
 export type NoteChange = "added" | "changed" | "removed" | "unchanged";
@@ -39,7 +39,7 @@ export function compareNotes<Note extends ComparedNote>(
   for (const note of shown) {
     const was = before.get(note.id);
     // A note the other moment lacks is added — removed on A's side —, unless the page says what its arrival is.
-    status.set(note.id, !was ? (arrival?.(note) ?? (side === "a" ? "removed" : "added")) : was.body !== note.body ? "changed" : "unchanged");
+    status.set(note.id, !was ? (arrival?.(note) ?? (side === "a" ? "removed" : "added")) : was.body !== note.body || was.state !== note.state ? "changed" : "unchanged");
   }
   const ghosts = side === null ? other.filter((note) => !status.has(note.id)) : [];
   for (const note of ghosts) status.set(note.id, "removed");

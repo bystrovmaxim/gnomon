@@ -6,7 +6,7 @@
 "use client";
 
 import { PALETTE, paletteColour, type PaletteColour } from "@maxitor/tokens";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { StatusDisk } from "../compare/StatusDisk";
 import { openDateRangePicker } from "../pickers/DatePickers";
@@ -63,17 +63,34 @@ export function Filters({ sections, query, write }: { sections: FilterSection[];
   const [folded, setFolded] = useState(true);
   const on = filtersOn(sections.map((section) => section.param), query);
   const panel = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const dismiss = useCallback(() => {
+    setFolded(true);
+    toggle.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (folded) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || !toggle.current?.getClientRects().length) return;
+      // The first Escape belongs to the picker above the sheet.
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      event.preventDefault();
+      dismiss();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [folded, dismiss]);
   return (
     <>
       <aside ref={panel} className={`mx-filters${illustrated ? " illustrated" : ""}${folded ? " folded" : ""}`} aria-label="Filters" data-shell="filters" onWheel={(event) => event.stopPropagation()}>
-        {!folded ? <div className="mx-filters-scrim" onClick={() => setFolded(true)} /> : null}
-        <button type="button" className="mx-filters-button" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+        {!folded ? <div className="mx-filters-scrim" onClick={dismiss} /> : null}
+        <button ref={toggle} type="button" className="mx-filters-button" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
           Filters{on ? <span className="mx-count">{on}</span> : null}
         </button>
         <div className="mx-filters-body">
           <div className="mx-filters-sheet-head">
             <b>Filters</b>
-            <button type="button" onClick={() => setFolded(true)}>Done</button>
+            <button type="button" onClick={dismiss}>Done</button>
           </div>
           {sections.map((section, index) => (
             <section key={section.param} className="mx-filter" data-filter={section.param}>
@@ -222,8 +239,10 @@ function Numbers({ section, value, write }: { section: RangeFilter; value: strin
 function Dates({ section, value, write, panel }: { section: RangeFilter; value: string | undefined; write: Write; panel: React.RefObject<HTMLElement | null> }) {
   const range = readRange(value);
   const [opened, setOpened] = useState(false);
-  const choose = async () => {
+  const choose = async (trigger: HTMLButtonElement) => {
     if (opened || !panel.current) return;
+    // The panel positions the picker, but the selected bound owns keyboard focus.
+    trigger.focus();
     setOpened(true);
     const chosenRange = await openDateRangePicker({ anchor: panel.current, min: section.min, max: section.max, value: range, presets: section.presets });
     setOpened(false);
@@ -233,7 +252,7 @@ function Dates({ section, value, write, panel }: { section: RangeFilter; value: 
     const bound = range[which];
     const how = bound ? howSet(bound, which === "to") : "";
     return (
-      <button type="button" className={`mx-filter-row field${bound ? " on" : ""}${opened ? " open" : ""}`} onClick={choose} data-bound={which}>
+      <button type="button" className={`mx-filter-row field${bound ? " on" : ""}${opened ? " open" : ""}`} onClick={(event) => void choose(event.currentTarget)} data-bound={which}>
         <span className="mx-disk mark"><CalendarMark /></span>
         <span className="mx-filter-label">
           <span className="mx-filter-pre">{which === "from" ? "From " : "To "}</span>

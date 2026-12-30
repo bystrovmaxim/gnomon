@@ -85,7 +85,7 @@ export function DraftView({
   // A comparison: what happened to each change of the draft between A and B, stepped with its card — in Diff B's draft
   // against A's, in Side by side each panel its own moment's draft against the other's.
   const { side } = useMoment();
-  const asNote = (change: Change) => ({ id: change.note_id, writer_name: change.writer_name, body: `${change.state}|${change.body}` });
+  const asNote = (change: Change) => ({ id: change.note_id, writer_name: change.writer_name, state: change.state, body: change.body });
   // A change the other moment's draft lacks wears its own state, so its halo says what its card says.
   const stateOf = new Map([...changes, ...(other ?? [])].map((change) => [change.note_id, change.state]));
   const arrival = (note: { id: string }) => ({ new: "added", changed: "changed", deleted: "removed" } as const)[stateOf.get(note.id) ?? "new"];

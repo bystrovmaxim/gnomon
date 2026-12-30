@@ -13,7 +13,8 @@ import { TreeHead } from "@/components/frame/TreeHead";
 import { useBranchView } from "@/components/frame/useBranchView";
 import { Scale } from "@/components/scale/Scale";
 import { ScaleContext, type Mode, type ScaleBridge } from "@/components/scale/bridge";
-import { exampleHistory, exampleWatermark, fixtureSource } from "@/components/scale/fixtures";
+import { exampleHistory, exampleSmallHistory, exampleWatermark, fixtureSource } from "@/components/scale/fixtures";
+import { canStep, momentOf, msOf, stepMoment } from "@/lib/moment";
 import type { Milestone } from "@maxitor/panel/history";
 import { colorOf } from "@/lib/colors";
 import { ExampleHost } from "./ExampleHost";
@@ -24,6 +25,7 @@ import "./frameExamples.css";
 
 const previous = "2026-04-14T12:00:00.000000Z";
 const source = fixtureSource(exampleHistory, exampleWatermark);
+const smallSource = fixtureSource(exampleSmallHistory, exampleWatermark);
 const teams = ["Orchard", "Payments", "Northwind", "Moonrise"];
 const ignore = () => undefined;
 
@@ -84,12 +86,16 @@ export function FrameExamples({entry, state}: ExampleProps) {
     stepper.current = callback;
     return () => { if (stepper.current === callback) stepper.current = null; };
   }, []);
-  const ordered = useMemo(() => Array.from(new Set([...moments, ...milestones.map(m => m.at), previous])).sort(), [moments, milestones]);
-  const older = [...ordered].reverse().find(t => t < (at ?? exampleWatermark));
+  const small = entry === "core.small-points" && state === "default";
   const step = useCallback((direction: -1 | 1) => {
-    if (direction === -1) { if (older) choose(older); }
-    else if (at) choose(ordered.find(t => t > at) ?? null);
-  }, [ordered, at, older]);
+    const next = stepMoment(moments, at, exampleWatermark, direction);
+    if (next === undefined) return;
+    if (mode !== "one") {
+      const shift = msOf(next ?? exampleWatermark) - msOf(at ?? exampleWatermark);
+      start(momentOf(msOf(from) + shift));
+    }
+    choose(next);
+  }, [moments, at, from, mode]);
   const bridge = useMemo<ScaleBridge>(() => ({
     watermark: exampleWatermark, giveHistory: ignore, counts: count, connectStepper,
     moment: {at, from: mode === "one" ? null : from, mode},
@@ -125,10 +131,11 @@ export function FrameExamples({entry, state}: ExampleProps) {
       onDismiss={visible ? () => showMenu(false) : people.dismiss}
       moment={welcome ? undefined :
         <Scale persistPreference={false} initiallyOpen={state === "scale" || state === "default" && timeline} title={page} page="/sample/published"
-          at={at} from={bridge.moment.from} mode={mode} watermark={exampleWatermark} history={exampleHistory} source={source}
+          at={at} from={bridge.moment.from} mode={mode} watermark={exampleWatermark}
+          history={small ? exampleSmallHistory : exampleHistory} source={small ? smallSource : source}
           onChoose={choose} onMode={changeMode} onRange={range => { start(range.from); choose(range.at); }}
           onChanges={changes} counts={counts} onMilestone={m => choose(m.at)} onMilestones={remember}
-          canStep={{older: !!older, newer: !!at}} onStep={step}/>}>
+          canStep={canStep(moments, at, exampleWatermark)} onStep={step}/>}>
       <AccountMenu account={account} open={visible} onOpenChange={showMenu}
         invite={state === "admin" ? {name: organization} : undefined}
         sample={{onSelect: select, onRegister: () => select("new"), onCatalog: openCatalog}}/>

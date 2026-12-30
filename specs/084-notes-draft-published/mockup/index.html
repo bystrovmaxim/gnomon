@@ -3858,6 +3858,32 @@ mark {
   inset: 0;
 }
 
+.mx-halves { display: flex; width: 100%; height: 100%; }
+.mx-half { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.mx-half + .mx-half { border-left: var(--mx-line-width) solid var(--mx-line-3); }
+.mx-half-head { flex-shrink: 0; height: var(--mx-side-head); display: flex; align-items: center; gap: var(--mx-space-4); padding: 0 var(--mx-space-5); font-size: var(--mx-text-scale); color: var(--mx-ink-3); background: var(--mx-surface); border-bottom: var(--mx-line-width) solid var(--mx-line); }
+.mx-half-head b { flex: 1; min-width: 0; color: var(--mx-ink); font-weight: var(--mx-weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-half-side { font-weight: var(--mx-weight-heavy); }
+.mx-half-side.a { color: var(--mx-side-a); }
+.mx-half-side.b { color: var(--mx-side-b); }
+.mx-track-switch { flex-shrink: 0; height: var(--mx-icon-lg); padding: 0 var(--mx-space-4); font: inherit; font-size: var(--mx-text-sm); font-weight: var(--mx-weight-bold); border: 0; border-radius: var(--mx-radius-sm); color: var(--mx-muted); background: transparent; cursor: pointer; }
+.mx-track-switch.on { color: var(--mx-side-b); background: var(--mx-track-on); }
+.mx-flip { display: none; gap: var(--mx-space-1); padding: var(--mx-space-1); border: var(--mx-line-width) solid var(--mx-line-3); border-radius: var(--mx-radius-md); flex-shrink: 0; }
+.mx-flip button { width: var(--mx-row); height: var(--mx-icon-lg); border: 0; border-radius: var(--mx-radius-sm); font: inherit; font-size: var(--mx-text-scale); font-weight: var(--mx-weight-heavy); color: var(--mx-ink-3); background: transparent; cursor: pointer; }
+.mx-flip button.a.on { background: var(--mx-side-a); color: var(--mx-on-ink); }
+.mx-flip button.b.on { background: var(--mx-side-b); color: var(--mx-on-ink); }
+.mx-half-body { flex: 1; min-height: 0; position: relative; }
+.mx-half-note { position: absolute; top: var(--mx-space-5); left: 50%; transform: translateX(-50%); z-index: 20; padding: var(--mx-space-2) var(--mx-space-5); border-radius: var(--mx-radius-md); font-size: var(--mx-text-pill); font-weight: var(--mx-weight-bold); color: var(--mx-on-ink); background: var(--mx-note); white-space: nowrap; pointer-events: none; }
+.mx-half-note code { font-family: var(--mx-mono); font-size: var(--mx-text-scale); background: var(--mx-note-code); padding: 0 var(--mx-space-2); border-radius: var(--mx-radius-xs); }
+@media (max-width: 520px) {
+  .mx-halves { position: relative; }
+  .mx-half { position: absolute; inset: 0; }
+  .mx-half:not(.phone-shown) { visibility: hidden; }
+  .mx-half + .mx-half { border-left: 0; }
+  .mx-flip { display: inline-flex; }
+  .mx-half-side { display: none; }
+}
+
 .mx-panel-frame.waiting {
   opacity: 0;
 }
@@ -4242,6 +4268,17 @@ button.mx-filter-row.field { cursor: pointer; }
 .nt-page { position: absolute; left: 0; top: 0; width: 872px; display: flex; flex-direction: column; gap: 16px; }
 .nt-page .nt-grid { position: static; }
 .nt-page .nt-revision { position: static; width: auto; }
+.nt-page.nt-half { gap: 80px; width: 866px; }
+.nt-half .nt-grid { gap: 13px; }
+.nt-half .nt-card { box-sizing: border-box; min-height: 146px; border: 1px solid var(--paint); }
+.nt-half .nt-card:not([data-status="unchanged"]) { box-shadow: 0 0 64px color-mix(in srgb, var(--paint) 34%, transparent); }
+.nt-half .nt-card[data-status="unchanged"] { opacity: .33; }
+.nt-half .nt-card:is(.fresh, .tracked) { outline: var(--mx-glow) solid var(--mx-glow-line); opacity: 1; }
+.nt-half .mx-card-head { align-items: center; margin: 0; line-height: 1.15; }
+.nt-half small { color: var(--mx-muted); margin-top: auto; }
+.nt-half .nt-mark { align-self: flex-start; cursor: pointer; border: 0; font-size: var(--mx-text-sm); }
+.mx-shell:has(.nt-half) .mx-filter-row.absent:not(.off) { opacity: 1; }
+.mx-shell:has(.nt-half) .mx-filter-row.absent .mx-filter-label { opacity: var(--mx-absent); }
 .nt-head { display: flex; align-items: center; gap: var(--mx-space-4); flex-wrap: wrap; min-height: var(--mx-control); }
 .nt-head span { color: var(--mx-muted); font-size: var(--mx-text-sm); }
 .nt-head .nt-counts { margin-left: auto; display: inline-flex; align-items: center; gap: var(--mx-space-6); }
@@ -4272,8 +4309,47 @@ button.mx-filter-row.field { cursor: pointer; }
 @media (max-width: 520px) { .nt-toast { left: 12px; right: 12px; transform: none; white-space: normal; bottom: 120px; } }
 .nt-tools { flex-shrink: 0; }
 .mx-actions { align-items: center; }
-.mx-actions .cstep-o { position: static; }
-.mx-actions .cstep-o .pill { height: var(--mx-control); }
+.mx-diff-sign { font-weight: var(--mx-weight-heavy); }
+.mx-diff-sign[data-status="added"] { color: var(--mx-change-added); }
+.mx-diff-sign[data-status="changed"] { color: var(--mx-change-changed); }
+.mx-diff-sign[data-status="removed"] { color: var(--mx-change-removed); }
+
+.mx-diff-card { position: absolute; z-index: var(--mx-layer-shell-pop); width: var(--mx-diff-card); box-sizing: border-box; max-height: var(--mx-stepper-height); overflow-y: auto; padding: var(--mx-filter-pad) var(--mx-space-5); font-size: var(--mx-text-scale); line-height: 1.45; color: var(--mx-ink-2); background: var(--mx-surface); border: var(--mx-line-width) solid var(--mx-line); border-radius: var(--mx-radius-md); box-shadow: var(--mx-shadow-tip); }
+.mx-diff-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mx-space-4); font-weight: var(--mx-weight-bold); color: var(--mx-ink); margin-bottom: var(--mx-space-2); overflow-wrap: anywhere; }
+.mx-diff-row { display: grid; grid-template-columns: minmax(calc(7 * var(--mx-filter-pad)), auto) 1fr; gap: var(--mx-space-3); padding: var(--mx-space-2) 0; border-top: var(--mx-line-width) solid var(--mx-line-2); overflow-wrap: anywhere; }
+.mx-diff-path { color: var(--mx-muted); word-break: break-all; }
+.mx-diff-quiet { color: var(--mx-muted); }
+.mx-diff-group { margin-top: var(--mx-space-3); }
+.mx-diff-group-name { font-weight: var(--mx-weight-bold); color: var(--mx-pill-arrow); }
+
+.mx-stepper { position: relative; height: var(--mx-pill-height); display: inline-flex; align-items: center; border-radius: var(--mx-radius-md); background: var(--mx-surface-glass); border: var(--mx-line-width) solid var(--mx-line); box-shadow: var(--mx-shadow-float); flex-shrink: 0; }
+.mx-stepper.open { background: var(--mx-pill-open); }
+.mx-stepper-arrow { width: var(--mx-pill-arrow-width); height: var(--mx-pill-height); border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; color: var(--mx-pill-arrow); cursor: pointer; border-radius: var(--mx-radius-md); }
+.mx-stepper-arrow:hover { background: var(--mx-hover); color: var(--mx-ink); }
+.mx-stepper-arrow svg, .mx-stepper-middle svg { width: var(--mx-icon); height: var(--mx-icon); }
+.mx-stepper-hairline { width: var(--mx-line-width); height: var(--mx-pill-hairline-height); background: var(--mx-pill-hairline); }
+.mx-stepper-middle { height: var(--mx-pill-height); border: 0; background: none; display: inline-flex; align-items: center; gap: var(--mx-space-3); padding: 0 var(--mx-space-3) 0 var(--mx-space-4); font: inherit; font-size: var(--mx-text-pill); color: var(--mx-pill-ink); white-space: nowrap; cursor: pointer; }
+.mx-stepper-middle b { color: var(--mx-ink); font-weight: var(--mx-weight-bold); font-variant-numeric: tabular-nums; }
+.mx-stepper-middle svg { color: var(--mx-muted); }
+.mx-stepper-list { position: absolute; top: calc(100% + var(--mx-scale-gap)); right: 0; width: var(--mx-stepper-list); max-width: calc(100vw - 2 * var(--mx-scale-edge)); max-height: var(--mx-stepper-height); overflow-y: auto; padding: var(--mx-space-2) 0; box-sizing: border-box; background: var(--mx-surface); border: var(--mx-line-width) solid var(--mx-line); border-radius: var(--mx-scale-card-radius); box-shadow: var(--mx-shadow-scale); scrollbar-width: thin; overscroll-behavior: contain; }
+.mx-stepper-rows { position: relative; }
+.mx-stepper-group, .mx-stepper-row { position: absolute; left: 0; right: 0; height: var(--mx-row); box-sizing: border-box; padding: 0 var(--mx-space-5); }
+.mx-stepper-group { display: flex; align-items: flex-end; padding-bottom: var(--mx-space-2); font-size: var(--mx-text-sm); font-weight: var(--mx-weight-bold); color: var(--mx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-stepper-row { display: flex; align-items: center; gap: var(--mx-space-4); border: 0; background: none; font: inherit; font-size: var(--mx-text-pill); color: var(--mx-ink); text-align: left; cursor: pointer; }
+.mx-stepper-row:hover { background: var(--mx-pill); }
+.mx-stepper-row.on { background: var(--mx-selected); }
+.mx-stepper-row .mx-diff-sign { width: var(--mx-filter-pad); flex-shrink: 0; }
+.mx-stepper-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-stepper-detail { max-width: 40%; flex-shrink: 0; font-size: var(--mx-text-sm); color: var(--mx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+
+@media (max-width: 520px) {
+  .mx-stepper-list { top: auto; bottom: calc(100% + var(--mx-scale-gap)); }
+}
+
+.mx-filter-label input[type=date] { display: block; max-width: 100%; color: inherit; background: transparent; font: inherit; border: 0; }
+.mx-filter-label input[type=date]:focus-visible { outline: 2px solid var(--mx-accent); }
+
 .nt-tools button { white-space: nowrap; }
 .nt-card > .nt-kind { margin-top: calc(var(--mx-space-2) * -1); }
 .nt-card.meets { border-color: #fdba74; }
@@ -4301,7 +4377,7 @@ button.mx-filter-row.field { cursor: pointer; }
 }
 </script>
 <!-- The time scale and the change stepper of the accepted mockup of spec 074. -->
-<script type="text/plain" id="hist-css">/* The time scale and the change stepper, as the accepted mockup of spec 074 draws them (maxitor-web's track). */
+<script type="text/plain" id="hist-css">/* The time scale, as the accepted mockup of spec 074 draws them (maxitor-web's track). */
 :root { --page-bg: #e9edf1; --ink: #0f172a; --ink2: #1e293b; --muted: #64748b; --faint: #94a3b8; --line: rgba(15,23,42,.1); --line2: rgba(15,23,42,.06); --ok: #16a34a; --bad: #b91c1c; --warn: #b45309; --add: #16a34a; --rem: #dc2626; --chg: #d97706; }
 .avatar { width: 28px; height: 28px; border-radius: 50%; background: #cbd5e1; color: #1e293b; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
 .avatar.sm { width: 24px; height: 24px; font-size: 10px; }
@@ -4362,8 +4438,6 @@ button.mx-filter-row.field { cursor: pointer; }
 .chipB { background: var(--ink); color: #fff; }
 .cwrap { position: relative; display: inline-flex; }
 .cwrap .pill { margin: 0; }
-.cdrop { position: absolute; z-index: 40; top: 36px; left: 0; width: 380px; max-height: 430px; overflow-y: auto; background: #fff; border: 1px solid rgba(15,23,42,.1); border-radius: 12px; box-shadow: 0 12px 40px rgba(15,23,42,.16); padding: 10px 6px; }
-.cdrop .gh { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 2px 10px 6px; }
 .cr { display: flex; gap: 12px; align-items: center; padding: 7px 10px; border-radius: 7px; font-size: 13px; cursor: pointer; }
 .cr:hover, .cr.on { background: rgba(15,23,42,.05); }
 .cr .sg { width: 10px; font-weight: 700; text-align: center; }
@@ -4375,8 +4449,6 @@ button.mx-filter-row.field { cursor: pointer; }
 .dlg .grab { display: none; }
 .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 0 auto 10px; }
 .strip .chipA, .strip .chipB { height: 17px; }
-.half .cstep-o { top: auto; bottom: 10px; right: 12px; }
-.half .cstep-o .cdrop { top: auto; bottom: 40px; }
 .dcard { position: absolute; z-index: 9; width: 300px; box-sizing: border-box; padding: 10px 12px; font-size: 12px; line-height: 1.45; background: #fff; border: 1px solid rgba(15,23,42,.1); border-radius: 8px; box-shadow: 0 8px 30px rgba(15,23,42,.14), 0 1px 2px rgba(15,23,42,.06); color: #0f172a; }
 .dcard .dh { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; margin-bottom: 4px; }
 
@@ -4386,9 +4458,6 @@ button.mx-filter-row.field { cursor: pointer; }
 .lgd { position: absolute; right: 12px; bottom: 10px; z-index: 6; display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); cursor: default; background: rgba(255,255,255,.92); border: 1px solid var(--line2); padding: 6px 12px; border-radius: 8px; }
 .lgd span { display: inline-flex; align-items: center; gap: 5px; }
 .lgd i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-.cstep-o { position: absolute; top: 12px; right: 12px; z-index: 7; }
-.cstep-o .pill { background: rgba(255,255,255,.95); border: 1px solid rgba(15,23,42,.1); box-shadow: 0 1px 3px rgba(15,23,42,.08); }
-.cstep-o .cdrop { left: auto; right: 0; }
 .mtip .r1 { display: flex; align-items: center; gap: 8px; }
 .mtip .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 500; }
 .mtip .badge .ico { width: 13px; height: 13px; }
@@ -4431,12 +4500,9 @@ button.mx-filter-row.field { cursor: pointer; }
 .lg { margin-left: 0; width: 100%; }
 .zm button { height: 30px; padding: 0 9px; font-size: 12.5px; }
 .msgs.two { grid-template-columns: minmax(0,1fr); }
-.cdrop { position: fixed; }
 .dlg .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 0 auto 12px; }
 .hdr .pill .cnts { display: none; }
 .fp, .lgd, .hdr .room { display: none; }
-.cstep-o { top: auto; bottom: 10px; right: 12px; }
-.cstep-o .cdrop { top: auto; bottom: 40px; width: 330px; }
 .lgpop { left: 8px !important; right: 8px !important; width: auto; grid-template-columns: 1fr; }
 }
 
@@ -4445,9 +4511,16 @@ button.mx-filter-row.field { cursor: pointer; }
 .mx-panel.with-canvas { background-image: none; }
 .nt-node-count { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--mx-muted); background: var(--mx-hover); border-radius: 9px; padding: 0 7px; line-height: 18px; }
 .mx-top [data-slot="moment"] .pill { margin: 0 8px 0 0; }
-.cstep-o .ico, .mx-scale .ico { width: 18px; height: 18px; flex-shrink: 0; }
-.cstep-o .ico.sm, .mx-scale .ico.sm { width: 14px; height: 14px; }
-@media (max-width: 520px) { .mx-top [data-slot="moment"] { flex: 1; min-width: 0; } .mx-top .pill { width: 100%; } .cstep-o { top: 12px; right: 12px; } }
+@media (max-width: 520px) { .mx-top [data-slot="moment"] { flex: 1; min-width: 0; } .mx-top .pill { width: 100%; } }
+
+.mx-top .mx-slot[data-slot=moment] { min-width: 0; }
+.mx-top .pill .pb2 { min-width: 0; overflow: hidden; }
+.mx-top .pill .stp, .mx-top .pill .ico { flex-shrink: 0; }
+@media (max-width: 520px) {
+  .mx-top .mx-org, .mx-top .mx-path, .mx-top .mx-logo-name, .mx-top .cnts { display: none; }
+  .mx-top .pill .pb2 { flex: 1; }
+  .mx-top .pill .pb2 b { min-width: 0; }
+}
 </script>
 <script>
 const P = (d, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -4462,6 +4535,7 @@ const I = {
   trash: P('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', "ico sm"),
   dots: P('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
   menu: P('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  gear: '<svg class="ico sm" viewBox="0 0 24 24" fill="currentColor"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.09-.16-.26-.25-.44-.25-.06 0-.12.01-.17.03l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1q-.09-.03-.18-.03c-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.09.16.26.25.44.25.06 0 .12-.01.17-.03l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1q.09.03.18.03c.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64zm-1.98-1.71c.04.31.05.52.05.73s-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4m0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2"/></svg>',
   note: '<svg class="ico sm" viewBox="0 0 24 24" fill="currentColor"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></svg>',
   box: P('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "ico sm"),
   user: P('<circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0114 0"/>', "ico sm"),
@@ -4535,7 +4609,7 @@ function step(d) {
 function pill() {
   let label;
   if (cmp()) {
-    const c = S.page === "draft" ? rowsNow().reduce((m, r) => (m[r.k]++, m), { a: 0, c: 0, r: 0 }) : count(changes(setOf(S.from), setOf(S.at)));
+    const c = S.page === "draft" || splitView() ? rowsNow().reduce((m, r) => (m[r.k]++, m), { a: 0, c: 0, r: 0 }) : count(changes(setOf(S.from), setOf(S.at)));
     label = `<span class="ab">A</span><b>${esc(labOf(S.from, true))}</b>→<span class="ab">B</span><b>${esc(labOf(S.at, true))}</b>${S.phone ? "" : `<span class="md">· ${S.mode === "split" ? "side by side" : "diff"}</span>`}
       <span class="cnts"><span style="color:#16a34a">+${c.a}</span><span style="color:#dc2626">−${c.r}</span><span style="color:#d97706">~${c.c}</span></span>`;
   } else {
@@ -4550,26 +4624,43 @@ function pill() {
     ${S.at && !cmp() ? `<span class="dv"></span><button class="nowb" onclick="go({at:null,picker:false})">Now</button>` : ""}
   </span>`;
 }
+function toggleStepper(patch = {}) {
+  go({ stepper: !S.stepper, picker: false, ...patch });
+  DEV.pd.querySelector(S.stepper ? ".mx-stepper-row" : ".mx-stepper-middle")?.focus();
+}
 function changeStepper(rows) {
   const ch = rows.filter(r => r.k !== "u");
-  if (!ch.length) return `<div class="cstep-o"><span class="pill"><span class="pb2"><b>no changes</b></span></span></div>`;
-  const lbl = S.stepIdx === null ? `${ch.length} ${ch.length > 1 ? "changes" : "change"}` : `${S.stepIdx + 1} of ${ch.length} changes`;
-  const drop = S.stepper ? `<div class="cdrop"><div class="gh">${esc(ITEM.title)}</div>${ch.map((r, i) => {
-    const n = r.b || r.a;
-    return `<div class="cr${S.stepIdx === i ? " on" : ""}" onclick="go({stepIdx:${i},stepper:false,dcard:true})"><span class="sg ${r.k}">${{ a: "+", c: "~", r: "−" }[r.k]}</span><span class="cx">${esc(n.body)}</span><span class="ck">${{ a: "added", c: "changed", r: "deleted" }[r.k]}</span></div>`;
-  }).join("")}</div>` : "";
-  return `<div class="cstep-o"><span class="cwrap"><span class="pill${S.stepper ? " open" : ""}">
-    <button class="stp" onclick="stepCh(-1)">${I.left}</button><span class="dv"></span>
-    <button class="pb2" onclick="go({stepper:!S.stepper,picker:false})"><b>${lbl}</b>${I.chev}</button><span class="dv"></span>
-    <button class="stp" onclick="stepCh(1)">${I.right}</button></span>${drop}</span></div>`;
+  if (!ch.length) return "";
+  const lbl = S.stepIdx === null ? `${ch.length} ${ch.length > 1 ? "changes" : "change"}` : `${S.stepIdx + 1} of ${ch.length}`;
+  const lines = [];
+  let previous;
+  for (const [i, row] of ch.entries()) {
+    const n = row.b || row.a;
+    const status = KIND[row.k][0];
+    const writer = PEOPLE[n.writer]?.name ?? PEOPLE[ME].name;
+    if (writer !== previous) {
+      previous = writer;
+      lines.push(`<div class="mx-stepper-group" style="top:${lines.length * 30}px">${esc(writer)}</div>`);
+    }
+    lines.push(`<button type="button" class="mx-stepper-row${S.stepIdx === i ? " on" : ""}" style="top:${lines.length * 30}px" onclick="top.toggleStepper({stepIdx:${i},stepper:false,dcard:true})">
+      <span class="mx-diff-sign" data-status="${status}">${ERD_DIFF_SIGN[status]}</span><span class="mx-stepper-title" title="${esc(n.body)}">${esc(n.body)}</span></button>`);
+  }
+  const drop = S.stepper ? `<div class="mx-stepper-list" role="dialog" aria-label="Pick a change"><div class="mx-stepper-rows" style="height:${lines.length * 30}px">${lines.join("")}</div></div>` : "";
+  const arrow = by => `<button type="button" class="mx-stepper-arrow" aria-label="${by < 0 ? "Previous" : "Next"} change" onclick="top.stepCh(${by})">${by < 0 ? I.left : I.right}</button>`;
+  return `<div class="mx-stepper${S.stepper ? " open" : ""}" data-stepper role="group" aria-label="Changes">
+    ${arrow(-1)}<span class="mx-stepper-hairline" aria-hidden></span>
+    <button type="button" class="mx-stepper-middle" aria-haspopup="dialog" aria-expanded="${S.stepper}" onclick="top.toggleStepper()"><b>${lbl}</b>${I.chevron}</button>
+    <span class="mx-stepper-hairline" aria-hidden></span>${arrow(1)}${drop}</div>`;
 }
 function stepCh(d) { const n = rowsNow().filter(r => r.k !== "u").length; if (!n) return; go({ stepIdx: S.stepIdx === null ? (d > 0 ? 0 : n - 1) : (S.stepIdx + d + n) % n, stepper: false, dcard: true }); }
-function cmpRows() {
+function cmpRows(filtered = true) {
   const A = setOf(S.from), B = setOf(S.at), am = new Map(A.map(n => [n.id, n])), bm = new Map(B.map(n => [n.id, n]));
   const ids = [...new Set(B.map(n => n.id).concat(A.map(n => n.id)))];
   return ids.map(id => { const a = am.get(id), b = bm.get(id); return { id, a, b, k: !a ? "a" : !b ? "r" : a.body !== b.body ? "c" : "u", created: (b || a).created }; })
-    .sort((x, y) => x.created < y.created ? 1 : -1)
-    .filter(r => !hid(S.hideK, r.k) && !hid(S.hideAu, (r.b || r.a).writer));
+    .filter(r => !splitView() || (S.side === "a" ? r.a : r.b))
+    .map(r => !splitView() ? r : S.side === "a" ? { ...r, b: null } : { ...r, a: null })
+    .sort((x, y) => splitView() ? (x.a || x.b).t.localeCompare((y.a || y.b).t) || y.created.localeCompare(x.created) : x.created < y.created ? 1 : -1)
+    .filter(r => !filtered || (!hid(S.hideChanges, r.k) && !hid(S.hideAu, (r.b || r.a).writer) && withinDates(r.b || r.a)));
 }
 function modeSwitch() {
   const b = (m, ic, lb, ph) => {
@@ -4984,25 +5075,23 @@ const KIND = { a: ["added", "new"], c: ["changed", "changed"], r: ["removed", "d
 function hid(list, k) { return (list ? list.split(",") : []).includes(k); }
 
 /* The production icons: the core's marks.tsx (stroke 1.8) and the shell's icons.tsx (stroke 1.2). */
-const LINE = (d, small) => `<svg class="${small ? "ico sm" : "ico"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const MARK = {
-  menu: LINE('<path d="M4 7h16M4 12h16M4 17h16"/>'),
-  chevron: LINE('<path d="M6 9l6 6 6-6"/>'),
-  page: LINE('<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>', true),
-  sidebar: LINE('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>', true),
-  up: LINE('<path d="M12 19V5M6 11l6-6 6 6"/>', true),
-  down: LINE('<path d="M6 9l6 6 6-6"/>', true),
-  clock: LINE('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', true),
-  gear: LINE('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>', true),
-};
 const SHELL = d => `<svg class="mx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON = { plus: SHELL('<path d="M12 5v14M5 12h14"/>'), chevron: SHELL('<path d="M6 9l6 6 6-6"/>') };
+const ICON = { calendar: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', plus: SHELL('<path d="M12 5v14M5 12h14"/>'), chevron: SHELL('<path d="M6 9l6 6 6-6"/>') };
 
 /* ======================= state ======================= */
-const DEF = { page: "draft", phone: false, at: null, race: false, revs: [], draft: DRAFT0, hideK: "", hideAu: "", dlg: null, edit: null, editText: "", compose: "", choice: {}, title: "", picker: false, drawer: false, fopen: false, seq: 1, toast: null, mode: "one", from: null, hideSmall: false, legend: false, betw: false, stepIdx: null, stepper: false, dcard: false, sheet: null };
-const S = JSON.parse(JSON.stringify(DEF));
+const DEF = { written: [], changed: [], hideChanges: "", paint: "change", filter: null, comment: "", release: "", refusal: "", page: "draft", phone: false, at: null, race: false, revs: [], draft: DRAFT0, hideK: "", hideAu: "", dlg: null, edit: null, editText: "", compose: "", choice: {}, title: "", picker: false, drawer: false, fopen: false, seq: 1, toast: null, mode: "one", from: null, hideSmall: false, legend: false, betw: false, stepIdx: null, stepper: false, dcard: false, sheet: null };
+let S = JSON.parse(JSON.stringify(DEF));
+function remember(key, value) { S[key] = value; }
 let CUR = null;
-function go(patch) { CUR = null; Object.assign(S, patch); render(); }
+function go(patch) {
+  CUR = null;
+  if (patch.page && patch.page !== S.page || patch.mode && patch.mode !== S.mode) S.filter = null;
+  if (patch.dlg !== undefined) S.refusal = "";
+  if (splitView() && ["hideAu", "hideChanges", "written", "changed"].some(k => k in patch)) S.stepIdx = null;
+  Object.assign(S, patch);
+  if (S.side === "a") renderPanel();
+  else render();
+}
 
 /* ======================= the published notes: revisions in order ======================= */
 function revisions() { return REV.concat(S.race ? [V7] : [], S.revs); }
@@ -5080,7 +5169,13 @@ function deleteInDraft(id) {
 }
 function choose(id, c) { S.choice = { ...S.choice, [id]: c }; go({}); }
 function tgl(field, k) { const s = new Set(S[field] ? S[field].split(",") : []); s.has(k) ? s.delete(k) : s.add(k); go({ [field]: [...s].join(",") }); }
+function publishInput(field, value) {
+  remember(field, value);
+  const submit = DEV.pd.querySelector("[data-publish]");
+  submit.disabled = !S.title.trim() || !S.comment.trim() || submit.hasAttribute("data-undecided");
+}
 function doPublish() {
+  if (!S.draft.length) return go({ refusal: `Nothing changed since revision ${revisions().at(-1).n}: there is nothing to publish.` });
   const n = revisions().at(-1).n + 1, t = iso(ms(NOW) + 6e4 * (S.revs.length + 1)), ops = [];
   for (const d of S.draft) {
     if (theirs(d) && S.choice[d.id] !== "over") continue;
@@ -5088,25 +5183,25 @@ function doPublish() {
     else { const b = baseNote(d); ops.push(["put", d.id, d.body, b ? b.writer : ME, b ? b.created : t]); }
   }
   const given = S.draft.length - ops.length;
-  go({ revs: S.revs.concat([R(n, t, ME, S.title || "Refund approvals", ops)]), draft: [], page: "published", dlg: null, choice: {}, title: "", hideK: "", hideAu: "", toast: { text: `Published as v${n}: ${ops.length} ${ops.length === 1 ? "change" : "changes"}${given ? `; ${given} given up, gone from the draft` : ""}` } });
+  go({ revs: S.revs.concat([R(n, t, ME, S.title || "Refund approvals", ops)]), draft: [], page: "published", dlg: null, choice: {}, title: "", comment: "", release: "", hideK: "", hideAu: "", toast: { text: `Published as v${n}: ${ops.length} ${ops.length === 1 ? "change" : "changes"}${given ? `; ${given} given up, gone from the draft` : ""}` } });
 }
 
 /* ======================= the core's frame: the top row and the tree ======================= */
 const PAGE_NAME = { draft: "Draft", published: "Published" };
 function topHtml() {
   const path = ["Notes", ITEM.title, PAGE_NAME[S.page]].map((s, i) => `<span style="display:contents">${i ? '<span class="mx-path-sep">›</span>' : ""}<span class="mx-path-step">${esc(s)}</span></span>`).join("");
-  return `<button type="button" class="mx-burger" aria-label="The organization's tree" onclick="top.go({drawer:true,picker:false})">${MARK.menu}</button><span class="mx-logo"><span class="mx-logo-mark">M</span><span class="mx-logo-name">Maxitor</span></span><span class="mx-org"><a class="mx-org-name"><span class="mx-org-kind">org</span>${esc(ORG.name)}</a></span><nav class="mx-path" aria-label="Path">${path}</nav><span class="mx-slot" data-slot="moment">${pill()}</span><span class="mx-slot" data-slot="presence"></span><button type="button" class="mx-avatar" title="${PEOPLE[ME].name}">A</button>`;
+  return `<button type="button" class="mx-burger" aria-label="The organization's tree" onclick="top.go({drawer:true,picker:false})">${I.menu}</button><span class="mx-logo"><span class="mx-logo-mark">M</span><span class="mx-logo-name">Maxitor</span></span><span class="mx-org"><a class="mx-org-name"><span class="mx-org-kind">org</span>${esc(ORG.name)}</a></span><nav class="mx-path" aria-label="Path">${path}</nav><span class="mx-slot mx-slot-moment" data-slot="moment">${pill()}</span><span class="mx-slot" data-slot="presence"></span><button type="button" class="mx-avatar" title="${PEOPLE[ME].name}">${PEOPLE[ME].ini}</button>`;
 }
-function node(level, title, { top = false, fold = null, on = false, icon = MARK.page, click = "", count = 0 } = {}, children = "") {
-  return `<div role="treeitem"${fold ? ` aria-expanded="${fold === "open"}"` : ""}><a class="mx-node${top ? " top" : ""}${on ? " on" : ""}" style="padding-left:calc(${level} * var(--mx-space-6))" ${click ? `onclick="${click}"` : ""}><span class="mx-node-fold${fold === "shut" ? " shut" : ""}">${fold ? MARK.chevron : ""}</span><span class="mx-node-icon">${icon}</span><span class="mx-node-title">${esc(title)}</span>${count ? `<span class="nt-node-count">${count}</span>` : ""}</a>${children ? `<div role="group">${children}</div>` : ""}</div>`;
+function node(level, title, { top = false, fold = null, on = false, icon = I.note, click = "", count = 0 } = {}, children = "") {
+  return `<div role="treeitem"${fold ? ` aria-expanded="${fold === "open"}"` : ""}><a class="mx-node${top ? " top" : ""}${on ? " on" : ""}" style="padding-left:calc(${level} * var(--mx-space-6))" ${click ? `onclick="${click}"` : ""}><span class="mx-node-fold${fold === "shut" ? " shut" : ""}">${fold ? I.chevron : ""}</span><span class="mx-node-icon">${icon}</span><span class="mx-node-title">${esc(title)}</span>${count ? `<span class="nt-node-count">${count}</span>` : ""}</a>${children ? `<div role="group">${children}</div>` : ""}</div>`;
 }
 function treeHtml() {
   const page = p => `top.go({page:'${p}',drawer:false,edit:null,dlg:null,picker:false,fopen:false})`;
   const item = node(2, "Draft", { on: S.page === "draft", click: page("draft"), count: draftAt(moment()).length }) + node(2, "Published", { on: S.page === "published", click: page("published") });
   const items = node(1, "checkout-web", { fold: "shut" }) + node(1, ITEM.title, { fold: "open" }, item) + node(1, "ledger", { fold: "shut" });
-  return `<div class="mx-tree-head"><button type="button" class="mx-tree-button" aria-label="Collapse sidebar" title="Collapse sidebar">${MARK.sidebar}</button><a class="mx-tree-button" aria-label="Up" title="Up">${MARK.up}</a></div>
+  return `<div class="mx-tree-head"><button type="button" class="mx-tree-button" aria-label="Collapse sidebar" title="Collapse sidebar">${I.panel}</button><a class="mx-tree-button" aria-label="Up" title="Up">${I.back}</a></div>
     <div class="mx-tree-scroll" role="tree">${node(0, "Notes", { top: true, fold: "open" }, items)}</div>
-    <div class="mx-tree-foot" role="tree" aria-label="Settings">${node(0, "Settings", { top: true, fold: "shut", icon: MARK.gear })}</div>`;
+    <div class="mx-tree-foot" role="tree" aria-label="Settings">${node(0, "Settings", { top: true, fold: "shut", icon: I.gear })}</div>`;
 }
 const NT_ALERT = '<svg class="nt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>', NT_DRAFT = '<svg class="nt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5"/><path d="M9 17l1-3 4.5-4.5 2 2L12 16z"/></svg>', NT_CHECK = '<svg class="nt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
 /* ======================= the page in the right panel: the shell of @maxitor/panel ======================= */
@@ -5144,39 +5239,108 @@ function statusDiskUri(fill, sign, size = 14) {
 }
 // END shared production status disks
 const diskImg = uri => `<img class="nt-disk" src="${uri}" width="20" height="20" alt="">`;
-function filterSection() {
+// BEGIN shared change choices
+const CHANGE_FILTER = [{"key":"added","label":"Added","colour":"green","mark":"+"},{"key":"changed","label":"Changed","colour":"amber","mark":"~"},{"key":"removed","label":"Removed","colour":"red","mark":"−"},{"key":"unchanged","label":"Unchanged","colour":"grey","mark":"="}];
+// END shared change choices
+
+function filterSections() {
   if (S.page === "draft") {
-    const all = draftAt(moment()), n = k => all.filter(d => d.k === k).length;
-    return { param: "state", title: "State", field: "hideK", rows: [["a", "added", "New"], ["r", "removed", "Deleted"], ["c", "changed", "Changed"]].map(([k, st, label]) => ({ k, disk: diskImg(statusDiskUri(ERD_DIFF_COLOUR[st], ERD_DIFF_SIGN[st])), label, absent: !n(k) })) };
+    const all = draftAt(moment());
+    return [{ param: "state", title: "State", field: "hideK", rows: [["a", "added", "New"], ["c", "changed", "Changed"], ["r", "removed", "Deleted"]].map(([k, st, label]) => ({
+      k, disk: diskImg(statusDiskUri(ERD_DIFF_COLOUR[st], ERD_DIFF_SIGN[st])), label, absent: !all.some(d => d.k === k)
+    })) }];
   }
-  const all = Object.values(pubAt(moment()));
-  return { param: "author", title: "Authors", field: "hideAu", rows: Object.keys(PEOPLE).map(k => ({ k, disk: diskImg(statusDiskUri(PALETTE[paletteOf(k)], initials(PEOPLE[k].name), 9)), label: PEOPLE[k].name, absent: !all.some(x => x.writer === k) })) };
+  const all = Object.values(pubAt(S.side === "a" ? S.from : moment()));
+  const sections = [
+    { param: "author", title: "Authors", field: "hideAu", rows: Object.keys(PEOPLE).filter(k => all.some(x => x.writer === k)).map(k => ({
+      k, disk: diskImg(statusDiskUri(PALETTE[paletteOf(k)], initials(PEOPLE[k].name), 9)), label: PEOPLE[k].name
+    })) },
+    { param: "written", title: "Written" },
+    { param: "changed", title: "Last change" },
+  ];
+  if (cmp()) {
+    const available = new Set(cmpRows(false).map(row => row.k));
+    sections.unshift({ param: "change", title: "Changes", field: "hideChanges",
+      rows: CHANGE_FILTER.map(({ key, label, colour, mark }) => {
+        const k = { added: "a", removed: "r", changed: "c", unchanged: "u" }[key];
+        return { k, label, disk: diskImg(statusDiskUri(PALETTE[colour], mark)), absent: !available.has(k) };
+      })
+    });
+  }
+  return sections;
+}
+function withinDates(note) {
+  return ["written", "changed"].every(field => {
+    const day = (field === "written" ? note.created : note.t).slice(0, 10);
+    const [from, to] = S[field] || [];
+    return (!from || day >= from) && (!to || day <= to);
+  });
+}
+function dateRow(field, key, i) {
+  const value = S[field]?.[i] || "";
+  const label = i === 0 ? "From" : "To";
+  return `<label class="mx-filter-row field${value ? " on" : ""}" data-bound="${key}">
+    <span class="mx-disk mark">${ICON.calendar}</span><span class="mx-filter-label">
+    <span class="mx-filter-pre">${label}</span>
+    <input type="date" aria-label="${label}" value="${value}" onchange="top.selectDate('${field}',${i},this.value)"></span></label>`;
+}
+function selectDate(field, i, value) {
+  const range = [...(S[field] || ["", ""])];
+  range[i] = value;
+  go({ [field]: range });
+  DEV.pd.querySelector(`[data-filter="${field}"] input[aria-label="${i ? "To" : "From"}"]`)?.focus();
+}
+function toggleFilters() {
+  go({ fopen: !S.fopen });
+  DEV.pd.querySelector(S.fopen ? ".mx-filters-sheet-head button" : ".mx-filters-button").focus();
+}
+function toggleSection(key) {
+  const active = S.filter ?? filterSections()[0].param;
+  go({ filter: active === key ? "" : key });
+  DEV.pd.querySelector(`[data-filter="${key}"] .mx-filter-title`)?.focus();
 }
 function filtersHtml() {
-  const sec = filterSection(), on = (S[sec.field] ? S[sec.field].split(",").length : 0);
-  const rows = sec.rows.map(r => `<button type="button" role="checkbox" aria-checked="${!hid(S[sec.field], r.k)}" class="mx-filter-row${hid(S[sec.field], r.k) ? " off" : ""}${r.absent ? " absent" : ""}" onclick="top.tgl('${sec.field}','${r.k}')">${r.disk}<span class="mx-filter-label" title="${esc(r.label)}">${esc(r.label)}</span></button>`).join("");
-  return `<aside class="mx-filters${S.fopen ? "" : " folded"}" aria-label="Filters" data-shell="filters">${S.fopen ? `<div class="mx-filters-scrim" onclick="top.go({fopen:false})"></div>` : ""}<button type="button" class="mx-filters-button" aria-expanded="${S.fopen}" onclick="top.go({fopen:!top.S.fopen})">Filters${on ? `<span class="mx-count">${on}</span>` : ""}</button>
-    <div class="mx-filters-body"><div class="mx-filters-sheet-head"><b>Filters</b><button type="button" onclick="top.go({fopen:false})">Done</button></div><section class="mx-filter" data-filter="${sec.param}"><button type="button" class="mx-filter-title" aria-expanded="true">${ICON.chevron}${sec.title}</button><div class="mx-filter-rows">${rows}</div></section></div></aside>`;
+  const sections = filterSections();
+  const active = S.filter ?? sections[0].param;
+  const on = sections.filter(sec => sec.field ? S[sec.field] : S[sec.param]?.some(Boolean)).length;
+  const accordion = sections.map(sec => {
+    const open = active === sec.param;
+    const rows = !open ? "" : sec.rows
+      ? sec.rows.map(r => {
+        const selected = !hid(S[sec.field], r.k);
+        return `<button type="button" role="checkbox" aria-checked="${selected}" class="mx-filter-row${selected ? "" : " off"}${r.absent ? " absent" : ""}" onclick="top.tgl('${sec.field}','${r.k}')">${r.disk}<span class="mx-filter-label" title="${esc(r.label)}">${esc(r.label)}</span></button>`;
+      }).join("")
+      : dateRow(sec.param, "from", 0) + dateRow(sec.param, "to", 1);
+    return `<section class="mx-filter" data-filter="${sec.param}"><button type="button" class="mx-filter-title" aria-expanded="${open}" onclick="top.toggleSection('${sec.param}')">${ICON.chevron}${sec.title}</button>${open ? `<div class="mx-filter-rows">${rows}</div>` : ""}</section>`;
+  }).join("");
+  const paint = S.page === "published" && cmp() ? `<div class="mx-paint" role="radiogroup" aria-label="Paint by">${sections.slice(0,2).map(sec =>
+    `<button type="button" role="radio" title="Paint by ${sec.title}" aria-checked="${S.paint === sec.param}" class="${S.paint === sec.param ? "on" : ""}" onclick="top.go({paint:'${sec.param}',filter:'${sec.param}'})"><span></span></button>`).join("")}</div>` : "";
+  return `<aside class="mx-filters${S.fopen ? "" : " folded"}" aria-label="Filters" data-shell="filters">${S.fopen ? '<div class="mx-filters-scrim" onclick="top.toggleFilters()"></div>' : ""}
+    <button type="button" class="mx-filters-button" aria-expanded="${S.fopen}" onclick="top.toggleFilters()">Filters${on ? `<span class="mx-count">${on}</span>` : ""}</button>
+    <div class="mx-filters-body"><div class="mx-filters-sheet-head"><b>Filters</b><button type="button" onclick="top.toggleFilters()">Done</button></div>${accordion}${paint}</div></aside>`;
 }
 const barHtml = () => `<div class="mx-bar" role="toolbar" aria-label="View controls" data-shell="bar"><button type="button" data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-z="fit" aria-label="Fit" title="Fit">⊡</button><span class="mx-bar-value" aria-live="polite">100%</span><span class="mx-bar-sections"></span></div>`;
 /* The changes the page shows, in the order its cards stand: on Draft, Anna's own changes (the draft is a comparison
    with the published notes already); on Published, the comparison of A and B. */
 const draftOrder = list => [...list].sort((a, b) => a.t < b.t ? 1 : -1);
+function byWriter(a, b) {
+  const name = row => PEOPLE[(row.b || row.a).writer]?.name ?? PEOPLE[ME].name;
+  return name(a).localeCompare(name(b)) || Number(!a.b) - Number(!b.b);
+}
 function rowsNow() {
   if (!cmp()) return [];
-  if (S.page !== "draft") return cmpRows();
+  if (S.page !== "draft") return cmpRows().sort(byWriter);
   /* Draft compared: what Anna's draft gained, changed or gave up between A and B. */
   const A = new Map(draftAt(S.from).map(d => [d.id, d])), B = draftAt(S.at || nowT());
   return draftOrder(B.filter(d => { const a = A.get(d.id); return (!a || a.body !== d.body || a.k !== d.k) && !hid(S.hideK, d.k); }))
-    .map(d => ({ id: d.id, k: d.k, a: baseNote(d), b: d.k === "r" ? null : { body: d.body, writer: writerOf(d) } }));
+    .map(d => ({ id: d.id, k: d.k, a: baseNote(d), b: d.k === "r" ? null : { body: d.body, writer: writerOf(d) } })).sort(byWriter);
 }
-/* One row in the panel's top right corner: the core's change stepper first, then the page's actions. Both stand at
-   once whenever both are there — on Draft at now always — and the row never lets one cover the other. */
+/* Comparisons replace the page actions, including in Draft. */
 function actionsHtml() {
   const stepper = cmp() ? changeStepper(rowsNow()) : "";
-  const own = S.page === "draft" && !S.at;
+  const own = S.page === "draft" && !S.at && !cmp();
   if (!stepper && !own) return "";
-  return `<div class="mx-actions" data-shell="actions">${stepper}${own ? `<button type="button" class="mx-button mx-action" data-variant="primary" onclick="top.go({dlg:{kind:'new'},focus:true})">${ICON.plus}New note</button><button type="button" class="mx-button mx-action" data-variant="primary" ${S.draft.length ? `onclick="top.go({dlg:{kind:'publish'}})"` : 'disabled title="Nothing to publish: the draft is empty"'}>Publish</button>` : ""}</div>`;
+  return `<div class="mx-actions" data-shell="actions">${stepper}${own ? `<button type="button" class="mx-button mx-action" data-variant="primary" onclick="top.go({dlg:{kind:'new'},focus:true})">${ICON.plus}New note</button><button type="button" class="mx-button mx-action" data-variant="primary" onclick="top.go({dlg:{kind:'publish'}})">Publish</button>` : ""}</div>`;
 }
 const kindSpan = (k, extra = "") => `<span class="nt-kind ${KIND[k][0]}">${extra}${KIND[k][1]}</span>`;
 function counts(list) {
@@ -5188,16 +5352,16 @@ function draftCard(d, ro) {
   const b = baseNote(d), w = writerOf(d), th = ro ? null : theirs(d), editing = S.edit === d.id && !ro;
   const tools = ro || editing ? "" : `<span class="nt-tools">${d.k !== "r" ? `<button type="button" onclick="top.startEdit('${d.id}')">Edit</button>` : ""}<button type="button" onclick="top.go({dlg:{kind:'revert',id:'${d.id}'}})">Revert</button><button type="button" class="nt-more" aria-label="Note actions" onclick="top.go({dlg:{kind:'menu',id:'${d.id}'}})">⋯</button></span>`;
   let body = d.k === "a" ? `<div class="nt-body">${esc(d.body)}</div>` : d.k === "c" ? `<div class="nt-body">${wdiff(b.body, d.body)}</div>` : `<div class="nt-body nt-gone">${esc(b.body)}</div>`;
-  if (editing) body = `<div class="nt-edit"><textarea aria-label="The note's text" rows="4" oninput="top.S.editText=this.value">${esc(S.editText)}</textarea><div class="nt-row"><button type="button" onclick="top.cancelEdit()">Cancel</button><button type="button" class="nt-primary" onclick="top.saveEdit()">Save</button></div></div>`;
+  if (editing) body = `<div class="nt-edit"><textarea aria-label="The note's text" rows="4" oninput="top.remember('editText',this.value)">${esc(S.editText)}</textarea><div class="nt-row"><button type="button" onclick="top.cancelEdit()">Cancel</button><button type="button" class="nt-primary" onclick="top.saveEdit()">Save</button></div></div>`;
   const foot = editing ? "" : `<div class="nt-foot">${d.k === "a" ? "Written by you; not published yet" : `${w === ME ? "Your note" : first(w) + "'s note"} as v${d.base} has it · you ${d.k === "c" ? "changed" : "deleted"} it`}</div>`;
   const meet = th ? `<div class="nt-meet">${NT_ALERT}${esc(first(th.r.who))} ${th.op === "del" ? "deleted" : "changed"} it in v${th.r.n}, ${when(th.r.t)}: you choose when you publish.</div>` : "";
   const chosen = S.stepIdx !== null && (rowsNow()[S.stepIdx] || {}).id === d.id;
   return `<article class="mx-card nt-card k-${d.k}${th ? " meets" : ""}${chosen ? " fresh" : ""}" data-note="${d.id}"><div class="mx-card-head"><b>${esc(PEOPLE[w].name)}</b><span>${when(d.t)}</span>${tools}</div>${kindSpan(d.k)}${body}${foot}${meet}</article>`;
 }
 function draftScene() {
-  const ro = !!S.at, all = draftAt(S.at || nowT()), list = all.filter(d => !hid(S.hideK, d.k)), v = revInForce(moment());
+  const ro = !!S.at || cmp(), all = draftAt(S.at || nowT()), list = all.filter(d => !hid(S.hideK, d.k)), v = revInForce(moment());
   const base = all.length ? all[0].base : v.n;
-  let h = `<div class="mx-card nt-revision"><div class="nt-head"><span class="nt-ref dr">Draft</span><b>${ro ? `Your draft at ${esc(when(S.at))}` : "Your draft"}</b><span>seen by you alone · made over v${base} · published whole, as one revision${ro ? " · read only" : ""}</span>${counts(all)}</div></div>`;
+  let h = `<div class="mx-card nt-revision"><div class="nt-head"><span class="nt-ref dr">Draft</span><b>${S.at ? `Your draft at ${esc(when(S.at))}` : "Your draft"}</b><span>seen by you alone · made over v${base} · published whole, as one revision${ro ? " · read only" : ""}</span>${counts(all)}</div></div>`;
   const cf = ro ? [] : conflicts();
   if (cf.length) { const r = theirs(cf[0]).r; h += `<div class="nt-race">${NT_ALERT}<span><b>${esc(PEOPLE[r.who].name)}</b> published v${r.n} on ${when(r.t)}, after v${base} your draft was made over. ${cf.length} of your changes meet ${first(r.who)}'s: when you publish, you choose for each one — overwrite or give up. <a onclick="top.go({page:'published'})">See v${r.n}</a></span></div>`; }
   if (!all.length) h += `<div class="mx-empty-state" style="margin:0;max-width:none"><b>${ro ? "Your draft was empty at this moment" : "Your draft is empty"}</b>${ro ? "Nothing of yours was waiting to be published." : "Write a new note, or change or delete a published one on Published: the change waits here, seen by you alone, until you publish."}</div>`;
@@ -5213,26 +5377,44 @@ function pubCard(n, ro) {
   return `<article class="mx-card nt-card" data-note="${n.id}"><div class="mx-card-head"><b>${esc(PEOPLE[n.writer].name)}</b><span>${when(n.t)}</span>${by}${tools}</div><div class="nt-body">${esc(n.body)}</div>${mark}</article>`;
 }
 function pubScene() {
-  const ro = !!S.at, v = revInForce(moment()), all = Object.values(pubAt(moment())).sort((a, b) => a.created < b.created ? 1 : -1), list = all.filter(n => !hid(S.hideAu, n.writer));
+  const ro = !!S.at, v = revInForce(moment()), all = Object.values(pubAt(moment())).sort((a, b) => a.created < b.created ? 1 : -1), list = all.filter(n => !hid(S.hideAu, n.writer) && withinDates(n));
   const mine = ro ? 0 : S.draft.length, authors = new Set(all.map(n => n.writer)).size;
   let h = `<div class="mx-card nt-revision"><div class="nt-head"><span class="nt-ref">v${v.n}</span><b>${esc(v.title)}</b><span>${esc(PEOPLE[v.who].name)} published it ${when(v.t)}${v.release ? ` · release ${esc(v.release)}` : ""} · ${all.length} notes by ${authors} authors · read only</span>${mine ? `<button type="button" onclick="top.go({page:'draft'})">Your draft: ${mine}</button>` : ""}</div></div>`;
-  h += list.length ? `<div class="mx-cards nt-grid">${list.map(n => pubCard(n, ro)).join("")}</div>` : `<div class="mx-empty-state" style="margin:0;max-width:none"><b>Nothing to show</b>The Authors filter hides every published note.</div>`;
+  h += list.length ? `<div class="mx-cards nt-grid">${list.map(n => pubCard(n, ro)).join("")}</div>` : `<div class="mx-empty-state" style="margin:0;max-width:none"><b>Nothing to show</b>The filters hide every published note.</div>`;
   return `<div class="nt-page">${h}</div>`;
 }
 
 function diffCard(r, i) {
   const n = r.b || r.a, k = { a: "a", c: "c", r: "r" }[r.k], hl = i >= 0 && i === S.stepIdx ? " fresh" : "";
   const body = r.k === "c" && r.a && r.b ? `<div class="nt-body">${wdiff(r.a.body, r.b.body)}</div>` : r.k === "r" ? `<div class="nt-body nt-gone">${esc(n.body)}</div>` : `<div class="nt-body">${esc(n.body)}</div>`;
-  return `<article class="mx-card nt-card${r.k === "u" ? "" : " k-" + r.k}${hl}" data-note="${r.id}"><div class="mx-card-head"><b>${esc(PEOPLE[n.writer].name)}</b><span>${when((r.b || r.a).t)}</span></div>${r.k === "u" ? "" : `<span class="nt-kind ${KIND[k][0]}">${{ a: "added", c: "changed", r: "deleted" }[r.k]}</span>`}${body}</article>`;
+  return `<article class="mx-card nt-card${r.k === "u" ? "" : " k-" + r.k}${hl}" data-note="${r.id}" style="${S.paint === "author" ? `border-color:${PALETTE[paletteOf(n.writer)]}` : ""}"><div class="mx-card-head"><b>${esc(PEOPLE[n.writer].name)}</b><span>${when((r.b || r.a).t)}</span></div>${r.k === "u" ? "" : `<span class="nt-kind ${KIND[k][0]}">${{ a: "added", c: "changed", r: "deleted" }[r.k]}</span>`}${body}</article>`;
+}
+function splitView() { return S.page === "published" && S.mode === "split" && cmp(); }
+function sideScene(v, rows, changes) {
+  const all = cmpRows(false);
+  const authors = new Set(all.map(r => (r.a || r.b).writer)).size;
+  const mine = S.side === "a" || S.at ? [] : S.draft;
+  const draft = "top.go({page:'draft',mode:'one',from:null,stepIdx:null,stepper:false})";
+  const head = `<div class="mx-card nt-revision"><div class="nt-head"><span class="nt-ref">v${v.n}</span><b>${esc(v.title)}</b>
+    <span>${esc(PEOPLE[v.who].name)} published it ${when(v.t)}${v.release ? " · release " + esc(v.release) : ""} · ${all.length} notes by ${authors} authors · read only</span>
+    ${mine.length ? `<button type="button" onclick="${draft}">Your draft: ${mine.length}</button>` : ""}</div></div>`;
+  const cards = rows.map(r => {
+    const n = r.a || r.b, writer = PEOPLE[n.writer], colour = PALETTE[paletteOf(n.writer)];
+    const mark = mine.find(d => d.id === r.id);
+    const status = r.k === "u" ? "unchanged" : KIND[r.k][0];
+    const paint = S.paint === "author" ? colour : `var(--mx-change-${status})`;
+    const disk = diskImg(statusDiskUri(colour, initials(writer.name), 9));
+    return `<article class="mx-card nt-card${r.k === "u" ? "" : " k-" + r.k}${changes.indexOf(r) === S.stepIdx ? " fresh" : ""}" data-note="${r.id}" data-status="${status}" style="--paint:${paint}">
+      <div class="mx-card-head">${disk}<div><b>${esc(writer.name)}</b><br>${when(n.created)}</div></div><div class="nt-body">${esc(n.body)}</div>
+      <small>Last change by ${esc(PEOPLE[n.by].name)}</small>
+      ${mark ? `<button class="nt-mark${mark.k === "r" ? " removed" : ""}" onclick="${draft}">${NT_DRAFT}In your draft: ${mark.k === "r" ? "deleted" : "changed"}</button>` : ""}</article>`;
+  }).join("");
+  return `<div class="nt-page nt-half">${head}${cards ? `<div class="mx-cards nt-grid">${cards}</div>` : '<div class="mx-empty-state">Nothing to show</div>'}</div>`;
 }
 function cmpScene() {
-  const rows = cmpRows(), ch = rows.filter(r => r.k !== "u"), A = revInForce(S.from), B = revInForce(S.at || nowT());
-  const head = (v, tag) => `<div class="mx-card nt-revision"><div class="nt-head"><b>${tag ? tag + " · " : ""}v${v.n} · ${esc(v.title)}</b><span>${esc(PEOPLE[v.who].name)} published it ${when(v.t)} · read only</span></div></div>`;
-  if (S.mode === "split") {
-    const col = (side, v) => `<div class="nt-page" style="position:static;width:580px">${head(v, side.toUpperCase())}<div class="mx-cards nt-grid" style="grid-template-columns:repeat(2,280px)">${rows.filter(r => side === "a" ? r.a : r.b).map(r => diffCard(side === "a" ? { ...r, b: null, k: r.k === "a" ? "u" : r.k === "c" ? "u" : r.k } : { ...r, a: r.k === "c" ? r.a : null }, ch.indexOf(r))).join("")}</div></div>`;
-    return `<div style="position:absolute;left:0;top:0;display:flex;gap:40px">${col("a", A)}${col("b", B)}</div>`;
-  }
-  return `<div class="nt-page"><div class="mx-card nt-revision"><div class="nt-head"><b>v${A.n} → v${B.n}</b><span>${ch.length} ${ch.length === 1 ? "change" : "changes"} · read only</span></div></div><div class="mx-cards nt-grid">${rows.map(r => diffCard(r, ch.indexOf(r))).join("")}</div></div>`;
+  const rows = cmpRows(), ch = rows.filter(r => r.k !== "u").sort(byWriter), B = revInForce(S.at || nowT());
+  if (splitView()) return sideScene(S.side === "a" ? revInForce(S.from) : B, rows, ch);
+  return `<div class="nt-page"><div class="mx-card nt-revision"><div class="nt-head"><span class="nt-ref">v${B.n}</span><b>${esc(B.title)}</b><span>${ch.length} ${ch.length === 1 ? "change" : "changes"} · read only</span></div></div><div class="mx-cards nt-grid">${rows.map(r => diffCard(r, ch.indexOf(r))).join("")}</div></div>`;
 }
 
 /* The words that changed, inside the one text: struck red what went, green what came — as the first version of this mockup. */
@@ -5271,7 +5453,7 @@ function dialogHtml() {
   const cancel = `<button type="button" onclick="top.go({dlg:null})">Cancel</button>`;
   if (d.kind === "new") {
     title = "New note";
-    h = `<textarea aria-label="The note's text" rows="5" oninput="top.S.compose=this.value">${esc(S.compose)}</textarea><div class="nt-foot">It goes into your draft, seen by you alone, until you publish.</div><div class="nt-row">${cancel}<button type="button" class="nt-primary" onclick="top.addNote()">Write</button></div>`;
+    h = `<textarea aria-label="The note's text" rows="5" oninput="top.remember('compose',this.value)">${esc(S.compose)}</textarea><div class="nt-foot">It goes into your draft, seen by you alone, until you publish.</div><div class="nt-row">${cancel}<button type="button" class="nt-primary" onclick="top.addNote()">Write</button></div>`;
   } else if (d.kind === "revert") {
     const x = S.draft.find(e => e.id === d.id), b = baseNote(x);
     title = x.k === "a" ? "Remove this new note?" : x.k === "c" ? "Give up your change?" : "Give up the deletion?";
@@ -5284,23 +5466,23 @@ function dialogHtml() {
   } else if (d.kind === "pubmenu") {
     title = "Note";
     h = `<button type="button" class="nt-sheet-button" onclick="top.changeInDraft('${d.id}')">Edit in my draft</button><button type="button" class="nt-sheet-button nt-danger" onclick="top.deleteInDraft('${d.id}')">Delete in my draft</button>`;
-  } else if (d.kind === "nothing") {
-    title = "Nothing to publish";
-    h = `<div>Your draft is empty: write a new note, or change or delete a published one first.</div><div class="nt-row"><button type="button" class="nt-primary" onclick="top.go({dlg:null})">OK</button></div>`;
   } else if (d.kind === "publish") {
     const list = S.draft, cf = conflicts(), plain = list.filter(x => !theirs(x)), n = revisions().at(-1).n + 1;
     title = `Publish your draft as v${n}`;
-    const name = `<label>Title<input value="${esc(S.title || "Refund approvals")}" oninput="top.S.title=this.value"></label>`;
+    const name = `<label>Title<input value="${esc(S.title)}" oninput="top.publishInput('title',this.value)"></label>
+      <label>Comment<textarea rows="3" oninput="top.publishInput('comment',this.value)">${esc(S.comment)}</textarea></label>
+      <label>Release, if any<input placeholder="2026.11" value="${esc(S.release)}" oninput="top.remember('release',this.value)"></label>
+      ${S.refusal ? `<div class="nt-said" role="alert">${esc(S.refusal)}</div>` : ""}`;
+    const submit = left => `<button type="button" class="nt-primary" data-publish ${left ? "data-undecided" : ""} ${left || !S.title.trim() || !S.comment.trim() ? "disabled" : ""} onclick="top.doPublish()">Publish v${n}</button>`;
     if (!cf.length) h = `<div class="nt-foot">Every change of your draft goes in as one revision: from now on everyone in ${esc(ORG.name)} reads it on Published, and it becomes a milestone of the time scale. Your draft starts empty again.</div>${name}
-      <label>Comment<textarea rows="2">Refund retries and the second approval, before the finance review.</textarea></label><label>Release<input placeholder="Optional, as handbook 2026.12"></label>
       <div class="nt-sec">What goes in · ${list.length} ${list.length === 1 ? "change" : "changes"}</div><div class="nt-list">${list.map(listRow).join("")}</div>
-      <div class="nt-row">${cancel}<button type="button" class="nt-primary" onclick="top.doPublish()">Publish v${n}</button></div>`;
+      <div class="nt-row">${cancel}${submit(0)}</div>`;
     else {
       const r = theirs(cf[0]).r, left = cf.filter(x => !S.choice[x.id]).length, over = cf.filter(x => S.choice[x.id] === "over").length;
       h = `<div class="nt-said">${esc(PEOPLE[r.who].name)} published v${r.n} on ${when(r.t)}, after v${list[0].base} your draft was made over. ${cf.length} of your changes meet ${first(r.who)}'s: choose for each one. A change you give up disappears from the draft.</div>${name}
         <div class="nt-sec">${cf.length} meet ${esc(first(r.who))}'s v${r.n}</div>${cf.map(conflictHtml).join("")}
         <div class="nt-sec">${plain.length} more go in as they are</div><div class="nt-list">${plain.map(listRow).join("")}</div>
-        <div class="nt-row"><span class="nt-left">${left ? `Choose for ${left} more ${left === 1 ? "note" : "notes"}` : `${over} overwritten · ${cf.length - over} given up`}</span>${cancel}<button type="button" class="nt-primary" ${left ? "disabled" : 'onclick="top.doPublish()"'}>Publish v${n}</button></div>`;
+        <div class="nt-row"><span class="nt-left">${left ? `Choose for ${left} more ${left === 1 ? "note" : "notes"}` : `${over} overwritten · ${cf.length - over} given up`}</span>${cancel}${submit(left)}</div>`;
     }
   }
   return `<div class="mx-dialog-scrim" onclick="top.go({dlg:null})"></div><div class="mx-dialog" role="dialog" aria-label="${esc(title)}"><b class="mx-dialog-title">${esc(title)}</b>${h}</div>`;
@@ -5308,6 +5490,33 @@ function dialogHtml() {
 
 /* ======================= the device: the core's document with the plugin's page in its panel ======================= */
 let DEV = null;
+/* Each half keeps its own filters, stepper, keyboard focus and camera. The two dates belong to the frame. */
+function halves() {
+  const panel = side => `<div class="mx-half${side === "b" ? " phone-shown" : ""}" data-side="${side}">
+    <div class="mx-half-head"><span class="mx-flip" role="radiogroup" aria-label="Panel">
+      ${["a","b"].map(key => `<button type="button" class="${key}${key === side ? " on" : ""}" role="radio" aria-checked="${key === side}" onclick="top.flipPanel('${key}')">${key.toUpperCase()}</button>`).join("")}</span>
+      <span class="mx-half-side ${side}">${side.toUpperCase()}</span><b></b>
+      ${side === "b" ? '<button type="button" role="switch" class="mx-track-switch on" aria-checked="true" onclick="top.toggleTrack(this)" title="Follow one element through both panels">Track</button>' : ""}
+    </div><div class="mx-half-body"><iframe class="mx-panel-frame" id="${side === "a" ? "pf-a" : "pf"}" title="Published"></iframe></div></div>`;
+  return `<div class="mx-halves">${panel("a")}${panel("b")}</div>`;
+}
+function flipPanel(side) {
+  DEV.cd.querySelectorAll(".mx-half").forEach(half => half.classList.toggle("phone-shown", half.dataset.side === side));
+  DEV.cd.querySelector(".phone-shown .mx-flip ."+side).focus();
+}
+function toggleTrack(button) {
+  DEV.track = !DEV.track;
+  button.classList.toggle("on", DEV.track);
+  button.setAttribute("aria-checked", DEV.track);
+  for (const doc of [DEV.pd, DEV.ad]) doc.querySelector(".tracked")?.classList.remove("tracked");
+}
+function inLeftPanel(fn) {
+  const state = S, doc = DEV.pd;
+  S = DEV.left;
+  DEV.pd = DEV.ad;
+  try { return fn(); }
+  finally { S = state; DEV.pd = doc; }
+}
 function mount() {
   const w = S.phone ? 375 : 1360, h = S.phone ? 812 : 840, sc = document.getElementById("scale");
   sc.innerHTML = `<iframe id="dev" title="Maxitor" style="width:${w}px;height:${h}px;border:0;display:block;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.08),0 8px 28px rgba(15,23,42,.12)"></iframe>`;
@@ -5788,7 +5997,7 @@ function mount() {
 /* Shared disk frame: white separation, then the production outer contour. */
 .avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
 img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
-</style></head><body data-cookies="answered"><div class="mx-frame"><div class="mx-top" id="top"></div><div class="mx-body"><aside class="mx-tree" id="tree"></aside><main class="mx-panel with-canvas"><iframe class="mx-panel-frame" id="pf" title="Notes"></iframe></main><div id="drawer"></div></div></div><div id="pick"></div></body></html>`); cd.close();
+</style></head><body data-cookies="answered"><div class="mx-frame"><div class="mx-top" id="top"></div><div class="mx-body"><aside class="mx-tree" id="tree"></aside><main class="mx-panel with-canvas">${splitView() ? halves() : '<iframe class="mx-panel-frame" id="pf" title="Notes"></iframe>'}</main><div id="drawer"></div></div></div><div id="pick"></div></body></html>`); cd.close();
   const pd = cd.getElementById("pf").contentDocument;
   pd.open(); pd.write(`<!doctype html><html><head><meta charset="utf-8"><style>${document.getElementById("panel-css").textContent}${document.getElementById("hist-css").textContent}
 /* BEGIN shared administration canvas */
@@ -6267,12 +6476,48 @@ img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,
 .avatar, .av, .mx-avatar, .mx-tip-avatar { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.12); }
 img.dk, img.nt-disk, img.pd, img[src*="data-sign"] { border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: #fff; box-sizing: content-box; }
 </style></head><body class="mx-panel-document"><div id="root"></div></body></html>`); pd.close();
-  for (const w of [cd.defaultView, pd.defaultView]) for (const k of ["go", "S", "step", "stepCh", "pickRev", "setMode", "preset", "zoomBy", "shiftBy", "fitAll"]) w[k] = window[k];
-  DEV = { phone: S.phone, cd, pd, cam: {} };
+  for (const w of [cd.defaultView, pd.defaultView]) for (const k of ["go", "S", "step", "stepCh", "pickRev", "setMode", "preset", "zoomBy", "shiftBy", "fitAll"]) w[k] = k === "S" ? S : window[k];
+  DEV = { phone: S.phone, cd, pd, cam: {}, split: splitView() };
+  if (DEV.split) {
+    const ad = cd.getElementById("pf-a").contentDocument;
+    ad.open(); ad.write("<!doctype html>" + pd.documentElement.outerHTML); ad.close();
+    DEV.ad = ad;
+    DEV.track = true;
+    DEV.left = { ...S, side: "a" };
+    const commands = ad.defaultView.commands = {};
+    for (const fn of [go, tgl, toggleSection, toggleFilters, selectDate, stepCh, toggleStepper]) commands[fn.name] = (...args) => inLeftPanel(() => fn(...args));
+    ad.addEventListener("keydown", event => inLeftPanel(() => keys(event)));
+    for (const [doc, other] of [[ad, pd], [pd, ad]]) {
+      const relay = (event, bring) => {
+        if (!DEV.track) return;
+        const id = event.target.closest("[data-note]")?.dataset.note;
+        other.querySelector(".tracked")?.classList.remove("tracked");
+        const match = id && other.querySelector(`[data-note="${id}"]`);
+        if (!match) return;
+        match.classList.add("tracked");
+        if (bring) other.bring(match);
+      };
+      doc.addEventListener("pointerover", event => relay(event, false));
+      doc.addEventListener("click", event => relay(event, true));
+    }
+  }
+  for (const doc of [cd, pd]) doc.addEventListener("keydown", keys);
+  function keys(event) {
+    if (event.key === "Escape") {
+      if (S.dlg) go({ dlg: null });
+      else if (S.stepper) toggleStepper();
+      else if (S.fopen) toggleFilters();
+      else if (S.drawer) { go({ drawer: false }); cd.querySelector(".mx-burger").focus(); }
+      else if (S.picker) go({ picker: false });
+    } else if (event.shiftKey && cmp() && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      stepCh(event.key === "ArrowDown" ? 1 : -1);
+    }
+  }
 }
 function render() {
-  if (!DEV || DEV.phone !== S.phone) mount();
-  const { cd, pd } = DEV;
+  if (!DEV || DEV.phone !== S.phone || DEV.split !== splitView()) mount();
+  const { cd } = DEV;
   cd.getElementById("top").innerHTML = topHtml();
   cd.getElementById("tree").innerHTML = treeHtml();
   cd.getElementById("drawer").innerHTML = S.drawer ? `<div class="mx-scrim" onclick="top.go({drawer:false})"></div><aside class="mx-tree drawer">${treeHtml()}</aside>` : "";
@@ -6283,20 +6528,51 @@ function render() {
   if (lg && ib) { const r = ib.getBoundingClientRect(); lg.style.top = r.bottom + 6 + "px"; lg.style.right = Math.max(10, cd.defaultView.innerWidth - r.right) + "px"; }
   if (S.picker) mountHist();
   cd.getElementById("pf").title = PAGE_NAME[S.page];
-  pd.getElementById("root").innerHTML = `<div class="mx-shell"><div class="mx-shell-content document with-filters with-top with-bar"><div class="mx-canvas" role="application" aria-label="${PAGE_NAME[S.page]}" tabindex="0"><div class="mx-canvas-scene">${S.page === "draft" ? draftScene() : cmp() ? cmpScene() : pubScene()}</div></div></div>${filtersHtml()}${barHtml()}${actionsHtml()}</div>${dialogHtml()}${S.toast ? `<div class="nt-toast">${NT_CHECK}<span>${esc(S.toast.text)}</span>${S.toast.link ? `<a onclick="${S.toast.link[1]}">${S.toast.link[0]}</a>` : ""}</div>` : ""}`;
+  if (DEV.split) {
+    cd.querySelector('[data-side="a"] .mx-half-head b').textContent = fmt(S.from);
+    cd.querySelector('[data-side="b"] .mx-half-head b').textContent = S.at ? fmt(S.at) : "Now";
+    const dates = S.from + "|" + S.at;
+    if (DEV.dates !== dates) {
+      DEV.dates = dates;
+      Object.assign(DEV.left, { from: S.from, at: S.at, stepIdx: null });
+      inLeftPanel(renderPanel);
+    }
+  }
+  renderPanel(); renderNav(); renderNotes(); fit();
+}
+function renderPanel() {
+  const { pd } = DEV;
+  const html = `<div class="mx-shell"><div class="mx-shell-content document with-filters with-top with-bar"><div class="mx-canvas" role="application" aria-label="${PAGE_NAME[S.page]}" tabindex="0"><div class="mx-canvas-scene">${S.page === "draft" ? draftScene() : cmp() ? cmpScene() : pubScene()}</div></div></div>${filtersHtml()}${barHtml()}${actionsHtml()}</div>${dialogHtml()}${S.toast ? `<div class="nt-toast">${NT_CHECK}<span>${esc(S.toast.text)}</span>${S.toast.link ? `<a onclick="${S.toast.link[1]}">${S.toast.link[0]}</a>` : ""}</div>` : ""}`;
+  pd.getElementById("root").innerHTML = S.side === "a" ? html.replace(/(on(?:click|change)=")top\./g, "$1window.commands.") : html;
   if (S.focus) { const t = pd.querySelector(".mx-dialog textarea"); if (t) t.focus(); }
-  bindCanvas(); renderNav(); renderNotes(); fit();
+  bindCanvas();
 }
 /* The canvas as @maxitor/panel's: the wheel moves, Ctrl or ⌘ with the wheel zooms, dragging moves, ⊡ fits. */
 function bindCanvas() {
   const { pd } = DEV, win = pd.defaultView, cv = pd.querySelector(".mx-canvas"), scene = pd.querySelector(".mx-canvas-scene"), val = pd.querySelector(".mx-bar-value");
-  const page = scene.firstElementChild, key = S.page + (S.at || "");
-  const phone = win.innerWidth <= 520, left = phone ? 12 : 148 + 24, topY = 28 + 24, area = win.innerWidth - left - 12;
-  const fitCam = () => { const k = Math.max(.25, Math.min(1, area / page.offsetWidth)); return { k, x: left + Math.max(0, (area - page.offsetWidth * k) / 2), y: topY }; };
+  const page = scene.firstElementChild, key = DEV.split ? (S.side || "b") + DEV.dates : S.page + (S.at || "");
+  const phone = win.innerWidth <= 520, pad = DEV.split ? 32 : 12;
+  const left = (phone ? 0 : 160) + pad, topY = 28 + 24, area = win.innerWidth - left - pad;
+  const fitCam = () => { const height = win.innerHeight - topY - (phone ? 110 : DEV.split ? 92 : 52);
+    const k = Math.max(.2, Math.min(1, area / page.offsetWidth, height / (page.scrollHeight || 1)));
+    return { k, x: left + Math.max(0, (area - page.offsetWidth * k) / 2), y: topY + Math.max(0, (height - page.scrollHeight * k) / 2) }; };
   const cam = DEV.cam[key] || (DEV.cam[key] = fitCam());
-  const apply = () => { scene.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`; cv.style.backgroundPosition = `${cam.x}px ${cam.y}px`; cv.style.backgroundSize = `calc(var(--mx-dot-step) * ${cam.k}) calc(var(--mx-dot-step) * ${cam.k})`; val.textContent = Math.round(cam.k * 100) + "%"; };
+  const fitZoom = fitCam().k;
+  const apply = () => {
+    scene.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`;
+    cv.style.backgroundPosition = `${cam.x}px ${cam.y}px`;
+    const relative = cam.k / fitZoom;
+    const step = relative / 2 ** Math.trunc(Math.log2(relative));
+    cv.style.backgroundSize = `calc(var(--mx-dot-step) * ${step}) calc(var(--mx-dot-step) * ${step})`;
+    val.textContent = Math.round(cam.k * 100) + "%";
+  };
   const zoomAt = (mx, my, f) => { const nk = Math.min(2.5, Math.max(.2, cam.k * f)); cam.x = mx - (mx - cam.x) * nk / cam.k; cam.y = my - (my - cam.y) * nk / cam.k; cam.k = nk; apply(); };
-  if (S.stepIdx !== null) { const r = rowsNow().filter(x => x.k !== "u")[S.stepIdx], el = r && scene.querySelector(`[data-note="${r.id}"]`); if (el) { cam.x = win.innerWidth / 2 - (el.offsetLeft + el.offsetWidth / 2) * cam.k; cam.y = win.innerHeight / 3 - el.offsetTop * cam.k; } }
+  pd.bring = el => {
+    cam.x = (DEV.split ? left + area / 2 : win.innerWidth / 2) - (el.offsetLeft + el.offsetWidth / 2) * cam.k;
+    cam.y = DEV.split ? win.innerHeight / 2 - (el.offsetTop + el.offsetHeight / 2) * cam.k : win.innerHeight / 3 - el.offsetTop * cam.k;
+    apply();
+  };
+  if (S.stepIdx !== null) { const r = rowsNow().filter(x => x.k !== "u")[S.stepIdx], el = r && scene.querySelector(`[data-note="${r.id}"]`); if (el) pd.bring(el); }
   apply();
   cv.onwheel = e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) return zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0045)); cam.x -= e.deltaX; cam.y -= e.deltaY; apply(); };
   let drag = null;
@@ -6343,9 +6619,9 @@ const SCREENS = [
     ["4.7", "A change chosen in the stepper", { page: "published", race: true, mode: "diff", from: "2026-11-10T09:40", stepIdx: 1 }],
     ["4.8", "Side by side", { page: "published", race: true, mode: "split", from: "2026-11-10T09:40" }],
     ["4.9", "Draft: the range 10:20 → now chosen on the scale", { mode: "diff", from: "2026-11-10T10:20", picker: true }],
-    ["4.10", "Draft compared: the core's stepper beside the page's actions", { mode: "diff", from: "2026-11-10T10:20" }],
+    ["4.10", "Draft comparison and change stepper", { mode: "diff", from: "2026-11-10T10:20" }],
     ["4.11", "A change of the range chosen in the stepper", { mode: "diff", from: "2026-11-10T10:20", stepIdx: 1 }],
-    ["4.12", "The stepper's list beside the actions", { mode: "diff", from: "2026-11-10T10:20", stepper: true }],
+    ["4.12", "Draft changes in the stepper", { mode: "diff", from: "2026-11-10T10:20", stepper: true }],
   ]],
   ["Phone", [
     ["5.1", "My draft on a phone", { phone: true }],
@@ -6358,9 +6634,9 @@ const SCREENS = [
 ];
 const NOTES = {
   "4.9": ["The range chosen", ["On Draft's scale Anna switches to Diff and chooses A at today 10:20; B stays now. Only from here on the core has changes to show."]],
-  "4.10": ["The full set in the top right corner", ["Draft compared on the core's scale from A, today 10:20, to B, now. The core's change stepper holds only the changes of that range — the three changes Anna made to her draft after 10:20 — and it stands only because a range is chosen: without one there is no stepper.", "B is now, so the page's actions New note and Publish stay: the shell shows them whenever the moment is now (<code>actionsShown</code> by <code>at</code> alone). Stepper and actions stand in one row of the panel's top right corner, the core's first, laid out by the shell, so neither covers the other.", "The core's pill ‹ A → B › stays in the core's top row."]],
-  "4.11": ["A change chosen", ["‹ › or the list choose a change of the range: its card is brought into view and ringed; the actions stay where they are."]],
-  "4.12": ["The list beside the actions", ["The stepper's list opens downwards under the row and covers nothing of it."]],
+  "4.10": ["Draft comparison", ["The stepper takes the place of New note and Publish during a comparison. It lists the three changes Anna made after 10:20."]],
+  "4.11": ["A selected change", ["Choosing a change brings its card into view. Return to Now to edit."]],
+  "4.12": ["The list of changes", ["Choose a change or press Escape to return to the stepper."]],
   "1.1": ["My draft", ["Every element here is production: the core's top row and tree, @maxitor/panel's filters, bottom bar, actions, cards and dialogs, with their CSS taken from the stand as it is. New are only the draft's parts, written with Maxitor's tokens in the template's notes.css.", "<b>Draft</b> is the page of the person who reads it: Anna sees only her own changes, nobody else sees them, and nothing here reaches Published before she publishes.", "A card says its state as the template's revision page does — <b>new</b>, <b>changed</b>, <b>deleted</b> — and whose note it is. A changed note shows the published text struck through above the new one; a deleted note is struck through.", "Each change remembers the published version it was made over (<b>made over v6</b>): publishing compares against it.", "The page's actions are <b>New note</b> and <b>Publish</b>. A card has Edit (new and changed) and Revert. The filter is the change's <b>State</b>."]],
   "1.2": ["The State filter", ["A click on a row hides or shows that state. Here New and Changed are off; only the deletion is left."]],
   "1.3": ["A row with nothing behind it fades", ["The new note was reverted, so no change of the draft is new any more: the row <b>New</b> fades, as @maxitor/panel fades a row whose value is absent from the data (<code>absent</code>), and comes back when a new note is written."]],
@@ -6369,7 +6645,7 @@ const NOTES = {
   "1.6": ["Revert", ["Revert asks first. A changed or deleted note gives up Anna's change and leaves the draft: the note stays as v6 has it. A new note is removed — it was never published."]],
   "1.7": ["Someone published over my base", ["Olga published v7 at 11:05, after the v6 Anna's draft was made over. The draft says so and rings the three changes that meet Olga's: nothing is lost, Anna chooses for each one when she publishes."]],
   "1.8": ["An empty draft", ["Nothing of Anna's waits. The empty state leads her to write or to change a published note."]],
-  "1.9": ["Publish with an empty draft", ["Publish stays in its place; with nothing to publish it says so in words — the server's refusal <code>nothing_to_publish</code>."]],
+  "1.9": ["Publish with an empty draft", ["Enter a title and comment. Submitting the empty draft keeps the dialog open and explains why nothing was published."]],
   "2.1": ["Everyone's published notes", ["<b>Published</b> shows the notes of all authors as the revision in force holds them: v6. It is read only: nobody types into it.", "The filter is <b>Authors</b>, with each person's initials in their colour, as on the template's notes page.", "A card's Edit and Delete act <b>in my draft</b>: anyone may change and delete anyone's published note, but only through their own draft.", "A note already in Anna's draft is marked <b>In your draft: changed / deleted</b>, which leads to Draft. The head says how many changes wait in her draft."]],
   "2.2": ["The Authors filter", ["Only Olga's notes are left."]],
   "2.3": ["Changing someone's note", ["Edit on Olga's note opens Draft with the note as a <b>changed</b> card already being edited, over v6. Cancel, if the text was not touched, takes it out of the draft again."]],
@@ -6405,6 +6681,7 @@ function openNum(n) {
     const ph = S.phone;
     for (const key of Object.keys(S)) delete S[key];
     Object.assign(S, base(st)); if (!("phone" in st) && !n.startsWith("5.")) S.phone = ph;
+    if (DEV?.split) DEV = null;
     if (DEV) DEV.cam = {};
     HV.ymax = 0; fitAll(false);
     if (fn) fn(); render(); CUR = n; renderNav(); renderNotes(); return;

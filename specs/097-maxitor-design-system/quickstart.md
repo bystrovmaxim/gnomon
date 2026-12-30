@@ -125,6 +125,16 @@ docker container inspect --format '{{.Image}}' "maxitor-$stand-${build%%|*}-fron
 
 Require one build, both comparisons clean and matching image IDs. Record the wheel digest, core version and image ID. Discard results from a stale build.
 
+Run the browser checks from the repository root in the second terminal. The suite creates its own users and installs Notes from the marketplace in a fresh organization. Set the optional evidence directory outside the checkout to retain screenshots of the installed plugin. Keep the same stand URL and outbox as the launch terminal.
+
+```sh
+MAXITOR_STAND_URL=http://localhost:3123 MAXITOR_STAND_OUTBOX="$PWD/.core-stand/outbox" \
+  MAXITOR_DESIGN_EVIDENCE="$(mktemp -d)" \
+  node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system
+```
+
+For a focused retry append one group name (`access`, `canvas`, `diagrams`, `backgrounds`, `placement`, `mockup` or `notes`). Use the full command for acceptance. The following manual steps describe the same Notes history.
+
 1. Use separate sessions for Anna, Ilya and Olga in one organization. Create two Notes items. On each item replay the [Notes mockup](../084-notes-draft-published/mockup/index.html) operations in `REV` through v6 and Anna's `DRAFT0` edits in order. Map sample IDs and times to real IDs and server timestamps. For `4.3` and `4.4` use the interval after drafting p6 and before publishing v6. For `4.2` and `4.9–4.12` use the point between the second and third draft edits.
 2. On the first item publish Anna's draft directly as v7 for `3.1–3.2`. On the second publish Olga's `V7` first. Check the three conflicts, compare v6 with v7, then resolve with `RACE_CHOICE` and publish v8. Recreate the starting state on fresh items for destructive cases and reuse this sequence in T036.
 3. For `1.3` revert the only new note. In both the catalog and Draft leave only **New** selected. Expect its sign to remain and **Nothing to show** to appear. Restore all states and verify the changed and deleted notes return.

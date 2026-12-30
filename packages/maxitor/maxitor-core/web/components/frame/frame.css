@@ -7,6 +7,8 @@
 
 /* the top row */
 .mx-top { height: var(--mx-top-row); flex-shrink: 0; display: flex; align-items: center; gap: var(--mx-space-3); padding: 0 var(--mx-space-5); background: var(--mx-surface); border-bottom: var(--mx-line-width) solid var(--mx-line); position: relative; z-index: 20; }
+/* A catalog's body text must not change the workspace's time controls. */
+.mx-top:has(.mx-slot-moment) { font-size: initial; }
 .mx-logo { flex-shrink: 0; display: inline-flex; align-items: center; gap: var(--mx-space-3); font-weight: var(--mx-weight-heavy); font-size: var(--mx-text-md); margin-right: var(--mx-space-4); }
 .mx-logo-mark { width: var(--mx-control-sm); height: var(--mx-control-sm); border-radius: var(--mx-radius-sm); background: var(--mx-ink); color: var(--mx-on-ink); display: inline-flex; align-items: center; justify-content: center; font-size: var(--mx-text-sm); }
 .mx-org { min-width: 0; max-width: 25%; display: inline-flex; align-items: center; height: var(--mx-control); border-radius: var(--mx-radius-sm); font-size: var(--mx-text-md); font-weight: var(--mx-weight-bold); white-space: nowrap; }
@@ -198,10 +200,16 @@
 @media (max-width: 520px) {
   .mx-top .mx-people .mx-button.mx-follow-mobile { min-height: var(--mx-pill-height-phone); }
   .mx-top:has(.mx-follow-mobile) { padding-inline: var(--mx-space-3); gap: var(--mx-space-2); }
-  .mx-top:has(.mx-follow-mobile) .mx-pill { container: follow-time / inline-size; }
+  .mx-top .mx-pill { container: follow-time / inline-size; }
+  .mx-top:not(:has(.mx-follow-mobile)) .mx-pill { font-size: var(--mx-text-md); }
 }
 @media (max-width: 420px) {
   .mx-top:has(.mx-follow-mobile) .mx-logo { display: none; }
+}
+
+@media (max-width: 320px) {
+  .mx-top:has(.mx-more-mobile, .mx-follow-mobile) { padding-inline: var(--mx-space-1); gap: 0; }
+  .mx-top:has(.mx-follow-mobile) .mx-slot-moment { margin: 0; }
 }
 
 /* Reserve the time label and both step actions before the decorative icons. */

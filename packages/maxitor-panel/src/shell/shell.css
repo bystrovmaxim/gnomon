@@ -64,6 +64,8 @@ button.mx-filter-row.field { cursor: pointer; }
 /* the bottom bar: bottom left and flat, as maxitor-web's ZoomToolbar — zoom in, out, fit and the percentage, then
    the page's sections behind hairlines */
 .mx-bar { left: var(--mx-space-5); bottom: var(--mx-space-5); padding: var(--mx-space-1) 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+/* Match the frame's alignment of zoom symbols in older installed panels. */
+.mx-bar > button { font-family: var(--mx-font); line-height: 1; padding: 0 0 var(--mx-space-1); }
 .mx-bar button:not(:where(.mx-bar-tools *)) { width: var(--mx-bar-button); height: var(--mx-bar-button); border: 0; border-radius: var(--mx-radius-md); background: transparent; color: var(--mx-muted); font-size: var(--mx-text-lg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .mx-bar button:not(:where(.mx-bar-tools *)):hover:not(:disabled) { background: var(--mx-hover); color: var(--mx-ink); }
 .mx-bar button:not(:where(.mx-bar-tools *)).on, .mx-bar button:not(:where(.mx-bar-tools *)).on:hover { color: var(--mx-palette-blue); background: transparent; }

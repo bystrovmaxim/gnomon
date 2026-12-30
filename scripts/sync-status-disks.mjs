@@ -3,11 +3,18 @@
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { changeFilterRows } from "../packages/maxitor-tokens/index.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BEGIN = "// BEGIN shared production status disks";
 const END = "// END shared production status disks";
 const BLOCK = /\/\/ BEGIN shared production status disks[\s\S]*?\/\/ END shared production status disks/;
+const CHOICES = /\/\/ BEGIN shared change choices[\s\S]*?\/\/ END shared change choices/;
+
+export function sharedChangeChoices() {
+  const rows = changeFilterRows([]).map(({ key, label, colour, mark }) => ({ key, label, colour, mark }));
+  return `// BEGIN shared change choices\nconst CHANGE_FILTER = ${JSON.stringify(rows)};\n// END shared change choices`;
+}
 
 export function sharedDisks() {
   const source = readFileSync(resolve(ROOT, "packages/maxitor-tokens/status-disks.js"), "utf8").replaceAll("export function", "function");
@@ -30,9 +37,16 @@ export function checkMockupDiskFrames(source) {
 export function checkStatusDisks(write = false) {
   const problems = [];
   const shared = sharedDisks();
+  const choices = sharedChangeChoices();
   for (const name of globSync("specs/**/mockup/**/*.html", { cwd: ROOT })) {
     const path = resolve(ROOT, name);
     let source = readFileSync(path, "utf8");
+    if (source.includes("CHANGE_FILTER") || source.includes("// BEGIN shared change choices")) {
+      if (write) source = source.replace(CHOICES, () => choices);
+      if (source.match(CHOICES)?.[0] !== choices || source.split(choices).length !== 2) {
+        problems.push(`${name}: missing, duplicate or outdated change choices`);
+      }
+    }
     if (source.includes(BEGIN)) {
       if (write) {
         source = source.replace(BLOCK, () => shared);

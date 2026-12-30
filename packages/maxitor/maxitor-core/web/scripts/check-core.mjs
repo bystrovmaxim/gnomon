@@ -17,6 +17,7 @@
 //
 //   node packages/maxitor/maxitor-core/web/scripts/check-core.mjs
 //   node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --removal
+//   node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system [group]
 //
 // MAXITOR_STAND_URL (default http://localhost:3000) and MAXITOR_STAND_OUTBOX (default .core-stand/outbox) point
 // it elsewhere. Each scenario prints OK or FAIL; the exit code is the number of failures.
@@ -134,13 +135,28 @@ const designSystem = process.argv.includes("--design-system");
 const browser = await chromium.launch(designSystem ? {args: ["--enable-unsafe-swiftshader"]} : {});
 if (designSystem) {
   try {
-    expect(process.argv.length === 3, "The design system check needs its own disposable stand");
+    const [, , flag, group, ...extra] = process.argv;
+    expect(flag === "--design-system" && !extra.length, "The design system check needs its own disposable stand");
     const { checkDesignSystemAccess } = await import("./design-system-access.mjs");
     const { checkDesignDiagrams } = await import("./design-system-diagrams.mjs");
     const { checkDesignCanvas } = await import("./design-system-canvas.mjs");
-    await checkDesignSystemAccess(browser, BASE, codeFor);
-    await checkDesignCanvas(browser, BASE);
-    await checkDesignDiagrams(browser, BASE, codeFor);
+    const { checkDesignBackgrounds } = await import("./design-system-backgrounds.mjs");
+    const { checkDesignPlacement } = await import("./design-system-placement.mjs");
+    const { checkDesignNotes } = await import("./design-system-notes.mjs");
+    const { checkNotesMockup } = await import("./design-system-notes-mockup.mjs");
+    const checks = new Map([
+      ["access", () => checkDesignSystemAccess(browser, BASE, codeFor)],
+      ["canvas", () => checkDesignCanvas(browser, BASE)],
+      ["diagrams", () => checkDesignDiagrams(browser, BASE, codeFor)],
+      ["backgrounds", () => checkDesignBackgrounds(browser, BASE)],
+      ["placement", () => checkDesignPlacement(browser, BASE, codeFor)],
+      ["mockup", () => checkNotesMockup(browser)],
+      ["notes", () => checkDesignNotes(browser, BASE, codeFor)],
+    ]);
+    expect(group === undefined || checks.has(group), "Expected one of " + [...checks.keys()].join(", "));
+    for (const [name, run] of checks) {
+      if (group === undefined || name === group) await run();
+    }
   } finally {
     await browser.close();
   }

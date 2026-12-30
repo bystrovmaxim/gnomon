@@ -16,6 +16,7 @@ import { PHONE_MEDIA } from "@maxitor/tokens";
 import { svgDataUriForInterchangeDomainLegend } from "gnomon-graph-viewer/source/lib/icons/graph_node_disk_icons.ts";
 import { boundDate, dayLabel, rangeSummary } from "../../../../../maxitor-panel/src/pickers/dates";
 import { initials, paletteOf } from "../../../../../maxitor-plugin-template/web/app/[org]/items/[item_id]/people";
+import { stateRows, visibleChanges, type Change as DraftChange } from "../../../../../maxitor-plugin-template/web/app/[org]/notes/draft";
 import { Alert, Marking, StateDisk } from "../../../../../maxitor-plugin-template/web/app/[org]/notes/marking";
 import { CARD_WIDTH, CARD_ROW, cardsBounds } from "../../../../../maxitor-plugin-template/web/app/[org]/notes/notes";
 import { Bring, Writer } from "../../../../../maxitor-plugin-template/web/app/[org]/notes/parts";
@@ -227,6 +228,45 @@ function Form({ state }: { state: string }) {
   </PanelPage>;
 }
 
+function FilteredDraft({ back }: { back: () => void }) {
+  const { state } = usePanelQuery();
+  const router = usePanelRouter();
+  // The only new note has already been reverted. Its row stays available.
+  const changes = ([0, 1, 2, 3] as const).map((id): DraftChange => {
+    const note = sample(id);
+    return {
+      note_id: note.id, state: id === 1 ? "deleted" : "changed",
+      body: note.body, base_body: note.body, base_revision: 3,
+      writer_id: note.writer_id, writer_name: note.writer_name, changed_at: note.updated_at,
+      conflict: false, published_body: null, published_by_name: "", published_at: "",
+    };
+  });
+  const visible = visibleChanges(changes, state);
+  const bounds = cardsBounds(Math.max(1, visible.length));
+  return <PanelPage title="Draft" filters={[{ title: "State", param: "state", rows: stateRows(changes) }]}
+    actions={[{ title: "Published", onClick: () => { router.replace({ query: {} }); back(); } }]}>
+    <MaxitorCanvas bounds={{ ...bounds, height: HEAD + bounds.height }} label="Draft">
+      <Card className="mx-card nt-revision" head={<>
+        <span className="nt-ref dr">Draft</span><b>Your draft</b><span>Based on v3</span>
+        {(["changed", "deleted"] as const).map(kind => <span className="nt-count" key={kind}>
+          <StateDisk state={kind} />{changes.filter(row => row.state === kind).length} {kind}
+        </span>)}
+      </>}>Only you can see these edits.</Card>
+      <div className="mx-cards" style={{ width: bounds.width, position: "absolute", top: HEAD }}>
+        {visible.length ? visible.map(note =>
+          <Card key={note.note_id} className={"mx-card nt-card nt-state-" + note.state} data-room-anchor={note.note_id}
+            head={<Writer id={note.writer_id} name={note.writer_name} time={dayLabel(note.changed_at)} />}>
+            <div className={"nt-kind " + note.state}>{note.state}</div>
+            <div className={"nt-body" + (note.state === "deleted" ? " nt-gone" : "")}>{note.body}</div>
+          </Card>)
+          : <EmptyState title="Nothing to show">The filter hides every change.
+            <p><Button onClick={() => router.replace({ query: {} })}>Clear filters</Button></p>
+          </EmptyState>}
+      </div>
+    </MaxitorCanvas>
+  </PanelPage>;
+}
+
 function Notes({ entry, state }: ExampleProps) {
   const warning = entry === "panel.note-warning";
   const heading = entry === "panel.note-heading";
@@ -274,15 +314,12 @@ function Notes({ entry, state }: ExampleProps) {
   </div>;
   const revision = { number: 3, ref: "v3", title: state === "long" ? "Updated handbook for reviewers, editors and guest contributors" : "Team handbook",
     comment: "", release: "2026.04", publisher_name: "Mina Park", at: "2026-04-28T10:00:00Z" };
-  const actions = heading && draft ? [{ title: "Published", onClick: () => setDraft(false) }]
-    : entry === "panel.note-marking" ? [{ title: original ? "Show changes" : "Show original", onClick: () => showOriginal(!original) }] : [];
+  if (heading && draft) return <FilteredDraft back={() => setDraft(false)} />;
+  const actions = entry === "panel.note-marking" ? [{ title: original ? "Show changes" : "Show original", onClick: () => showOriginal(!original) }] : [];
   return <PanelPage title="Handbook" actions={actions}>
     {heading ? <MaxitorCanvas bounds={{ ...bounds, height: bounds.height + HEAD }} label="Publication">
-      {draft ? <Card className="mx-card nt-revision" head={<><span className="nt-ref dr">Draft</span><b>Your draft</b><span>Based on v3</span>
-        {(["new", "deleted", "changed"] as const).map(kind => <span className="nt-count" key={kind}><StateDisk state={kind} />1 {kind}</span>)}</>}>
-        Only you can see these edits.
-      </Card> : <RevisionCard revision={state === "empty" ? null : revision} notes={notes}
-          waiting={state === "readonly" || state === "empty" ? 0 : notes.length} onOpenDraft={() => setDraft(true)} empty="Nothing published yet" />}
+      <RevisionCard revision={state === "empty" ? null : revision} notes={notes}
+          waiting={state === "readonly" || state === "empty" ? 0 : 4} onOpenDraft={() => setDraft(true)} empty="Nothing published yet" />
       {state !== "empty" && cards}
     </MaxitorCanvas> : <Scene label="Handbook">
       {warning && !resolved && <div className="nt-reference-notice warn" role="status">

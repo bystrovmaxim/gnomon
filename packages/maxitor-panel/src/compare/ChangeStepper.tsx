@@ -4,7 +4,7 @@
 // anywhere, the core passing them on as panel.step. Only the rows that can show are drawn, however long the list.
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useChangeStep } from "../hooks";
 import { CHANGE_SIGN } from "@maxitor/tokens";
@@ -29,6 +29,11 @@ export function ChangeStepper({ entries, position, onGo, compact = false }: { en
   const [open, setOpen] = useState(false);
   const [scroll, setScroll] = useState(0);
   const holder = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const dismiss = useCallback(() => {
+    setOpen(false);
+    toggle.current?.focus();
+  }, []);
   const list = useRef<HTMLDivElement>(null);
   const lines = useMemo(() => changeLines(entries), [entries]);
   const total = entries.length;
@@ -43,7 +48,11 @@ export function ChangeStepper({ entries, position, onGo, compact = false }: { en
     const start = Math.max(0, lines.findIndex((line) => "entry" in line && line.position === position) * ROW - LIST / 3);
     if (list.current) list.current.scrollTop = start;
     setScroll(start);
-    const key = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss();
+    };
     const press = (event: PointerEvent) => !holder.current?.contains(event.target as Node) && setOpen(false);
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", press);
@@ -51,7 +60,7 @@ export function ChangeStepper({ entries, position, onGo, compact = false }: { en
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", press);
     };
-  }, [lines, open, position]);
+  }, [lines, open, position, dismiss]);
 
   if (total === 0) return null;
   const first = Math.max(0, Math.floor(scroll / ROW) - OVERSCAN);
@@ -60,7 +69,7 @@ export function ChangeStepper({ entries, position, onGo, compact = false }: { en
     <div className={`mx-stepper${open ? " open" : ""}${compact ? " compact" : ""}`} ref={holder} data-stepper role="group" aria-label="Changes">
       <Arrow by={-1} onStep={step} />
       <span className="mx-stepper-hairline" aria-hidden />
-      <button type="button" className="mx-stepper-middle" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={toggle} type="button" className="mx-stepper-middle" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>{stepperText(position, total, compact)}</b>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path fill="currentColor" d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" />
@@ -89,7 +98,7 @@ export function ChangeStepper({ entries, position, onGo, compact = false }: { en
                   aria-current={line.position === position || undefined}
                   style={{ top }}
                   onClick={() => {
-                    setOpen(false);
+                    dismiss();
                     onGo(line.position);
                   }}
                 >

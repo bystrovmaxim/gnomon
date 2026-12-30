@@ -18,9 +18,10 @@ test("the canvas lies on the graph viewer's surface with its dots", () => {
   assert.match(canvas, /\.mx-canvas \{[^}]*background-color: var\(--mx-canvas\)/);
 });
 
-test("the field of dots stands still as the ERD's, whatever the camera does", () => {
+test("the fitted and zoomed canvas both take their dot spacing from the shared token", () => {
   assert.match(canvas, /\.mx-canvas \{[^}]*background-size: var\(--mx-dot-step\) var\(--mx-dot-step\)/);
-  assert.doesNotMatch(canvasCode, /background(Position|Size)/);
+  assert.equal(canvas.match(/radial-gradient\(var\(--mx-dot\)/g)?.length, 1);
+  assert.ok(canvasCode.includes("var(--mx-dot-step)"), "The camera must use the same dot step as the fitted field");
 });
 
 test("what changed wears its colour and a halo of it; what did not is faded while the changes paint", () => {

@@ -7,11 +7,12 @@
       "owner": "maxitor-core-web",
       "sources": [
         { "path": "packages/maxitor/maxitor-core/web/app/(core)/w/page.tsx", "symbols": ["ChoosePage", "landing"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/AccountHeader.tsx", "symbols": ["AccountHeader"] },
         { "path": "packages/maxitor/maxitor-core/web/lib/place.ts", "symbols": ["placeOf"] },
         { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".pick", ".orow"] }
       ],
       "purpose": "Route a signed-in account to invitations, its last place, an organization or registration.",
-      "placement": "At /w before the workspace loads. The list fills the phone width. There is no avatar menu here.",
+      "placement": "At /w below the account header. The list fills the phone width and the avatar opens the account menu.",
       "states": [
         "No session returns to sign-in",
         "Invitations or a decline keep the chooser open",
@@ -55,6 +56,7 @@
       "owner": "maxitor-core-web",
       "sources": [
         { "path": "packages/maxitor/maxitor-core/web/app/(core)/new/page.tsx", "symbols": ["NewPage"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/AccountHeader.tsx", "symbols": ["AccountHeader"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/NewOrganization.tsx",
           "symbols": ["NewOrganization", "fromName"]
@@ -62,7 +64,7 @@
         { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".auth"] }
       ],
       "purpose": "Register the first or another organization using its name and a checked address.",
-      "placement": "At /new in a separate account form. The phone form starts at the top. No workspace avatar.",
+      "placement": "At /new below the account header. The phone form starts directly below the header.",
       "states": [
         "Signed out returns to sign-in",
         "Name receives focus",
@@ -109,6 +111,7 @@
       "owner": "maxitor-core-web",
       "sources": [
         { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRowView.tsx", "symbols": ["TopRowView"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
@@ -135,7 +138,8 @@
       "name": "TopRow · Your organizations",
       "owner": "maxitor-core-web",
       "sources": [
-        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow", "orgItems"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRowView.tsx", "symbols": ["OrganizationItems"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "switchTo"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
@@ -189,6 +193,8 @@
       "name": "TopRow · account menu",
       "owner": "maxitor-core-web",
       "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/AccountHeader.tsx", "symbols": ["AccountHeader"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRowView.tsx", "symbols": ["AccountMenu"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
@@ -198,21 +204,22 @@
         { "path": "packages/maxitor/maxitor-core/web/components/marks.tsx", "symbols": ["Icon"] },
         { "path": "packages/maxitor/maxitor-core/web/app/(core)/events/page.tsx", "symbols": ["EventsPage"] }
       ],
-      "purpose": "Identify the signed-in person and expose the account commands available in this workspace.",
-      "placement": "Below the rightmost workspace avatar. The menu spans the inset phone width.",
+      "purpose": "Identify the signed-in person and show the available account commands before and after organization selection.",
+      "placement": "Below the rightmost avatar on /w, /new and workspace pages. The menu spans the inset phone width.",
       "states": [
         "Closed or open",
         "Name and email",
         "Organizations",
         "Register an organization",
         "Invite available when permitted and outside Follow",
+        "Design system before and after organization selection",
         "Event delivery for an event operator outside Follow and preview",
         "Sign-in methods",
         "Sign out",
         "Dismiss by toggling, clicking the veil or Escape",
         "Inert leader preview hides email and other organizations"
       ],
-      "consumers": ["FrameView"],
+      "consumers": ["FrameView", "AccountHeader"],
       "variants": ["Member", "Administrator", "Event operator", "Follow preview"]
     },
     {
@@ -1181,7 +1188,8 @@
       "name": "Scale · The smaller points",
       "owner": "maxitor-core-web",
       "sources": [
-        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale", "SMALL_KEY"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale", "hasSmall"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/smallPoints.ts", "symbols": ["readSmallPoints", "writeSmallPoints"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
           "symbols": [".mx-card-small", ".mx-card-tool"]

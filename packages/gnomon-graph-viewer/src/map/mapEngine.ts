@@ -25,6 +25,7 @@ import { changesByArea, domainAreasOf, firstChangeOf } from "../lib/mapDiff";
 import type { PaintSection } from "../lib/erdPaint";
 import { LEVEL_SCREEN_PX, LEVEL_THREE_BAND, LEVEL_TWO_BAND, levelAt, openingRatio, revealOf, widthAtRatio } from "../lib/mapLevels";
 import { WHEEL_CHUNK_PX, WHEEL_ZOOM_SENSITIVITY, isZoomWheel, wheelPan } from "../lib/wheelGesture";
+import { createDotField } from "../lib/dotField";
 import { outlineOf, type FieldPoint, type OutlineLoop } from "../lib/mapOutline";
 import { areaHolds, areaLeft, bundleLeft, bundleSays, cellsLeft, mapFacts, nodeLeft, type MapFacts, type MapFilters } from "../lib/mapVisibility";
 import { type DiagramSurface } from "../shared/diagramSurface";
@@ -155,6 +156,7 @@ async function rasterIcons(types: readonly string[]): Promise<Record<string, str
 
 /** The map on screen. */
 export class MapEngine {
+  private readonly placeDots = createDotField(22);
   private readonly graph = new Graph({ multi: true, type: "directed" });
   private readonly sigma: Sigma;
   private readonly areaIndex: Map<string, number>;
@@ -559,7 +561,6 @@ export class MapEngine {
     const changed = two !== this.levelTwo || three !== this.levelThree;
     this.levelTwo = two;
     this.levelThree = three;
-    this.elements.stage.style.backgroundPosition = `${-this.sigma.getCamera().x * 2000}px ${this.sigma.getCamera().y * 2000}px`;
     this.events.onZoom(this.zoom());
     if (this.mirroredCard) this.openCard(this.mirroredCard);
     else if (this.cardOpen) this.closeCard();
@@ -1062,6 +1063,7 @@ export class MapEngine {
     above.setTransform(1, 0, 0, 1, 0, 0);
     above.clearRect(0, 0, over.width, over.height);
     const origin = this.sigma.graphToViewport({ x: 0, y: 0 });
+    this.placeDots(stage, origin.x, origin.y, this.zoom());
     const alongX = this.sigma.graphToViewport({ x: 1000, y: 0 });
     const alongY = this.sigma.graphToViewport({ x: 0, y: 1000 });
     const m = [(alongX.x - origin.x) / 1000, (alongX.y - origin.y) / 1000, (alongY.x - origin.x) / 1000, (alongY.y - origin.y) / 1000, origin.x, origin.y];

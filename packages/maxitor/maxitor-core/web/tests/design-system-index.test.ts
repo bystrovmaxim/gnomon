@@ -25,6 +25,9 @@ test("one entry per producer, with a working fragment, implementation and source
       assert.match(source.path, /^packages\//);
       if (!sources.has(source.path)) sources.set(source.path, readFileSync(new URL(source.path, root), "utf8"));
       assert.ok(sources.get(source.path)!.length && source.symbols.length, source.path);
+      for (const symbol of source.symbols) {
+        assert.ok(sources.get(source.path)!.includes(symbol), `${entry.id} · ${source.path} has no ${symbol}`);
+      }
     }
   }
   assert.equal(lookup("#page-controls/choice-filter"), findEntry("panel.choice-filter"));

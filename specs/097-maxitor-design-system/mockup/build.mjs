@@ -37,7 +37,13 @@ const config = {
       if (/^react(?:-dom)?(?:\/|$)/.test(id)) {
         return this.resolve(id, join(web, "package.json"), { skipSelf: true });
       }
-      if (/^(?:gnomon-graph-viewer|@hpcc-js|@mui|@emotion|@sigma|graphology|sigma)(?:\/|$)/.test(id)) {
+      if (id === "gnomon-graph-viewer" || id.startsWith("gnomon-graph-viewer/")) {
+        const base = resolve(root, "packages/gnomon-graph-viewer");
+        const paths = JSON.parse(readFileSync(join(base, "package.json"))).exports;
+        const path = id.replace("gnomon-graph-viewer", ".");
+        return this.resolve(join(base, paths[path] ?? path.replace("./source/", "src/")), importer, { skipSelf: true });
+      }
+      if (/^(?:@hpcc-js|@mui|@emotion|@sigma|graphology|sigma)(?:\/|$)/.test(id)) {
         return this.resolve(id, join(client, "package.json"), { skipSelf: true });
       }
     },
