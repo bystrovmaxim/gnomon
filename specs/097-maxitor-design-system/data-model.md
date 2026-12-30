@@ -38,6 +38,8 @@ The [revision rules](contracts/review.md#reviewed-revision) distinguish the desi
 
 A proposal records the need, attempted entries, alternatives, proposed owner, placement, behaviors, candidate subject and consumers. Link it to the resulting entry or variant. A local arrangement of existing parts only needs the consuming screen's review.
 
+Use `entries` for pre-existing inputs to the isolated preview. A component subject lists the outputs in `provides`, an array of objects with an `entry` ID and optional `variants` for an extension. Its `usage` lists the guide files. Its `bindings`, `fixtures` and `tests` identify the example and the evidence to verify. Each test has a `command` and `paths`. A consuming screen's `proposals` lists the corresponding component subject IDs. This separation preserves an isolated decision when the approved producer is implemented.
+
 | From | Condition | Result |
 | --- | --- | --- |
 | Need identified | An entry or composition fits | Reuse and reference its ID |

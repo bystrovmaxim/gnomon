@@ -32,7 +32,7 @@ title: Notes
 description: >
   Notes on the plugin's own items: who wrote what, and how it read at any past moment.
 # Strictly x.y.z, equal to the version in pyproject.toml.
-version: 0.23.0
+version: 0.23.1
 # The major version of maxitor-plugin-sdk used inside the plugin backend. The core lists supported plugin majors.
 sdk: 2
 
@@ -84,7 +84,7 @@ database:
 - `backend.app` is the factory Maxitor's runner starts; `frontend.source` is where the frontend's sources travel inside the wheel: the installer builds them with the core's own `@maxitor/panel` before it deploys the version;
 - there is no `roles` section: a plugin works with the core's roles (chapter 6).
 
-Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. Notes 0.23.0 requires Maxitor `>=4.28,<5` and `maxitor-plugin-sdk>=2.5,<3` so each write can check the original installation while holding the organization lock. Keep those bounds. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
+Use the highest minimum version required by any API in your plugin. The optional page pills in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api) need Maxitor 4.12.1, which supplies panel 0.8.0. Notes 0.23.1 requires Maxitor `>=4.28,<5` and `maxitor-plugin-sdk>=2.5,<3` so each write can check the original installation while holding the organization lock. Keep those bounds. Changing only the frontend's panel dependency leaves the installer's core unchanged. See [compatibility](../compatibility.md).
 
 Keep the two entry point names in `pyproject.toml` aligned with the passport's `name`. The first identifies the module containing the passport. The second declares that the reviewed release protects its writes, including event receipts. The installer reads these declarations from the wheel.
 
@@ -152,7 +152,7 @@ uv run --all-extras maxitor plugin build packages/maxitor-plugin-template --core
 ```
 
 ```text
-maxitor-plugin/notes_0_23_0-frontend:<source-hash>-4.28.0
+maxitor-plugin/notes_0_23_1-frontend:<source-hash>-4.28.0
 ```
 
 A page that does not compile ends the build with exit 1 and the line the installer would record:

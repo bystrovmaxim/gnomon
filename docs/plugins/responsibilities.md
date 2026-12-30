@@ -4,6 +4,17 @@ The core owns the workspace and the rules shared by applications. A plugin owns 
 
 Look up each call in the [Core API reference](core-api.md). Follow the [tutorial](tutorial/index.md) to see how the two sides work together.
 
+## Choosing page controls
+
+Before designing a screen, check the [Maxitor design system](../design-system/README.md). [Rule 72](../../.specify/memory/constitution.md#shared-user-interface-components) requires reuse when a control, supported variant or composition fits. The [review guide](../design-system/review.md) covers an isolated proposal for missing behavior and the evidence required before first use.
+
+| Task | Shared implementation | Plugin responsibility |
+| --- | --- | --- |
+| Filter by owner | `PanelPage.filters` draws a `ChoiceFilter`, writes its query and handles the phone sheet. | Supply authorized owners, names and stable IDs. Apply the selection, including the empty set. |
+| Show a comparison | The core owns both moments. The shell places the stepper in the action slot. | Read each permitted revision, identify changes and supply `changeFilterRows` and `ChangeStepper` where applicable. |
+| Draw a page | `MaxitorCanvas` provides gestures, the camera and a moving field. A projected drawing supplies its own field. | Give each region its content, bounds and stable anchors. Keep controls in the [shell slots](../design-system/placement.md). |
+| Show a personal card | The panel remembers the switch in the tab. The catalog uses the [temporary setting](core-api.md#card-preference). | Resolve the anchor against records the viewer may read. Return no card for a hidden or inaccessible target. |
+
 ## Connecting two plugins
 
 Dashboard can show Overview on its own. Notes can gain a Dashboard page beneath each readable item without changing its code. [Chapter 17](tutorial/17-depending-on-another-plugin.md) shows both packages. The same rules apply to any pair.

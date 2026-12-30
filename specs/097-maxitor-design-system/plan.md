@@ -36,6 +36,8 @@ Start with an inventory and a running comparison. Have the maintainer review the
 
 ## Design decisions
 
+**Implementation review on 2026-12-30.** Rule 72 of [constitution 1.14.0](../../.specify/memory/constitution.md#shared-user-interface-components) now governs reuse, admission and separate screen decisions. The guide, project skills and conditional template sections use the same sequence. The earlier checks describe the original 1.13.0 baseline.
+
 - The [research](research.md) identifies the session, storage, rendering and CI boundaries. The [catalog contract](contracts/catalog.md) defines access and behavior without approving a layout.
 - Reuse shared frame presentation with synthetic callbacks, production timeline fixtures and the existing panel host. Check the catalog and its listed example routes before renewal for document and client navigation reads, including filter and time changes in frames. Keep unknown example IDs local with a 404 and preserve gateway rules. Keep the existing administrator's test panel separate. Check the signed-in path before an organization is selected.
 - Use `DiagramPanel` for plugin views and public `Diagram` for distinct standalone controls. Share the reviewed renderer pin, local fixture reader and entry IDs. Exercise the viewer’s filter explanation and reveal action without adding it to the plugin. Verify clean installs, copied packages, the stand and reduced builds. Register shared controls once across map, ERD, use cases, lifecycles and events.

@@ -4,6 +4,16 @@
 
 Your page is a Next.js application under `/p/<name>`, shown in Maxitor's right panel. `PanelPage` draws the controls declared through its API outside the canvas transform. The page puts its content — cards, a table, a revision — inside `MaxitorCanvas`. Moving or zooming that content leaves the shell controls in place.
 
+## Choose a filter before drawing
+
+Suppose readers need to see only the notes by one author. Open the [Maxitor design system](../../design-system/README.md) from the guide or the avatar menu. Try the following exercise before sketching the page.
+
+1. Find [Choice filter](http://localhost:3000/design-system#page-controls/choice-filter) by its ID, `panel.choice-filter`. In **Default**, open **Authors**. Search for Mina Park, switch her off and clear the search. Her card stays hidden. On a phone, open **Filters** first and use **Done** to return to the cards.
+2. Select **Empty** under **Example state**. Choose **Clear filters** to recover all ten cards. Record the entry, both states and the sizes you tried. Use [Placement](../../design-system/placement.md) to check where the filter and cards belong.
+3. Inspect the [Published page](../../../packages/maxitor-plugin-template/web/app/%5Borg%5D/items/%5Bitem_id%5D/published/PublishedView.tsx). It gives `PanelPage.filters` one **Authors** row per writer. The writer ID is the stable key. The label, initials and palette color let readers recognize the same person on a card.
+
+Changing **Authors** to **Owners** and supplying owner records uses the same `ChoiceFilter`. The plugin chooses the records and applies the selection. The shell renders the rows and writes the query. If the task also requires assigning a new owner, [review that action and its dialog](../../design-system/review.md#compose-a-screen) separately. Follow [rule 72](../../../.specify/memory/constitution.md#shared-user-interface-components) for any missing behavior and obtain screen approval before implementation. [Chapter 13](13-tests.md#verify-the-catalog-choice) checks the result.
+
 ## What stays in place
 
 "Fixed" means fixed within the page's panel. In Side by side, each panel has its own shell and canvas; the core still owns the surrounding tree, header and Now control.
@@ -22,7 +32,7 @@ A search declared as a text filter belongs to the shell. A search input rendered
 
 ## Create page pills through the core API
 
-The template currently offers Cards/Table in the bottom bar. If your page needs that choice as top-centre pills, replace the corresponding bottom-bar choice with `PanelPage.layers`; do not render both selectors for the same parameter. This API is available with **Maxitor 4.12.1 / `@maxitor/panel` 0.8.0**. For a plugin that uses only APIs available in that release, set `requires.maxitor: ">=4.12.1,<5"`. Keep the [stricter range in Notes](02-a-copy-of-the-template.md). See [compatibility](../compatibility.md).
+Published can render cards or a table from the `view` parameter. To offer **Cards** and **Table** as a visible choice, use `PanelPage.layers` as in the optional exercise below. Keep one selector for that parameter. This API is available with **Maxitor 4.12.1 / `@maxitor/panel` 0.8.0**. For a plugin that uses only APIs available in that release, set `requires.maxitor: ">=4.12.1,<5"`. Keep the [stricter range in Notes](02-a-copy-of-the-template.md). See [compatibility](../compatibility.md).
 
 These are the API's own fields:
 
@@ -139,7 +149,9 @@ Every card names its writer the same way: `Writer` of the template's `notes/part
 
 ## The shell, the filter and the reverts
 
-The Draft page gives the shell one filter, **State**: New, Changed and Deleted, each with a sign and a colour, a state with no change behind it faint. The page's actions are **New note** and **Publish**, at the top right, shown only at now; on a phone they stand above the bottom bar and a card's tools are a sheet behind "⋯".
+Draft supplies **State** with three rows from `stateRows(changes)`. **New**, **Changed** and **Deleted** keep their signs even when a state has no matching note. Only the absent label fades. Published supplies the four [Changes rows](http://localhost:3000/design-system#page-controls/status) in a comparison with `changeFilterRows(compared.status.values())`.
+
+At **Now**, Draft offers **New note** and **Publish** in the top right. On a phone they sit above the bottom bar and the card’s tools open in a sheet. In a comparison, pass `ChangeStepper` to `PanelPage.stepper` for the available changes. The shell uses the action slot for it.
 
 New note opens the shell's `Dialog` — a sheet on a phone — and the note enters the draft as new. A card's Edit saves through the template's `EditNoteAction` with the base the change was made over; Revert asks once and gives the change up: a new note is removed, a changed or deleted note leaves the draft and the published note stays as it is. Every refusal of the template's actions has its words:
 

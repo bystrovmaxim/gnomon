@@ -2,6 +2,10 @@
 
 How-to guides for Maxitor and its tools. Each package also has its own README: [Maxitor](../packages/maxitor/README.md), [`graph-builder`](../packages/maxitor/tools/graph-builder/README.md), [`repo-graph-port`](../packages/maxitor/tools/repo-graph-port/README.md), [Maxitor core](../packages/maxitor/maxitor-core/README.md), [`maxitor-plugin-sdk`](../packages/maxitor-plugin-sdk/README.md) and the [Open Gnomon Protocol](../packages/open-gnomon-protocol/README.md).
 
+## Design system
+
+Open the [Maxitor design system](design-system/README.md) to try the controls used in Maxitor and its plugins. Start with a task such as filtering a list by author. The [review guide](design-system/review.md) explains how to reuse a control, propose missing behavior and check the result on desktop and phone.
+
 ## Diagrams
 
 - [Set up the shared graph viewer and run the five examples](../packages/gnomon-graph-viewer/docs/setup.md)

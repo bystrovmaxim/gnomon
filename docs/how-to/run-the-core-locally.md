@@ -30,6 +30,12 @@ On an empty stand, `./scripts/core-stand.sh up` starts the core without preparin
 
 The [events profile](../extensions/events/setup.md) shows the three reserved sockets and optional process configuration. The [isolated exercise](../extensions/events/journal.md#four-entries-in-atlas) lets you try failure and recovery without changing the local organization. The probe below uses a different test build. A core with no selected extension can still have a nonempty catalog.
 
+## Open the design system
+
+Visit [Design system](http://localhost:3000/design-system) on the default stand or [the test catalog](http://localhost:3123/design-system) if you started the web app on port 3123. You can try controls without signing in or installing a plugin. When signed in, choose **Design system** from the avatar menu on the organization chooser, the registration page or in a workspace.
+
+Open **Choice filter**, choose **Empty** under **Example state** and clear the filters. All ten sample cards should return. **Reset** starts the empty example again. See the [design system guide](../design-system/README.md) for the other controls and their source files.
+
 ## What you can try
 
 - **Create an account**: "Create one", an email and a password of at least 10 characters, the code from the newest letter, the consent box, then register an organization. You land in its empty frame at `/w/<code>`.
@@ -43,7 +49,7 @@ The [events profile](../extensions/events/setup.md) shows the three reserved soc
 - **Install Notes** from Settings → Plugins → Marketplace → Notes → Install. Plugins opens on Installed by default. A link with `?tab=market` opens Marketplace directly. The installer builds the frontend and prepares the plugin schema. The runner starts the backend and frontend containers. The first build may take several minutes.
 - **Connect the two plugins** in either order. Review the proposed change when installing the second plugin. Create a Notes item named Payments and open Notes → Payments → Dashboard. The page should show Payments. Disable Notes and the extra page disappears while Overview stays available. Enable Notes again and check that only one Dashboard page returns under the item.
 - **Try Event Log** from the same marketplace. Choose Install and review Event sources. Notes 0.22.0 should say **Sends events**. If a previous release says **No event support**, check the version under Installed. As an organization administrator, review the scope, tick the permission box and choose **Approve and install**. Once Event Log is enabled, create an item in Notes and rename it. Add a note and edit its draft. Event Log now shows four Notes events, newest first. Open the details of **Note edited** to see `NoteEditedEvent`. Check the editor name, account id, item title, item id and note id. The journal excludes draft text. [Identify an edit](../extensions/events/index.md#identify-an-edit-in-notes) shows an example.
-- **Open its page in the frame**: add an item (`POST /p/notes/api/<code>/items` with `{"title": "Payments"}`), open Notes in the tree, the item, and Notes under it. The template's page opens in the right panel at `/w/<code>/notes/items/<item_id>`, with the writer filter at the top left and the choice of a list or a table in the bottom bar, both drawn by the page's shell. Switch them and press Back: one change per press. In the tree's head, up opens Notes; collapse folds the tree. Open `/p/notes/<code>/items/<item_id>` by itself: you are sent to its panel address.
+- **Open Notes in the frame.** Under an item, open Draft at `/w/<code>/notes/items/<item_id>`. Add a note and try the State filter. Publish the draft, then open Published under the same item. Try Authors, Written and Last change. Press Back to restore the previous selection. Append `?view=table` to the unfiltered Published address to try the table.
 - **The panel's test page**: as an administrator, `/w/<code>/core/panel-test` lays the core's own test page in the panel as a plugin's page is laid, a canvas at `/w/<code>/core/panel-test/canvas`, a drawing in the shell — layers with counts, filters, a layout choice and a button after the zoom, an action — at `/w/<code>/core/panel-test/drawing`, and a page without the shell under its red strip at `/w/<code>/core/panel-test/unframed`.
 - **Call it through the gateway**: signed in, open `http://localhost:3000/p/notes/api/<code>/items/00000000-0000-4000-8000-000000000001/notes` — the template answers `{"notes":[],"bars":[]}`. Signed out the answer is `401`, with another organization's code `404`. `docker kill maxitor-notes_0_22_0-backend` — within a round the runner starts it again; disable Notes — its container goes, and the address answers `404`.
 - **Disable and enable** it, and **add a private plugin** by a release's Package URL or by uploading a wheel.
@@ -64,6 +70,15 @@ It walks the scenarios above in Chromium and prints `OK` or `FAIL` for each. The
 
 ```bash
 MAXITOR_STAND_DSN=postgresql://maxitor_core:core-local@127.0.0.1:55432/maxitor MAXITOR_STAND_PLUGIN_ENV=.core-stand/plugins/notes_0_4_0/plugin.env uv run --extra dev pytest packages/maxitor/tools/plugin-installer/tests/test_stand.py
+```
+
+### Check the design system
+
+For the catalog and installed Notes checks, start a [fresh Notes stand](../../specs/097-maxitor-design-system/quickstart.md#start-a-fresh-notes-stand) on port 3123 with the events profile and local outbox. The suite creates disposable accounts and organizations and installs Notes from the marketplace. From the repository root in a second terminal run
+
+```bash
+MAXITOR_STAND_URL=http://localhost:3123 MAXITOR_STAND_OUTBOX="$PWD/.core-stand/outbox" \
+  node packages/maxitor/maxitor-core/web/scripts/check-core.mjs --design-system
 ```
 
 ## Stop it

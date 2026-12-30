@@ -201,7 +201,7 @@ The parent supplies `item_id`. The page belongs to Dashboard. Its URL is `/w/atl
 
 ## Check with a compatible provider
 
-Place the reviewed Notes 0.23.0 wheel in `provider/`. Keep Notes outside the consumer environment. Build a local catalog with that wheel's digest and pass the extension version on the command line. Use a wheel you have already reviewed.
+Place the reviewed Notes 0.23.1 wheel in `provider/`. Keep Notes outside the consumer environment. Build a local catalog with that wheel's digest and pass the extension version on the command line. Use a wheel you have already reviewed.
 
 ```bash
 python - <<'PY'
@@ -209,10 +209,10 @@ import hashlib
 import json
 from pathlib import Path
 
-wheel = Path("provider/maxitor_plugin_template-0.23.0-py3-none-any.whl")
+wheel = Path("provider/maxitor_plugin_template-0.23.1-py3-none-any.whl")
 entry = {
     "id": "io.github.bystrovmaxim.notes",
-    "version": "0.23.0",
+    "version": "0.23.1",
     "wheel": str(wheel),
     "sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
 }
@@ -426,7 +426,7 @@ First omit the catalog entirely.
 maxitor plugin check optional/standalone/project --core 4.28.0 --extension events=1.5.0
 ```
 
-Expect exit 0 and two lines marked `pending` with `provider contract unavailable`. Maxitor already checks both local actions, their routes, roles, envelopes and filters. Now supply the catalog with Notes 0.23.0.
+Expect exit 0 and two lines marked `pending` with `provider contract unavailable`. Maxitor already checks both local actions, their routes, roles, envelopes and filters. Now supply the catalog with Notes 0.23.1.
 
 <!-- check: connected -->
 ```bash

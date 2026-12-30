@@ -23,7 +23,7 @@ The core lays the panels out and tells each page its context with `panel.locatio
 
 Use the same list or card rendering as in the one-moment view, with change marking added. Declare page choices with `PanelPage.layers` as in [chapter 8](08-the-page.md#create-page-pills-through-the-core-api). Each visible panel renders its pills outside its own canvas transform. Changing `view` leaves the core's `at`, `from` and `mode` intact; do not write those parameters from the page. On a phone, the core's A/B switch selects the visible panel, while the page pills still select Cards/Table within the view.
 
-Published's server part reads the notes at both moments; the page compares them by note:
+Published reads the notes at both moments. The page compares each note by ID and body. A draft also compares the state separately, so a change of state counts even when the words match. The change list shows the note title without an internal state prefix.
 
 <!-- quote: packages/maxitor-plugin-template/web/app/[org]/notes/compare.ts -->
 ```ts
@@ -33,7 +33,7 @@ Published's server part reads the notes at both moments; the page compares them 
   for (const note of shown) {
     const was = before.get(note.id);
     // A note the other moment lacks is added — removed on A's side —, unless the page says what its arrival is.
-    status.set(note.id, !was ? (arrival?.(note) ?? (side === "a" ? "removed" : "added")) : was.body !== note.body ? "changed" : "unchanged");
+    status.set(note.id, !was ? (arrival?.(note) ?? (side === "a" ? "removed" : "added")) : was.body !== note.body || was.state !== note.state ? "changed" : "unchanged");
   }
   const ghosts = side === null ? other.filter((note) => !status.has(note.id)) : [];
 ```
