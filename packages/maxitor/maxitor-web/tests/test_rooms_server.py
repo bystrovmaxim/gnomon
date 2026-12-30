@@ -424,6 +424,30 @@ def test_arriving_on_a_page_brings_the_last_screen_and_a_live_pointer(client: Te
     assert caught["pointer"] == {"type": "pointer", "participant": "anna", "x": 1.5, "y": 2.5, "kind": "mouse"}
 
 
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [(_FULL_GRAPH, {"pointer", "viewport"}), (_ALL_DOMAINS, set())],
+    ids=["same-page", "another-page"],
+)
+def test_a_newcomer_only_gets_coordinates_reported_on_this_page(
+    client: TestClient, source: str, page: str, expected: set[str]
+) -> None:
+    """A redraw keeps the last view. A page switch cannot give a follower the previous drawing's zoom."""
+    with ExitStack() as stack:
+        anna, room_id = _open(stack, client, source)
+        anna.send_json({"type": "pointer", "kind": "mouse", "x": 1.5, "y": 2.5})
+        anna.send_json({"type": "viewport", "cx": 10, "cy": 20, "w": 300, "h": 200, "pw": 900, "ph": 600})
+        anna.send_json({"type": "page", "page": page})
+        _expect(anna, "check")
+
+        boris = stack.enter_context(_connect(client, room_id, "boris", page=page))
+        _expect(boris, "welcome")
+        boris.send_json({"type": "stop_following"})
+        caught = _until(boris, "follows")
+
+    assert caught & {"pointer", "viewport"} == expected
+
+
 def test_a_pointer_still_for_an_hour_is_still_brought(client: TestClient, source: str) -> None:
     """(029 FR-021) A pointer shows while its person is in the room, however long it has stood still."""
     rooms = _rooms(client)

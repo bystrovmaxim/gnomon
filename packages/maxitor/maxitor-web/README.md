@@ -243,7 +243,11 @@ JSON from endpoints can be embedded in your portal, CI pipeline, or documentatio
 
 **Held graphs stay current.** While someone looks at a graph, Maxitor asks its service whether it changed — every 30 seconds when the service gives `ETag` or `Last-Modified` (an unchanged one answers `304`), every 2 minutes when it does not (the body's SHA-256 is compared). A changed service is rebuilt in the background and replaces the old graph only when the build succeeded; a service that is down keeps the graph everyone has. Open pages redraw by themselves, keeping page, filters, zoom and centre. A built graph stays until `MAXITOR_MAX_GRAPHS` is reached.
 
-**Rooms.** **Open room** in the top row gives a link; whoever opens it joins after giving a name. Everyone in the room sees the others' pointers on the same spot of the diagram, filters and layout modes are shared per page — the opener's own become the room's, and inside a room only the room's values show — a click on someone's circle goes to them, and **Follow** keeps your screen where theirs is, gliding rather than jumping, always at your own zoom, and shows you what they hover, select and open. A pointer stays while its person is in the room, however long it stands still. A room holds 20 people and a process 100 rooms; a room ends two minutes after its last person leaves, and its link then opens the page on its own. Every room operation is an AOA action; pointers are relayed without one and never logged.
+**Rooms.** Choose **Open room** in the top row and share the link. Anyone with the link can join by entering a name. Participants on the same diagram see each other's pointers. The room starts with the opener's filters and layout modes and shares those settings per page.
+
+Click a participant's circle to go to their location. **Follow** tracks their page, position and zoom and shows what they hover over, select or open. A stationary pointer stays visible on its page. When the participant switches diagrams, the room discards their previous pointer and view. Anyone arriving on the new diagram receives only coordinates reported there.
+
+A room holds 20 people and a process hosts up to 100 rooms. A room ends two minutes after its last participant leaves. Its link then opens the page on its own. Room operations use AOA actions. The room relays pointer movements directly without logging them.
 
 ---
 

@@ -6,6 +6,8 @@ Open **Design system** in the account menu or follow the [catalog link](design-s
 
 Each entry shows where the control belongs, which states it supports and where its code lives. In Notes, clearing every selection now shows an empty result. Resetting the filters brings the notes back, just as it does in the example.
 
+In a shared diagram, **Follow** now leaves the old pointer and zoom behind when you switch pages. Someone who joins you on an ERD sees the view for that ERD, even if they arrive while it is still loading.
+
 When a page needs a new behavior, [check the existing controls and combinations](design-system/review.md) first. If none fits, the maintainer reviews the proposed component separately. Its shared implementation, working example, guide and tests must be ready before a page mockup uses it. The maintainer then reviews the page. A changed example or missing approval is flagged both locally and in pull requests.
 
 ## [2026-12-18] — Use a plugin on its own or connect it to another
