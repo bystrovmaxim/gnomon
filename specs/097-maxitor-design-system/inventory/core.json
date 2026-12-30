@@ -1,0 +1,1420 @@
+{
+  "entries": [
+    {
+      "id": "core.chooser",
+      "group": "frame",
+      "name": "ChoosePage",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/app/(core)/w/page.tsx", "symbols": ["ChoosePage", "landing"] },
+        { "path": "packages/maxitor/maxitor-core/web/lib/place.ts", "symbols": ["placeOf"] },
+        { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".pick", ".orow"] }
+      ],
+      "purpose": "Route a signed-in account to invitations, its last place, an organization or registration.",
+      "placement": "At /w before the workspace loads. The list fills the phone width. There is no avatar menu here.",
+      "states": [
+        "No session returns to sign-in",
+        "Invitations or a decline keep the chooser open",
+        "Restore an accessible last place at Now",
+        "A missing page falls back to its organization",
+        "No memberships and no waiting invitations or decline open /new",
+        "One membership opens its workspace when no earlier destination applies",
+        "Choose among several memberships",
+        "Administrator badge",
+        "Registration link"
+      ],
+      "consumers": ["Sign-in landing", "My organizations"],
+      "variants": ["You are invited", "No organization yet", "Choose an organization"]
+    },
+    {
+      "id": "core.invitation-choice",
+      "group": "frame",
+      "name": "InvitationChoice",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/InvitationChoice.tsx", "symbols": ["InvitationChoice"] },
+        { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".orow.inv", ".ia"] }
+      ],
+      "purpose": "Show the inviting person, organization, offered role and expiry. Accept or decline the invitation.",
+      "placement": "Before existing memberships in the chooser. Buttons share a separate row on a phone.",
+      "states": [
+        "Waiting",
+        "Both buttons disabled while busy",
+        "Accept opens the organization",
+        "Decline returns to /w with a notice",
+        "Expired or invalid invitation",
+        "Privacy policy required"
+      ],
+      "consumers": ["ChoosePage"],
+      "variants": ["As a user", "As an administrator"]
+    },
+    {
+      "id": "core.registration",
+      "group": "frame",
+      "name": "NewOrganization",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/app/(core)/new/page.tsx", "symbols": ["NewPage"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/NewOrganization.tsx",
+          "symbols": ["NewOrganization", "fromName"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".auth"] }
+      ],
+      "purpose": "Register the first or another organization using its name and a checked address.",
+      "placement": "At /new in a separate account form. The phone form starts at the top. No workspace avatar.",
+      "states": [
+        "Signed out returns to sign-in",
+        "Name receives focus",
+        "Address free, taken or not allowed",
+        "Select a suggestion",
+        "Register and enter disabled until valid or while busy",
+        "Address claimed during submission",
+        "Organization limit reached",
+        "Registration failed"
+      ],
+      "consumers": ["ChoosePage", "TopRow", "OrganizationLayout"],
+      "variants": ["Suggested from the name", "Your choice"]
+    },
+    {
+      "id": "core.workspace",
+      "group": "frame",
+      "name": "Frame",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/app/(core)/w/[code]/layout.tsx", "symbols": ["OrganizationLayout"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
+          "symbols": ["Frame", "FrameSession", "FrameView"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-frame", ".mx-body"] }
+      ],
+      "purpose": "Keep the organization frame mounted as the page changes and clear it when account or access changes.",
+      "placement": "At /w/{code}. The workspace occupies the viewport, with the body below the top row.",
+      "states": [
+        "Sign-in required",
+        "No such organization for an unknown or inaccessible code",
+        "Go to the first organization or register",
+        "Checking access…",
+        "Workspace open",
+        "Access rechecked"
+      ],
+      "consumers": ["OrganizationLayout"],
+      "variants": ["Core page", "Installed plugin page"]
+    },
+    {
+      "id": "core.top-row",
+      "group": "placement",
+      "name": "TopRow",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-top", ".mx-slot-moment", ".mx-logo"]
+        },
+        { "path": "packages/maxitor-tokens/index.ts", "symbols": ["PHONE_MEDIA"] }
+      ],
+      "purpose": "Keep workspace navigation, people, time and account controls above every page.",
+      "placement": "Logo, organization, path, presence, moment and avatar. A phone starts with the tree button.",
+      "states": [
+        "All slots available",
+        "Empty presence slot hidden",
+        "Moment absent when page access is unavailable",
+        "Long names shortened",
+        "On phones the organization and path give way to time",
+        "Following hides the logo at 420 px or less"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["Desktop header", "Phone header at 520 px or less"]
+    },
+    {
+      "id": "core.organization",
+      "group": "frame",
+      "name": "TopRow · Your organizations",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow", "orgItems"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "switchTo"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-org", ".mx-org-switch", ".mx-menu-mark"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/colors.ts", "symbols": ["colorOf"] }
+      ],
+      "purpose": "Open the current organization root or switch organization with the current page address.",
+      "placement": "After the logo on desktop. The avatar menu also lists organizations on both sizes.",
+      "states": [
+        "Single organization hides the switch",
+        "Several organizations reveal the switch",
+        "Current organization ticked",
+        "Other entries show their /w/{code} address",
+        "Selecting a row closes the menu",
+        "A shared preview lists only the current organization"
+      ],
+      "consumers": ["TopRow organization switch", "TopRow avatar menu"],
+      "variants": ["Current organization link", "Your organizations menu", "Organizations rows"]
+    },
+    {
+      "id": "core.path",
+      "group": "frame",
+      "name": "TopRow · Path",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
+          "symbols": ["FrameView", "stepTo", "levelTitle"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/levels.ts", "symbols": ["crumbsOf"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-path", ".mx-path-link"] }
+      ],
+      "purpose": "Show the entered sections leading to the open page. Select a crumb to return to its level.",
+      "placement": "Between organization and presence on desktop. The phone hides Path and uses the tree head for Back.",
+      "states": [
+        "Root without crumbs",
+        "Nested entered levels",
+        "Instance key or name until the label loads",
+        "Long title with ellipsis",
+        "Level with a page changes the address",
+        "Level without a page changes only the tree"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["Entered section", "Entered list instance"]
+    },
+    {
+      "id": "core.avatar",
+      "group": "frame",
+      "name": "TopRow · account menu",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-avatar", ".mx-menu", ".mx-veil"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/colors.ts", "symbols": ["initials", "colorOf"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/marks.tsx", "symbols": ["Icon"] },
+        { "path": "packages/maxitor/maxitor-core/web/app/(core)/events/page.tsx", "symbols": ["EventsPage"] }
+      ],
+      "purpose": "Identify the signed-in person and expose the account commands available in this workspace.",
+      "placement": "Below the rightmost workspace avatar. The menu spans the inset phone width.",
+      "states": [
+        "Closed or open",
+        "Name and email",
+        "Organizations",
+        "Register an organization",
+        "Invite available when permitted and outside Follow",
+        "Event delivery for an event operator outside Follow and preview",
+        "Sign-in methods",
+        "Sign out",
+        "Dismiss by toggling, clicking the veil or Escape",
+        "Inert leader preview hides email and other organizations"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["Member", "Administrator", "Event operator", "Follow preview"]
+    },
+    {
+      "id": "core.invite",
+      "group": "frame",
+      "name": "InviteDialog",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/InviteDialog.tsx",
+          "symbols": ["InviteDialog", "RefusalText", "STATE_WORDS"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/administration/AdminDialog.tsx", "symbols": ["AdminDialog"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".dlg.sheet"] }
+      ],
+      "purpose": "Invite by email with an optional job title. Only administrators can offer the administrator role.",
+      "placement": "From the workspace menu or user administration. The dialog becomes a bottom sheet on phones.",
+      "states": [
+        "Email focused",
+        "Send disabled for an incomplete email or busy request",
+        "Administrator switch off or on",
+        "Sent by you",
+        "Send again for a sent invitation",
+        "Accepted, declined, withdrawn or expired",
+        "Blocked user, duplicate, permission change, rate limit or delivery failure",
+        "Cancel or Done",
+        "Inert preview"
+      ],
+      "consumers": ["TopRow", "UsersPage"],
+      "variants": ["Ordinary invitation", "Administrator invitation", "Shared form preview"]
+    },
+    {
+      "id": "core.sign-in-methods",
+      "group": "frame",
+      "name": "SignInMethods",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/SignInMethods.tsx", "symbols": ["SignInMethods", "NOTICES"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/marks.tsx", "symbols": ["WayMark", "WAYS"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        { "path": "packages/maxitor/maxitor-core/web/app/globals.css", "symbols": [".dlg", ".srow"] }
+      ],
+      "purpose": "Show linked sign-in methods and allow the account to link or unlink a method.",
+      "placement": "Open from the avatar or a return notice. The phone dialog has inset sides and stacked actions.",
+      "states": [
+        "Available providers depend on region",
+        "Last method cannot be unlinked",
+        "Email and password entry",
+        "Send a code",
+        "Six-digit confirmation",
+        "Linked or refused",
+        "Back or Done",
+        "A shared preview shows a notice in place of private details"
+      ],
+      "consumers": ["TopRow"],
+      "variants": ["How you sign in", "Add a way in", "Link an email and password"]
+    },
+    {
+      "id": "core.tree",
+      "group": "frame",
+      "name": "Tree",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Tree.tsx", "symbols": ["Tree", "branch", "visible"] },
+        { "path": "packages/maxitor/maxitor-core/web/lib/tree.ts", "symbols": ["childrenOf", "enteredLine"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-tree-scroll", ".mx-tree-empty", ".mx-level-head"]
+        }
+      ],
+      "purpose": "Show one level of navigation in the order supplied by the organization and its plugins.",
+      "placement": "Scrollable sidebar or phone drawer. An entered level places its heading above the rows.",
+      "states": [
+        "Root lists plugin sections",
+        "Entered level lists children",
+        "Parent without a page or visible children hidden",
+        "Nothing here yet at root or in a section",
+        "An entered node keeps its label at the head"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["Root", "Entered section"]
+    },
+    {
+      "id": "core.tree-head",
+      "group": "frame",
+      "name": "TreeHead",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TreeHead.tsx", "symbols": ["TreeHead"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
+          "symbols": ["FrameView", "back", "levelAddress"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/levels.ts", "symbols": ["levelAbove"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-tree-head", ".mx-tree-button"]
+        }
+      ],
+      "purpose": "Expand or collapse the sidebar and use Back to leave the deepest entered level.",
+      "placement": "At the top left of the tree. The phone drawer omits the collapse button.",
+      "states": [
+        "Collapse sidebar",
+        "Expand sidebar",
+        "Collapsed strip holds only Expand",
+        "Back hidden at root",
+        "Back to a parent level or the organization root",
+        "Reload starts expanded"
+      ],
+      "consumers": ["FrameView sidebar", "FrameView drawer"],
+      "variants": ["Desktop controls", "Drawer Back"]
+    },
+    {
+      "id": "core.tree-row",
+      "group": "frame",
+      "name": "Tree · row",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/Tree.tsx",
+          "symbols": ["Tree", "row", "ordinary", "isSelected"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/useBranchView.ts", "symbols": ["useExpandedBranches"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-node", ".mx-node-title", ".mx-node-fold", ".mx-node-enter"]
+        }
+      ],
+      "purpose": "Open a page, unfold children in place or enter a new level using the node declaration.",
+      "placement": "Indented within the current level. Top rows use stronger text and phone rows have taller targets.",
+      "states": [
+        "Idle, hover or current page",
+        "Expanded or collapsed",
+        "Fold toggles without opening a page",
+        "Enter marker at the right",
+        "Selected path unfolds to the next entered level",
+        "Branch state survives Back within the visit",
+        "Long title shortened",
+        "Follow navigation blocked"
+      ],
+      "consumers": ["Tree body", "Tree foot", "ListBranch"],
+      "variants": ["Page link", "Branch button", "Entered node"]
+    },
+    {
+      "id": "core.tree-list",
+      "group": "frame",
+      "name": "ListBranch",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Tree.tsx", "symbols": ["ListBranch", "PART", "load"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-node-note"] }
+      ],
+      "purpose": "Read list instances in groups of 50 at the selected moment, with a separate result for each branch.",
+      "placement": "Within a visible branch. Instance rows use the same tree controls as ordinary nodes.",
+      "states": [
+        "Loading…",
+        "Nothing here yet.",
+        "Instance title or key",
+        "More… appends the next group",
+        "This list could not be read.",
+        "Try again",
+        "Refresh when the moment or level changes"
+      ],
+      "consumers": ["Tree"],
+      "variants": ["List at root", "Nested list", "Entered instance"]
+    },
+    {
+      "id": "core.tree-foot",
+      "group": "frame",
+      "name": "Tree · Settings",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Tree.tsx", "symbols": ["Tree", "foot"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-tree-foot"] },
+        {
+          "path": "packages/maxitor/maxitor-core/maxitor/core/navigation.yaml",
+          "symbols": ["settings", "settings.organization", "settings.users", "settings.plugins"]
+        }
+      ],
+      "purpose": "Keep the core settings entry separate from the scrolling plugin sections.",
+      "placement": "At the foot of the root sidebar and root drawer. Entering Settings moves it to the level heading.",
+      "states": [
+        "Visible to an organization administrator",
+        "Absent when no core roots are visible",
+        "Hidden inside an entered level",
+        "Organization, Users and Plugins in their declared order"
+      ],
+      "consumers": ["Tree"],
+      "variants": ["Root with plugin sections", "Root without plugin sections"]
+    },
+    {
+      "id": "core.tree-marks",
+      "group": "frame",
+      "name": "TreeMark",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/treeMarks.tsx", "symbols": ["TreeMark", "Material"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Tree.tsx", "symbols": ["NodeIcon"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-pict", ".mx-node-fold"] }
+      ],
+      "purpose": "Use the production tree artwork for head controls, levels and nodes.",
+      "placement": "Head buttons, row gutter and level heading. A branch icon with children leaves the icon slot empty.",
+      "states": [
+        "Expanded fold",
+        "Collapsed fold rotated by −90°",
+        "Puzzle maps to plugins",
+        "Unknown icon falls back to page"
+      ],
+      "consumers": ["TreeHead", "Tree", "Standalone mockups"],
+      "variants": [
+        "sidebar",
+        "back",
+        "fold",
+        "graph",
+        "entityView",
+        "useCases",
+        "events",
+        "lifecycle",
+        "page",
+        "settings",
+        "organization",
+        "users",
+        "plugins"
+      ]
+    },
+    {
+      "id": "core.drawer",
+      "group": "frame",
+      "name": "FrameView · tree drawer",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "drawer"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Tree.tsx", "symbols": ["Tree"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-burger", ".mx-scrim", ".mx-tree.drawer"]
+        }
+      ],
+      "purpose": "Give phone users the same levels, rows, settings and Back action as the desktop tree.",
+      "placement": "The organization tree button opens a left drawer below the top row at up to 520 px.",
+      "states": [
+        "Closed",
+        "Open over a scrim",
+        "Entering a level without a page keeps the drawer open",
+        "Selecting a page closes it",
+        "Clicking the scrim closes it",
+        "Blocked navigation closes it and shows the Follow notice"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["Root drawer", "Entered level drawer"]
+    },
+    {
+      "id": "core.presence",
+      "group": "frame",
+      "name": "TopRow · People on this page",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx",
+          "symbols": ["TopRow", "overflowButton", "togglePerson"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-people", ".mx-person", ".mx-people-list", ".mx-presence-notice"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/colors.ts", "symbols": ["colorOf", "initials"] }
+      ],
+      "purpose": "Show the people on this page, their follower counts and access to a person card.",
+      "placement": "Before the moment. Display three people on desktop or one on a phone, then a +N overflow button.",
+      "states": [
+        "Empty slot hidden",
+        "View a person",
+        "More people on this page",
+        "You",
+        "Reconnecting…",
+        "Follower count",
+        "This section is unavailable",
+        "Collaborative viewing is temporarily unavailable",
+        "Error notice",
+        "Inert shared menu"
+      ],
+      "consumers": ["TopRow"],
+      "variants": ["Initials button", "Overflow list", "Person card"]
+    },
+    {
+      "id": "core.follow-offer",
+      "group": "frame",
+      "name": "FollowOffer",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["FollowOffer", "prepare"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PageFrame.tsx", "symbols": ["waitForPanels"] }
+      ],
+      "purpose": "Check whether this page supports following another connected person and resolve open editors.",
+      "placement": "Inside the person card. Unsaved changes open a separate dialog.",
+      "states": [
+        "No offer for self or an away person",
+        "Connecting…",
+        "Checking plugin support",
+        "Unsupported server or plugin",
+        "Temporarily unavailable",
+        "Follow enabled or busy",
+        "Page loading, changed or outdated",
+        "Save and follow",
+        "Discard and follow",
+        "Cancel",
+        "Save failed with editor retained"
+      ],
+      "consumers": ["TopRow"],
+      "variants": ["Core page", "Installed plugin"]
+    },
+    {
+      "id": "core.following",
+      "group": "frame",
+      "name": "TopRow · Following",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow", "takeLead"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-follow-desktop", ".mx-follow-mobile", ".mx-follow-status"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx",
+          "symbols": ["FrameView", "blockNavigation"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/WorkspaceCamera.ts", "symbols": ["workspaceLink"] }
+      ],
+      "purpose": "Show the leader, protect the shared view from local navigation and offer handover or exit.",
+      "placement": "Inline in the presence slot. At 760 px or less the Following button opens a dialog with actions.",
+      "states": [
+        "Following a named person",
+        "Take lead available, unsupported or disabled",
+        "Up to three seconds of cooldown",
+        "Stop or Escape requests confirmation",
+        "Navigation while following",
+        "Keep following",
+        "Stop following"
+      ],
+      "consumers": ["FrameView", "TopRow"],
+      "variants": ["Inline actions", "Following actions dialog", "Stop following? dialog", "Navigation guard"]
+    },
+    {
+      "id": "core.return-camera",
+      "group": "placement",
+      "name": "FrameView · Return to the leader’s view",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "returnButton"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PageFrame.tsx", "symbols": ["PageFrame"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/returnToolbar.ts", "symbols": ["alignViewControls"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-return-camera"] }
+      ],
+      "purpose": "Return a detached follower to the leader’s camera and reserve space beside the page toolbar.",
+      "placement": "Lower right of the workspace. Match the panel button height and leave room on the shared edge.",
+      "states": [
+        "Hidden while attached or blocked",
+        "Visible while detached with a leader",
+        "Leader color",
+        "Keyboard focus ring",
+        "Narrow toolbar scrolls as needed",
+        "Return to the leader’s view"
+      ],
+      "consumers": ["FrameView", "PageFrame"],
+      "variants": ["One frame", "Split view", "Phone view"]
+    },
+    {
+      "id": "core.notifications",
+      "group": "frame",
+      "name": "NotificationStack",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/NotificationStack.tsx",
+          "symbols": ["NotificationStack"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/notifications.css",
+          "symbols": [".mx-notifications", ".mx-notification"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/notifications.ts", "symbols": ["Notifications"] }
+      ],
+      "purpose": "Announce collaboration events and messages from core or plugin pages in one dismissible stack.",
+      "placement": "Lower right outside the canvas. Phone notices sit higher and have larger dismissal controls.",
+      "states": [
+        "Empty stack hidden",
+        "Newest first",
+        "Duplicate suppressed",
+        "Long text wraps",
+        "Scrollable stack",
+        "Dismiss one notice",
+        "Follow notices restored in this tab",
+        "Panel notices kept in memory"
+      ],
+      "consumers": ["FrameView", "PageFrame"],
+      "variants": ["Started following you", "Took the lead", "Maxitor message", "Plugin message"]
+    },
+    {
+      "id": "core.panel",
+      "group": "frame",
+      "name": "Panel",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/Panel.tsx",
+          "symbols": ["Panel", "NoSuchPage", "MomentProblem", "momentProblem"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/app/(core)/w/[code]/page.tsx", "symbols": ["OrganizationRoot"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-panel", ".mx-panel-own", ".mx-panel-note"]
+        }
+      ],
+      "purpose": "Choose the active page and offer recovery for a missing page, temporary failure or invalid moment.",
+      "placement": "Fill the rest of the frame beside the tree, or the full body behind the phone drawer.",
+      "states": [
+        "Choose a section in the tree",
+        "Core content scrolls",
+        "Valid plugin page",
+        "No such page for a missing or denied address",
+        "Back to the organization",
+        "Page temporarily unavailable with Retry",
+        "This address names no moment",
+        "This moment has not come yet",
+        "Show now"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["Organization home", "Core page", "Plugin page", "Status or alert"]
+    },
+    {
+      "id": "core.page-frame",
+      "group": "frame",
+      "name": "PageFrame",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/PageFrame.tsx",
+          "symbols": ["PageFrame", "READY_MS", "MARK_UNFRAMED", "watchGroupPointers", "FormMirror"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-panel-frame", ".mx-unframed"]
+        }
+      ],
+      "purpose": "Keep the page document’s address, title, comparison context and messages in step with the frame.",
+      "placement": "One transparent iframe fills each active panel region beneath its optional comparison head.",
+      "states": [
+        "Waiting iframe at zero opacity",
+        "Ready",
+        "Unframed warning in development or when enabled",
+        "This page does not answer after 15 seconds",
+        "Try again remounts the page",
+        "Current page receives watermark updates",
+        "Historical page stays fixed",
+        "Shared form preview or native dialog",
+        "Peer pointers shown only for the matching pane"
+      ],
+      "consumers": ["ComparedFrames", "Halves"],
+      "variants": ["Single page", "Side A", "Side B"]
+    },
+    {
+      "id": "core.panel-test",
+      "group": "frame",
+      "name": "TestFrame",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/app/(core)/w/[code]/core/panel-test/[[...path]]/page.tsx",
+          "symbols": ["PanelTest"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/TestFrame.tsx", "symbols": ["TestFrame"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/fixtures.ts", "symbols": ["fixtureSource"] }
+      ],
+      "purpose": "Exercise the existing test page through the same frame and comparison protocol as a plugin.",
+      "placement": "At /w/{code}/core/panel-test within the organization frame, separate from the public catalog.",
+      "states": [
+        "Administrator can open",
+        "Non-administrators see No such page",
+        "History from local fixtures",
+        "Only core targets allowed"
+      ],
+      "consumers": ["PanelTest"],
+      "variants": ["Bars", "Milestones", "Combined history", "Graph points", "Invalid milestone declarations"]
+    },
+    {
+      "id": "core.panel-background",
+      "group": "placement",
+      "name": "Panel · workspace background",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-panel", ".mx-panel-own", ".mx-panel-frame", ".mx-half-body"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Panel.tsx", "symbols": ["Panel"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx", "symbols": ["Halves"] }
+      ],
+      "purpose": "Supply the dotted frame background beneath core content and transparent plugin documents.",
+      "placement": "Across the right panel, behind the page and its overlays. The page owns its moving canvas.",
+      "states": [
+        "No canvas on the organization home",
+        "Transparent document waiting",
+        "Canvas page mounted above the fallback",
+        "Two adjacent regions",
+        "One region hidden on a phone"
+      ],
+      "consumers": ["Panel", "ComparedFrames"],
+      "variants": ["Core content", "Plugin document", "Split view"]
+    },
+    {
+      "id": "core.stepper",
+      "group": "placement",
+      "name": "ComparedFrames · change navigation",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "connectStepper"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx", "symbols": ["ComparedFrames"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PageFrame.tsx", "symbols": ["PageFrame"] },
+        { "path": "packages/maxitor-panel/src/keys.ts", "symbols": ["changeStepOfKey"] },
+        { "path": "packages/maxitor-panel/src/PanelPage.tsx", "symbols": ["PanelPage"] },
+        { "path": "packages/maxitor-panel/src/shell/shell.css", "symbols": [".mx-actions"] },
+        { "path": "packages/maxitor-panel/src/shell/address.ts", "symbols": ["actionsShown", "milestoneActions"] }
+      ],
+      "purpose": "Route Shift+Up and Shift+Down to the comparing page. The panel renders ChangeStepper.",
+      "placement": "The page action slot sits at upper right on desktop and above the bottom toolbar on phones.",
+      "states": [
+        "One reserves the slot for current actions or an exact milestone’s actions",
+        "One ignores Shift+Up and Shift+Down",
+        "Diff sends panel.step to the single page",
+        "Side by side sends it to B",
+        "Editable controls and sliders ignore the shortcut",
+        "Page actions suppressed during comparison",
+        "No entries leave the stepper hidden"
+      ],
+      "consumers": ["ComparedFrames", "DraftView", "PublishedView", "TestFrame"],
+      "variants": ["Diff", "Side by side"]
+    },
+    {
+      "id": "core.scale",
+      "group": "time",
+      "name": "Scale",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale", "usePhone"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css", "symbols": [".mx-scale", ".mx-card-wait"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/bridge.ts", "symbols": ["useWatermark"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/source.ts",
+          "symbols": ["gatewaySource", "administrationSource"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/fixtures.ts", "symbols": ["fixtureSource"] }
+      ],
+      "purpose": "Choose one moment or compare two using the organization watermark and the current page’s history.",
+      "placement": "Inside the top row moment slot. The open scale uses the current page title or the organization name.",
+      "states": [
+        "Reading now…",
+        "Read any moment through Now",
+        "History changes with the page",
+        "Filters affect plugin bars while milestones keep their scope",
+        "Undeclared milestones omitted",
+        "A shared preview is inert",
+        "No live history before the first watermark"
+      ],
+      "consumers": ["FrameView"],
+      "variants": ["No page history", "Bars", "Milestones", "Bars and milestones"]
+    },
+    {
+      "id": "core.moment",
+      "group": "time",
+      "name": "Pill",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/Pill.tsx",
+          "symbols": ["Pill", "HistoryIcon", "Chevron"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-pill", ".mx-pill-main", ".mx-pill-now", ".mx-pill-live", ".mx-pill-past"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/lib/moment.ts", "symbols": ["momentText"] }
+      ],
+      "purpose": "Show the UTC moment, toggle the history picker and return from a single past moment.",
+      "placement": "Between presence and avatar. A phone hides the separate Now button and comparison mode suffix.",
+      "states": [
+        "Green live dot at Now",
+        "Blue past dot with date and time",
+        "A and B labels",
+        "Open or closed",
+        "Long label shortened",
+        "Now button only in the desktop past outside comparison"
+      ],
+      "consumers": ["Scale"],
+      "variants": ["One", "Diff", "Side by side"]
+    },
+    {
+      "id": "core.moment-step",
+      "group": "time",
+      "name": "Pill · Arrow",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Pill.tsx", "symbols": ["Arrow"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "step"] },
+        { "path": "packages/maxitor/maxitor-core/web/lib/moment.ts", "symbols": ["stepMoment", "canStep"] },
+        { "path": "packages/maxitor-panel/src/keys.ts", "symbols": ["stepOfKey"] }
+      ],
+      "purpose": "Move through eligible milestones or bar ends with the pill arrows or Shift+Left and Shift+Right.",
+      "placement": "One arrow on each side of the main pill button. Both stay present on phones.",
+      "states": [
+        "The previous change",
+        "The next change",
+        "No older change disables Previous",
+        "At Now, Next is disabled",
+        "From the last past change, Next returns to Now",
+        "Comparison shifts both bounds by the same step",
+        "Typing or using a slider suppresses shortcuts"
+      ],
+      "consumers": ["Pill", "FrameView", "PageFrame"],
+      "variants": ["Single moment", "Comparison interval"]
+    },
+    {
+      "id": "core.comparison-counts",
+      "group": "time",
+      "name": "Scale · comparison counts",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx",
+          "symbols": ["ComparedFrames", "Halves"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [
+            ".mx-pill-counts",
+            ".mx-pill-none",
+            ".mx-count-added",
+            ".mx-count-removed",
+            ".mx-count-changed"
+          ]
+        }
+      ],
+      "purpose": "Summarize additions, removals and edits reported by the comparing page.",
+      "placement": "After the A and B label. A phone hides the three counts but keeps “no changes”.",
+      "states": [
+        "Absent in One",
+        "Pending counts",
+        "no changes",
+        "Nonzero total displays all three values, including zeros",
+        "Counts cleared on return to One"
+      ],
+      "consumers": ["Pill", "ComparedFrames"],
+      "variants": ["Diff reports from one page", "Side by side reports from B"]
+    },
+    {
+      "id": "core.history-card",
+      "group": "time",
+      "name": "ScaleCard",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/ScaleCard.tsx", "symbols": ["ScaleCard"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/selection.ts", "symbols": ["insideScale"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-card", ".mx-card-head", ".mx-card-tools", ".mx-card-grab"]
+        }
+      ],
+      "purpose": "Group the page title, history summary, tools, comparison modes, zoom, track and active milestones.",
+      "placement": "Pick a moment opens below the pill on desktop and as a scrolling bottom sheet on phones.",
+      "states": [
+        "Closed",
+        "Open",
+        "Long title with full title attribute",
+        "No history, bar summary or milestone count",
+        "Outside press or focus entering the iframe closes a local card",
+        "Escape closes the legend before the card",
+        "Inert Follow preview"
+      ],
+      "consumers": ["Scale"],
+      "variants": ["Anchored dialog", "Phone sheet"]
+    },
+    {
+      "id": "core.mode",
+      "group": "time",
+      "name": "ModeSwitch",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/ScaleCard.tsx", "symbols": ["ModeSwitch", "MODES"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css", "symbols": [".mx-modes", ".mx-mode-phone"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "changeMode"] }
+      ],
+      "purpose": "Offer One and the comparison modes declared by this page. Preserve B when switching back to One.",
+      "placement": "Mode radio group in the history card head. On phones the tools wrap and Side by side reads A / B.",
+      "states": [
+        "One always offered",
+        "Only Diff available",
+        "Only Side by side available",
+        "Both comparisons available",
+        "Unsupported mode falls back to One after history arrives",
+        "Without a saved A, use the previous change or one day before B"
+      ],
+      "consumers": ["ScaleCard"],
+      "variants": ["One", "Diff", "Side by side"]
+    },
+    {
+      "id": "core.legend",
+      "group": "time",
+      "name": "Legend",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Legend.tsx", "symbols": ["Legend", "Sample", "Key"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/legendRows.ts",
+          "symbols": ["legendOf", "LegendSection"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/ScaleCard.tsx", "symbols": ["InfoIcon"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-legend", ".mx-legend-group"]
+        }
+      ],
+      "purpose": "Explain the marks the page declares, the time boundaries and the gestures and keys for this mode.",
+      "placement": "Reading the scale opens a two-column overlay on desktop or a single scrolling column on phones.",
+      "states": [
+        "Closed",
+        "Open",
+        "Points and bars when declared",
+        "Optional Size, Flag and Three points",
+        "Now and chosen moment always present",
+        "Comparison adds step and interval instructions",
+        "Escape returns to the card"
+      ],
+      "consumers": ["ScaleCard"],
+      "variants": ["Desktop drag and wheel instructions", "Phone tap, pan and pinch instructions"]
+    },
+    {
+      "id": "core.time-zoom",
+      "group": "time",
+      "name": "ScaleCard · Zoom",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/ScaleCard.tsx", "symbols": ["ScaleCard"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/geometry.ts",
+          "symbols": ["PRESETS", "presetView", "clampView", "refreshedView"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css", "symbols": [".mx-zoom", ".mx-card-span"] }
+      ],
+      "purpose": "Choose the history span. Keep Now near the right edge or center a selected past moment.",
+      "placement": "Above the track beside the displayed span and optional bar width. The row wraps on phones.",
+      "states": [
+        "All follows the full history",
+        "Live window follows a moving watermark",
+        "Historical window stays in the past",
+        "Clamped to history bounds",
+        "Span cannot shrink below one minute"
+      ],
+      "consumers": ["ScaleCard"],
+      "variants": [
+        "1 min",
+        "10 min",
+        "1 h",
+        "1 d",
+        "7 d",
+        "30 d",
+        "All"
+      ]
+    },
+    {
+      "id": "core.track",
+      "group": "time",
+      "name": "Track",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["Track"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/geometry.ts",
+          "symbols": ["domainOf", "ticksOf", "hatchFrom", "zoomView", "moveView"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-track", ".mx-track-axis", ".mx-track-now", ".mx-track-brush"]
+        }
+      ],
+      "purpose": "Plot UTC dates and times, mark Now with a dashed line and hatch the unselectable future.",
+      "placement": "In the card body. Milestones occupy a lane above the bars, dates sit below the axis.",
+      "states": [
+        "Empty time axis",
+        "Today or a past span",
+        "Day and hour ticks",
+        "Seconds at fine zoom",
+        "Hover guide",
+        "Desktop drag selects a span",
+        "Wheel zooms at the pointer",
+        "Shift+wheel or horizontal gesture pans",
+        "Phone drag pans and pinch zooms"
+      ],
+      "consumers": ["Scale"],
+      "variants": ["Single moment", "Shaded interval"]
+    },
+    {
+      "id": "core.bounds",
+      "group": "time",
+      "name": "HandleMark",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["HandleMark", "Track"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/selection.ts",
+          "symbols": ["nearestHandle", "grabbedHandle"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale"] },
+        { "path": "packages/maxitor/maxitor-core/web/lib/moment.ts", "symbols": ["chosenMoment", "unitOf"] }
+      ],
+      "purpose": "Choose a moment or move one comparison boundary by click, tap or drag.",
+      "placement": "One and B use a filled knob and a chip below the dates. A is hollow with its chip above the track.",
+      "states": [
+        "Handle visible",
+        "Off-screen chip points out of view",
+        "Nearest bound in the plot",
+        "Top edge selects A and bottom edge B",
+        "Endpoints exchange roles on crossing",
+        "Minute or second precision",
+        "Choosing the watermark unit returns to Now"
+      ],
+      "consumers": ["Track"],
+      "variants": ["One", "A", "B"]
+    },
+    {
+      "id": "core.interval",
+      "group": "time",
+      "name": "Track · Move interval",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["Track"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/selection.ts",
+          "symbols": ["intervalShift", "overInterval"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-track-move-range", ".mx-track-range"]
+        }
+      ],
+      "purpose": "Shift both comparison bounds together while keeping the interval inside the available history.",
+      "placement": "In the visible shaded range, on hover or keyboard focus.",
+      "states": [
+        "Hidden for equal bounds",
+        "Drag the grip",
+        "Left or Right moves one bar",
+        "Shift with an arrow moves ten bars",
+        "Desktop Shift+drag moves both bounds",
+        "Desktop Shift outside the interval centers it",
+        "Clamped at the ends"
+      ],
+      "consumers": ["Track"],
+      "variants": ["Diff", "Side by side"]
+    },
+    {
+      "id": "core.history-bars",
+      "group": "time",
+      "name": "Track · bars",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["Track", "barAt"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/geometry.ts",
+          "symbols": ["BAR_STEPS", "barStep", "barBounds"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-bar-added", ".mx-bar-changed", ".mx-bar-removed", ".mx-bar-on"]
+        }
+      ],
+      "purpose": "Stack nonzero additions, edits and removals from the axis upward. Fit the height to visible counts.",
+      "placement": "Above the time axis, below the optional milestone lane. The plot cuts bars at view edges and Now.",
+      "states": [
+        "No bar source",
+        "Empty interval",
+        "Added, changed or removed alone",
+        "Mixed stack",
+        "Hovered bar",
+        "Partial bar at Now",
+        "Visible span changes bar width from one second to seven days"
+      ],
+      "consumers": ["Track", "Legend"],
+      "variants": ["Bars only", "Bars with milestones"]
+    },
+    {
+      "id": "core.bar-tip",
+      "group": "time",
+      "name": "BarTip",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["BarTip"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-track-tip", ".mx-track-tip-counts"]
+        }
+      ],
+      "purpose": "Describe the time or interval under the pointer and list only the nonzero change counts.",
+      "placement": "Under the plot, away from the milestone lane. The tip follows the pointer inside the available width.",
+      "states": [
+        "Moment alone",
+        "Interval with counts",
+        "No changes",
+        "Later than now cannot be selected",
+        "Dragging or leaving the track hides the tip"
+      ],
+      "consumers": ["Track"],
+      "variants": ["Moment", "Bar interval", "Future"]
+    },
+    {
+      "id": "core.milestone",
+      "group": "time",
+      "name": "Point",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/Point.tsx",
+          "symbols": ["Point", "Flag", "POINT", "SMALL_POINT", "toneColour"]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["Leads", "Track"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "milestone"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [
+            ".mx-point-filled",
+            ".mx-point-hollow",
+            ".mx-point-dashed",
+            ".mx-flag-stem",
+            ".mx-flag-pennant"
+          ]
+        },
+        { "path": "packages/maxitor-panel/src/protocol.ts", "symbols": ["TONES", "LOOKS", "LEADS"] }
+      ],
+      "purpose": "Show each declared milestone at its timestamp. Pick it to select a moment or open its target page.",
+      "placement": "On the milestone lane and in legend samples. A flag rises above the point and the reference sits below.",
+      "states": [
+        "Regular or small point",
+        "Solid or dashed lead in the later kind’s tone",
+        "Optional flag",
+        "Hover ring",
+        "Choose an exact publication",
+        "Move the selected comparison bound",
+        "Open another page with the moment preserved",
+        "Neutral, purple, blue, green, amber or red tone"
+      ],
+      "consumers": ["Track", "Legend"],
+      "variants": ["Filled", "Hollow", "Dashed"]
+    },
+    {
+      "id": "core.small-points",
+      "group": "time",
+      "name": "Scale · The smaller points",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale", "SMALL_KEY"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-card-small", ".mx-card-tool"]
+        }
+      ],
+      "purpose": "Show or hide smaller milestones when the history declares and supplies them.",
+      "placement": "Three-point button before Reading the scale in the card head on both sizes.",
+      "states": [
+        "Absent without eligible small points",
+        "Pressed when shown",
+        "Hidden points filtered from the lane",
+        "Selection retained",
+        "Local preference restored",
+        "Passive preview uses the shared setting"
+      ],
+      "consumers": ["ScaleCard", "Track"],
+      "variants": ["Show the smaller points", "Hide the smaller points"]
+    },
+    {
+      "id": "core.milestone-tip",
+      "group": "time",
+      "name": "Tip",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/Tip.tsx",
+          "symbols": [
+            "Tip",
+            "Block",
+            "Part",
+            "ChipView",
+            "BadgeIconMark",
+            "agoText"
+          ]
+        },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Track.tsx", "symbols": ["Track"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale", "cardOf"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-track-tip.card", ".mx-tip-badge", ".mx-tip-chip"]
+        }
+      ],
+      "purpose": "Present a milestone’s detail blocks in the supplied order and explain what selecting it does.",
+      "placement": "Below the track on hover, aligned to the point and clamped to the available width.",
+      "states": [
+        "Title, reference and age while waiting or without a card source",
+        "Loaded card",
+        "The card could not be read.",
+        "Select a timestamp",
+        "Open a linked page",
+        "Hidden during a drag"
+      ],
+      "consumers": ["Track"],
+      "variants": [
+        "Badge and reference line",
+        "Title or text",
+        "Fields",
+        "Person",
+        "Chips and release",
+        "Warning"
+      ]
+    },
+    {
+      "id": "core.milestone-summary",
+      "group": "time",
+      "name": "Scale · milestone messages",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/scale/Scale.tsx", "symbols": ["Scale", "message"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/scale/scale.css",
+          "symbols": [".mx-messages", ".mx-message-body", ".mx-chip-a", ".mx-chip-b"]
+        }
+      ],
+      "purpose": "Show the reference, title and optional comment of the milestone in force at each selected moment.",
+      "placement": "Below the track. Comparison messages sit side by side on desktop and stack on phones.",
+      "states": [
+        "Absent without milestones",
+        "Nothing yet before the first applicable milestone",
+        "Milestone with or without a comment",
+        "A and B may show different publications"
+      ],
+      "consumers": ["ScaleCard"],
+      "variants": ["Single message", "Paired messages"]
+    },
+    {
+      "id": "core.comparison",
+      "group": "time",
+      "name": "ComparedFrames",
+      "owner": "maxitor-core-web",
+      "sources": [
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx",
+          "symbols": ["ComparedFrames", "Halves"]
+        },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-halves", ".mx-half", ".mx-half-head", ".mx-half-side"]
+        }
+      ],
+      "purpose": "Give the page its current moment and optional comparison context. Keep two frames for Side by side.",
+      "placement": "One and Diff fill the panel. In Side by side, A is left and B is right, each with a labeled moment.",
+      "states": [
+        "One without a reference moment",
+        "Diff compares B with A",
+        "A compares against B or the watermark",
+        "B may be live at Now",
+        "Each half retains its own page frame",
+        "A phone keeps the other half mounted but hidden"
+      ],
+      "consumers": ["Panel", "TestFrame"],
+      "variants": ["One", "Diff", "Side by side"]
+    },
+    {
+      "id": "core.phone-side",
+      "group": "time",
+      "name": "Halves · Panel",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx", "symbols": ["Halves", "flip"] },
+        {
+          "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
+          "symbols": [".mx-flip", ".phone-shown", ".mx-half-side"]
+        }
+      ],
+      "purpose": "Switch between A and B on a phone while keeping each frame ready.",
+      "placement": "A / B radio buttons replace the fixed side label in the visible panel head at up to 520 px.",
+      "states": [
+        "Desktop displays both sides",
+        "Phone starts on B",
+        "A selected",
+        "B selected",
+        "Track brings the last choice to the newly shown side"
+      ],
+      "consumers": ["Halves"],
+      "variants": ["A", "B"]
+    },
+    {
+      "id": "core.track-selection",
+      "group": "time",
+      "name": "Halves · Track",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx", "symbols": ["Halves", "receive"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-track-switch"] }
+      ],
+      "purpose": "Relay pointer hover and selection across the compared pages. Keep them independent when switched off.",
+      "placement": "Switch in the B header only. On a phone select B to change Track.",
+      "states": [
+        "On by default",
+        "Off",
+        "Hover marks the counterpart",
+        "Pointer leaves",
+        "Choose brings the counterpart into view",
+        "The receiving side can report why a match is missing"
+      ],
+      "consumers": ["Halves"],
+      "variants": ["Desktop pair", "Phone A / B"]
+    },
+    {
+      "id": "core.tracking-note",
+      "group": "time",
+      "name": "Halves · comparison note",
+      "owner": "maxitor-core-web",
+      "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/SidePanels.tsx", "symbols": ["Halves", "BRIEF_MS"] },
+        { "path": "packages/maxitor/maxitor-core/web/lib/notes.ts", "symbols": ["noteOf", "anchorName", "anchorRest"] },
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css", "symbols": [".mx-half-note"] }
+      ],
+      "purpose": "Explain how the receiving page handled a tracked element.",
+      "placement": "A status message near the top center of the receiving half, below its header.",
+      "states": [
+        "No note for a visible match",
+        "Hidden by the filters",
+        "Not in A or B",
+        "Missing child with the parent shown",
+        "Brought to the centre clears after 2.5 seconds"
+      ],
+      "consumers": ["Halves"],
+      "variants": ["Persistent until cleared", "Brief confirmation"]
+    }
+  ],
+  "references": [
+    { "from": "core.panel-background", "to": "panel.canvas" },
+    { "from": "core.return-camera", "to": "panel.zoom" },
+    { "from": "core.stepper", "to": "panel.stepper" }
+  ],
+  "exclusions": [
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/frame/usePresence.ts",
+      "symbols": ["usePresence"],
+      "reason": "Connects the active tab to presence and navigation. TopRow and FrameView own the controls."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/frame/useBranchView.ts",
+      "symbols": ["useBranchView", "useExpandedBranches"],
+      "reason": "Keeps branch expansion state for Tree and a shared view."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/frame/WorkspaceCamera.ts",
+      "symbols": ["WorkspaceCamera", "workspaceLink"],
+      "reason": "Shares camera state and identifies workspace links for the navigation guard."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/bridge.ts",
+      "symbols": ["ScaleContext", "useScale", "useWatermark"],
+      "reason": "Passes history, shortcuts and the live watermark between the frame and the page."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/cache.ts",
+      "symbols": ["BarCache", "chunksOf", "historyEnd"],
+      "reason": "Stores bar data and computes request boundaries for the track."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/fixtures.ts",
+      "symbols": ["fixtureSource"],
+      "reason": "Supplies test histories to the existing panel test."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/source.ts",
+      "symbols": ["callParameters", "gatewaySource", "administrationSource"],
+      "reason": "Reads history for plugin and administration pages."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/geometry.ts",
+      "symbols": ["domainOf", "barStep", "ticksOf", "presetView"],
+      "reason": "Computes time bounds, tick positions and presets for the track."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/selection.ts",
+      "symbols": ["nearestHandle", "grabbedHandle", "intervalShift", "overInterval", "insideScale"],
+      "reason": "Resolves pointer gestures, range limits and outside presses."
+    },
+    {
+      "path": "packages/maxitor/maxitor-core/web/components/scale/legendRows.ts",
+      "symbols": ["legendOf"],
+      "reason": "Selects legend rows for the current page and comparison mode."
+    }
+  ]
+}
