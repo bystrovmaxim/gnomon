@@ -81,20 +81,35 @@ export function RefusalText({ refusal, organization, admin, onOpenUser, onResend
   }
 }
 
-export function InviteDialog({ code, organization, admin, onClose, onSent, onOpenUser, preview = false, headerPreview }: {
+type InviteProps = { organization: string; onClose: () => void };
+type WorkspaceProps = InviteProps & {
   headerPreview?: FormPreview;
   preview?: boolean;
   code: string;
-  organization: string;
   /** The person is an administrator: the mark is offered, and a blocked person's card can be opened. */
   admin: boolean;
-  onClose: () => void;
   /** An administrator's page takes the new invitation; the menu's dialog shows it under the form instead. */
   onSent?: (invitation: Invitation) => void;
   onOpenUser?: (userId: string) => void;
-}) {
+};
+type Fields = {
+  email: string;
+  setEmail: (value: string) => void;
+  jobTitle: string;
+  setJobTitle: (value: string) => void;
+};
+
+export function InviteDialog(props: WorkspaceProps | (InviteProps & { sample: true })) {
   const [email, setEmail] = useState("");
   const [jobTitle, setJobTitle] = useState("");
+  const fields = { email, setEmail, jobTitle, setJobTitle };
+  return "sample" in props
+    ? <InviteForm organization={props.organization} onClose={props.onClose} {...fields} />
+    : <WorkspaceInvite {...props} {...fields} />;
+}
+
+function WorkspaceInvite({ code, organization, admin, onClose, onSent, onOpenUser, preview = false, headerPreview,
+  email, setEmail, jobTitle, setJobTitle }: WorkspaceProps & Fields) {
   const [mark, setMark] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sent, setSent] = useState<Invitation | null>(null);
@@ -150,19 +165,43 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
   }
 
   return (
+    <InviteForm organization={organization} onClose={onClose} admin={admin} preview={preview}
+      email={preview ? received?.email ?? "" : email} setEmail={value => { setEmail(value); setRefusal(null); }}
+      jobTitle={preview ? received?.jobTitle ?? "" : jobTitle} setJobTitle={setJobTitle}
+      visibleMark={visibleMark} setMark={setMark} refusal={refusal} sent={sent} mine={mine} busy={busy}
+      onOpenUser={onOpenUser} resend={resend} send={send} canSend={!busy && email.includes("@")} />
+  );
+}
+
+function InviteForm({ organization, onClose, admin = false, preview, email, setEmail, jobTitle, setJobTitle,
+  visibleMark, setMark, refusal, sent, mine, busy, onOpenUser, resend, send, canSend }: InviteProps & Fields & {
+  admin?: boolean;
+  preview?: boolean;
+  visibleMark?: boolean;
+  setMark?: (value: boolean) => void;
+  refusal?: Refusal | null;
+  sent?: Invitation | null;
+  mine?: Invitation[] | null;
+  busy?: boolean;
+  onOpenUser?: (userId: string) => void;
+  resend?: (id: string) => void;
+  send?: () => void;
+  canSend?: boolean;
+}) {
+  return (
     <AdminDialog title={`Invite to ${organization}`} onClose={onClose}>
       <div className="dlg sheet" inert={preview || undefined}>
         <div className="grab" aria-hidden="true" />
         <h3>Invite to {organization}</h3>
         <div className="sub">A letter names you and the organization and asks the person to sign in to Maxitor with this email. It holds no link.</div>
         {sent ? <Alert kind="ok"><b>The invitation is sent to {sent.email}.</b> It waits until {day(sent.expires_at)}.</Alert> : null}
-        {refusal ? <RefusalText refusal={refusal} organization={organization} admin={admin} onOpenUser={onOpenUser} onResend={(id) => void resend(id)} /> : null}
-        <Field label="Email" type="email" value={preview ? received?.email ?? "" : email} onChange={(v) => { setEmail(v); setRefusal(null); }} autoComplete="off" autoFocus bad={refusal?.error === "already_user" || refusal?.error === "already_invited"} />
-        <Field label="Job title (optional)" maxLength={160} value={preview ? received?.jobTitle ?? "" : jobTitle} onChange={setJobTitle} autoComplete="organization-title" />
+        {refusal ? <RefusalText refusal={refusal} organization={organization} admin={admin} onOpenUser={onOpenUser} onResend={resend} /> : null}
+        <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="off" autoFocus={!!send} bad={refusal?.error === "already_user" || refusal?.error === "already_invited"} />
+        <Field label="Job title (optional)" maxLength={160} value={jobTitle} onChange={setJobTitle} autoComplete={send ? "organization-title" : "off"} />
         {admin ? (
           <label className="arow" style={{ cursor: "pointer" }}>
             <div className="an">Organization administrator<div className="as">invites and blocks users, appoints administrators and changes the organization’s settings</div></div>
-            <input type="checkbox" className="switch" checked={visibleMark} onChange={(e) => setMark(e.target.checked)} aria-label="Organization administrator" />
+            <input type="checkbox" className="switch" checked={visibleMark} onChange={(e) => setMark?.(e.target.checked)} aria-label="Organization administrator" />
           </label>
         ) : (
           <div className="fine2" style={{ margin: "-4px 0 10px" }}>The person becomes an ordinary user. Only an administrator invites an administrator.</div>
@@ -175,14 +214,14 @@ export function InviteDialog({ code, organization, admin, onClose, onSent, onOpe
               <div className="arow" key={i.id}>
                 <Icon.mail />
                 <div className="an">{i.email}<div className="as">{STATE_WORDS[i.state]} · {i.state === "sent" ? `until ${day(i.expires_at)}` : i.state === "accepted" && i.accepted_user ? `${when(i.decided_at ?? i.sent_at)} · now ${i.accepted_user.name}` : i.decided_at ? when(i.decided_at) : ""}</div></div>
-                {i.state === "sent" ? <Button type="button" variant="primary" disabled={busy} onClick={() => void resend(i.id)}>Send again</Button> : null}
+                {i.state === "sent" ? <Button type="button" variant="primary" disabled={busy} onClick={() => resend?.(i.id)}>Send again</Button> : null}
               </div>
             ))}
           </>
         ) : null}
         <div className="ft">
           <Button type="button" variant="secondary" onClick={onClose}>{sent ? "Done" : "Cancel"}</Button>
-          <Button type="button" variant="primary" disabled={busy || !email.includes("@")} onClick={() => void send()}><Icon.mail />Send the invitation</Button>
+          <Button type="button" variant="primary" disabled={!canSend} onClick={send}><Icon.mail />Send the invitation</Button>
         </div>
       </div>
     </AdminDialog>

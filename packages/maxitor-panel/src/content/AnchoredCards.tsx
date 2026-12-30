@@ -67,20 +67,21 @@ export function useSharedDialogInputs(anchor: string) {
 }
 
 export function useAnchoredCards(read?: CardReader, switchable = true) {
-  const {path, query, at, context, send, onCore} = usePanel();
+  const {path, query, at, context, send, onCore, persistCardPreference} = usePanel();
   const scope = cameraScope(path, query, at, context.side);
   const [preference, setLocalEnabled] = useState(true);
   const enabled = !switchable || preference;
   useEffect(() => {
+    if (!persistCardPreference) return;
     const restore = () => setLocalEnabled(sessionStorage.getItem("maxitor.personalCards") !== "off");
     restore();
     const sync = (event: StorageEvent) => { if (event.storageArea === sessionStorage && event.key === "maxitor.personalCards") restore(); };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, []);
+  }, [persistCardPreference]);
   const setEnabled = (on: boolean) => {
     setLocalEnabled(on);
-    sessionStorage.setItem("maxitor.personalCards", on ? "on" : "off");
+    if (persistCardPreference) sessionStorage.setItem("maxitor.personalCards", on ? "on" : "off");
   };
   const [tapped, tap] = useState<string | null>(null);
   const [hovered, hover] = useState<string | null>(null);

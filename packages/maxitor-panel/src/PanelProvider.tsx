@@ -13,6 +13,7 @@ import { frameInstallations } from "./shell/address";
 import { SHELL_VERSION } from "./version";
 
 type Panel = {
+  persistCardPreference: boolean;
   /** The page's path inside its owner, without the organization: "/items/4f1c". */
   path: string;
   query: Query;
@@ -62,12 +63,14 @@ export function PanelProvider({
   build,
   prefixSegments,
   draftRecovery,
+  persistCardPreference = true,
   children,
 }: {
   build: string;
   /** How many segments of the route stand before the page's path: the organization, for a plugin. */
   prefixSegments: number;
   draftRecovery: boolean;
+  persistCardPreference?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -179,8 +182,8 @@ export function PanelProvider({
   const hidden = useCallback(() => hiddenAnchors.current, []);
 
   const value = useMemo(
-    () => ({ path, query, at, send, show, onWatermark, markShell, context, onCore, hidden }),
-    [path, query, at, send, show, onWatermark, markShell, context, onCore, hidden],
+    () => ({ path, query, at, send, show, onWatermark, markShell, context, onCore, hidden, persistCardPreference }),
+    [path, query, at, send, show, onWatermark, markShell, context, onCore, hidden, persistCardPreference],
   );
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;
 }

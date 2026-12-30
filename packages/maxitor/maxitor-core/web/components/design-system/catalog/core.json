@@ -472,9 +472,10 @@
       "name": "TopRow · People on this page",
       "owner": "maxitor-core-web",
       "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PresenceView.tsx", "symbols": ["PresenceView", "overflowButton", "togglePerson"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx",
-          "symbols": ["TopRow", "overflowButton", "togglePerson"]
+          "symbols": ["TopRow"]
         },
         {
           "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
@@ -505,6 +506,7 @@
       "name": "FollowOffer",
       "owner": "maxitor-core-web",
       "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PresenceView.tsx", "symbols": ["FollowButton"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["FollowOffer", "prepare"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/PageFrame.tsx", "symbols": ["waitForPanels"] }
       ],
@@ -532,6 +534,7 @@
       "name": "TopRow · Following",
       "owner": "maxitor-core-web",
       "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PresenceView.tsx", "symbols": ["PresenceView", "FollowingDialogs"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/TopRow.tsx", "symbols": ["TopRow", "takeLead"] },
         {
           "path": "packages/maxitor/maxitor-core/web/components/frame/frame.css",
@@ -563,6 +566,7 @@
       "name": "FrameView · Return to the leader’s view",
       "owner": "maxitor-core-web",
       "sources": [
+        { "path": "packages/maxitor/maxitor-core/web/components/frame/PresenceView.tsx", "symbols": ["ReturnCamera"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/Frame.tsx", "symbols": ["FrameView", "returnButton"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/PageFrame.tsx", "symbols": ["PageFrame"] },
         { "path": "packages/maxitor/maxitor-core/web/components/frame/returnToolbar.ts", "symbols": ["alignViewControls"] },

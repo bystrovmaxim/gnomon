@@ -33,6 +33,7 @@ import { checkScaleGestureSequence } from "./check-scale-gestures.mjs";
 import { checkScaleLivePublication } from "./check-scale-live.mjs";
 import { checkRootTreeAlignment, checkEnteredTreePosition } from "./check-root-tree.mjs";
 import { checkExtensionCards } from "./check-extension-cards.mjs";
+import { standCode } from "./stand-code.mjs";
 import { checkOptionalPlugins } from "./check-optional-plugins.mjs";
 import { checkOptionalEvents } from "./check-optional-events.mjs";
 import { checkReferences, referencesStand } from "./check-references.mjs";
@@ -89,24 +90,7 @@ async function crumbsOf(at) {
   return (await at.locator(".mx-path").innerText()).replace(/\s+/g, " ").replace(/^›\s*/, "").trim();
 }
 
-/** The code of the newest letter to an address, waiting for it to arrive. */
-async function codeFor(email, after) {
-  for (let i = 0; i < 50; i += 1) {
-    const letters = readdirSync(OUTBOX)
-      .map((name) => join(OUTBOX, name))
-      .filter((path) => statSync(path).mtimeMs >= after)
-      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-    for (const path of letters) {
-      const text = readFileSync(path, "utf8");
-      if (text.includes(`To: ${email}`)) {
-        const found = text.match(/^Subject: (\d{3}) (\d{3})/m);
-        if (found) return found[1] + found[2];
-      }
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`no letter to ${email} in ${OUTBOX}`);
-}
+const codeFor = standCode.bind(null, OUTBOX);
 
 /** The newest letter to an address whose subject has a word, as plain text: the .eml's text part decoded. */
 async function letterText(email, after, word) {
@@ -146,7 +130,22 @@ async function letterTo(email, after, word) {
   throw new Error(`no "${word}" letter to ${email}`);
 }
 
-const browser = await chromium.launch();
+const designSystem = process.argv.includes("--design-system");
+const browser = await chromium.launch(designSystem ? {args: ["--enable-unsafe-swiftshader"]} : {});
+if (designSystem) {
+  try {
+    expect(process.argv.length === 3, "The design system check needs its own disposable stand");
+    const { checkDesignSystemAccess } = await import("./design-system-access.mjs");
+    const { checkDesignDiagrams } = await import("./design-system-diagrams.mjs");
+    const { checkDesignCanvas } = await import("./design-system-canvas.mjs");
+    await checkDesignSystemAccess(browser, BASE, codeFor);
+    await checkDesignCanvas(browser, BASE);
+    await checkDesignDiagrams(browser, BASE, codeFor);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 if (process.argv.includes("--removal")) {
   try {
     expect(process.argv.length === 3, "The removal check needs its own disposable stand");

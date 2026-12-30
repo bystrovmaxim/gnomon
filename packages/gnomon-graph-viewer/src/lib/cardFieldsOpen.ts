@@ -4,8 +4,10 @@
  * for every table. A convenience of this browser: it lives here, and a browser that refuses storage simply starts hidden.
  */
 const KEY = "maxitor:cardFieldsOpen";
+export type CardFieldsMemory = { open: boolean };
 
-export function cardFieldsOpen(): boolean {
+export function cardFieldsOpen(memory: CardFieldsMemory | null = null): boolean {
+  if (memory) return memory.open;
   try {
     return globalThis.localStorage?.getItem(KEY) === "1";
   } catch {
@@ -13,7 +15,11 @@ export function cardFieldsOpen(): boolean {
   }
 }
 
-export function rememberCardFieldsOpen(open: boolean): void {
+export function rememberCardFieldsOpen(open: boolean, memory: CardFieldsMemory | null = null): void {
+  if (memory) {
+    memory.open = open;
+    return;
+  }
   try {
     globalThis.localStorage?.setItem(KEY, open ? "1" : "0");
   } catch {

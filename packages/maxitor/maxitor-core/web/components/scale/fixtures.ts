@@ -117,3 +117,14 @@ export function fixtureSource(history: PageHistory, watermark: string): HistoryS
     } : null,
   };
 }
+
+/** Public, reproducible time and history for the catalog. No organization clock or actions. */
+export const exampleWatermark = "2026-04-30T12:00:00.000000Z";
+export const exampleHistory: PageHistory = {
+  read: "list_test_notes", milestones: "list_test_history", card: "test_milestone_card",
+  kinds: {
+    published: {tone: "purple", look: "filled", lead: "solid", term: "Published", def: "The published version."},
+    rollback: {tone: "red", look: "filled", lead: "solid", term: "Rolled back", def: "Restores a previous version."},
+  },
+  compare: ["diff", "side_by_side"],
+};

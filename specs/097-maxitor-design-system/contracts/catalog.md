@@ -35,7 +35,7 @@ Each entry exposes the production name and source, owner, purpose, permitted use
 | `content` | Exercise card headers and tools, list and table content, warnings, added, changed, deleted and struck-through content. Test long content and the applicable loading, empty, retry, denied and read-only states. |
 | `placement` | Show the core top row, upper-left filters, lower-left toolbar and upper-right page actions. When comparing, the stepper takes that corner only after actions leave it. Verify the phone arrangement, touch keyboard and nested overlays. |
 
-A canvas has exactly one visible field of dots. It follows that camera when panning and zooming. A page without a canvas retains its frame background. Test with adjacent regions and with the panel hidden. Shared styling uses scoped `mx-` classes and token values. Verify that sign-in, frame, scale, panel and renderer styles leave one another's controls intact.
+Put all sample content on the shared `MaxitorCanvas` within `PanelPage`. This includes foundation tokens, filtered and empty results, notices, cards, tables and lists. Keep the shell, menus and dialogs in screen coordinates. The diagram panel and standalone viewer already own their respective cameras. Never add a second canvas around them. Each content region has one visible field of dots that follows its camera on pan and zoom. An unmounted region retains its frame background. Test with adjacent regions and with the panel hidden. Shared styling uses scoped `mx-` classes and token values. Verify that sign-in, frame, scale, panel and renderer styles leave one another's controls intact.
 
 ## Diagram contexts
 

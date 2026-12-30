@@ -64,7 +64,7 @@ Follow both [navigation paths](../084-notes-draft-published/mockup/index.html#L6
 
 ### Inventory and source agreement
 
-The [core](inventory/core.json), [panel and tokens](inventory/panel.json) and [diagrams](inventory/diagrams.json) files hold the authoritative inventory. Published the [inventory](https://github.com/bystrovmaxim/gnomon/issues/123#phase-1-inventory) and [confirmed differences](https://github.com/bystrovmaxim/gnomon/issues/123#confirmed-differences) in #123. Count each entry in its primary group. References connect shared controls, host placements and related implementations.
+The [core](../../packages/maxitor/maxitor-core/web/components/design-system/catalog/core.json), [panel and tokens](../../packages/maxitor/maxitor-core/web/components/design-system/catalog/panel.json) and [diagrams](../../packages/maxitor/maxitor-core/web/components/design-system/catalog/diagrams.json) files hold the authoritative inventory. Published the [inventory](https://github.com/bystrovmaxim/gnomon/issues/123#phase-1-inventory) and [confirmed differences](https://github.com/bystrovmaxim/gnomon/issues/123#confirmed-differences) in #123. Count each entry in its primary group. References connect shared controls, host placements and related implementations.
 
 | Group | Core | Panel and tokens | Diagrams | Total |
 | --- | ---: | ---: | ---: | ---: |
@@ -122,3 +122,73 @@ npm run preview -- --host 127.0.0.1 --port 5125 --strictPort
 - Loaded the local Maxitor graph in the built viewer on port 5125. Map, OrganizationDomain ERD, use cases, the InvitationCoreEntity lifecycle and events rendered on desktop and phone. In the desktop map, hiding Entity while EntityField was enabled exposed “What hides EntityField”. Hover showed “EntityField is hidden”. Choosing Show Entity cleared the indicator. The [panel adapter](../../packages/gnomon-graph-viewer/src/panel/tools.tsx#L39) forwards labels, absent flags and icons. Its filter rows omit this reveal action. This host difference is recorded in `diagram.hidden-mark`.
 - **Development server limitation** · In Vite development mode on port 5123, OrganizationDomain ERD reported “Layout worker failed”. The [worker request](../../packages/gnomon-graph-viewer/src/lib/erdLayoutClient.ts#L26) resolved under `/node_modules/.vite/erd/` and returned the HTML entry page with HTTP 200 instead of a worker module. The built viewer loaded the layout. Use the built preview for this comparison. The development server behavior belongs to the viewer build configuration.
 - On both sizes the top row measured 44 CSS pixels without horizontal overflow in Published and the test drawing. The opaque canvas covered the frame background. No doubled grid or CSS collision was observed in these samples. T034 and T035 cover the remaining surfaces, context changes and computed styles. Before joining an organization the account path has no avatar menu. T029 covers that entry point.
+
+## Phase 2 · Live catalog
+
+### Revision checks and reuse
+
+On 2026-12-30 all 11 tests in `node --test tests/scripts/design-system-revision.test.mjs` passed on Node 22.23.1. In 18 separate broken copies each change failed its intended test alone. The tests cover independence of state and size pairs, shared inputs, running inputs, declaration order and separate component test evidence. The [scope](design.json) and preview use the same [scenario definitions](mockup/scenarios.json). The three inventory files moved unchanged into the [catalog](../../packages/maxitor/maxitor-core/web/components/design-system/catalog/) and the issue now points there.
+
+No new shared component was necessary for the proposed layout. The following entries cover it.
+
+| Surface | Reuse |
+| --- | --- |
+| Catalog header, sidebar, phone drawer, lookup and reset | `core.top-row`, `core.path`, `core.tree`, `core.tree-marks`, `panel.button` and the existing search and layout styles |
+| Opening the catalog before and after organization selection | `core.avatar`, `core.chooser`, `core.registration` and `core.organization` |
+| Foundations and examples | Production token sets, `panel.page`, `panel.canvas`, existing filters, cards, dialogs, sheets and marks |
+| Time and history | `core.moment`, `core.scale` and `core.phone-side` with local sample selections |
+| Diagram examples | `diagram.panel` for the five families and the viewer controls for viewer-only interactions |
+
+### Interactive preview
+
+Install the locked dependencies with `npm ci` in the core web, viewer client and Notes template web directories. From the repository root run `node specs/097-maxitor-design-system/mockup/build.mjs` and open [Preview](http://127.0.0.1:41523/?scenario=palette&size=desktop). The build uses a temporary directory, loopback and the bundled worker. Select a scenario and size in the top bar. The inner document uses local fixtures. The panel and frame have separate documents so their card classes stay scoped.
+
+In Chromium, opened all 33 scenarios including the nested frames and dialogs. The phone drawer has only one size, giving 32 desktop and 33 phone cases. Fixed a phone overlay on desktop search and increased the available space for date actions. The final pass had no page or console errors, HTTP failures, requests outside the preview or application API calls. The intentional load failure showed the retry control on both sizes.
+
+For member, administrator, many organizations, chooser and registration, checked Escape, keyboard reopening, following the link, empty lookup, clearing it, finding `ChoiceFilter`, expanding, closing and resetting on both sizes. Clearing the sample filter restored ten cards. Checked the five drawing families, an older and newer version, comparison, zoom, fit and local room controls. The map filter initially repeated a deferred selection. The preview keeps its filter slot stable until the rows change. Recheck this interaction in the production binding.
+
+All 166 catalog entry links opened their own default examples at 1360 × 840 and 375 × 812. Across 332 visits the requested IDs and rendered frame addresses agreed. There were no page exceptions, HTTP requests to outside hosts or application APIs, or horizontal document overflow. This checks initial loads. It does not certify every interaction in the delivered catalog.
+
+The production [frame](../../packages/maxitor/maxitor-core/web/components/frame/Frame.tsx#L387) owns the time scale, tree and account header. For example, [Notes](../../packages/maxitor-plugin-template/web/app/%5Borg%5D/items/%5Bitem_id%5D/DraftView.tsx#L268) gives `PanelPage` the State filter rows and actions. Its page uses the shared panel package. The preview composes sample account and tree markup with the existing styles and marks. T023 and T029 must reuse production presentation with local callbacks in the running catalog.
+
+Follow up at matching widths during the comparison. On a phone the viewer Events mode selector partly covers Show filter. In the 341 × 487 panel it partly covers the top port until zooming out. In a narrow sample room the version label shrinks beside participants and the Open room label is clipped in Diff. The lifecycle pair has no changes. With WebGL disabled the ERD fallback opened 34 tables. Switching Added off and on in the sample map comparison changed 923 to 128 and back to 923.
+
+### Inventory and preference checks
+
+On 2026-12-30 the maintainer approved the 65 mockup pairs in [the specification](spec.md#design-approval). The test-first inventory run failed on the missing catalog module. On Node 22 the four tests in `design-system-index.test.ts` passed against the typed inventory, including 414 source references, both widths and the viewer-only reveal action. Separate temporary changes broke search, empty-variant validation, phone coverage and the viewer-map state. Each failed only its own test. The negative data cases exercise duplicate owners, invalid sources, dangling references and cycles.
+
+The scale's workspace default still reads and writes `maxitor.scale.hide-small`. A temporary copy with an unconditional preference read failed the isolated preference test. The unchanged branch test passed. Both personal-card tests passed, including a workspace that remembers the preference and a sample that leaves the browser store untouched. Before the panel change only the sample test failed.
+
+### Canvas revision and frame controls
+
+The maintainer requested a canvas for all content and approved the revised [65 preview pairs](spec.md#design-approval) before the corresponding production edits. The previous decision is retained in [the review history](spec.md#previous-mockup-review). The catalog delegates content to `PanelPage` and `MaxitorCanvas`. Filters, page actions, dialogs and the frame stay in screen coordinates. The diagram surfaces retain their own production cameras. The previous document toggle was removed.
+
+The refreshed preview opened all 65 pairs without a page error. All 58 panel and foundation entries on both sizes had one canvas and one zoom bar. Zoom in changed the transform in 116 of 116 trials. On the old build the new [canvas check](../../packages/maxitor/maxitor-core/web/scripts/design-system-canvas.mjs) failed on the first token page. On the updated production build 65 examples passed at both sizes, including colored tokens, empty filters and long tables. A zoom changed the content width and left the toolbar fixed. The 18 foundation pages passed 426 keyboard selections. The palette also survived a hidden frame becoming visible, resize, Fit, drag, wheel and touch.
+
+The workspace header, presence list, Follow button and confirmations, camera return, notification stack, organization choices, invitation form and sign-in options share production presentation. Only the sample supplies local callbacks. On both sizes the sample changed the selected person and organization, stopped or kept following, dismissed notifications and closed the account forms without a live call. Four isolated account checks passed. Five deliberate changes to the account, invitation, sign-in or navigation path failed only the corresponding check. The production paths matched the original behavior in 16 isolated comparisons. The browser checks complement these temporary comparisons.
+
+For the real tree, loading, empty, retry, paging, a selected row, the timeline and comparison were tried at both sizes. Retry showed 50 reviews, More added two, the previous moment left three and returning showed 50. Both tree tests passed. Replacing the local list with the usual API path failed only the isolation test. The provider had already claimed Shift and an arrow. Handling the shared key predicates in the local scale restored the same transition from the tree on desktop and phone without intercepting text entry.
+
+### Production build and isolation
+
+Node 22 type checks, the production build and token checks passed. Intentional token violations in each new checked root were rejected. The index has 166 entries and 418 source references after extracting the shared presence controls. The five proxy tests passed. Five isolated mutations each failed the intended test. The sample tests covered validation, reset, protocol events, cancellation, denial and retry. A wrong owner failed the local navigation check. An intentional change to the generated map sample failed the derivation check.
+
+With the API stopped, Chromium visited all 933 registered state and size pairs in the first production build. With the new canvas revision it rechecked the 527 affected pairs. All 406 drawing pairs used the same renderer. No catalog page requested application data. The guest could clear all filters, open a real personal card, reset, reload and return to the catalog. Unknown fragments returned to the palette. The previous layout of the calendar and other fixed panels made their document body zero-height. The browser check now waits for the visible canvas content.
+
+The full access journey passed on the local production build with the isolated API at port 8124 for both sizes. It covered a guest, registration, pending invitation, organization chooser, member, administrator, a long organization menu and a session due for renewal. The panel filter and the host time selection exercised client transitions. Only the protected positive control renewed the session. A separate test with an immediately issued registration token returned HTTP 401 with `password_changed`. The password timestamp has finer precision than the token issue time. The positive control now signs in again after setup to get an eligible session. The account and renewal implementation is unchanged.
+
+All seven diagram journeys passed, including all five drawing families, HiddenMark and WebGL fallback. The cold-load check saw no fixture or worker at sign-in, in the workspace or on the initial palette. Selecting ERD loaded both, and leaving destroyed the worker and the frame. The same cold-load check passed after the palette moved onto the canvas. The renderer suite passed 28 tests, the library version suite passed 52 and the standalone room suite passed 22. Before the map fix the controlled panel update triggered 52 callbacks for one change. The viewer now keeps the current rows in the panel update path. Renderer 1.0.8 is pinned by core web and both demonstration plugins. Version 1.0.9 is the compatibility fixture only.
+
+### Stand and running acceptance
+
+The fresh events stand on localhost:3123 passed `check-core.mjs --design-system` on 2026-12-30. It checked the guest, registration, chooser, administrator and member routes, 65 canvas examples at both sizes and seven drawing journeys. The full catalog walk on this development server covered 933 distinct state and viewport pairs. During compilation, 17 examples initially exceeded the short readiness window or had an empty body at the deadline. All 17 passed in isolation with a longer readiness wait. No application request, session mutation or room connection came from a live example. The 166 entries and 418 references are unchanged. The maintainer separately accepted the running catalog and menu for the 65 specified pairs in chat. See [Design approval](spec.md#design-approval).
+
+The Marketplace installed Notes 0.23.0 on Maxitor Core 4.28.0 in `notes123-review-1230-v2`. One deployed build used schema `notes_0_23_0`, wheel SHA-256 `41c6b939bad52f9843d00862896ae49c32a175b929ce1c40113191dfa0be8d52` and frontend image `sha256:ef346545a11a91b2fdd469e6ac06af9e5cb3862f52c745c1d87fc0df99168c1f`. Both source comparisons were clean and the running container used that image.
+
+At 1360 × 840 and 375 × 812, compare Published with [ChoiceFilter](http://localhost:3123/design-system#page-controls/choice-filter) in equal 1105 × 796 and 375 × 768 viewports. The filter widths were 148 and 375 px. Rows were 126 × 22 and 343 × 22 px, with 20 × 20 initials and a disabled opacity of 0.42. The sample colors follow the person key. The expanded example frame has a one-pixel border on each side.
+
+Carry the following findings into the live comparisons in phase 3.
+
+- Clearing the sole author, Mina Park, on Published kept one card visible on both sizes. The catalog suppressed the last selection and Clear filters restored ten cards. Check the empty selection in the Notes page.
+- After tapping Done in the phone filter sheet, neither page returned focus to Filters. Check dismissal in the shared panel.
+- Inspect the Now label in the presence example with four participants at a 341 px inner width. Compare it with the frame at full width before deciding the owner.

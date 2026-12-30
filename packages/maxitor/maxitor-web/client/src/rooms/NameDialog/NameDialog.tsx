@@ -5,7 +5,7 @@ import Dialog from "@mui/material/Dialog";
 import InputBase from "@mui/material/InputBase";
 import { useEffect, useState } from "react";
 import type { NameDialogMode } from "@/rooms/useRoomSession";
-import { nameIsValid } from "@/rooms/useRoomSession";
+import { nameIsValid } from "@/rooms/roomName";
 import { CARD_BUTTON_QUIET_SX, CARD_BUTTON_SX, CARD_PAPER_SX, HINT_SX, LABEL_CAPS_SX } from "@/rooms/roomStyles";
 
 export type NameDialogProps = {

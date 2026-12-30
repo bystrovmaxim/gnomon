@@ -15,7 +15,7 @@ import { TopRow } from "@/components/frame/TopRow";
 import { Notifications } from "@/lib/notifications";
 import { NotificationStack, PanelNotifications } from "./NotificationStack";
 import { WorkspaceCamera, workspaceLink } from "./WorkspaceCamera";
-import { colorOf as leaderColor } from "@/lib/colors";
+import { ReturnCamera } from "./PresenceView";
 import { Dialog, Button } from "@maxitor/panel";
 import { useBranchView } from "./useBranchView";
 import { Tree, type Level } from "@/components/frame/Tree";
@@ -456,12 +456,8 @@ function FrameView({
         </PanelNotifications.Provider>
         <NotificationStack notices={notices} />
         {presence.detached && presence.leader && !presence.blocked ? (
-          <button ref={setReturnButton} type="button" className="mx-return-camera" style={{color: leaderColor(presence.leaderId ?? presence.leader)}}
-            aria-label={`Return to ${presence.leader}’s view`} title={`Return to ${presence.leader}’s view`} onClick={presence.returnToCamera}>
-            <svg viewBox="0 0 24 24" className="mx-pict" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
-            </svg>
-          </button>
+          <ReturnCamera buttonRef={setReturnButton} leaderId={presence.leaderId}
+            leader={presence.leader} onReturn={presence.returnToCamera}/>
         ) : null}
         {drawer ? (
           <>

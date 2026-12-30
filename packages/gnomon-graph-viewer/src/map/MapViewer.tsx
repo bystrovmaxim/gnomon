@@ -250,8 +250,10 @@ export function MapViewer({ onOpenErd }: { onOpenErd?: () => void }) {
     },
     [offTypes, offDomains, offChanges, setOffTypes, setOffDomains, setOffChanges],
   );
-  // The picture answers a click first; the panel's rows follow in the next moment.
-  const rowFilters = useDeferredValue(filters);
+  // The viewer may defer its legend. The panel reconciles rows with its address
+  // in a layout effect, where a stale row would replay the same toggle.
+  const deferred = useDeferredValue(filters);
+  const rowFilters = workspace.panel ? filters : deferred;
   const rows = useMemo(() => (data && facts ? mapFilterRows(data.pair, rowFilters, presence(data.pair, rowFilters, pairFacts ?? facts), paint, comparing, reveal) : null), [data, facts, rowFilters, paint, comparing, reveal]);
 
   return (

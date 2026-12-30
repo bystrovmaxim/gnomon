@@ -14,6 +14,7 @@ export function PanelDocument({
   prefixSegments = 1,
   lang = "en",
   draftRecovery = false,
+  persistCardPreference = true,
 }: {
   children: ReactNode;
   /** The plugin's version, sent with panel.ready. */
@@ -23,13 +24,15 @@ export function PanelDocument({
   lang?: string;
   /** Every writable editor on this page registers a private hand-over draft. */
   draftRecovery?: boolean;
+  /** Keep the personal card switch in this document alone when false. */
+  persistCardPreference?: boolean;
 }) {
   // Embedded documents can receive the same browser extension attributes as the outer frame.
   return (
     <html lang={lang} suppressHydrationWarning>
       <body className="mx-panel-document">
         <Suspense>
-          <PanelProvider draftRecovery={draftRecovery} build={build} prefixSegments={prefixSegments}>
+          <PanelProvider draftRecovery={draftRecovery} persistCardPreference={persistCardPreference} build={build} prefixSegments={prefixSegments}>
             {children}
           </PanelProvider>
         </Suspense>

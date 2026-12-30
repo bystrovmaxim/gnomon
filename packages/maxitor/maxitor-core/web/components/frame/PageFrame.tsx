@@ -88,6 +88,7 @@ export function PageFrame({
   onTitle,
   context: given,
   onMessage,
+  onLocalNavigation,
   connect,
 }: {
   code: string;
@@ -99,6 +100,8 @@ export function PageFrame({
   title: string;
   /** Whether the page may open a page of this owner: the core and its plugin's direct dependencies. */
   canOpen: (owner: string) => boolean;
+  /** Local samples have neither a workspace router nor tab authority. The caller validates their address space. */
+  onLocalNavigation?: (message: PageMessage) => boolean;
   /** The open node's path parameters: a page may not put them in its query. */
   pathNames?: readonly string[];
   authority?: PageAuthority;
@@ -160,11 +163,11 @@ export function PageFrame({
   }, []);
 
   useEffect(() => {
-    if (state !== "ready") return;
+    if (state !== "ready" || onLocalNavigation) return;
     const send = () => frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
     send();
     return watchTab(send);
-  }, [state]);
+  }, [state, onLocalNavigation]);
 
   const preview = workspace?.previews?.[cameraSide];
   const inputs = leaderCard?.kind === "dialog" && preview?.kind === "fields"
@@ -307,6 +310,15 @@ export function PageFrame({
       }
       const message = pageMessage(event.data);
       if (!message) return;
+      if (onLocalNavigation && (message.type === "panel.navigate" || message.type === "panel.open" || message.type === "panel.now")) {
+        const accepted = onLocalNavigation(message);
+        // A panel changes its own route optimistically. Undo a refused change and never echo an accepted one.
+        if (message.type === "panel.navigate") {
+          if (accepted) shown.current = {path: message.path, key: keyOf(message.path, message.query, context)};
+          else tell({type: "panel.location", path: address.path, query: frameQuery, ...context});
+        }
+        return;
+      }
       if (message.type === "panel.pageUnavailable") {
         if (authority && matchesNotice(message, address.path, itemScope)) authority.recheck();
         return;
@@ -338,12 +350,12 @@ export function PageFrame({
       }
       if (message.type === "panel.ready") {
         setPanelDocument(frame.current?.contentDocument ?? null);
-        frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
+        if (!onLocalNavigation) frame.current?.contentWindow?.postMessage({type:"panel.tab",context:tabContext()}, window.location.origin);
         if (frame.current) frame.current.dataset.draftRecovery = String(message.draftRecovery === true);
         window.dispatchEvent(new Event("maxitor:panel-ready"));
         setState("ready");
-        setUnframed(!message.shell);
-        if (!message.shell) console.warn(`Maxitor: the page ${address.path} of ${owner} has no Maxitor frame: it does not render the shell of @maxitor/panel`);
+        setUnframed(!message.shell && !onLocalNavigation);
+        if (!message.shell && !onLocalNavigation) console.warn(`Maxitor: the page ${address.path} of ${owner} has no Maxitor frame: it does not render the shell of @maxitor/panel`);
       }
       else if (message.type === "panel.title") onTitle(message.text);
       else if (message.type === "panel.history") {
@@ -389,7 +401,7 @@ export function PageFrame({
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [authority, itemScope, frameQuery, current, notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onTitle, owner, pathNames, router, scale]);
+  }, [authority, itemScope, frameQuery, current, notify, workspace, cameraSide, scope, address.at, address.path, address.query, canOpen, code, context, historyAllowed, onMessage, onLocalNavigation, onTitle, owner, pathNames, router, scale]);
 
   // A page that never says it is ready is shown as not answering.
   useEffect(() => {

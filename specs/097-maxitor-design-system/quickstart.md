@@ -59,7 +59,7 @@ node "$WEB/scripts/check-tokens.mjs"
 
 Expect one binding per example, complete coverage and resolved assets. In the proxy harness test GET and HEAD with no cookie, a current session and a session due for renewal. Cover the index, iframe, direct example and an unknown ID. Include the React Server Component (RSC) reads that `router.replace` issues when the iframe filter or host moment changes. Assert zero backend renewal calls and zero session cookie changes. Verify normal renewal on a protected page with the same eligible session. Check that headers and query strings cannot extend the exception. Preserve existing behavior for other methods, malformed paths and private gateway routes.
 
-With the API still stopped, open [the local catalog](http://localhost:3000/design-system) in a fresh browser. Try a filter with no results, clear it, open a card and exercise each diagram. No account or installed plugin is required.
+With the API still stopped, open [the local catalog](http://localhost:3000/design-system) in a fresh browser. Try a filter with no results, clear it, open a card and exercise each diagram. Verify a single canvas per content region for both sizes, including foundation tokens, empty results and tables. Pan and zoom the content while keeping the shell controls stationary. No account or installed plugin is required.
 
 Keep `next start` running. In terminal B start only the real core API against the database prepared above.
 

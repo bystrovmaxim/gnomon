@@ -26,8 +26,8 @@ LOCK = "renderer.lock.json"
 R1 = ROOT / WEB / "client" / LOCK
 R2 = HERE / "r2.lock.json"
 WHEELS = {
-    "a": "80edc7e2e66f327c6142e33b5e0d71674d983e5486e9a03236e4ff1754bf121a",
-    "b": "38e85cb19e728432f8602a3f2f1a7434507ec34e5d7d55debb7033c85b55d814",
+    "a": "e413e2c363f3fc9e33c8203d0103478f9c0fcaf6e82dc5d17adcd81ccd1a2e29",
+    "b": "6fed56e8601dcaccf68983e2dab8e9c96c4efb1c3c602320724a287bd160c02c",
 }
 
 
@@ -71,7 +71,7 @@ def prepare_r2(original: Path, target: Path) -> None:
     for name in ("package.json", "package-lock.json"):
         path = target / name
         data = json.loads(path.read_bytes())
-        data["version"] = "1.0.8"
+        data["version"] = "1.0.9"
         if name == "package-lock.json":
             data["packages"][""]["version"] = data["version"]
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")

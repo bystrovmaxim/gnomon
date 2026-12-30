@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -22,9 +23,30 @@
         "name": "next"
       }
     ],
+    "typeRoots": ["./node_modules/@types"],
     "paths": {
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "@maxitor/panel": ["./node_modules/@maxitor/panel/src/index.ts"],
+      "next/navigation": ["./node_modules/next/navigation"],
+      "diff": ["./node_modules/diff/libesm/index"],
+      "@mui/*": ["./node_modules/@mui/*"],
+      "@maxitor/tokens": ["./node_modules/@maxitor/tokens/index.ts"],
+      "gnomon-graph-viewer": ["./node_modules/gnomon-graph-viewer/src/index.ts"],
+      "gnomon-graph-viewer/workspace": ["./node_modules/gnomon-graph-viewer/src/panel.ts"],
+      "gnomon-graph-viewer/source/*": ["./node_modules/gnomon-graph-viewer/src/*"],
+      "@/api/appInfo": ["./components/design-system/viewerData.ts"],
+      "@/api/load": ["./components/design-system/viewerData.ts"],
+      "@/api/history": ["./components/design-system/viewerData.ts"],
+      "@/api/diagramReader": ["./components/design-system/viewerData.ts"],
+      "@/api/viewerWorkspace": ["./components/design-system/viewerData.ts"],
+      "@/lib/sidebarMemory": ["./components/design-system/viewerData.ts"],
+      "@/lib/serviceUrlHistory": ["./components/design-system/viewerData.ts"],
+      "@/lib/historyKey": ["./components/design-system/viewerData.ts"],
+      "@/lib/smallPointsShown": ["./components/design-system/viewerData.ts"],
       "@/*": [
-        "./*"
+        "./*",
+        "../../maxitor-web/client/src/*"
       ]
     }
   },

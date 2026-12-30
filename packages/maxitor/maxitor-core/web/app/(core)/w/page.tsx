@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { listInvitations } from "@/app/actions";
 import { Icon } from "@/components/marks";
+import { AccountHeader } from "@/components/frame/AccountHeader";
 import { InvitationChoice } from "@/components/InvitationChoice";
 import { readAddress } from "@/lib/address";
 import { colorOf } from "@/lib/colors";
@@ -48,7 +49,7 @@ export default async function ChoosePage({ searchParams }: { searchParams: Promi
         ? `${account.email} · an invitation is for the email it was sent to, so only you see it here.`
         : `${account.email} works in no organization.`
       : `${account.email} works in ${orgs.length} ${orgs.length === 1 ? "organization" : "organizations"}${invitations.length ? ` and is invited to ${invitations.length === 1 ? "one more" : `${invitations.length} more`}` : ""}.`;
-  return (
+  const chooser = (
     <div className="pick">
       <div className="inner">
         <h2>{title}</h2>
@@ -85,6 +86,12 @@ export default async function ChoosePage({ searchParams }: { searchParams: Promi
           <div className="on">{orgs.length ? "Register another organization" : "Register your own organization"}</div>
         </a>
       </div>
+    </div>
+  );
+  return (
+    <div className="mx-frame mx-account-page">
+      <AccountHeader account={account} back="/w" />
+      {chooser}
     </div>
   );
 }

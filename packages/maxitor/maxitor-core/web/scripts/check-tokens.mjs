@@ -1,8 +1,8 @@
 // packages/maxitor/maxitor-core/web/scripts/check-tokens.mjs
-// The frame, its controls and @maxitor/panel draw only with @maxitor/tokens (spec 077, FR-002, SC-007): no colour
+// The frame, the catalog and @maxitor/panel draw only with @maxitor/tokens (spec 077, FR-002, SC-007): no colour
 // code and no size in px or rem in their styles and components. A value must be a var(--mx-…) of the tokens.
 //
-//   node scripts/check-tokens.mjs                 the folders of the frame and of @maxitor/panel
+//   node scripts/check-tokens.mjs                 the frame, the catalog and @maxitor/panel
 //   node scripts/check-tokens.mjs <path> …        the given files or folders
 //
 // Query conditions cannot read custom properties. Skip media conditions and the phone breakpoint
@@ -14,10 +14,13 @@ import { fileURLToPath } from "node:url";
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPOSITORY = resolve(WEB, "../../../..");
 
-/** What is checked when no path is given: everything the frame and the panel package draw. */
+/** What is checked when no path is given: everything the frame, the catalog and the panel package draw. */
 const DEFAULT_PATHS = [
   join(WEB, "components/frame"),
   join(WEB, "components/scale"),
+  join(WEB, "components/design-system"),
+  join(WEB, "app/(catalog)"),
+  join(WEB, "app/(examples)"),
   join(WEB, "app/(panel)"),
   join(REPOSITORY, "packages/maxitor-panel/src"),
 ];

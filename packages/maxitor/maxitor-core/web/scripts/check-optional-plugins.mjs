@@ -17,10 +17,9 @@ async function post(context, path, data, headers = {}) {
   return response.json();
 }
 
-async function account(context, name, codeFor) {
+async function account(context, name, codeFor, password = randomUUID() + "Aa9!") {
   const email = name + "@example.com";
   const start = Date.now() - 1000;
-  const password = randomUUID() + "Aa9!";
   await post(context, "/api/v1/sign-up", { email, password });
   const code = await codeFor(email, start);
   const { consent_token } = await post(context, "/api/v1/sign-up/confirm", { email, code });

@@ -41,10 +41,11 @@ uv run --all-extras --all-packages maxitor-core migrate
 # Preserve the file dependency paths used by npm while isolating the build from the main stand.
 copy="$STAND/packages"
 app="$copy/maxitor/maxitor-core/web"
-mkdir -p "$app" "$copy/maxitor-panel" "$copy/maxitor-tokens"
-for name in maxitor-panel maxitor-tokens; do
-  rsync -a --exclude node_modules --exclude .next "$ROOT/packages/$name/" "$copy/$name/"
+for name in maxitor-panel maxitor-tokens gnomon-graph-viewer maxitor-plugin-template/web/app maxitor/maxitor-web/client/src; do
+  mkdir -p "$copy/$name"
+  rsync -a --delete --exclude node_modules --exclude .next "$ROOT/packages/$name/" "$copy/$name/"
 done
+mkdir -p "$app"
 rsync -a --exclude node_modules --exclude .next "$WEB/" "$app/"
 (cd "$app" && npm ci --no-audit --no-fund && ./node_modules/.bin/next build --webpack)
 uv run --all-extras --all-packages python "$SCRIPTS/serve-pointer-benchmark.py" &

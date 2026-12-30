@@ -3,7 +3,7 @@
 // unlinking any but the last.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { linkEmail, listSignIns, unlinkSignIn, type SignIn } from "@/app/actions";
 import { Alert, CodeField, Field, PasswordField, ruleText } from "@/components/fields";
@@ -28,8 +28,18 @@ function added(s: SignIn): string {
   return [s.email, `added ${day}${country ? ` from ${country}` : ""}`].filter(Boolean).join(" · ");
 }
 
-export function SignInMethods({ account, back, notice, onClose }: { account: Me; back: string; notice: string | null; onClose: () => void }) {
-  const [list, setList] = useState<{ sign_ins: SignIn[]; offer: string[] } | null>(null);
+type Methods = { sign_ins: SignIn[]; offer: string[] };
+type AccountProps = { account: Pick<Me, "name">; onClose: () => void };
+type LinkedMethods = AccountProps & { back: string; notice: string | null };
+
+export function SignInMethods(props: LinkedMethods | (AccountProps & { sample: Methods })) {
+  return "sample" in props
+    ? <MethodsDialog account={props.account} list={props.sample} onClose={props.onClose} />
+    : <AccountMethods {...props} />;
+}
+
+function AccountMethods({ account, back, notice, onClose }: LinkedMethods) {
+  const [list, setList] = useState<Methods | null>(null);
   const [mode, setMode] = useState<"list" | "email">("list");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,6 +78,37 @@ export function SignInMethods({ account, back, notice, onClose }: { account: Me;
     await load();
   }
 
+  return (
+    <MethodsDialog account={account} onClose={onClose} notice={notice} refusal={refusal} list={list}
+      actions={{ back, busy, unlink, addEmail: () => { setRefusal(null); setMode("email"); } }}>
+      {mode === "email" ? (
+        <>
+          <Field label="Email — your login" type="email" value={email} onChange={setEmail} autoComplete="username" autoFocus />
+          <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="new-password" bad={refusal?.error === "password_rule"} />
+          <div className={`hintl${refusal?.error === "password_rule" ? " bad" : ""}`}>{refusal?.error === "password_rule" ? ruleText(refusal.rule) : "At least 10 characters. Not your email, not a common password."}</div>
+          {sent ? (
+            <>
+              <div className="lab">Code we sent to the email</div>
+              <CodeField value={code} onChange={setCode} />
+            </>
+          ) : null}
+          <div className="ft">
+            <button type="button" className="btn2" onClick={() => { setMode("list"); setSent(false); setRefusal(null); }}>Back</button>
+            <button type="button" className="btn2 pri" disabled={busy || !email || password.length < 10 || (sent && code.length !== 6)} onClick={() => void submitEmail()}>{sent ? "Link" : "Send a code"}</button>
+          </div>
+        </>
+      ) : null}
+    </MethodsDialog>
+  );
+}
+
+function MethodsDialog({ account, onClose, list, actions, notice, refusal, children }: AccountProps & {
+  list: Methods | null;
+  actions?: { back: string; busy: boolean; unlink: (id: string) => void; addEmail: () => void };
+  notice?: string | null;
+  refusal?: Refusal | null;
+  children?: ReactNode;
+}) {
   const mine = list?.sign_ins ?? [];
   const ru = !list?.offer.some((p) => !EVERYWHERE.has(p));
   const hasEmail = mine.some((s) => s.provider === "email");
@@ -77,31 +118,31 @@ export function SignInMethods({ account, back, notice, onClose }: { account: Me;
     <>
       <div className="scrim" onClick={onClose} />
       <div className="dlg" role="dialog" aria-label="Sign-in methods">
-        <h3>{mode === "email" ? "Link an email and password" : "Sign-in methods"}</h3>
+        <h3>{children ? "Link an email and password" : "Sign-in methods"}</h3>
         <div className="sub">{account.name} · one account, several ways in. They belong to you, not to an organization.</div>
-        {notice && NOTICES[notice] && mode === "list" ? <Alert kind={notice === "linked" ? "ok" : "bad"}>{NOTICES[notice]}</Alert> : null}
+        {notice && NOTICES[notice] && !children ? <Alert kind={notice === "linked" ? "ok" : "bad"}>{NOTICES[notice]}</Alert> : null}
         {refusal?.error === "taken" ? <Alert kind="bad"><b>This email already signs in another account.</b> Two accounts are never joined by email. Sign in with it and link from there, or choose another address.</Alert> : null}
         {refusal?.error === "last" ? <Alert kind="bad">The last way in cannot be unlinked.</Alert> : null}
         {refusal?.error === "wrong" ? <Alert kind="bad"><b>The code is wrong.</b> {String(refusal.tries_left)} tries are left.</Alert> : null}
-        {mode === "list" ? (
+        {children ?? (
           <>
             <div className="dsec">How you sign in</div>
             {mine.map((s) => (
               <div className="srow" key={s.id}>
                 <WayMark way={s.provider} />
                 <div className="sn"><b>{WAYS[s.provider]?.name ?? s.provider}</b><div>{added(s)}</div></div>
-                <button type="button" className="btn2 danger" disabled={busy || mine.length < 2} title={mine.length < 2 ? "The last way in cannot be unlinked" : undefined} onClick={() => void unlink(s.id)}>Unlink</button>
+                <button type="button" className="btn2 danger" disabled={!actions || actions.busy || mine.length < 2} title={mine.length < 2 ? "The last way in cannot be unlinked" : undefined} onClick={() => actions?.unlink(s.id)}>Unlink</button>
               </div>
             ))}
             <div className="dsec">Add a way in</div>
-            {hasEmail ? null : (
-              <div className="srow add" role="button" tabIndex={0} onClick={() => { setRefusal(null); setMode("email"); }}>
+            {hasEmail || !actions ? null : (
+              <div className="srow add" role="button" tabIndex={0} onClick={actions.addEmail}>
                 <WayMark way="email" />
                 <div className="sn"><b>Link Email and password</b><div>works in every country</div></div>
               </div>
             )}
             {offer.map((p) => (
-              <a className="srow add" key={p} href={`/api/v1/sign-in/${p}/start?mode=link&next=${encodeURIComponent(back)}`} style={{ textDecoration: "none" }}>
+              <a className="srow add" key={p} aria-disabled={!actions || undefined} href={actions ? `/api/v1/sign-in/${p}/start?mode=link&next=${encodeURIComponent(actions.back)}` : undefined} style={{ textDecoration: "none" }}>
                 <WayMark way={p} />
                 <div className="sn"><b>Link {WAYS[p]?.name ?? p}</b></div>
               </a>
@@ -111,22 +152,6 @@ export function SignInMethods({ account, back, notice, onClose }: { account: Me;
               <div>{ru ? "Google, GitHub and Facebook do not work in Russia and cannot be linked from here." : "Google, GitHub and Facebook do not work in Russia. Going there? Link an email, Yandex ID or Mail.ru ID — they work everywhere."}</div>
             </div>
             <div className="ft"><button type="button" className="btn2 pri" onClick={onClose}>Done</button></div>
-          </>
-        ) : (
-          <>
-            <Field label="Email — your login" type="email" value={email} onChange={setEmail} autoComplete="username" autoFocus />
-            <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="new-password" bad={refusal?.error === "password_rule"} />
-            <div className={`hintl${refusal?.error === "password_rule" ? " bad" : ""}`}>{refusal?.error === "password_rule" ? ruleText(refusal.rule) : "At least 10 characters. Not your email, not a common password."}</div>
-            {sent ? (
-              <>
-                <div className="lab">Code we sent to the email</div>
-                <CodeField value={code} onChange={setCode} />
-              </>
-            ) : null}
-            <div className="ft">
-              <button type="button" className="btn2" onClick={() => { setMode("list"); setSent(false); setRefusal(null); }}>Back</button>
-              <button type="button" className="btn2 pri" disabled={busy || !email || password.length < 10 || (sent && code.length !== 6)} onClick={() => void submitEmail()}>{sent ? "Link" : "Send a code"}</button>
-            </div>
           </>
         )}
       </div>

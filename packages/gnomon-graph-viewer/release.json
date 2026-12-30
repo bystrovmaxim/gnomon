@@ -1,16 +1,16 @@
 {
   "name": "gnomon-graph-viewer",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "contract": 1,
-  "sha256": "7414cc7039bfd36aaba7498a479b08c3ab4a01ee01309b8170f7c8ee84ded3a0",
+  "sha256": "e1b322066def31ca21a616f9ba03444113dceeabedae504cf97a23173c369ded",
   "files": [
     [
       "package-lock.json",
-      "2575a2db4af6400ba9e2f5c7c04c9514d5e3ea79759d9996a7766da30647bddb"
+      "7c48fcf0e7dfc56c421fd8a357d451b08652a84c9eb2ae4ef99e47df013b4aa6"
     ],
     [
       "package.json",
-      "af4b8eb41b44be9723be448485b96aaffcb2b9263c86c484143dc057ad82bb11"
+      "4d4fa737a8afe997b1d002e09d6aecb8d96d219ead6fae5cfba2e457145f4988"
     ],
     [
       "src/assets/useCaseRoleActor.svg",
@@ -154,7 +154,7 @@
     ],
     [
       "src/lib/cardFieldsOpen.ts",
-      "407b461388e1dbde0ddd5faa0c721f48795cc6bfdbe7c638d51e9fc65d17c2cf"
+      "4e52aac231c2c22132e739f9bb0cdcf25725b9d7c847c8f05369daff76f95df9"
     ],
     [
       "src/lib/cardPlace.test.ts",
@@ -526,7 +526,7 @@
     ],
     [
       "src/map/MapViewer.tsx",
-      "c4b41f351400d681b6678ec3d3caa53257100eb9763d417ca854ccb011dc07ed"
+      "34de2bc503e36e7676726fdc0ac991d05a81ac277d132111156f5c1465aab11a"
     ],
     [
       "src/map/areas.ts",
@@ -618,7 +618,7 @@
     ],
     [
       "src/shared/ElementCard/ElementCard.tsx",
-      "63e41b54d81d281f1e48a043b9dbb738e34b9f59fb7d8992a45677b4feef29f2"
+      "3ad7bbe1111e019f2fb6f89100f1974c681df39a73efb9353bd797dc866957be"
     ],
     [
       "src/shared/ElementCard/LifecycleMiniature.tsx",
@@ -662,7 +662,7 @@
     ],
     [
       "src/shared/workspace.ts",
-      "ab4dddf342fade8410913aab85e6f45035bc0e74e5051685d0e99a44a1eca92e"
+      "b63a8e35fb2b7d546070937710fe777c31f092553bbcfd82e0b19921956719ea"
     ],
     [
       "src/use-cases/UseCaseDiagramViewer.tsx",

@@ -7,6 +7,7 @@
 "use client";
 
 import type { HistoryPreview, ShellView } from "@/lib/presence";
+import { readSmallPoints, writeSmallPoints } from "./smallPoints";
 import { insideScale } from "./selection";
 import type { Bar, CardBlock, Milestone } from "@maxitor/panel/history";
 import { acceptMilestones, inForce } from "@maxitor/panel/history";
@@ -32,7 +33,6 @@ const EPOCH = "2000-01-01T00:00:00.000000Z";
 /** The widest bar a page answers: thirty days, the coarse bars that find where the history starts. */
 const COARSE = 30 * 24 * 3600;
 const FINE = 3600;
-const SMALL_KEY = "maxitor.scale.hide-small";
 
 /** Whether the screen is a phone's, as @maxitor/tokens draws the line. */
 function usePhone(): boolean {
@@ -55,6 +55,8 @@ function name(page: string, reason: string) {
 }
 
 export function Scale({
+  initiallyOpen = false,
+  persistPreference = true,
   sharedOpen = false, sharedScale, observeShell,
   at,
   watermark,
@@ -74,6 +76,9 @@ export function Scale({
   onChanges,
   onMilestones,
 }: {
+  /** Disable persistence when the page presents a disposable example. */
+  persistPreference?: boolean;
+  initiallyOpen?: boolean;
   sharedOpen?: boolean;
   sharedScale?: HistoryPreview;
   observeShell?: (value: ShellView) => void;
@@ -109,7 +114,7 @@ export function Scale({
   onMilestones: (milestones: Milestone[]) => void;
 }) {
   const phone = usePhone();
-  const [localOpen, setOpen] = useState(false);
+  const [localOpen, setOpen] = useState(initiallyOpen);
   const open = localOpen || sharedOpen;
   const passive = sharedOpen;
   const [legend, setLegend] = useState(false);
@@ -125,7 +130,7 @@ export function Scale({
   const [width, setWidth] = useState(TRACK_WIDTH);
   const setup = useMemo<PageHistory>(() => history ?? { compare: [] }, [history]);
   const [hideSmall, setHideSmall] = useState(false);
-  useEffect(() => setHideSmall(window.localStorage.getItem(SMALL_KEY) === "1"), []);
+  useEffect(() => setHideSmall(readSmallPoints(persistPreference)), [persistPreference]);
 
   // The milestones of the whole history, read again when "now" moves; and where the history starts. What was read is
   // kept while the same source reads them again — the page gave its setup anew, "now" moved —, so the history does not
@@ -413,7 +418,7 @@ export function Scale({
                 aria-label="The smaller points"
                 title={hideSmall ? "Show the smaller points" : "Hide the smaller points"}
                 onClick={() => {
-                  window.localStorage.setItem(SMALL_KEY, hideSmall ? "0" : "1");
+                  writeSmallPoints(!hideSmall, persistPreference);
                   setHideSmall(!hideSmall);
                 }}
               >

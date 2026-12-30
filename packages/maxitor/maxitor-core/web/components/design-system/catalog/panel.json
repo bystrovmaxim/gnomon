@@ -871,7 +871,7 @@
         { "path": "packages/maxitor-panel/src/panel.css", "symbols": [".mx-card", ".mx-card-head", ".mx-cards"] }
       ],
       "purpose": "Present related content with an optional heading and room for metadata or actions.",
-      "placement": "A document section, responsive grid or anchored card. Notes uses the same classes on its own articles.",
+      "placement": "On the page canvas, in a responsive grid or an anchored card. Notes uses the same classes on its own articles.",
       "states": ["body only", "heading", "tools present", "long unbroken text", "multiple cards", "read-only"],
       "consumers": ["ItemTitle", "Overview", "AnchoredDetail", "DraftView", "PublishedView"],
       "variants": ["article", "optional head", "auto-fill grid"]
@@ -922,8 +922,8 @@
       "sources": [
         { "path": "packages/maxitor-panel/src/panel.css", "symbols": [".mx-table", ".mx-page", ".mx-empty"] }
       ],
-      "purpose": "Lay out a document table with column headers, wrapped cells and an optional empty message.",
-      "placement": "In a regular page document outside the virtualized canvas list.",
+      "purpose": "Lay out a compact table with column headers, wrapped cells and an optional empty message.",
+      "placement": "On the page canvas. Use DataTable for long lists that need row virtualization.",
       "states": ["headings", "body rows", "last row", "long cells", "empty document"],
       "consumers": ["PanelDocument"],
       "variants": ["header cells", "body cells", "document spacing", "empty text"],
@@ -1182,9 +1182,9 @@
         { "path": "packages/maxitor-panel/src/panel.css", "symbols": ["body.mx-panel-document"] }
       ],
       "purpose": "Load shared styles and the panel protocol in a transparent page document.",
-      "placement": "Inside the core frame. The core retains its top row, navigation and background on pages without a canvas.",
+      "placement": "Inside the core frame. Mount page content on MaxitorCanvas. Keep the top row and navigation in the frame.",
       "states": [
-        "document loading", "mounted", "non-canvas content", "canvas covering the frame", "hidden then visible"
+        "document loading", "mounted", "canvas covering the frame", "hidden then visible"
       ],
       "consumers": [
         "Notes layout",
