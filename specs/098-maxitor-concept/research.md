@@ -106,3 +106,20 @@ The [worked example](data-model.md#worked-example) uses one boundary. A second c
 | 10 | The empty portal appears under Sales and Customer Support in Backbone order even after funding moves from Sales to Finance. With only this portal, removing the Sales selection clears its last protection. Clearing both selections leaves it ungrouped. With Payments or the bank also serving Sales, each selection still protects Sales. Funding alone and integration responsibility alone each block deletion. A failed request releases nothing. |
 | 3, 5 | Checked the five optional fields with the eight subsets of repository, graph and service for each kind on each provider. For legacy examples, keep only verified project details from `graph_history_url`, send a confirmed graph from `live_graph_url` to `graph_url`, and keep only a verified running service in `service_url`. Leave documentation addresses, ambiguous targets and credentials including fragment keys out of the corresponding destination. |
 | 4, 7, 8 | On GitHub and GitLab, two paths on one branch identify distinct files. Two containers can also share the same file. Removing the first repository clears its branch and file only. Switching project with neither detail, just one detail or both retains only values supplied in the edit. Only the complete resolved triple gives history. A matching old path does not carry over. Repository 2.0 and live 1.8 each retain their own origin. Removing either preserves the other, the service, earlier revisions and the second container's binding. |
+
+
+## Phase 4 ERD verification
+
+The client at `7de22dbe` (Maxitor 4.29.0) displayed the saved concept from that commit with the [four exported domain IDs](#phase-1-identifier-mapping). The component still carried version 0.4.0 before the release step. The graph uses AOA `5036ae06` and protocol 2.0. Vite development mode served HTML at the layout worker URL in its dependency cache. The [built preview](quickstart.md#inspect-the-saved-graph-in-maxitor) loaded the bundled worker and completed the walkthrough.
+
+| Logical group | Physical group | Tables with neighbors off |
+| --- | --- | --- |
+| OrganizationDomain | OrganizationStorage | 3 |
+| BackboneDomain | BackboneStorage | 1 |
+| LandscapeDomain | LandscapeStorage | 6 |
+| StoryMapDomain | StoryMapStorage | 7 |
+
+- Chromium showed all 17 tables on both axes with the expected resource per table. The Boundary card described existing associations. The `is_open` row identified the proposal in #16. The system dictionary and both variants appeared in Landscape. AOA supplies a synthetic identifier row on each closed dictionary. The declared codes are available in the graph.
+- Landscape with one hop returned 11 tables. The response and diagram showed both paths from system to function. For a bank, follow the entry's `software_system` and then `responsible_function` to Finance. Payments also serves Finance. The inferred reverse marker on `served_functions` cannot limit a function to one system.
+- The one stage type belongs to Story Map. Follow `business_area` to its function, `user_stories` and `stage` in both directions, then `plan_steps` to a step and `container` into Landscape. Two product views filter the same map. One map per boundary in the complete example is a business rule. The core can still have a boundary without plugins. If a stage is the last protected use of a function, moving it to a replacement in that boundary or deleting it when permitted releases the final protection.
+- The earlier spec 059 pages need the new domain links, conditional map presence, current membership fields, distinct system roles, exclusive ownership, deletion checks and independent sources. The early mockup remains a historical reference.

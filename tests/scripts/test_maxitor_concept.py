@@ -9,6 +9,12 @@ from typing import Any
 
 import pytest
 from maxitor.graph_builder.config import read_config
+from maxitor.graph_builder.schemas import check_graph, graph_schema
+from maxitor.graph_builder.writer import render
+from maxitor.web.model.diagrams.actions.list_entities_action import ListEntitiesAction
+from maxitor.web.model.diagrams.resources.duckdb_graph_storage import DUCKDB_GRAPH_CONNECTION_KEY, DuckDBGraphStorage
+
+from aoa.action_machine.model import BaseState
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / "specs/059-maxitor-concept/model"
@@ -372,3 +378,176 @@ def test_landscape_container_sources_are_independent_and_optional(concept_graph:
     assert "relative" in fields["repository_graph_path"]["description"].lower()
     assert "live" in fields["graph_url"]["description"].lower()
     assert "running service" in fields["service_url"]["description"].lower()
+
+
+# Expectations are independent of both the model's decorators and the saved graph.
+OWNERSHIP = {
+    "Organization": {"OrganizationCoreEntity", "UserCoreEntity", "BoundaryCoreEntity"},
+    "Backbone": {"BusinessAreaCoreEntity"},
+    "Landscape": {
+        "SoftwareSystemCoreEntity",
+        "SoftwareSystemKindEnumEntity",
+        "DigitalProductSpecEntity",
+        "ExternalSystemSpecEntity",
+        "ContainerCoreEntity",
+        "InterfaceCoreEntity",
+    },
+    "StoryMap": {
+        "StoryMapCoreEntity",
+        "StoryMapStageCoreEntity",
+        "ReleaseSliceCoreEntity",
+        "InitiativeKindEnumEntity",
+        "InitiativeCoreEntity",
+        "UserStoryCoreEntity",
+        "PlanStepCoreEntity",
+    },
+}
+
+
+def test_projection_export_matches_protocol_and_saved_bytes(concept_graph: dict[str, Any]) -> None:
+    schema_path = ROOT / "packages/open-gnomon-protocol/graph/2.0.json"
+    assert concept_graph["schema_version"] == "2.0"
+    assert graph_schema("2.0") == json.loads(schema_path.read_bytes())
+    check_graph(concept_graph)
+    again = json.loads(subprocess.check_output([sys.executable, MODEL / "build_graph.py"], cwd=ROOT))
+    assert render(concept_graph) == render(again) == (MODEL / "graph.json").read_bytes()
+
+
+def test_projection_identifiers_and_descriptions(concept_graph: dict[str, Any]) -> None:
+    nodes = {node["id"]: node for node in concept_graph["nodes"]}
+    edges = concept_graph["edges"]
+    assert len(nodes) == len(concept_graph["nodes"])
+    assert len({edge["id"] for edge in edges}) == len(edges)
+    for node in nodes.values():
+        if node["type"] in {"Entity", "Domain", "Resource", "Lifecycle"}:
+            assert node["properties"]["description"].strip(), node["id"]
+    for edge in edges:
+        source, target = nodes[edge["source_id"]], nodes[edge["target_id"]]
+        props = edge["properties"]
+        if edge["type"] in {"entity_relation", "entity_specialization"}:
+            assert props["description"].strip(), edge["id"]
+        if edge["type"] == "entity_field":
+            # AOA synthesizes an id row on closed dictionaries. Their declared identity is code.
+            if source["properties"]["entity_kind"] == "enum" and props["field_name"] == "id":
+                assert target["properties"]["primary_key_hint"]
+            else:
+                assert target["properties"]["description"].strip(), target["id"]
+
+
+def test_projection_ownership_matches_both_axes(concept_graph: dict[str, Any]) -> None:
+    labels = {n["id"]: n["label"] for n in concept_graph["nodes"]}
+    for kind, suffix in (("Domain", "Domain"), ("Resource", "Storage"), ("Entity", "")):
+        actual = [n["label"] for n in concept_graph["nodes"] if n["type"] == kind]
+        expected = [group + suffix for group in OWNERSHIP] if suffix else set().union(*OWNERSHIP.values())
+        assert sorted(actual) == sorted(expected)
+    for kind, suffix in (("domain", "Domain"), ("resource_entity", "Storage")):
+        actual_pairs = []
+        for edge in concept_graph["edges"]:
+            if edge["type"] == kind:
+                pair = labels[edge["source_id"]], labels[edge["target_id"]]
+                actual_pairs.append(pair if kind == "domain" else pair[::-1])
+        assert sorted(actual_pairs) == sorted(
+            (entity, group + suffix) for group, entities in OWNERSHIP.items() for entity in entities
+        )
+
+
+def test_projection_dictionary_covers_the_specializations(concept_graph: dict[str, Any]) -> None:
+    dictionary = _entity(concept_graph, "SoftwareSystemKindEnumEntity")
+    codes = {entry["code"] for entry in dictionary["properties"]["values"]}
+    nodes = {node["id"]: node for node in concept_graph["nodes"]}
+    choices = [e for e in concept_graph["edges"] if e["type"] == "entity_specialization"]
+    assert sorted(e["properties"]["classifier_value"] for e in choices) == sorted(codes)
+    assert all(e["properties"]["dictionary_qualname"] == dictionary["id"] for e in choices)
+    assert {e["target_id"] for e in choices} == {
+        key for key, node in nodes.items() if node["properties"].get("entity_kind") == "spec"
+    }
+
+
+def test_projection_preserves_status_transitions(concept_graph: dict[str, Any]) -> None:
+    expected = {
+        "UserCoreEntity": {"active": {"blocked"}, "blocked": {"active", "removed"}},
+        "InitiativeCoreEntity": {"draft": {"approved", "rejected"}, "approved": {"done", "rejected"}},
+        "UserStoryCoreEntity": {
+            "backlog": {"elaboration", "rejected"},
+            "elaboration": {"backlog", "ready", "rejected"},
+            "ready": {"elaboration", "in_progress", "rejected"},
+            "in_progress": {"elaboration", "done", "rejected"},
+        },
+        "PlanStepCoreEntity": {"todo": {"done"}},
+    }
+    nodes = {node["id"]: node for node in concept_graph["nodes"]}
+    edges = concept_graph["edges"]
+    links = [edge for edge in edges if edge["type"] == "lifecycle"]
+    assert sorted(nodes[e["source_id"]]["label"] for e in links) == sorted(expected)
+    for link in links:
+        owner = nodes[link["source_id"]]["label"]
+        assert link["properties"]["field_name"] == "status"
+        lifecycle = link["target_id"]
+        states = {
+            e["target_id"]: e["properties"]["state_key"]
+            for e in edges
+            if e["type"] == "lifecycle_contains_state" and e["source_id"] == lifecycle
+        }
+        pairs = [(start, end) for start, targets in expected[owner].items() for end in targets]
+        assert set(states.values()) == {state for pair in pairs for state in pair}
+        # The export records each transition on both its state and its lifecycle.
+        for sources in (states.keys(), {lifecycle}):
+            actual = []
+            for e in edges:
+                if e["type"] != "lifecycle_transition" or e["source_id"] not in sources:
+                    continue
+                props = e["properties"]
+                if e["source_id"] != lifecycle:
+                    assert states[e["source_id"]] == props["from_state"]
+                assert states[e["target_id"]] == props["to_state"]
+                actual.append((props["from_state"], props["to_state"]))
+            assert sorted(actual) == sorted(pairs), owner
+
+
+async def _list_entities(graph: dict[str, Any], groups: list[str], *, neighbors: bool) -> ListEntitiesAction.Result:
+    ids = {n["label"]: n["id"] for n in graph["nodes"] if n["type"] == "Domain"}
+    params = ListEntitiesAction.Params(
+        domain_qualnames=[ids[group + "Domain"] for group in groups], include_one_hop_neighbors=neighbors
+    )
+    storage = DuckDBGraphStorage.build_from_json(graph)
+    try:
+        connections = {DUCKDB_GRAPH_CONNECTION_KEY: storage}
+        return await ListEntitiesAction().build_domain_payload_summary(params, BaseState(), None, connections)
+    finally:
+        storage.connection.close()
+
+
+def _assert_business_roles(graph: dict[str, Any], answer: ListEntitiesAction.Result) -> None:
+    system = _entity(graph, "SoftwareSystemCoreEntity")["id"]
+    function = _entity(graph, "BusinessAreaCoreEntity")["id"]
+    roles = [r for r in answer.relations if r["source"] == system and r["target"] == function]
+    assert sorted((r["source_field"], r["target_cardinality"]) for r in roles) == [
+        ("responsible_function", "one"),
+        ("served_functions", "zero_many"),
+    ]
+    assert all(r["target_field"] is None and r["relationship_kind"] == "association" for r in roles)
+
+
+async def test_projection_erd_shows_all_groups_and_request_wide_links(concept_graph: dict[str, Any]) -> None:
+    answer = await _list_entities(concept_graph, list(OWNERSHIP), neighbors=False)
+    assert answer.storage_known is True
+    nodes = {n["id"]: n["label"] for n in concept_graph["nodes"]}
+    resources = {n["label"]: n["id"] for n in concept_graph["nodes"] if n["type"] == "Resource"}
+    assert sorted(r["id"] for r in answer.resources) == sorted(resources.values())
+    assert len(answer.resources) == len(answer.domain_slices) == 4
+    slices = {nodes[s["domain_qualname"]]: s["list_entities"] for s in answer.domain_slices}
+    for owner, expected in OWNERSHIP.items():
+        rows = slices[owner + "Domain"]["entities"]
+        assert sorted(nodes[row["id"]] for row in rows) == sorted(expected)
+        for row in rows:
+            assert row["resource_ids"] == [resources[owner + "Storage"]]
+    _assert_business_roles(concept_graph, answer)
+
+
+async def test_projection_erd_landscape_includes_both_roles_in_one_hop(concept_graph: dict[str, Any]) -> None:
+    answer = await _list_entities(concept_graph, ["Landscape"], neighbors=True)
+    (landscape,) = answer.domain_slices
+    assert _entity(concept_graph, "BusinessAreaCoreEntity")["id"] in {
+        row["id"] for row in landscape["list_entities"]["entities"]
+    }
+    _assert_business_roles(concept_graph, answer)

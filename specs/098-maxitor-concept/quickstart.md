@@ -23,7 +23,7 @@ At `fe0b05ed` the result is `ok 2.0: 141 nodes, 236 edges`. The current 17 entit
 
 ## Verify the implementation by phase
 
-The following test file and graph registration are planned additions. Run only the matching line at the end of each implementation phase. For graph assertions, use a fresh subprocess export before writing the tracked graph.
+Run only the matching line at the end of each implementation phase. The first three selections use a fresh subprocess export before writing the tracked graph. The projection selection also compares against the saved bytes.
 
 In the membership selection, test the actual `BusinessAreaCoreEntity.position` field in an isolated model process. Use its declared validation metadata, for example with `TypeAdapter(BusinessAreaCoreEntity.model_fields["position"].rebuild_annotation())`. Check that `-1` raises a validation error and `0` and `1` pass. Remove the minimum in a disposable copy to prove this check fails. Protocol 2.0 exposes the integer type without the minimum.
 
@@ -76,10 +76,11 @@ uv run --extra dev uvicorn maxitor.web.api.app:app --host 127.0.0.1 --port 8000
 ```bash
 cd packages/maxitor/maxitor-web/client
 npm ci
-npm run dev -- --host 127.0.0.1
+npm run build
+npm run preview -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open the [all-domain ERD](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd).
+Use the built preview so the browser receives the bundled ERD layout worker. Open the [all-domain ERD](http://127.0.0.1:5173/?source=http%3A%2F%2F127.0.0.1%3A8899%2Fgraph.json&view=domain-erd).
 
 1. Compare **Logical** and **Physical**. Expect four domains and four storage groups. Inspect each entity's resource, including both dictionaries and both software system variants.
 2. Follow Container → Software system → Business area. Check both named roles and their declared direction. In Landscape, enable one-hop neighbors to include Backbone. A one-way link has an inferred reverse marker. Use the descriptions and example records to confirm that several systems may serve one function.
