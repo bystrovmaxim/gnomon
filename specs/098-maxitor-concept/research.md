@@ -8,9 +8,28 @@ The baseline is `fe0b05ed`, concept version `0.4.0`, AOA revision `5036ae06`. Th
 
 **Decision** Keep the four concept domains. Describe a user as a membership of a platform account in one organization. Show the planned boundary rules in the concept and label their status in graph descriptions and the comparison table.
 
-**Evidence** The [core entities](../../packages/maxitor/maxitor-core/maxitor/core/entities.py) separate accounts, sign-ins and organization users. The [organization baseline](../../packages/maxitor/maxitor-core/maxitor/core/migrations/organization/0001_organization.sql) already records boundaries and their users. The concept still puts a login email on the user and describes grants and ownership as available. An existing membership link alone says nothing about an explicit future grant. [#16](https://github.com/bystrovmaxim/gnomon/issues/16) owns that policy.
+**Evidence** The [core entities](../../packages/maxitor/maxitor-core/maxitor/core/entities.py) separate accounts, sign-ins and organization users. The original concept put a login email on the user and described grants and ownership as available. [#16](https://github.com/bystrovmaxim/gnomon/issues/16) owns that proposed policy.
 
 **Alternative considered** Importing the complete core into the concept would register unrelated domains, expose fields unrelated to the business model and obscure the difference between design and delivery.
+
+### Phase 2 comparison with the shipped core
+
+| Subject | Evidence in the core | What the concept shows |
+| --- | --- | --- |
+| Account and membership | [An account](../../packages/maxitor/maxitor-core/maxitor/core/entities.py#L36) owns one or more sign-ins. [The organization schema](../../packages/maxitor/maxitor-core/maxitor/core/migrations/organization/0001_organization.sql#L60) enforces one user at most per organization and account. | Describe the account on the user. Keep sign-ins and login email in Platform. The user's name, [optional job title](../../packages/maxitor/maxitor-core/maxitor/core/migrations/organization/0005_job_title.sql), administrator role and state belong to that membership. |
+| Organization | [The organization](../../packages/maxitor/maxitor-core/maxitor/core/entities.py#L189) has a stable unique address code. [User changes](../../packages/maxitor/maxitor-core/maxitor/core/actions/users.py#L149) call the [last administrator check](../../packages/maxitor/maxitor-core/maxitor/core/actions/users_flow.py#L63) under the organization lock. | Keep the code, members and boundaries. The last active administrator cannot be blocked or demoted. Omit invitations, invitation policy and installation history. |
+| Boundary | [The two foreign keys](../../packages/maxitor/maxitor-core/maxitor/core/migrations/organization/0001_organization.sql#L165) require the same organization for the boundary and the user. [The current entities](../../packages/maxitor/maxitor-core/maxitor/core/entities.py#L393) associate users with boundaries. | Describe the existing association separately. Mark the description, open access, owner and explicit grants as proposals. An association on its own cannot establish a future grant. |
+
+### Membership walkthrough
+
+These four [US1 cases](spec.md#user-story-1---understand-who-can-work-inside-a-boundary-priority-p1) compare the graph with the core and the proposed rules. They require no changes to a running organization.
+
+| Case | Result |
+| --- | --- |
+| 1. A member of Studio and Agency signs in by email or provider. Studio blocks that member. | **Shipped.** Both sign-ins reach the same account. The next request to Studio fails. Agency membership stays active and cannot restore access to Studio. |
+| 2. Studio has two clients and no business plugins. | **Shipped structure.** Each boundary belongs to Studio. Neither needs a map, a function or a parent. **Proposed in #16.** A grant for one client gives no access to the other. |
+| 3. Another active Studio member has no grants. | **Proposed in #16.** The member can enter the open client boundary. Entry to the closed one requires an explicit grant even when the member has a business assignment. |
+| 4. The owner of the closed boundary is absent or blocked. | **Proposed in #16.** An active Studio administrator can manage grants and appoint an owner. Reading closed content still requires an explicit grant. |
 
 ## 2. Separate funding, value and use
 

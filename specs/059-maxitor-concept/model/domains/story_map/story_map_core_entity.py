@@ -16,17 +16,17 @@ if TYPE_CHECKING:
 
 
 @entity(
-    description="The development map of the whole boundary: user stories under the boundary's backbone",
+    description="The complete Story Map example has one map per boundary, shared across all product views.",
     domain=StoryMapDomain,
 )
 class StoryMapCoreEntity(BaseCoreEntity):
     """
     AI-CORE-BEGIN
-    ROLE: The only user story map of one boundary.
-    CONTRACT: Belongs to exactly one boundary; a boundary has exactly one map. The boundary does
-        not know its map: the story map plugin depends on the core, not the other way round.
-    INVARIANTS: The map displays its stages under the business areas of its boundary.
-        The map owns its release slices.
+    ROLE: One boundary's map of user stories, shared by every product view.
+    CONTRACT: Story Map is optional. A boundary exists independently of all business plugins.
+        In the complete example each boundary has one map. Selecting a product filters that map.
+    INVARIANTS: Each stage appears under its business function in the same boundary.
+        The map owns its ordered release slices.
     AI-CORE-END
     """
 
@@ -35,7 +35,7 @@ class StoryMapCoreEntity(BaseCoreEntity):
     boundary: Annotated[
         AssociationOne[BoundaryCoreEntity],
         NoInverse(),
-    ] = Field(description="The boundary the map belongs to; the core does not list its map")
+    ] = Field(description="The boundary shared by all product views of this map")
 
     release_slices: Annotated[
         CompositeMany[ReleaseSliceCoreEntity],

@@ -102,7 +102,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The boundary whose backbone this area is part of; the core does not list its areas",
+        "description": "The one boundary whose backbone contains this function",
         "field_name": "boundary",
         "has_inverse": false,
         "optional": false,
@@ -119,7 +119,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The user who owns the area; empty until an owner is appointed",
+        "description": "Responsible user from the same organization. A vacancy has no assignee. Assignment grants no access. Loss of access takes effect immediately and preserves the assignment and its history.",
         "field_name": "owner",
         "has_inverse": false,
         "optional": true,
@@ -985,7 +985,7 @@
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "Users of the organization granted access explicitly; it applies while the boundary is closed",
+        "description": "Proposed in #16. Explicit grants admit only active members of this organization to this closed boundary. An administrator needs a grant too.",
         "field_name": "granted_users",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.user_core_entity.UserCoreEntity",
@@ -1004,7 +1004,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The organization that runs the boundary",
+        "description": "The sole organization to which this independent boundary belongs",
         "field_name": "organization",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.organization_core_entity.OrganizationCoreEntity",
@@ -1023,7 +1023,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The boundary's owner: opens, closes and grants access; replaced only when not active",
+        "description": "Proposed in #16. The active owner manages grants. Without an active owner, an administrator can manage grants and appoint an owner. Recovery alone gives no access to closed content.",
         "field_name": "owner",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.user_core_entity.UserCoreEntity",
@@ -1046,11 +1046,23 @@
       "type": "domain"
     },
     {
+      "id": "domains.organization.organization_core_entity.OrganizationCoreEntity|entity_field|domains.organization.organization_core_entity.OrganizationCoreEntity:code",
+      "is_dag": false,
+      "properties": {
+        "field_name": "code",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "domains.organization.organization_core_entity.OrganizationCoreEntity",
+      "target_id": "domains.organization.organization_core_entity.OrganizationCoreEntity:code",
+      "type": "entity_field"
+    },
+    {
       "id": "domains.organization.organization_core_entity.OrganizationCoreEntity|entity_field|domains.organization.organization_core_entity.OrganizationCoreEntity:created_at",
       "is_dag": false,
       "properties": {
         "field_name": "created_at",
-        "ordinal": 2
+        "ordinal": 3
       },
       "relationship": "Composition",
       "source_id": "domains.organization.organization_core_entity.OrganizationCoreEntity",
@@ -1086,7 +1098,7 @@
       "is_dag": false,
       "properties": {
         "field_name": "updated_at",
-        "ordinal": 3
+        "ordinal": 4
       },
       "relationship": "Composition",
       "source_id": "domains.organization.organization_core_entity.OrganizationCoreEntity",
@@ -1099,7 +1111,7 @@
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "The boundaries the organization runs",
+        "description": "Independent boundaries in this organization. Access to one gives no rights in another.",
         "field_name": "boundaries",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.boundary_core_entity.BoundaryCoreEntity",
@@ -1118,7 +1130,7 @@
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "The organization's users",
+        "description": "Memberships in this organization, with at most one user per platform account",
         "field_name": "users",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.user_core_entity.UserCoreEntity",
@@ -1267,18 +1279,6 @@
       "type": "entity_field"
     },
     {
-      "id": "domains.organization.user_core_entity.UserCoreEntity|entity_field|domains.organization.user_core_entity.UserCoreEntity:email",
-      "is_dag": false,
-      "properties": {
-        "field_name": "email",
-        "ordinal": 2
-      },
-      "relationship": "Composition",
-      "source_id": "domains.organization.user_core_entity.UserCoreEntity",
-      "target_id": "domains.organization.user_core_entity.UserCoreEntity:email",
-      "type": "entity_field"
-    },
-    {
       "id": "domains.organization.user_core_entity.UserCoreEntity|entity_field|domains.organization.user_core_entity.UserCoreEntity:id",
       "is_dag": false,
       "properties": {
@@ -1300,6 +1300,18 @@
       "relationship": "Composition",
       "source_id": "domains.organization.user_core_entity.UserCoreEntity",
       "target_id": "domains.organization.user_core_entity.UserCoreEntity:is_admin",
+      "type": "entity_field"
+    },
+    {
+      "id": "domains.organization.user_core_entity.UserCoreEntity|entity_field|domains.organization.user_core_entity.UserCoreEntity:job_title",
+      "is_dag": false,
+      "properties": {
+        "field_name": "job_title",
+        "ordinal": 2
+      },
+      "relationship": "Composition",
+      "source_id": "domains.organization.user_core_entity.UserCoreEntity",
+      "target_id": "domains.organization.user_core_entity.UserCoreEntity:job_title",
       "type": "entity_field"
     },
     {
@@ -1344,7 +1356,7 @@
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "Closed boundaries the user is listed in explicitly; open ones are accessible anyway",
+        "description": "Proposed in #16. Closed boundaries in this organization that explicitly admit this active member.",
         "field_name": "granted_boundaries",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.boundary_core_entity.BoundaryCoreEntity",
@@ -1363,7 +1375,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The organization the user belongs to",
+        "description": "The organization in which this membership applies",
         "field_name": "organization",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.organization_core_entity.OrganizationCoreEntity",
@@ -1382,7 +1394,7 @@
       "properties": {
         "cardinality": "many",
         "deprecated": false,
-        "description": "Boundaries the user owns and manages access to",
+        "description": "Proposed in #16. Boundaries in this organization whose grants the user manages while active.",
         "field_name": "owned_boundaries",
         "has_inverse": true,
         "inverse_entity_id": "domains.organization.boundary_core_entity.BoundaryCoreEntity",
@@ -1898,7 +1910,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The container where the step's work happens; the landscape does not list the steps of a container",
+        "description": "The container where the work takes place. It must be in the same boundary as the story.",
         "field_name": "container",
         "has_inverse": false,
         "optional": false,
@@ -2138,7 +2150,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The boundary the map belongs to; the core does not list its map",
+        "description": "The boundary shared by all product views of this map",
         "field_name": "boundary",
         "has_inverse": false,
         "optional": false,
@@ -2252,7 +2264,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The business area this stage appears under",
+        "description": "The business function that places this stage on its boundary's map",
         "field_name": "business_area",
         "has_inverse": false,
         "optional": false,
@@ -2269,7 +2281,7 @@
       "properties": {
         "cardinality": "one",
         "deprecated": false,
-        "description": "The user responsible for this stage, if appointed",
+        "description": "User from the same organization responsible for this stage, if appointed",
         "field_name": "owner",
         "has_inverse": false,
         "optional": true,
@@ -3041,7 +3053,7 @@
       "id": "domains.backbone.backbone_domain.BackboneDomain",
       "label": "BackboneDomain",
       "properties": {
-        "description": "The ordered business areas that define the boundary's edge",
+        "description": "The boundary's ordered business functions and the people responsible for them",
         "name": "backbone",
         "typed_events": false
       },
@@ -3051,7 +3063,7 @@
       "id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity",
       "label": "BusinessAreaCoreEntity",
       "properties": {
-        "description": "The upper level of the backbone: a large part of the boundary's end-to-end process",
+        "description": "An ordered business function. It cannot be deleted while it funds a product, manages an integration, is served by a system or has a Story Map stage.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
@@ -3072,7 +3084,7 @@
       "id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity:id",
       "label": "id",
       "properties": {
-        "description": "Business area id",
+        "description": "Stable business function id",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": true
@@ -3083,7 +3095,7 @@
       "id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity:name",
       "label": "name",
       "properties": {
-        "description": "Area name, for example the land bank or construction",
+        "description": "Business function name, for example Sales or Finance",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": false
@@ -3094,7 +3106,7 @@
       "id": "domains.backbone.business_area_core_entity.BusinessAreaCoreEntity:position",
       "label": "position",
       "properties": {
-        "description": "Place on the backbone, counting from the left",
+        "description": "Position within this boundary's backbone, starting at zero",
         "field_annotation": "int",
         "field_type": "int",
         "primary_key_hint": false
@@ -3549,7 +3561,7 @@
       "id": "domains.organization.boundary_core_entity.BoundaryCoreEntity",
       "label": "BoundaryCoreEntity",
       "properties": {
-        "description": "All of ours that serves one end-to-end business process; the frame of the map and the landscape",
+        "description": "The core records the boundary's identity, name, organization and associated users (Boundary.users and User.boundaries). This association alone gives no explicit grant under the proposed #16 policy.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
@@ -3570,7 +3582,7 @@
       "id": "domains.organization.boundary_core_entity.BoundaryCoreEntity:description",
       "label": "description",
       "properties": {
-        "description": "What the process is and why it is set up and improved",
+        "description": "Proposed in #16. What this boundary covers and why the team chose it.",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": false
@@ -3592,7 +3604,7 @@
       "id": "domains.organization.boundary_core_entity.BoundaryCoreEntity:is_open",
       "label": "is_open",
       "properties": {
-        "description": "Whether the boundary is open: an open one is available to every user of the organization, a closed one only to those listed",
+        "description": "Proposed in #16. Open boundaries admit all active members of the same organization. Closed boundaries require an explicit grant as well.",
         "field_annotation": "bool",
         "field_type": "bool",
         "primary_key_hint": false
@@ -3603,7 +3615,7 @@
       "id": "domains.organization.boundary_core_entity.BoundaryCoreEntity:name",
       "label": "name",
       "properties": {
-        "description": "Boundary name; it also names the end-to-end process, for example development",
+        "description": "Name of the area, for example a client project",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": false
@@ -3625,11 +3637,22 @@
       "id": "domains.organization.organization_core_entity.OrganizationCoreEntity",
       "label": "OrganizationCoreEntity",
       "properties": {
-        "description": "A Maxitor account: one or more boundaries and the users who work with them",
+        "description": "An organization keeps its data separate and always has at least one active administrator. This view covers its members and boundaries. It omits invitations, invitation policy and plugin installations.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
       "type": "Entity"
+    },
+    {
+      "id": "domains.organization.organization_core_entity.OrganizationCoreEntity:code",
+      "label": "code",
+      "properties": {
+        "description": "Unique, permanent organization code used in the workspace address /w/<code>",
+        "field_annotation": "str",
+        "field_type": "str",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
     },
     {
       "id": "domains.organization.organization_core_entity.OrganizationCoreEntity:created_at",
@@ -3679,7 +3702,7 @@
       "id": "domains.organization.organization_domain.OrganizationDomain",
       "label": "OrganizationDomain",
       "properties": {
-        "description": "The core: the organization, its users and boundaries, and which users work with which boundaries",
+        "description": "Core membership and boundary associations, with the access rules proposed in #16",
         "name": "organization",
         "typed_events": false
       },
@@ -3689,7 +3712,7 @@
       "id": "domains.organization.user_core_entity.UserCoreEntity",
       "label": "UserCoreEntity",
       "properties": {
-        "description": "A person who works in Maxitor; not the C4 Person who uses the digital products",
+        "description": "A platform account has one or more sign-ins and at most one user per organization. Each membership has its own profile, administrator role and state. Login email stays with the platform.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
@@ -3707,21 +3730,10 @@
       "type": "EntityField"
     },
     {
-      "id": "domains.organization.user_core_entity.UserCoreEntity:email",
-      "label": "email",
-      "properties": {
-        "description": "The email the invitation was sent to and the user signs in with",
-        "field_annotation": "str",
-        "field_type": "str",
-        "primary_key_hint": false
-      },
-      "type": "EntityField"
-    },
-    {
       "id": "domains.organization.user_core_entity.UserCoreEntity:id",
       "label": "id",
       "properties": {
-        "description": "User id",
+        "description": "Identifier of the user's membership in this organization",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": true
@@ -3732,9 +3744,20 @@
       "id": "domains.organization.user_core_entity.UserCoreEntity:is_admin",
       "label": "is_admin",
       "properties": {
-        "description": "Organization administrator: invites, blocks and unblocks users, creates boundaries",
+        "description": "Administrator of this organization only. The last active administrator cannot be blocked or demoted.",
         "field_annotation": "bool",
         "field_type": "bool",
+        "primary_key_hint": false
+      },
+      "type": "EntityField"
+    },
+    {
+      "id": "domains.organization.user_core_entity.UserCoreEntity:job_title",
+      "label": "job_title",
+      "properties": {
+        "description": "Optional job title in this organization, independent of permissions",
+        "field_annotation": "Union[str, NoneType]",
+        "field_type": "str | None",
         "primary_key_hint": false
       },
       "type": "EntityField"
@@ -3743,7 +3766,7 @@
       "id": "domains.organization.user_core_entity.UserCoreEntity:lifecycle:status",
       "label": "status",
       "properties": {
-        "description": "The user's state: active or blocked; removed is a declared terminal state only",
+        "description": "Active or blocked in this organization only. The core declares the terminal state removed but provides no removal action.",
         "field_name": "status"
       },
       "type": "Lifecycle"
@@ -3794,7 +3817,7 @@
       "id": "domains.organization.user_core_entity.UserCoreEntity:name",
       "label": "name",
       "properties": {
-        "description": "User name",
+        "description": "The user's name in this organization",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": false
@@ -3805,7 +3828,7 @@
       "id": "domains.organization.user_core_entity.UserCoreEntity:status",
       "label": "status",
       "properties": {
-        "description": "The user's state: active or blocked; removed is a declared terminal state only",
+        "description": "Active or blocked in this organization only. The core declares the terminal state removed but provides no removal action.",
         "field_annotation": "UserLifecycle",
         "field_type": "UserLifecycle",
         "primary_key_hint": false
@@ -4229,7 +4252,7 @@
       "id": "domains.story_map.story_map_core_entity.StoryMapCoreEntity",
       "label": "StoryMapCoreEntity",
       "properties": {
-        "description": "The development map of the whole boundary: user stories under the boundary's backbone",
+        "description": "The complete Story Map example has one map per boundary, shared across all product views.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
@@ -4282,7 +4305,7 @@
       "id": "domains.story_map.story_map_stage_core_entity.StoryMapStageCoreEntity",
       "label": "StoryMapStageCoreEntity",
       "properties": {
-        "description": "A stage of the story map within one business area",
+        "description": "A stage groups stories under one business function on its boundary's map.",
         "entity_kind": "core",
         "entity_kind_label": "Core"
       },
@@ -4314,7 +4337,7 @@
       "id": "domains.story_map.story_map_stage_core_entity.StoryMapStageCoreEntity:name",
       "label": "name",
       "properties": {
-        "description": "Stage name",
+        "description": "Stage name within its business function",
         "field_annotation": "str",
         "field_type": "str",
         "primary_key_hint": false
@@ -4325,7 +4348,7 @@
       "id": "domains.story_map.story_map_stage_core_entity.StoryMapStageCoreEntity:position",
       "label": "position",
       "properties": {
-        "description": "Place inside the business area, counting from the left",
+        "description": "Position within this function, starting at zero on the left",
         "field_annotation": "int",
         "field_type": "int",
         "primary_key_hint": false
@@ -4527,7 +4550,7 @@
       "id": "storage.backbone_storage.BackboneStorage",
       "label": "BackboneStorage",
       "properties": {
-        "description": "Stores the business areas of a boundary"
+        "description": "Stores the business functions of a boundary"
       },
       "type": "Resource"
     },

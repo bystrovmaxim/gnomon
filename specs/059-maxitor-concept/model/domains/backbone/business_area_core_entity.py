@@ -14,36 +14,48 @@ from .backbone_domain import BackboneDomain
 
 
 @entity(
-    description="The upper level of the backbone: a large part of the boundary's end-to-end process",
+    description=(
+        "An ordered business function. It cannot be deleted while it funds a product, manages an integration, "
+        "is served by a system or has a Story Map stage."
+    ),
     domain=BackboneDomain,
 )
 class BusinessAreaCoreEntity(BaseCoreEntity):
     """
     AI-CORE-BEGIN
-    ROLE: A large part of the end-to-end process, for example the land bank, design or finance.
-    CONTRACT: Belongs to exactly one boundary and has its place in order from left to right. The
-        boundary does not know its business areas: the backbone plugin depends on the core, not
-        the other way round.
-    INVARIANTS: Not an AOA domain. A domain is an area inside the code of one application, while a
-        business area is a part of the business on the boundary's map; they may overlap, but
-        neither follows from the other. The backbone defines the boundary's edge: nothing
-        that is not on it gets developed.
+    ROLE: One business function on a boundary's backbone, for example Sales or Finance.
+    CONTRACT: Appoint, replace or clear the responsible user without changing the function's identity,
+        position, boundary, business relationships or access grants. Revocation ends access immediately.
+        Preserve the assignment and its history. Authorized readers can distinguish a vacancy from
+        an assigned user who lacks access. Restoration clears that indication for the same assignee.
+    INVARIANTS: Each consumer protects its own references through the SDK. Funding a product, managing
+        an integration, being served by a system and grouping a stage each prevent deletion, even when
+        the same system uses this function twice. The consumer must protect a replacement in the same
+        boundary before releasing a required reference, or explicitly clear an optional use. Refusal
+        leaves all records intact. Reservations, pending releases and confirmed uses remain effective
+        until the final release, even while the consumer is offline.
     AI-CORE-END
     """
 
-    id: str = Field(description="Business area id")
-    name: str = Field(description="Area name, for example the land bank or construction")
-    position: int = Field(description="Place on the backbone, counting from the left", ge=0)
+    id: str = Field(description="Stable business function id")
+    name: str = Field(description="Business function name, for example Sales or Finance")
+    position: int = Field(description="Position within this boundary's backbone, starting at zero", ge=0)
 
     boundary: Annotated[
         AssociationOne[BoundaryCoreEntity],
         NoInverse(),
-    ] = Field(description="The boundary whose backbone this area is part of; the core does not list its areas")
+    ] = Field(description="The one boundary whose backbone contains this function")
 
     owner: Annotated[
         AssociationOne[UserCoreEntity] | None,
         NoInverse(),
-    ] = Field(default=None, description="The user who owns the area; empty until an owner is appointed")
+    ] = Field(
+        default=None,
+        description=(
+            "Responsible user from the same organization. A vacancy has no assignee. Assignment grants no access. "
+            "Loss of access takes effect immediately and preserves the assignment and its history."
+        ),
+    )
 
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(

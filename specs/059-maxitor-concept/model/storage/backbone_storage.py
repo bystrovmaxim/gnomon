@@ -7,7 +7,7 @@ from aoa.action_machine.intents.meta import meta
 from aoa.action_machine.resources import BaseStorage
 
 
-@meta(description="Stores the business areas of a boundary")
+@meta(description="Stores the business functions of a boundary")
 @entities(BusinessAreaCoreEntity)
 class BackboneStorage(BaseStorage):
-    """Stores the business areas of a boundary."""
+    """Stores the business functions of a boundary."""

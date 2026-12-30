@@ -17,27 +17,28 @@ if TYPE_CHECKING:
 
 
 @entity(
-    description="A stage of the story map within one business area",
+    description="A stage groups stories under one business function on its boundary's map.",
     domain=StoryMapDomain,
 )
 class StoryMapStageCoreEntity(BaseCoreEntity):
     """
     AI-CORE-BEGIN
     ROLE: A stage groups user stories on the map.
-    CONTRACT: Each stage references one business area. Its position orders it from left to
-        right within that area. The area's boundary determines which map displays the stage.
-    INVARIANTS: A story can move between stages without changing its identity.
+    CONTRACT: The business function determines the stage's boundary and map. Its name and
+        left-to-right position are local to the function. An optional assignee belongs to that organization.
+    INVARIANTS: A story can move between stages in the same boundary without changing its identity.
+        Move the stage to a replacement function or delete the stage before releasing its reference.
     AI-CORE-END
     """
 
     id: str = Field(description="Stage id")
-    name: str = Field(description="Stage name")
-    position: int = Field(description="Place inside the business area, counting from the left", ge=0)
+    name: str = Field(description="Stage name within its business function")
+    position: int = Field(description="Position within this function, starting at zero on the left", ge=0)
 
     business_area: Annotated[
         AssociationOne[BusinessAreaCoreEntity],
         NoInverse(),
-    ] = Field(description="The business area this stage appears under")
+    ] = Field(description="The business function that places this stage on its boundary's map")
 
     user_stories: Annotated[
         AssociationMany[UserStoryCoreEntity],
@@ -47,7 +48,7 @@ class StoryMapStageCoreEntity(BaseCoreEntity):
     owner: Annotated[
         AssociationOne[UserCoreEntity] | None,
         NoInverse(),
-    ] = Field(default=None, description="The user responsible for this stage, if appointed")
+    ] = Field(default=None, description="User from the same organization responsible for this stage, if appointed")
 
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(default=None, description="When the record last changed, if ever")

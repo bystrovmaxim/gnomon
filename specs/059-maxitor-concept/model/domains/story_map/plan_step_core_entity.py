@@ -80,9 +80,7 @@ class PlanStepCoreEntity(BaseCoreEntity):
     container: Annotated[
         AssociationOne[ContainerCoreEntity],
         NoInverse(),
-    ] = Field(
-        description="The container where the step's work happens; the landscape does not list the steps of a container"
-    )
+    ] = Field(description="The container where the work takes place. It must be in the same boundary as the story.")
 
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(

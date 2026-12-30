@@ -54,54 +54,58 @@ class UserLifecycle(Lifecycle[UserStateEntity]):
 
 
 @entity(
-    description="A person who works in Maxitor; not the C4 Person who uses the digital products",
+    description=(
+        "A platform account has one or more sign-ins and at most one user per organization. "
+        "Each membership has its own profile, administrator role and state. Login email stays with the platform."
+    ),
     domain=OrganizationDomain,
 )
 class UserCoreEntity(BaseCoreEntity):
     """
     AI-CORE-BEGIN
-    ROLE: A person who works in Maxitor: sees boundaries and is accountable for parts of their map and landscape.
-    CONTRACT: Belongs to exactly one organization. Has access to every open boundary of the
-        organization and to the closed ones where they are listed explicitly. May own a boundary,
-        a release slice, a business area, a stage, a user story, a digital product and our container.
-        The state follows UserLifecycle: active and blocked; removed is terminal for AOA only. An organization
-        administrator invites, blocks and unblocks users, creates boundaries and appoints the owner of
-        a boundary that has no active owner.
-    INVARIANTS: Owns only what lies in a boundary they have access to. An organization always has
-        at least one active administrator.
-        A blocked user does not work in Maxitor; what they owned stays theirs until the
-        owner is changed, and it is visible that the owner is blocked.
-        The core knows nothing of the other plugins: what a user owns there — business areas, stages,
-        stories, products, containers, slices — and the initiatives they authored are read from those
-        plugins' entities, which point at the user one way.
+    ROLE: One platform account's membership in one organization.
+    CONTRACT: All sign-ins for the account use the same membership here. The core records the
+        boundaries where the user works. The separate grants and ownership below are proposed in #16.
+    INVARIANTS: Blocking this membership prevents entry from the next request and leaves the
+        account's other memberships unchanged. A business assignment cannot confer access.
+        Plugins keep their own assignments and refer to this user within the same organization.
     AI-CORE-END
     """
 
-    id: str = Field(description="User id")
-    name: str = Field(description="User name")
-    email: str = Field(description="The email the invitation was sent to and the user signs in with")
+    id: str = Field(description="Identifier of the user's membership in this organization")
+    name: str = Field(description="The user's name in this organization")
+    job_title: str | None = Field(
+        default=None, max_length=160, description="Optional job title in this organization, independent of permissions"
+    )
     status: UserLifecycle = Field(
-        description="The user's state: active or blocked; removed is a declared terminal state only"
+        description=(
+            "Active or blocked in this organization only. The core declares the terminal state removed "
+            "but provides no removal action."
+        )
     )
     is_admin: bool = Field(
         default=False,
-        description="Organization administrator: invites, blocks and unblocks users, creates boundaries",
+        description="Administrator of this organization only. The last active administrator cannot be blocked or demoted.",
     )
 
     organization: Annotated[
         AssociationOne[OrganizationCoreEntity],
         Inverse(OrganizationCoreEntity, "users"),
-    ] = Field(description="The organization the user belongs to")
+    ] = Field(description="The organization in which this membership applies")
 
     granted_boundaries: Annotated[
         AssociationMany[BoundaryCoreEntity],
         Inverse(BoundaryCoreEntity, "granted_users"),
-    ] = Field(description="Closed boundaries the user is listed in explicitly; open ones are accessible anyway")
+    ] = Field(
+        description="Proposed in #16. Closed boundaries in this organization that explicitly admit this active member."
+    )
 
     owned_boundaries: Annotated[
         AssociationMany[BoundaryCoreEntity],
         Inverse(BoundaryCoreEntity, "owner"),
-    ] = Field(description="Boundaries the user owns and manages access to")
+    ] = Field(
+        description="Proposed in #16. Boundaries in this organization whose grants the user manages while active."
+    )
 
     created_at: datetime = Field(description="When the record was created")
     updated_at: datetime | None = Field(

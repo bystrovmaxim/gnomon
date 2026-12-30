@@ -90,3 +90,186 @@ def test_vocabulary_uses_flat_boundaries(concept_graph: dict[str, Any]) -> None:
     boundary_fields = {field for owner, field in fields if owner == boundary}
     assert boundary_fields.isdisjoint({"kind", "type", "parent", "parent_id", "parent_boundary"})
     assert all(fields[boundary, field] != boundary for field in boundary_fields)
+
+
+def _entity(graph: dict[str, Any], label: str) -> dict[str, Any]:
+    (entity,) = [node for node in graph["nodes"] if node["type"] == "Entity" and node["label"] == label]
+    return entity
+
+
+def _fields(graph: dict[str, Any], owner: str) -> dict[str, Any]:
+    """Resolve scalar fields through the exporting entity, even when several share a name."""
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    source = _entity(graph, owner)["id"]
+    return {
+        edge["properties"]["field_name"]: nodes[edge["target_id"]]["properties"]
+        for edge in graph["edges"]
+        if edge["type"] == "entity_field" and edge["source_id"] == source
+    }
+
+
+def _relations(graph: dict[str, Any], owner: str) -> dict[str, Any]:
+    source = _entity(graph, owner)["id"]
+    links = [edge for edge in graph["edges"] if edge["type"] == "entity_relation" and edge["source_id"] == source]
+    by_field = {edge["properties"]["field_name"]: edge for edge in links}
+    assert len(by_field) == len(links)
+    return by_field
+
+
+def _assert_link(
+    graph: dict[str, Any],
+    edge: dict[str, Any],
+    target: str,
+    *,
+    many: bool = False,
+    optional: bool = False,
+    composition: bool = False,
+    inverse: str | None = None,
+) -> None:
+    props = edge["properties"]
+    assert edge["target_id"] == _entity(graph, target)["id"]
+    assert props["relation_type"] == ("composition" if composition else "association")
+    assert props["cardinality"] == ("many" if many else "one")
+    assert props["optional"] is optional
+    assert props["has_inverse"] is (inverse is not None)
+    assert props.get("inverse_field") == inverse
+    if inverse:
+        assert props["inverse_entity_id"] == edge["target_id"]
+
+
+def test_membership_function_position_starts_at_zero() -> None:
+    """Protocol 2.0 omits the minimum, so exercise the actual model field in a clean process."""
+    script = """
+from pydantic import TypeAdapter, ValidationError
+from enterprise_model import BusinessAreaCoreEntity
+
+position = TypeAdapter(BusinessAreaCoreEntity.model_fields["position"].rebuild_annotation())
+for value in (-1, 0, 1):
+    try:
+        print(position.validate_python(value))
+    except ValidationError as error:
+        print(error.errors()[0]["type"])
+"""
+    results = subprocess.check_output([sys.executable, "-c", script], cwd=MODEL, text=True)
+    assert results.splitlines() == ["greater_than_equal", "0", "1"]
+
+
+def test_membership_business_function_belongs_to_one_boundary(concept_graph: dict[str, Any]) -> None:
+    fields = _fields(concept_graph, "BusinessAreaCoreEntity")
+    assert fields["name"]["field_type"] == "str"
+    assert fields["position"]["field_type"] == "int"
+    links = _relations(concept_graph, "BusinessAreaCoreEntity")
+    assert set(links) == {"boundary", "owner"}
+    _assert_link(concept_graph, links["boundary"], "BoundaryCoreEntity")
+    _assert_link(concept_graph, links["owner"], "UserCoreEntity", optional=True)
+    assert "same organization" in links["owner"]["properties"]["description"].lower()
+
+
+def test_membership_stage_is_local_to_its_function(concept_graph: dict[str, Any]) -> None:
+    stage_id = _entity(concept_graph, "StoryMapStageCoreEntity")["id"]
+    labels = {node["id"]: node["label"] for node in concept_graph["nodes"]}
+    domains = [
+        labels[edge["target_id"]]
+        for edge in concept_graph["edges"]
+        if edge["type"] == "domain" and edge["source_id"] == stage_id
+    ]
+    assert domains == ["StoryMapDomain"]
+    maps = _relations(concept_graph, "StoryMapCoreEntity")
+    _assert_link(concept_graph, maps["boundary"], "BoundaryCoreEntity")
+    assert "one map per boundary" in _entity(concept_graph, "StoryMapCoreEntity")["properties"]["description"].lower()
+    fields = _fields(concept_graph, "StoryMapStageCoreEntity")
+    assert fields["name"]["field_type"] == "str"
+    assert fields["position"]["field_type"] == "int"
+    for key in ("name", "position"):
+        assert "function" in fields[key]["description"].lower()
+    stage = _relations(concept_graph, "StoryMapStageCoreEntity")
+    assert set(stage) == {"business_area", "owner", "user_stories"}
+    _assert_link(concept_graph, stage["business_area"], "BusinessAreaCoreEntity")
+    _assert_link(concept_graph, stage["owner"], "UserCoreEntity", optional=True)
+    _assert_link(concept_graph, stage["user_stories"], "UserStoryCoreEntity", many=True, inverse="stage")
+    stories = _relations(concept_graph, "UserStoryCoreEntity")
+    _assert_link(concept_graph, stories["stage"], "StoryMapStageCoreEntity", inverse="user_stories")
+    steps = _relations(concept_graph, "PlanStepCoreEntity")
+    _assert_link(concept_graph, steps["container"], "ContainerCoreEntity")
+    assert "same boundary" in steps["container"]["properties"]["description"].lower()
+
+
+def test_membership_boundary_is_independent_of_business_plugins(concept_graph: dict[str, Any]) -> None:
+    links = _relations(concept_graph, "BoundaryCoreEntity")
+    assert set(links) == {"organization", "granted_users", "owner"}
+
+
+def test_membership_identity_stays_with_the_platform(concept_graph: dict[str, Any]) -> None:
+    common = {"id": "str", "name": "str", "created_at": "datetime", "updated_at": "datetime | None"}
+    expected = {
+        "OrganizationCoreEntity": {**common, "code": "str"},
+        "UserCoreEntity": {**common, "job_title": "str | None", "is_admin": "bool", "status": "UserLifecycle"},
+        "BoundaryCoreEntity": {**common, "description": "str", "is_open": "bool"},
+    }
+    for owner, types in expected.items():
+        fields = _fields(concept_graph, owner)
+        assert {field: props["field_type"] for field, props in fields.items()} == types
+    organization = _entity(concept_graph, "OrganizationCoreEntity")["properties"]["description"].lower()
+    assert "active administrator" in organization
+    user = _entity(concept_graph, "UserCoreEntity")["properties"]["description"].lower()
+    assert "one or more sign-ins" in user and "at most one user per organization" in user
+
+
+def test_membership_organization_owns_its_users_and_boundaries(concept_graph: dict[str, Any]) -> None:
+    organization = _relations(concept_graph, "OrganizationCoreEntity")
+    assert set(organization) == {"users", "boundaries"}
+    for collection, member in (("users", "UserCoreEntity"), ("boundaries", "BoundaryCoreEntity")):
+        _assert_link(
+            concept_graph, organization[collection], member, many=True, composition=True, inverse="organization"
+        )
+        reverse = _relations(concept_graph, member)["organization"]
+        _assert_link(concept_graph, reverse, "OrganizationCoreEntity", inverse=collection)
+
+
+def test_membership_proposed_access_is_separate_from_existing_associations(concept_graph: dict[str, Any]) -> None:
+    description = _entity(concept_graph, "BoundaryCoreEntity")["properties"]["description"]
+    assert "associated users" in description.lower() and "grant" in description.lower()
+    fields = _fields(concept_graph, "BoundaryCoreEntity")
+    boundary = _relations(concept_graph, "BoundaryCoreEntity")
+    user = _relations(concept_graph, "UserCoreEntity")
+    assert set(user) == {"organization", "owned_boundaries", "granted_boundaries"}
+    _assert_link(concept_graph, boundary["owner"], "UserCoreEntity", optional=True, inverse="owned_boundaries")
+    _assert_link(concept_graph, user["owned_boundaries"], "BoundaryCoreEntity", many=True, inverse="owner")
+    _assert_link(concept_graph, boundary["granted_users"], "UserCoreEntity", many=True, inverse="granted_boundaries")
+    _assert_link(concept_graph, user["granted_boundaries"], "BoundaryCoreEntity", many=True, inverse="granted_users")
+    for props in (
+        fields["description"],
+        fields["is_open"],
+        boundary["owner"]["properties"],
+        boundary["granted_users"]["properties"],
+        user["owned_boundaries"]["properties"],
+        user["granted_boundaries"]["properties"],
+    ):
+        assert props["description"].startswith("Proposed in #16")
+
+
+def test_membership_user_lifecycle_is_organization_local(concept_graph: dict[str, Any]) -> None:
+    user = _entity(concept_graph, "UserCoreEntity")["id"]
+    nodes = {node["id"]: node for node in concept_graph["nodes"]}
+    edges = concept_graph["edges"]
+    (link,) = [edge for edge in edges if edge["type"] == "lifecycle" and edge["source_id"] == user]
+    assert link["properties"]["field_name"] == "status"
+    lifecycle = nodes[link["target_id"]]
+    description = lifecycle["properties"]["description"].lower()
+    assert "this organization" in description and "no removal action" in description
+    states = {
+        edge["target_id"]: edge["properties"]["state_key"]
+        for edge in edges
+        if edge["type"] == "lifecycle_contains_state" and edge["source_id"] == lifecycle["id"]
+    }
+    assert {key: nodes[node_id]["type"] for node_id, key in states.items()} == {
+        "active": "StateInitial",
+        "blocked": "StateIntermediate",
+        "removed": "StateFinal",
+    }
+    transitions = {
+        (states[edge["source_id"]], states[edge["target_id"]])
+        for edge in edges
+        if edge["type"] == "lifecycle_transition" and edge["source_id"] in states
+    }
+    assert transitions == {("active", "blocked"), ("blocked", "active"), ("blocked", "removed")}
