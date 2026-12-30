@@ -110,8 +110,8 @@ description: "Reconcile the Maxitor concept in the six implementation phases of 
 
 **Goal** · Identify the revised model in graph history and tell existing readers what to update.
 
-- [ ] T039 Review the actual changed levels under `version.toml`. Bump the concept component in `specs/059-maxitor-concept/model/version.toml` from `0.4.0` to the planned `0.5.0`. Verify the release scope, phase evidence and exclusion of drafts, unrelated files and duplicate snapshots.
-- [ ] T040 Finish with one dated, versioned article in `docs/CHANGELOG.md` describing the new model in plain English. Give a before-and-after example, identify removed fields, explain how to update old links, and point to the identifier mapping and runnable viewer instructions in `specs/059-maxitor-concept/data-model.md`.
+- [X] T039 Review the actual changed levels under `version.toml`. Bump the concept component in `specs/059-maxitor-concept/model/version.toml` from `0.4.0` to the planned `0.5.0`. Verify the release scope, phase evidence and exclusion of drafts, unrelated files and duplicate snapshots.
+- [X] T040 Finish with one dated, versioned article in `docs/CHANGELOG.md` describing the new model in plain English. Give a before-and-after example, identify removed fields, explain how to update old links, and point to the identifier mapping and runnable viewer instructions in `specs/059-maxitor-concept/data-model.md`.
 
 **Checkpoint** · A reviewer can locate the new revision, follow the updated links and distinguish the concept from shipped features. After explicit publication authorization, run `bash scripts/check_before_pr.sh` on the clean pushed commit alongside CI. Apply the [merge checks](../../.specify/memory/constitution.md#merging) before any authorized merge.
 
